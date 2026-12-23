@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Francis C Bullen. MIT licence, see LICENSE.
 # Starts Hatari with the MultiTOS drive that SpIDE was installed on. Then open C:\APPS\SPIDE\SPIDE.PRG.
 #   scripts/run-spide.command [mono|rgb] [DRIVE]        mono: 640 x 400 (default); rgb: 640 x 200 in 4 colours
 # TOS=file, CLOCK=8|16|32 (MHz, default 32) and MEM=megabytes in the environment change the ROM, the speed and the

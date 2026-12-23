@@ -58,7 +58,7 @@ it is stored. With an FPU a double is returned in fp0 and fp2-fp7 are kept; with
 
 ## SpIDE
 
-`ide/SPIDE.TXT` is its manual. Projects are assembler, C or both, each with or without forms. Project (`.PRJ`) and form
+[docs/MANUAL.md](docs/MANUAL.md) is its manual, with pictures; `ide/SPIDE.TXT` is the short one that comes with it. Projects are assembler, C or both, each with or without forms. Project (`.PRJ`) and form
 (`.FRM`) files are plain text, and `spform` turns them into program source on the Mac too:
 
     make project PRJ=tests/gui/DEMO.PRJ       # with DEBUG=1 for the debugger; or step by step:
@@ -94,3 +94,8 @@ Atari:** the debugger's exception handling (above all with memory protection and
 
 The widget demo in `tests/gui/widgets` takes about 250 million instructions to build, four fifths of them in the assembler:
 two minutes on that 32 MHz machine, so some eight minutes on an 8 MHz ST (estimated). It needs about 1.5 MB.
+
+## Licence
+
+MIT, (c) 2026 Francis C Bullen: see [LICENSE](LICENSE). It covers everything here, the manual and its pictures included. The
+programs you make with these tools are yours; the small part of the library that ends up in them is under the same licence.

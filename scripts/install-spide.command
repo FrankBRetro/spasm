@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (c) 2026 Francis C Bullen. MIT licence, see LICENSE.
 # Installs SpIDE, its tools and library into APPS/SPIDE on a Hatari GEMDOS drive, with the widget demo beside them.
 #   scripts/install-spide.command [DRIVE]       DRIVE: the folder that is C: (default: ST-MTOS)
 # Run it again to update: the programs and the library are replaced; projects are left alone, the demo's too.
