@@ -54,10 +54,10 @@ int ci_cmp(const char *a, const char *b) {
 
 /* ---- input frames ---- */
 /* What the first pass finds out about a line of a file and the others need not: 1: nothing in it; 2: an instruction, no
- * label, no macro; the bytes too, if it mentions no symbol. */
+ * label, no macro; the bytes too, if it mentions no symbol; 3: only a label; 4: data without symbols. */
 static bool no_known;
-typedef struct { uint8_t st, sz, off, n; int16_t id; uint8_t sig, b[9]; } Known;
-typedef struct { char *name; char **line; int n; Known *known; } File;
+typedef struct { uint8_t st, sz, off, n; union { struct { int16_t id; uint8_t sig, b[9]; } i; struct { Sym *s; char *scope; } l; struct { uint8_t *d; int32_t len; } p; } u; } Known;
+typedef struct { char *name; char **line; int n; Known *known; int pass; } File;
 typedef struct Macro { char *name; char **line; int n; struct Macro *next; } Macro;
 enum { FR_FILE, FR_MACRO, FR_REPT };
 #define MAXARG 36
@@ -171,7 +171,7 @@ static File *load(const char *name) {
     if (ferror(h)) { fclose(h); free(b); return NULL; }
     fclose(h);
     add_dep(path);
-    File *f = xmalloc(sizeof *f); f->name = path; f->n = 0; f->line = NULL; f->known = NULL;
+    File *f = xmalloc(sizeof *f); f->name = path; f->n = 0; f->line = NULL; f->known = NULL; f->pass = 0;
     int cap = 0;
     for (char *p = b, *e = b + len; p < e;) {
         char *q = p;
@@ -351,8 +351,8 @@ static void do_org(int64_t a, int type) {
 
 Val pc_val(void) {
     g_symbols = true;
-    Val v; memset(&v, 0, sizeof v); need_sect();
-    v.v = (int64_t)cur->size + (cur->abs ? cur->org : 0); v.base = cur;
+    Val v; need_sect(); v.minus = NULL; v.ext = NULL; v.undef = v.fwd = false;
+    v.v = (int64_t)cur->size; if (cur->abs) v.v += cur->org; v.base = cur;
     if (cur->rorg) { v.v += cur->rorg_delta; if (!cur->abs) v.base = NULL; }
     return v;
 }
@@ -373,8 +373,15 @@ void emit8(unsigned v) {
     if (cur && cur->type >= S_BSS) { if (cur->type == S_BSS && (v & 255)) error("data in a BSS section"); cur->size++; return; }
     room(1); cur->buf[cur->size++] = (uint8_t)v;
 }
-void emit16(unsigned v) { emit8(v >> 8); emit8(v); }
+void emit16(unsigned v) {
+    if (cur && cur->type < S_BSS && cur->size + 2 <= cur->cap) { uint8_t *b = cur->buf + cur->size; b[0] = (uint8_t)(v >> 8); b[1] = (uint8_t)v; cur->size += 2; return; }
+    emit8(v >> 8); emit8(v);
+}
 void emit32(uint32_t v) { emit16(v >> 16); emit16(v & 0xffff); }
+void emit_bytes(const uint8_t *b, size_t n) {
+    if (!cur || cur->type >= S_BSS) { while (n--) emit8(*b++); return; }
+    room(n); uint8_t *d = cur->buf + cur->size; cur->size += n; while (n--) *d++ = *b++;
+}
 void patch16(Sect *s, size_t o, unsigned v) { if (s->type < S_BSS) { s->buf[o] = (uint8_t)(v >> 8); s->buf[o+1] = (uint8_t)v; } }
 void emit_space(int64_t n, int fill) {
     need_sect();
@@ -447,8 +454,8 @@ bool decide(int slot, bool small) {
 
 /* ---- symbol definition ---- */
 static bool same_val(const Val *a, const Val *b) { return a->v == b->v && a->base == b->base && a->ext == b->ext && a->minus == b->minus; }
-static Sym *define(const char *id, int kind, Val v) {
-    Sym *s = sym_find(id, true);
+static Sym *define_sym(Sym *s, int kind, Val v) {
+    const char *id = s->name;
     if (s->pass == g_pass && !(s->kind == K_SET && kind == K_SET)) {
         if (s->internal) s->internal = false;
         else { char *d = strchr(id, 1); error("symbol <%s> is already defined (line %d of %s)", d ? d + 1 : id, s->line, s->file); return s; }
@@ -456,17 +463,20 @@ static Sym *define(const char *id, int kind, Val v) {
     if (s->xref && !s->xdef && kind != K_SET) s->xref = false;
     if (kind == K_LABEL && s->kind == kind && s->pass == g_pass - 1 && s->val.base == v.base && v.base == cur && !cur->rorg) cur->drift = v.v - s->val.v;
     if (kind != K_SET && (s->pass != g_pass - 1 || s->kind != kind || !same_val(&s->val, &v))) g_changed = true;
+    if (kind == K_EQUR || kind == K_REG) g_regsyms = true;
     s->kind = kind; s->val = v; s->pass = g_pass; s->line = g_line(); s->file = g_file(); s->internal = false;
     s->val.fwd = s->val.undef = false;
     if (v.undef || v.fwd) { s->val.fwd = v.fwd; }
     return s;
 }
+static Sym *define(const char *id, int kind, Val v) { return define_sym(sym_find(id, true), kind, v); }
 static bool is_local(const char *id) { return strchr(id, 1) != NULL; }
-static void define_label(const char *id, bool global) {
+static Sym *define_label(const char *id, bool global) {
     need_sect();
     Sym *s = define(id, K_LABEL, pc_val());
     if (global) s->xdef = true;
     if (!is_local(id)) g_scope = s->name;
+    return s;
 }
 
 /* ---- listing ---- */
@@ -612,13 +622,15 @@ void asm_init(void) {
 
 static int64_t rs, so, fo;
 static uint32_t macfold(const char *s) { uint32_t h = 0; while (*s) h = (h << 5) - h + (unsigned)(*s++ | 32); return h & 1023; }
+static int nmac;                                /* none: no need to look */
 static Macro *mac_find(const char *n) {
+    if (!nmac) return NULL;
     Macro *ci = NULL;
     for (Macro *m = macs[macfold(n)]; m; m = m->next) { if (!strcmp(m->name, n)) return m; if (!ci && !ci_cmp(m->name, n)) ci = m; }
     return ci;
 }
 
-static Val abs_val(int64_t n) { Val v; memset(&v, 0, sizeof v); v.v = n; return v; }
+static Val abs_val(int64_t n) { Val v; v.v = n; v.base = v.minus = NULL; v.ext = NULL; v.undef = v.fwd = false; return v; }
 
 static void do_dc(int size, char c, char *p) {
     mark_stmt();
@@ -759,7 +771,7 @@ static void do_macro_def(char *name) {
     } else body = collect(op, cl, "the MACRO", &n);
     if (!name || !*name) { error("macro has no name"); return; }
     Macro *m = NULL; for (m = macs[macfold(name)]; m; m = m->next) if (!strcmp(m->name, name)) break;
-    if (!m) { uint32_t h = macfold(name); m = (Macro *)aalloc(sizeof *m); m->name = name; m->next = macs[h]; macs[h] = m; }
+    if (!m) { uint32_t h = macfold(name); m = (Macro *)aalloc(sizeof *m); m->name = name; m->next = macs[h]; macs[h] = m; nmac++; }
     m->line = body; m->n = n;
 }
 static void call_macro(Macro *m, const char *ext, char *p) {
@@ -878,7 +890,7 @@ static void directive(const Dir *d, char sz, char *p, char *label, bool global) 
     case D_CNOP: { int64_t o = const_expr(&p); if (!comma(&p)) { error("CNOP needs offset,alignment"); break; } int64_t a = const_expr(&p); align_to(a, o); break; }
     case D_ALIGN: { int64_t a = const_expr(&p); if (a < 0 || a > 24) { error("bad alignment"); break; } align_to((int64_t)1 << a, 0); break; }
     case D_INCBIN: do_incbin(p); break;
-    case D_INCLUDE: { char *n = text_arg(&p); File *f = load(n); if (!f) fatal("can't open <%s>", n); push(FR_FILE, f->name, f->line, f->n); fr->known = f->known; break; }
+    case D_INCLUDE: { char *n = text_arg(&p); File *f = load(n); if (!f) fatal("can't open <%s>", n); push(FR_FILE, f->name, f->line, f->n); if (f->pass == g_pass) f->known = NULL; f->pass = g_pass; fr->known = f->known; break; }      /* included twice: its local labels are others each time */
     case D_INCDIR: do add_incdir(text_arg(&p)); while (comma(&p)); break;
     case D_XDEF: case D_XREF: case D_WEAK:
         do { skipws(&p); id = read_ident(&p); if (!id) { error("symbol name expected"); break; }
@@ -928,10 +940,10 @@ static uint8_t opt_sig(void) { return (uint8_t)(O.cpu ^ O.cpu >> 7 ^ O.cpu >> 14
 static void insn(int id, char sz, char *p, Known *k) {
     if (cur->type >= S_BSS) { error("instruction in a BSS section"); return; }
     if (O.dbgsrc && fr && !in_generated()) dbg_add(g_file(), g_line());
-    mark_stmt(); if (k && k->n && k->sig == opt_sig()) { for (int i = 0; i < k->n; i++) emit8(k->b[i]); return; }
+    mark_stmt(); if (k && k->n && k->u.i.sig == opt_sig()) { emit_bytes(k->u.i.b, k->n); return; }
     Sect *s = cur; size_t o = cur->size, r = cur->nrel; int m = nerr + nwarn; g_symbols = false; Blk *ac = acur; size_t au = acur ? acur->used : 0;
     cpu_insn(id, sz, p); if (ac) { acur = ac; acur->used = au; }         /* what an instruction needed is free again */
-    if (k && !no_known && !g_symbols && m == nerr + nwarn && s == cur && r == cur->nrel && cur->size - o <= sizeof k->b) { k->n = (uint8_t)(cur->size - o); k->sig = opt_sig(); memcpy(k->b, cur->buf + o, k->n); }
+    if (k && !no_known && !g_symbols && m == nerr + nwarn && s == cur && r == cur->nrel && cur->size - o <= sizeof k->u.i.b) { k->n = (uint8_t)(cur->size - o); k->u.i.sig = opt_sig(); memcpy(k->u.i.b, cur->buf + o, k->n); }
 }
 static void label_only(char *l) { char *p = l, *n = read_ident(&p); bool g = *p == ':' && p[1] == ':'; if (n) define_label(n, g); else error("illegal label"); }
 static void statement(char *line) {
@@ -950,7 +962,7 @@ static void statement(char *line) {
         if (*q == ':' && q > p) { label = read_ident(&p); if (!label || *p != ':') { error("illegal label"); return; } p++; if (*p == ':') { p++; global = true; } }
     }
     skipws(&p);
-    if (!*p || *p == ';') { if (label) define_label(label, global); return; }
+    if (!*p || *p == ';') { if (label) { int m = nerr; char *sc = g_scope; Sym *l = define_label(label, global); if (k && !no_known && !global && m == nerr) { k->st = 3; k->sz = is_local(l->name); k->u.l.s = l; k->u.l.scope = sc; } } return; }
     /* the operation */
     char op[64], low[64], full[64]; char *s = p; size_t n = 0;
     if (*p == '=') { op[n++] = *p++; if (*p == '=') p++; if (*p == '.') { op[n++] = *p++; op[n++] = *p++; } }
@@ -966,12 +978,18 @@ static void statement(char *line) {
     if (dot) { if (strlen(ext) == 1) sz = (char)tolower((unsigned char)ext[0]); else { error("unknown operation <%s>", full); return; } }
     n = strlen(op); for (size_t i = 0; i <= n; i++) low[i] = op[i] >= 'A' && op[i] <= 'Z' ? op[i] + 32 : op[i];
     const Dir *d = dir_find(*low == '.' ? low + 1 : low);        /* .even and so on are accepted too */
+    if (d && d->id == D_DC && !label && k && !no_known && cur && cur->type < S_BSS) {
+        int z = d->arg ? d->arg : sz ? size_of(sz) : 2, m = nerr + nwarn; Sect *c = cur; size_t r = cur->nrel, o = cur->size; bool odd = z != 1 && (o + (size_t)(cur->abs ? cur->org : 0)) & 1; g_symbols = false;
+        directive(d, sz, p, label, global);
+        if (!no_known && !odd && !g_symbols && m == nerr + nwarn && c == cur && r == cur->nrel && cur->size > o && (k->u.p.d = malloc(cur->size - o)) != NULL) { k->st = 4; k->sz = z != 1; k->u.p.len = (int32_t)(cur->size - o); memcpy(k->u.p.d, cur->buf + o, cur->size - o); }
+        return;
+    }
     if (d) { directive(d, sz, p, label, global); return; }
     int id = cpu_find(low);
     if (id < 0 && *low == '.' && isdigit((unsigned char)low[1]) && cpu_option(low + 1)) return;      /* .68030 */
     if (id < 0) { if (label) define_label(label, global); error("unknown operation <%s>", full); (void)s; return; }
     auto_even("instruction"); if (label) define_label(label, global);
-    if (label || p - line > 255 || no_known) k = NULL; else if (k) { k->st = 2; k->id = (int16_t)id; k->sz = (uint8_t)sz; k->off = (uint8_t)(p - line); }
+    if (label || p - line > 255 || no_known) k = NULL; else if (k) { k->st = 2; k->u.i.id = (int16_t)id; k->sz = (uint8_t)sz; k->off = (uint8_t)(p - line); }
     insn(id, sz, p, k);
 }
 
@@ -981,6 +999,7 @@ static const Dir *cond_dir(char *line, char **args) {
         char *q = line; while (*q == ' ' || *q == '\t') q++; if (*q == '.') q++;
         if ((*q | 32) != 'i' && (*q | 32) != 'e') { while (*q && *q != ' ' && *q != '\t' && *q != ':') q++; if (*q != ':') return NULL; }
     } else if (!*line || *line == '*' || *line == ';') return NULL;
+    else { char *q = line; while (is_ident((unsigned char)*q) || *q == '.') q++; if (*q == ':' && !q[1]) return NULL; }        /* a label alone */
     char w[16]; char *lab; char *p = op_word(line, w, sizeof w, &lab);
     if (*w != 'i' && *w != 'e') return NULL;
     const Dir *d = dir_find(w);
@@ -1011,17 +1030,17 @@ static void one_pass(File *f) {
     g_changed = false; msgn = 0; if (msg) *msg = 0; nerr = nwarn = 0; nlrec = 0; liston = true;
     fr = NULL; cur = prevsect = NULL; ncond = 0; norg = 0; nsstack = 0; nustack = 0; uniq = 1; stmt = 0; ended = false; ndline = 0;
     rs = so = fo = 0; nincs = nincs0; g_scope = "";
-    memset(macs, 0, sizeof macs);
+    memset(macs, 0, sizeof macs); nmac = 0;
     set_reptn(); set_narg();
     { Sym *s = sym_find("__SPASM", true); s->kind = K_EQU; s->internal = true; s->pass = g_pass; s->val = abs_val(1); }
     { Sym *s = sym_find("__VASM", true); s->kind = K_EQU; s->internal = true; s->pass = g_pass; s->val = abs_val(1);
       s = sym_find("__G2", true); s->internal = true; }
     for (int i = 0; i < ndefs; i++) { char *p = defs[i].val; stmt_err = false; Val v = expr(&p); Sym *s = sym_find(defs[i].name, true); s->kind = K_SET; s->val = v; s->pass = g_pass; s->file = "command line"; s->internal = true; }
-    push(FR_FILE, f->name, f->line, f->n); fr->known = f->known;
+    push(FR_FILE, f->name, f->line, f->n); fr->known = f->known; f->pass = g_pass;
     for (char *l; !ended && (l = next_line());) {
         curline = l; stmt_err = false; stmt++; stmt_sect = NULL;
         Sect *s0 = cur; size_t o0 = cur ? cur->size : 0; char *a; const Dir *d; Known *k = fr->known ? &fr->known[fr->i-1] : NULL;
-        if (k && k->st) { if (!g_active()) continue; if (k->st == 2) { auto_even("instruction"); insn(k->id, (char)k->sz, l + k->off, k); } if (fr && O.list) list_add(l, s0, o0); continue; }
+        if (k && k->st && !(k->st == 3 && k->sz && k->u.l.scope != g_scope) && !(k->st == 4 && (!cur || cur->type >= S_BSS || (k->sz && (cur->size + (size_t)(cur->abs ? cur->org : 0)) & 1)))) { if (!g_active()) continue; if (k->st == 3) { Sym *y = k->u.l.s; bool loc = k->sz; define_sym(y, K_LABEL, pc_val()); if (!loc) g_scope = y->name; } else if (k->st == 4) { uint8_t *b = k->u.p.d; size_t n = (size_t)k->u.p.len; mark_stmt(); emit_bytes(b, n); } else if (k->st == 2) { auto_even("instruction"); insn(k->u.i.id, (char)k->sz, l + k->off, k); } if (fr && O.list) list_add(l, s0, o0); continue; }
         learn = k; d = cond_dir(l, &a);
         if (d) {
             char *lab = cond_label; bool on = g_active();

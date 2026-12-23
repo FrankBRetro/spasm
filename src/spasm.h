@@ -64,6 +64,7 @@ struct Sym {
     int pass;                   /* last pass that defined it */
     bool xdef, xref, weak, internal, used;
     int line; const char *file;
+    uint32_t hash;
     Sym *hnext, *next;
 };
 
@@ -102,7 +103,8 @@ void message(const char *fmt, ...);
 void fatal(const char *fmt, ...);
 
 /* ---- symbols ---- */
-extern bool g_symbols; Sym *sym_find(const char *name, bool create);
+extern bool g_symbols, g_regsyms;    /* g_regsyms: does the program give registers names of its own? */
+Sym *sym_find(const char *name, bool create);
 extern Sym *g_syms;
 extern Sect *g_sects;
 Sect *sect_get(const char *name, int type, uint32_t memf);
@@ -131,6 +133,7 @@ int64_t ext_to_int(Ext a);
 
 /* ---- emission ---- */
 void emit8(unsigned v);
+void emit_bytes(const uint8_t *b, size_t n);
 void emit16(unsigned v);
 void emit32(uint32_t v);
 void patch16(Sect *s, size_t off, unsigned v);

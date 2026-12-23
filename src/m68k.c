@@ -51,7 +51,7 @@ static int reg_at(char *p, char **end) {
     else if (a == 's' && b == 'p') r = 15;
     else if (a == 'f' && b == 'p' && p[2] >= '0' && p[2] <= '7') { r = 16 + p[2] - '0'; n = 3; }
     if (r >= 0 && !is_ident((unsigned char)p[n])) { *end = p + n; return r; }
-    if (is_ident1((unsigned char)*p)) {
+    if (g_regsyms && is_ident1((unsigned char)*p)) {
         char *q = p, *id = read_ident(&q);
         Sym *s = id ? sym_find(id, false) : NULL;
         if (s && s->kind == K_EQUR && s->pass >= g_pass - 1) { *end = q; return s->reg; }
@@ -67,6 +67,7 @@ static int word_at(const char *p, char *out, int max) {
     return n;
 }
 static long fpctl_at(char *p, char **e) {       /* bits 24 fpiar, 25 fpsr, 26 fpcr */
+    if ((*p | 32) != 'f') { *e = p; while (is_ident((unsigned char)**e)) (*e)++; return 0; }
     char w[16]; int n = word_at(p, w, sizeof w);
     *e = p + n;
     if (!strcmp(w, "fpcr") || !strcmp(w, "fpcontrol")) return 1L << 26;
@@ -252,14 +253,14 @@ static bool parse_op1(Op *o, char **pp, char fsize) {
         }
         if (r >= 0) { o->m = r < 8 ? M_DN : r < 16 ? M_AN : M_FP; o->reg = r & 7; *pp = e; return true; }
     }
-    int n = word_at(p, w, sizeof w);
-    if (n && !is_ident((unsigned char)p[n])) for (size_t i = 0; i < sizeof ctrl / sizeof *ctrl; i++) if (!strcmp(w, ctrl[i].n)) {
+    int n = isalpha((unsigned char)*p) ? word_at(p, w, sizeof w) : 0;
+    if (n > 1 && n < 11 && !is_ident((unsigned char)p[n])) for (size_t i = 0; i < sizeof ctrl / sizeof *ctrl; i++) if (*w == *ctrl[i].n && w[1] == ctrl[i].n[1] && !strcmp(w, ctrl[i].n)) {
         Sym *s = sym_find(astrndup(p, (size_t)n), false);           /* a program's own symbol wins over the rarer names */
         if (s && s->kind != K_NONE && s->pass >= g_pass - 1 && ctrl[i].code != R_SR && ctrl[i].code != R_CCR && ctrl[i].code != R_USP) break;
         o->m = M_CTRL; o->reg = ctrl[i].code; o->list = (long)ctrl[i].cpu; *pp = p + n;
         return true;
     }
-    if (is_ident1((unsigned char)*p)) {
+    if (g_regsyms && is_ident1((unsigned char)*p)) {
         char *q = p, *id = read_ident(&q); Sym *s = id ? sym_find(id, false) : NULL;
         if (s && s->kind == K_REG && s->pass >= g_pass - 1 && parse_reglist(&p, &o->list)) { o->m = M_LIST; *pp = p; return true; }
     }
@@ -396,7 +397,7 @@ static unsigned put_ea(Op *o, unsigned mask, int isize, int slot) {
         else emit_pcrel(o->v, 2, 0);
         return 072;
     case M_IMM:
-        if (o->fn) { for (int i = 0; i < o->fn; i++) emit8(o->fb[i]); return 074; }
+        if (o->fn) { emit_bytes(o->fb, (size_t)o->fn); return 074; }
         if (isize == 1) {
             emit8(0);
             if (!o->v.undef && !is_const(o->v)) { error("illegal relocatable byte"); emit8(0); } else emit_val(o->v, 1);

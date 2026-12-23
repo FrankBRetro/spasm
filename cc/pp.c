@@ -78,7 +78,8 @@ void pp_reset(void) {
 void pp_open(const char *file, bool lib) {
     if (lib) { include(file, true); return; }
     char *b = readfile(file); if (!b) { fprintf(stderr, "fatal error: can't open <%s>\n", file); exit(1); }
-    open_src(b, file);
+    bool bas = has_ext(file, ".bas"); if (bas) { char *c = bas_to_c(b, file); free(b); b = c; if (O_showc) { fputs(b, stdout); exit(0); } }
+    open_src(b, file); if (bas) src->line = -1;         /* two lines are ours */
 }
 
 /* ---- raw tokens: used ones are kept for the next, so memory does not grow with the source ---- */

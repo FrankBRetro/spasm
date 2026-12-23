@@ -13,16 +13,16 @@
 static Sym *htab[HSIZE];
 Sym *g_syms; static Sym **symtail = &g_syms;
 
-bool g_symbols;                                 /* was one asked for? */
+bool g_regsyms; bool g_symbols;                                 /* was one asked for? */
 Sym *sym_find(const char *name, bool create) {
     g_symbols = true;
     uint32_t h = 5381;
     for (const char *p = name; *p; p++) h = ((h << 5) + h) ^ (unsigned char)*p;
-    h = (h ^ h >> 16) % HSIZE;
-    for (Sym *s = htab[h]; s; s = s->hnext) if (!strcmp(s->name, name)) return s;
+    uint32_t full = h; h = (h ^ h >> 16) % HSIZE;
+    for (Sym *s = htab[h]; s; s = s->hnext) if (s->hash == full && !strcmp(s->name, name)) return s;
     if (!create) return NULL;
     Sym *s = xmalloc(sizeof *s); memset(s, 0, sizeof *s);
-    s->name = xstrdup(name); s->hnext = htab[h]; htab[h] = s;
+    s->name = xstrdup(name); s->hash = full; s->hnext = htab[h]; htab[h] = s;
     *symtail = s; symtail = &s->next;
     return s;
 }
@@ -109,7 +109,7 @@ char *read_ident(char **pp) {
 
 /* ---- expressions ---- */
 static int paren;
-static Val num(int64_t v) { Val r; memset(&r, 0, sizeof r); r.v = v; return r; }
+static Val num(int64_t v) { Val r; r.v = v; r.base = r.minus = NULL; r.ext = NULL; r.undef = r.fwd = false; return r; }
 static Val eval(char **pp, int lvl);
 static void ws(char **pp) { if (O.spaces || paren) skipws(pp); }
 
@@ -163,7 +163,7 @@ static Val primary(char **pp) {
         }
         char *q = p; while (isalnum((unsigned char)*q) || *q == '_') q++;
         if (*q != '$') {
-            uint64_t v = 0;
+            uint64_t v = 0; if (q - p < 9) { uint32_t u = 0; for (; p < q && isdigit((unsigned char)*p); p++) u = (u << 3) + (u << 1) + (uint32_t)(*p - '0'); v = u; }      /* most of them */
             for (; isdigit((unsigned char)*p) || *p == '_'; p++) if (*p != '_') v = v*10 + (uint64_t)(*p-'0');
             *pp = p; return num((int64_t)v);
         }

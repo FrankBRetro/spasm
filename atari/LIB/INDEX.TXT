@@ -20,3 +20,5 @@ widget.c: __widget_draw __widget_click
 alert.c: _alert_window
 filesel.c: _file_pick _file_ask
 strex.c: _strex_open _strex_name _strex_result _strex_fail _strex_later _strex_hold _strex_answer
+basic.c: _b_length _b_error _b_end _b_free _b_cond _b_set _b_copy _b_drop _b_ret _b_new _b_cat _b_cmp _b_left _b_right _b_mid _b_chr _b_asc _b_upper _b_lower _b_trim _b_space _b_string _b_mirror _b_instr _b_rinstr _b_hex _b_bin _b_oct _b_str _b_strd _b_vali _b_dim _b_erase _b_at1 _b_at _b_nz _b_sgn _b_sgnd _b_max _b_min _b_even _b_odd _b_step _b_random _b_randomize _b_timer _b_fre _b_time _b_date _b_ps _b_pi _b_pd _b_nl _b_tab _b_at_xy _b_using _b_ask _b_field _b_line_in _b_inkey _b_inp _b_keys _b_pause _b_open _b_close _b_eof _b_lof _b_exist _b_kill _b_read _b_mark _b_line _b_next
+basfp.c: _b_val _b_nzd _b_pow _b_sqr _b_log _b_log10 _b_frac _b_deg _b_rad _b_round _b_cint _b_maxd _b_mind _b_rnd

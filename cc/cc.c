@@ -6,7 +6,7 @@
 #include <string.h>
 #include <ctype.h>
 
-bool O_debug; static bool quiet; static int nwarn;
+bool O_debug, O_showc; static bool quiet; static int nwarn;
 int g_fileno;
 Chunk *chunks, *ch; static Chunk **tail = &chunks;
 
@@ -102,7 +102,7 @@ static void compile(const char *name, bool lib) {
 static long size_of_file(const char *n) { FILE *f = open_file(n); long r; if (!f) return -1; fseek(f, 0, SEEK_END); r = ftell(f); fclose(f); return r; }
 static void lib_name(const char *dir, const char *file, char *src, char *pre) { sprintf(src, "%.200s/%.60s", dir, file); strcpy(pre, src); strcpy(strrchr(pre, '.'), ".lib"); }
 static bool load_lib(const char *dir, const char *file) {
-    char src[300], pre[300]; size_t n; if (g_fpu && !strcmp(file, "math.c")) return false;          /* that one is made for the FPU */
+    char src[300], pre[300]; size_t n; if (g_fpu && (!strcmp(file, "math.c") || !strcmp(file, "basfp.c"))) return false;     /* these are made for the FPU */
     lib_name(dir, file, src, pre); char *b = slurp(pre, &n), *p, *e; if (!b) return false;
     if (strncmp(b, "spcc1 ", 6) || atol(b + 6) != size_of_file(src)) { free(b); return false; }
     in_lib = true;
@@ -115,7 +115,7 @@ static int make_lib(const char *dir, const char *file, int no) {
     for (Chunk *c = chunks; c; c = c->next) { fprintf(f, "\1%d%d%s\n", c->sect, c->root, c->lab ? c->lab : ""); fwrite(c->text, 1, c->n, f); }
     return fclose(f) ? 1 : 0;
 }
-static bool has_ext(const char *n, const char *e) { size_t a = strlen(n), b = strlen(e); if (a < b) return false; for (size_t i = 0; i < b; i++) if (tolower((unsigned char)n[a-b+i]) != e[i]) return false; return true; }
+bool has_ext(const char *n, const char *e) { size_t a = strlen(n), b = strlen(e); if (a < b) return false; for (size_t i = 0; i < b; i++) if (tolower((unsigned char)n[a-b+i]) != e[i]) return false; return true; }
 
 /* @file: more arguments, one or several a line, "with spaces" */
 static char **response(int *argc, char **argv) {
@@ -150,6 +150,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "-m68030") || !strcmp(a, "-m68020")) g_cpu = 30;
         else if (!strcmp(a, "-m68881") || !strcmp(a, "-m68882")) { if (!g_cpu) g_cpu = 30; g_fpu = true; }
         else if (!strcmp(a, "-m68040")) { g_cpu = 40; g_fpu = true; }
+        else if (!strcmp(a, "-c")) O_showc = true;             /* the C that a BASIC file becomes */
         else if (!strcmp(a, "-mklib")) mk = true;
         else if (!strcmp(a, "-quiet")) quiet = true;
         else if (!strcmp(a, "-nostart")) startup = false;

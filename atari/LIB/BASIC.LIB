@@ -1,0 +1,3149 @@
+spcc1 13949
+00_b_end
+_b_end:
+	link	a6,#-4
+	movem.l	d3,-(sp)
+	move.l	#1,d3
+	bra	.l5
+.l4:
+	move.l	d3,d0
+	lsl.l	#2,d0
+	lea	_b_files_s148,a0
+	add.l	d0,a0
+	move.l	(a0),d0
+	tst.l	d0
+	beq	.l6
+	move.l	d3,d0
+	lsl.l	#2,d0
+	lea	_b_files_s148,a0
+	add.l	d0,a0
+	move.l	(a0),d0
+	move.l	d0,-(sp)
+	jsr	_fclose
+	add.l	#4,sp
+	move.l	d3,d0
+	lsl.l	#2,d0
+	lea	_b_files_s148,a0
+	add.l	d0,a0
+	move.l	#0,(a0)
+.l6:
+.l2:
+	add.l	#1,d3
+.l5:
+	cmp.l	#100,d3
+	blt	.l4
+.l1:
+	move.l	#__stdout,-(sp)
+	jsr	_fflush
+	add.l	#4,sp
+.l3:
+	movem.l	(sp)+,d3
+	unlk	a6
+	rts
+00_b_error
+_b_error:
+	link	a6,#0
+	move.l	#__stdout,-(sp)
+	jsr	_fflush
+	add.l	#4,sp
+	tst.l	8(a6)
+	beq	.l8
+	move.l	8(a6),d0
+	bra	.l9
+.l8:
+	move.l	#S148_1,d0
+.l9:
+	move.l	d0,-(sp)
+	move.l	_b_file,-(sp)
+	move.l	_b_line,-(sp)
+	move.l	#S148_2,-(sp)
+	jsr	_printf
+	add.l	#16,sp
+	jsr	_b_end
+	move.l	#1,-(sp)
+	jsr	_exit
+	add.l	#4,sp
+.l7:
+	unlk	a6
+	rts
+10S148_1
+S148_1:	dc.b	63,0
+10S148_2
+S148_2:	dc.b	10,69,114,114,111,114,32,105,110,32,108,105,110,101,32,37
+	dc.b	100,32,111,102,32,37,115,58,32,37,115,10,0
+00_b_make_s148
+_b_make_s148:
+	link	a6,#-4
+	movem.l	d3/a2,-(sp)
+	move.l	8(a6),d3
+	move.l	d3,d0
+	add.l	#12,d0
+	add.l	#1,d0
+	move.l	d0,-(sp)
+	jsr	_malloc
+	add.l	#4,sp
+	move.l	d0,a2
+	move.l	a2,d0
+	tst.l	d0
+	bne	.l11
+	move.l	#S148_3,-(sp)
+	jsr	_b_error
+	add.l	#4,sp
+.l11:
+	move.l	d3,d0
+	add.l	#1,d0
+	move.l	d0,4(a2)
+	move.l	d3,8(a2)
+	move.l	_b_mark,(a2)
+	move.l	a2,_b_mark
+	move.l	d3,d0
+	lea	12(a2),a0
+	add.l	d0,a0
+	move.b	#0,(a0)
+	move.l	a2,d0
+	add.l	#12,d0
+.l10:
+	movem.l	(sp)+,d3/a2
+	unlk	a6
+	rts
+10S148_3
+S148_3:	dc.b	116,104,101,114,101,32,105,115,32,110,111,32,109,101,109,111
+	dc.b	114,121,32,108,101,102,116,0
+00_b_length
+_b_length:
+	link	a6,#0
+	tst.l	8(a6)
+	beq	.l13
+	move.l	8(a6),a0
+	lea	-4(a0),a0
+	move.l	(a0),d0
+	bra	.l14
+.l13:
+	move.l	#0,d0
+.l14:
+.l12:
+	unlk	a6
+	rts
+00_b_free
+_b_free:
+	link	a6,#-4
+	movem.l	a2-a3,-(sp)
+	move.l	8(a6),a3
+	bra	.l19
+.l18:
+	move.l	_b_mark,a2
+	move.l	(a2),_b_mark
+	move.l	a2,-(sp)
+	jsr	_free
+	add.l	#4,sp
+.l16:
+.l19:
+	tst.l	_b_mark
+	beq	.l20
+	move.l	_b_mark,d0
+	cmp.l	a3,d0
+	bne	.l18
+.l20:
+.l15:
+.l17:
+	movem.l	(sp)+,a2-a3
+	unlk	a6
+	rts
+00_b_cond
+_b_cond:
+	link	a6,#0
+	move.l	8(a6),-(sp)
+	jsr	_b_free
+	add.l	#4,sp
+	move.l	12(a6),d0
+.l21:
+	unlk	a6
+	rts
+00_b_new
+_b_new:
+	link	a6,#-8
+	movem.l	d3/a2,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_strlen
+	add.l	#4,sp
+	move.l	d0,d3
+	move.l	d3,-(sp)
+	jsr	_b_make_s148
+	add.l	#4,sp
+	move.l	d0,a2
+	move.l	d3,-(sp)
+	move.l	8(a6),-(sp)
+	move.l	a2,-(sp)
+	jsr	_memcpy
+	add.l	#12,sp
+	move.l	a2,d0
+.l22:
+	movem.l	(sp)+,d3/a2
+	unlk	a6
+	rts
+00_b_drop
+_b_drop:
+	link	a6,#0
+	movem.l	a2,-(sp)
+	move.l	8(a6),a2
+	tst.l	(a2)
+	beq	.l24
+	move.l	(a2),d0
+	add.l	#-12,d0
+	move.l	d0,-(sp)
+	jsr	_free
+	add.l	#4,sp
+.l24:
+	move.l	#0,(a2)
+.l23:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+00_b_copy
+_b_copy:
+	link	a6,#-8
+	movem.l	d3/a2-a4,-(sp)
+	move.l	12(a6),a4
+	move.l	8(a6),a2
+	move.l	a4,-(sp)
+	jsr	_b_length
+	add.l	#4,sp
+	move.l	d0,d3
+	tst.l	(a2)
+	beq	.l27
+	move.l	(a2),a0
+	lea	-8(a0),a0
+	move.l	(a0),d0
+	cmp.l	d3,d0
+	bgt	.l26
+.l27:
+	tst.l	d3
+	bne	.l28
+	bra	.l25
+.l28:
+	move.l	d3,d0
+	add.l	#12,d0
+	add.l	#1,d0
+	move.l	d0,-(sp)
+	jsr	_malloc
+	add.l	#4,sp
+	move.l	d0,a3
+	move.l	a3,d0
+	tst.l	d0
+	bne	.l29
+	move.l	#S148_3,-(sp)
+	jsr	_b_error
+	add.l	#4,sp
+.l29:
+	move.l	#0,(a3)
+	move.l	d3,d0
+	add.l	#1,d0
+	move.l	d0,4(a3)
+	move.l	d3,-(sp)
+	move.l	a4,-(sp)
+	pea	12(a3)
+	jsr	_memcpy
+	add.l	#12,sp
+	move.l	a2,-(sp)
+	jsr	_b_drop
+	add.l	#4,sp
+	move.l	a3,d0
+	add.l	#12,d0
+	move.l	d0,(a2)
+	bra	.l30
+.l26:
+	tst.l	d3
+	beq	.l31
+	move.l	d3,-(sp)
+	move.l	a4,-(sp)
+	move.l	(a2),-(sp)
+	jsr	_memmove
+	add.l	#12,sp
+.l31:
+.l30:
+	move.l	(a2),a0
+	lea	-4(a0),a0
+	move.l	d3,d0
+	move.l	d0,(a0)
+	move.l	d3,d0
+	move.l	(a2),a0
+	add.l	d0,a0
+	move.b	#0,(a0)
+.l25:
+	movem.l	(sp)+,d3/a2-a4
+	unlk	a6
+	rts
+00_b_set
+_b_set:
+	link	a6,#0
+	movem.l	a2-a3,-(sp)
+	move.l	12(a6),a2
+	move.l	8(a6),a3
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l33
+	move.l	a2,d0
+	add.l	#-12,d0
+	move.l	d0,-(sp)
+	move.l	_b_mark,d0
+	cmp.l	(sp)+,d0
+	bne	.l33
+	move.l	-12(a2),_b_mark
+	move.l	a3,-(sp)
+	jsr	_b_drop
+	add.l	#4,sp
+	move.l	a2,(a3)
+	bra	.l34
+.l33:
+	move.l	a2,-(sp)
+	move.l	a3,-(sp)
+	jsr	_b_copy
+	add.l	#8,sp
+.l34:
+.l32:
+	movem.l	(sp)+,a2-a3
+	unlk	a6
+	rts
+00_b_ret
+_b_ret:
+	link	a6,#0
+	movem.l	a2,-(sp)
+	move.l	12(a6),a2
+	move.l	8(a6),-(sp)
+	jsr	_b_free
+	add.l	#4,sp
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l36
+	move.l	_b_mark,-12(a2)
+	move.l	a2,d0
+	add.l	#-12,d0
+	move.l	d0,_b_mark
+.l36:
+	move.l	a2,d0
+.l35:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+00_b_cat
+_b_cat:
+	link	a6,#-12
+	movem.l	d3-d4/a2,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_b_length
+	add.l	#4,sp
+	move.l	d0,d3
+	move.l	12(a6),-(sp)
+	jsr	_b_length
+	add.l	#4,sp
+	move.l	d0,d4
+	move.l	d3,d0
+	add.l	d4,d0
+	move.l	d0,-(sp)
+	jsr	_b_make_s148
+	add.l	#4,sp
+	move.l	d0,a2
+	move.l	d3,-(sp)
+	move.l	8(a6),-(sp)
+	move.l	a2,-(sp)
+	jsr	_memcpy
+	add.l	#12,sp
+	move.l	d4,-(sp)
+	move.l	12(a6),-(sp)
+	move.l	a2,d0
+	add.l	d3,d0
+	move.l	d0,-(sp)
+	jsr	_memcpy
+	add.l	#12,sp
+	move.l	a2,d0
+.l37:
+	movem.l	(sp)+,d3-d4/a2
+	unlk	a6
+	rts
+00_b_cmp
+_b_cmp:
+	link	a6,#-12
+	movem.l	d3-d5,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_b_length
+	add.l	#4,sp
+	move.l	d0,d4
+	move.l	12(a6),-(sp)
+	jsr	_b_length
+	add.l	#4,sp
+	move.l	d0,d3
+	tst.l	d4
+	beq	.l39
+	tst.l	d3
+	beq	.l39
+	cmp.l	d3,d4
+	bge	.l41
+	move.l	d4,d0
+	bra	.l42
+.l41:
+	move.l	d3,d0
+.l42:
+	move.l	d0,-(sp)
+	move.l	12(a6),-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_memcmp
+	add.l	#12,sp
+	bra	.l40
+.l39:
+	move.l	#0,d0
+.l40:
+	move.l	d0,d5
+	tst.l	d5
+	beq	.l43
+	move.l	d5,d0
+	bra	.l44
+.l43:
+	move.l	d4,d0
+	sub.l	d3,d0
+.l44:
+.l38:
+	movem.l	(sp)+,d3-d5
+	unlk	a6
+	rts
+00_b_part_s148
+_b_part_s148:
+	link	a6,#-8
+	movem.l	d3-d5/a2,-(sp)
+	move.l	16(a6),d4
+	move.l	12(a6),d3
+	move.l	8(a6),-(sp)
+	jsr	_b_length
+	add.l	#4,sp
+	move.l	d0,d5
+	tst.l	d3
+	bge	.l46
+	move.l	#0,d3
+.l46:
+	cmp.l	d5,d3
+	ble	.l47
+	move.l	d5,d3
+.l47:
+	tst.l	d4
+	bge	.l48
+	move.l	#0,d4
+.l48:
+	move.l	d5,d0
+	sub.l	d3,d0
+	move.l	d0,-(sp)
+	move.l	d4,d0
+	cmp.l	(sp)+,d0
+	ble	.l49
+	move.l	d5,d0
+	sub.l	d3,d0
+	move.l	d0,d4
+.l49:
+	move.l	d4,-(sp)
+	jsr	_b_make_s148
+	add.l	#4,sp
+	move.l	d0,a2
+	move.l	d4,-(sp)
+	move.l	8(a6),d0
+	add.l	d3,d0
+	move.l	d0,-(sp)
+	move.l	a2,-(sp)
+	jsr	_memcpy
+	add.l	#12,sp
+	move.l	a2,d0
+.l45:
+	movem.l	(sp)+,d3-d5/a2
+	unlk	a6
+	rts
+00_b_left
+_b_left:
+	link	a6,#0
+	cmp.l	#-1,12(a6)
+	bne	.l51
+	move.l	#1,d0
+	bra	.l52
+.l51:
+	move.l	12(a6),d0
+.l52:
+	move.l	d0,-(sp)
+	move.l	#0,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_b_part_s148
+	add.l	#12,sp
+.l50:
+	unlk	a6
+	rts
+00_b_right
+_b_right:
+	link	a6,#-4
+	movem.l	d3-d4,-(sp)
+	move.l	12(a6),d3
+	move.l	8(a6),-(sp)
+	jsr	_b_length
+	add.l	#4,sp
+	move.l	d0,d4
+	cmp.l	#-1,d3
+	bne	.l54
+	move.l	#1,d3
+.l54:
+	tst.l	d3
+	bge	.l55
+	move.l	#0,d3
+.l55:
+	cmp.l	d4,d3
+	ble	.l56
+	move.l	d4,d3
+.l56:
+	move.l	d3,-(sp)
+	move.l	d4,d0
+	sub.l	d3,d0
+	move.l	d0,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_b_part_s148
+	add.l	#12,sp
+.l53:
+	movem.l	(sp)+,d3-d4
+	unlk	a6
+	rts
+00_b_mid
+_b_mid:
+	link	a6,#0
+	cmp.l	#-1,16(a6)
+	bne	.l58
+	move.l	#2147483647,d0
+	bra	.l59
+.l58:
+	move.l	16(a6),d0
+.l59:
+	move.l	d0,-(sp)
+	move.l	12(a6),d0
+	add.l	#-1,d0
+	move.l	d0,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_b_part_s148
+	add.l	#12,sp
+.l57:
+	unlk	a6
+	rts
+00_b_chr
+_b_chr:
+	link	a6,#-4
+	movem.l	a2,-(sp)
+	move.l	#1,-(sp)
+	jsr	_b_make_s148
+	add.l	#4,sp
+	move.l	d0,a2
+	move.l	8(a6),d0
+	ext.w	d0
+	ext.l	d0
+	move.b	d0,(a2)
+	move.l	a2,d0
+.l60:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+00_b_asc
+_b_asc:
+	link	a6,#0
+	move.l	8(a6),-(sp)
+	jsr	_b_length
+	add.l	#4,sp
+	tst.l	d0
+	beq	.l62
+	move.l	8(a6),a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	and.l	#$ff,d0
+	bra	.l63
+.l62:
+	move.l	#0,d0
+.l63:
+.l61:
+	unlk	a6
+	rts
+00_b_upper
+_b_upper:
+	link	a6,#-12
+	movem.l	d3-d4/a2-a3,-(sp)
+	move.l	8(a6),a3
+	move.l	a3,-(sp)
+	jsr	_b_length
+	add.l	#4,sp
+	move.l	d0,d4
+	move.l	d4,-(sp)
+	jsr	_b_make_s148
+	add.l	#4,sp
+	move.l	d0,a2
+	move.l	#0,d3
+	bra	.l68
+.l67:
+	move.l	d3,d0
+	lea	(a3),a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	and.l	#$ff,d0
+	move.l	d0,-(sp)
+	jsr	_toupper
+	add.l	#4,sp
+	ext.w	d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	move.l	d3,d0
+	lea	(a2),a0
+	add.l	d0,a0
+	move.l	(sp)+,d0
+	move.b	d0,(a0)
+.l65:
+	add.l	#1,d3
+.l68:
+	cmp.l	d4,d3
+	blt	.l67
+.l64:
+	move.l	a2,d0
+.l66:
+	movem.l	(sp)+,d3-d4/a2-a3
+	unlk	a6
+	rts
+00_b_lower
+_b_lower:
+	link	a6,#-12
+	movem.l	d3-d4/a2-a3,-(sp)
+	move.l	8(a6),a3
+	move.l	a3,-(sp)
+	jsr	_b_length
+	add.l	#4,sp
+	move.l	d0,d4
+	move.l	d4,-(sp)
+	jsr	_b_make_s148
+	add.l	#4,sp
+	move.l	d0,a2
+	move.l	#0,d3
+	bra	.l73
+.l72:
+	move.l	d3,d0
+	lea	(a3),a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	and.l	#$ff,d0
+	move.l	d0,-(sp)
+	jsr	_tolower
+	add.l	#4,sp
+	ext.w	d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	move.l	d3,d0
+	lea	(a2),a0
+	add.l	d0,a0
+	move.l	(sp)+,d0
+	move.b	d0,(a0)
+.l70:
+	add.l	#1,d3
+.l73:
+	cmp.l	d4,d3
+	blt	.l72
+.l69:
+	move.l	a2,d0
+.l71:
+	movem.l	(sp)+,d3-d4/a2-a3
+	unlk	a6
+	rts
+00_b_trim
+_b_trim:
+	link	a6,#-8
+	movem.l	d3-d4/a2,-(sp)
+	move.l	8(a6),a2
+	move.l	#0,d3
+	move.l	a2,-(sp)
+	jsr	_b_length
+	add.l	#4,sp
+	move.l	d0,d4
+	bra	.l80
+.l79:
+	add.l	#1,d3
+.l75:
+.l80:
+	cmp.l	d4,d3
+	bge	.l81
+	move.l	d3,d0
+	lea	(a2),a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	cmp.l	#32,d0
+	beq	.l79
+.l81:
+.l74:
+	bra	.l83
+.l82:
+	sub.l	#1,d4
+.l77:
+.l83:
+	cmp.l	d3,d4
+	ble	.l84
+	move.l	d4,d0
+	add.l	#-1,d0
+	lea	(a2),a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	cmp.l	#32,d0
+	beq	.l82
+.l84:
+.l76:
+	move.l	d4,d0
+	sub.l	d3,d0
+	move.l	d0,-(sp)
+	move.l	d3,-(sp)
+	move.l	a2,-(sp)
+	jsr	_b_part_s148
+	add.l	#12,sp
+.l78:
+	movem.l	(sp)+,d3-d4/a2
+	unlk	a6
+	rts
+00_b_space
+_b_space:
+	link	a6,#-4
+	movem.l	d3/a2,-(sp)
+	move.l	8(a6),d3
+	tst.l	d3
+	bge	.l86
+	move.l	#0,d0
+	bra	.l87
+.l86:
+	move.l	d3,d0
+.l87:
+	move.l	d0,-(sp)
+	jsr	_b_make_s148
+	add.l	#4,sp
+	move.l	d0,a2
+	tst.l	d3
+	ble	.l88
+	move.l	d3,-(sp)
+	move.l	#32,-(sp)
+	move.l	a2,-(sp)
+	jsr	_memset
+	add.l	#12,sp
+.l88:
+	move.l	a2,d0
+.l85:
+	movem.l	(sp)+,d3/a2
+	unlk	a6
+	rts
+00_b_string
+_b_string:
+	link	a6,#-12
+	movem.l	d3-d5/a2-a3,-(sp)
+	move.l	12(a6),a3
+	move.l	8(a6),d5
+	move.l	a3,-(sp)
+	jsr	_b_length
+	add.l	#4,sp
+	move.l	d0,d4
+	tst.l	d5
+	bge	.l92
+	move.l	#0,d5
+.l92:
+	move.l	d5,d0
+	move.l	d4,d1
+	jsr	__mulsi
+	move.l	d0,-(sp)
+	jsr	_b_make_s148
+	add.l	#4,sp
+	move.l	d0,a2
+	move.l	#0,d3
+	bra	.l94
+.l93:
+	move.l	d4,-(sp)
+	move.l	a3,-(sp)
+	move.l	d3,d0
+	move.l	d4,d1
+	jsr	__mulsi
+	move.l	a2,d1
+	add.l	d1,d0
+	move.l	d0,-(sp)
+	jsr	_memcpy
+	add.l	#12,sp
+.l90:
+	add.l	#1,d3
+.l94:
+	cmp.l	d5,d3
+	blt	.l93
+.l89:
+	move.l	a2,d0
+.l91:
+	movem.l	(sp)+,d3-d5/a2-a3
+	unlk	a6
+	rts
+00_b_mirror
+_b_mirror:
+	link	a6,#-12
+	movem.l	d3-d4/a2-a3,-(sp)
+	move.l	8(a6),a3
+	move.l	a3,-(sp)
+	jsr	_b_length
+	add.l	#4,sp
+	move.l	d0,d4
+	move.l	d4,-(sp)
+	jsr	_b_make_s148
+	add.l	#4,sp
+	move.l	d0,a2
+	move.l	#0,d3
+	bra	.l99
+.l98:
+	move.l	d4,d0
+	add.l	#-1,d0
+	sub.l	d3,d0
+	lea	(a3),a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	move.l	d3,d0
+	lea	(a2),a0
+	add.l	d0,a0
+	move.l	(sp)+,d0
+	move.b	d0,(a0)
+.l96:
+	add.l	#1,d3
+.l99:
+	cmp.l	d4,d3
+	blt	.l98
+.l95:
+	move.l	a2,d0
+.l97:
+	movem.l	(sp)+,d3-d4/a2-a3
+	unlk	a6
+	rts
+00_b_instr
+_b_instr:
+	link	a6,#-12
+	movem.l	d3-d5/a2-a3,-(sp)
+	move.l	12(a6),a2
+	move.l	8(a6),a3
+	move.l	a3,-(sp)
+	jsr	_b_length
+	add.l	#4,sp
+	move.l	d0,d5
+	move.l	a2,-(sp)
+	jsr	_b_length
+	add.l	#4,sp
+	move.l	d0,d4
+	cmp.l	#1,16(a6)
+	bge	.l103
+	move.l	#0,d0
+	bra	.l104
+.l103:
+	move.l	16(a6),d0
+	add.l	#-1,d0
+.l104:
+	move.l	d0,d3
+	tst.l	d4
+	bne	.l105
+	move.l	#0,d0
+	bra	.l102
+.l105:
+	bra	.l107
+.l106:
+	move.l	d3,d0
+	lea	(a3),a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	move.b	(a2),d1
+	ext.w	d1
+	ext.l	d1
+	cmp.l	d1,d0
+	bne	.l108
+	move.l	d4,-(sp)
+	move.l	a2,-(sp)
+	move.l	a3,d0
+	add.l	d3,d0
+	move.l	d0,-(sp)
+	jsr	_memcmp
+	add.l	#12,sp
+	tst.l	d0
+	bne	.l108
+	move.l	d3,d0
+	add.l	#1,d0
+	bra	.l102
+.l108:
+.l101:
+	add.l	#1,d3
+.l107:
+	move.l	d3,d0
+	add.l	d4,d0
+	cmp.l	d5,d0
+	ble	.l106
+.l100:
+	move.l	#0,d0
+.l102:
+	movem.l	(sp)+,d3-d5/a2-a3
+	unlk	a6
+	rts
+00_b_rinstr
+_b_rinstr:
+	link	a6,#-12
+	movem.l	d3-d4/a2-a3,-(sp)
+	move.l	12(a6),a2
+	move.l	8(a6),a3
+	move.l	a3,-(sp)
+	jsr	_b_length
+	add.l	#4,sp
+	move.l	d0,-4(a6)
+	move.l	a2,-(sp)
+	jsr	_b_length
+	add.l	#4,sp
+	move.l	d0,d4
+	tst.l	d4
+	bne	.l112
+	move.l	#0,d0
+	bra	.l111
+.l112:
+	move.l	-4(a6),d0
+	sub.l	d4,d0
+	move.l	d0,d3
+	bra	.l114
+.l113:
+	move.l	d3,d0
+	lea	(a3),a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	move.b	(a2),d1
+	ext.w	d1
+	ext.l	d1
+	cmp.l	d1,d0
+	bne	.l115
+	move.l	d4,-(sp)
+	move.l	a2,-(sp)
+	move.l	a3,d0
+	add.l	d3,d0
+	move.l	d0,-(sp)
+	jsr	_memcmp
+	add.l	#12,sp
+	tst.l	d0
+	bne	.l115
+	move.l	d3,d0
+	add.l	#1,d0
+	bra	.l111
+.l115:
+.l110:
+	sub.l	#1,d3
+.l114:
+	tst.l	d3
+	bge	.l113
+.l109:
+	move.l	#0,d0
+.l111:
+	movem.l	(sp)+,d3-d4/a2-a3
+	unlk	a6
+	rts
+00_b_bits_s148
+_b_bits_s148:
+	link	a6,#-42
+	movem.l	d3-d6,-(sp)
+	move.l	16(a6),d5
+	move.l	12(a6),d6
+	move.l	#33,d4
+	move.l	8(a6),d3
+	move.b	#0,-1(a6)
+	cmp.l	#32,d6
+	ble	.l119
+	move.l	#32,d6
+.l119:
+.l120:
+	move.l	#1,d0
+	move.l	d5,d1
+	lsl.l	d1,d0
+	add.l	#-1,d0
+	move.l	d3,d1
+	and.l	d1,d0
+	lea	S148_4,a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	sub.l	#1,d4
+	move.l	d4,d0
+	lea	-34(a6),a0
+	add.l	d0,a0
+	move.l	(sp)+,d0
+	move.b	d0,(a0)
+	move.l	d3,d0
+	move.l	d5,d1
+	lsr.l	d1,d0
+	move.l	d0,d3
+.l117:
+	tst.l	d3
+	bne	.l120
+	move.l	#33,d0
+	sub.l	d4,d0
+	cmp.l	d6,d0
+	blt	.l120
+.l116:
+	tst.l	d6
+	ble	.l121
+	move.l	#33,d0
+	sub.l	d4,d0
+	cmp.l	d6,d0
+	ble	.l121
+	lea	-34(a6),a0
+	move.l	a0,d0
+	add.l	#33,d0
+	sub.l	d6,d0
+	bra	.l122
+.l121:
+	lea	-34(a6),a0
+	move.l	a0,d0
+	add.l	d4,d0
+.l122:
+	move.l	d0,-(sp)
+	jsr	_b_new
+	add.l	#4,sp
+.l118:
+	movem.l	(sp)+,d3-d6
+	unlk	a6
+	rts
+10S148_4
+S148_4:	dc.b	48,49,50,51,52,53,54,55,56,57,65,66,67,68,69,70,0
+00_b_hex
+_b_hex:
+	link	a6,#0
+	move.l	#4,-(sp)
+	move.l	12(a6),-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_b_bits_s148
+	add.l	#12,sp
+.l123:
+	unlk	a6
+	rts
+00_b_bin
+_b_bin:
+	link	a6,#0
+	move.l	#1,-(sp)
+	move.l	12(a6),-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_b_bits_s148
+	add.l	#12,sp
+.l124:
+	unlk	a6
+	rts
+00_b_oct
+_b_oct:
+	link	a6,#0
+	move.l	#3,-(sp)
+	move.l	12(a6),-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_b_bits_s148
+	add.l	#12,sp
+.l125:
+	unlk	a6
+	rts
+00_b_wide_s148
+_b_wide_s148:
+	link	a6,#-8
+	movem.l	d3-d4/a2-a3,-(sp)
+	move.l	12(a6),d4
+	move.l	8(a6),a3
+	move.l	a3,-(sp)
+	jsr	_strlen
+	add.l	#4,sp
+	move.l	d0,d3
+	cmp.l	d3,d4
+	bgt	.l127
+	move.l	a3,-(sp)
+	jsr	_b_new
+	add.l	#4,sp
+	bra	.l126
+.l127:
+	move.l	d4,-(sp)
+	jsr	_b_make_s148
+	add.l	#4,sp
+	move.l	d0,a2
+	move.l	d4,d0
+	sub.l	d3,d0
+	move.l	d0,-(sp)
+	move.l	#32,-(sp)
+	move.l	a2,-(sp)
+	jsr	_memset
+	add.l	#12,sp
+	move.l	d3,-(sp)
+	move.l	a3,-(sp)
+	move.l	a2,d0
+	add.l	d4,d0
+	sub.l	d3,d0
+	move.l	d0,-(sp)
+	jsr	_memcpy
+	add.l	#12,sp
+	move.l	a2,d0
+.l126:
+	movem.l	(sp)+,d3-d4/a2-a3
+	unlk	a6
+	rts
+00_b_str
+_b_str:
+	link	a6,#-16
+	move.l	8(a6),-(sp)
+	move.l	#S148_5,-(sp)
+	pea	-16(a6)
+	jsr	_sprintf
+	add.l	#12,sp
+	move.l	12(a6),-(sp)
+	pea	-16(a6)
+	jsr	_b_wide_s148
+	add.l	#8,sp
+.l128:
+	unlk	a6
+	rts
+10S148_5
+S148_5:	dc.b	37,100,0
+00_b_num_s148
+_b_num_s148:
+	link	a6,#-8
+	movem.l	a2,-(sp)
+	movem.l	12(a6),d0-d1
+	movem.l	d0-d1,-(sp)
+	move.l	#S148_6,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_sprintf
+	add.l	#16,sp
+	move.l	#69,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_strchr
+	add.l	#8,sp
+	move.l	d0,-4(a6)
+	tst.l	d0
+	beq	.l132
+	move.l	-4(a6),d0
+	add.l	#2,d0
+	move.l	d0,a2
+	bra	.l134
+.l133:
+	move.l	a2,-(sp)
+	jsr	_strlen
+	add.l	#4,sp
+	move.l	d0,-(sp)
+	pea	1(a2)
+	move.l	a2,-(sp)
+	jsr	_memmove
+	add.l	#12,sp
+.l130:
+.l134:
+	cmp.b	#48,(a2)
+	bne	.l135
+	tst.b	1(a2)
+	bne	.l133
+.l135:
+.l129:
+.l132:
+.l131:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+10S148_6
+S148_6:	dc.b	37,46,49,51,71,0
+00_b_strd
+_b_strd:
+	link	a6,#-400
+	movem.l	d3,-(sp)
+	move.l	20(a6),d3
+	tst.l	d3
+	bge	.l137
+	movem.l	8(a6),d0-d1
+	movem.l	d0-d1,-(sp)
+	pea	-400(a6)
+	jsr	_b_num_s148
+	add.l	#12,sp
+	bra	.l138
+.l137:
+	movem.l	8(a6),d0-d1
+	movem.l	d0-d1,-(sp)
+	cmp.l	#30,d3
+	ble	.l139
+	move.l	#30,d0
+	bra	.l140
+.l139:
+	move.l	d3,d0
+.l140:
+	move.l	d0,-(sp)
+	move.l	#S148_7,-(sp)
+	move.l	#400,-(sp)
+	pea	-400(a6)
+	jsr	_snprintf
+	add.l	#24,sp
+.l138:
+	cmp.l	#300,16(a6)
+	ble	.l141
+	move.l	#300,d0
+	bra	.l142
+.l141:
+	move.l	16(a6),d0
+.l142:
+	move.l	d0,-(sp)
+	pea	-400(a6)
+	jsr	_b_wide_s148
+	add.l	#8,sp
+.l136:
+	movem.l	(sp)+,d3
+	unlk	a6
+	rts
+10S148_7
+S148_7:	dc.b	37,46,42,102,0
+00_b_vali
+_b_vali:
+	link	a6,#-4
+	movem.l	d3/a2,-(sp)
+	move.l	8(a6),a2
+	move.l	a2,d0
+	tst.l	d0
+	bne	.l146
+	move.l	#0,d0
+	bra	.l145
+.l146:
+	bra	.l148
+.l147:
+	add.l	#1,a2
+.l144:
+.l148:
+	cmp.b	#32,(a2)
+	beq	.l147
+.l143:
+	cmp.b	#37,(a2)
+	bne	.l149
+	move.l	#2,-(sp)
+	move.l	#0,-(sp)
+	pea	1(a2)
+	jsr	_strtoul
+	add.l	#12,sp
+	bra	.l145
+.l149:
+	cmp.b	#36,(a2)
+	bne	.l150
+	move.l	#16,-(sp)
+	move.l	#0,-(sp)
+	pea	1(a2)
+	jsr	_strtoul
+	add.l	#12,sp
+	bra	.l145
+.l150:
+	cmp.b	#38,(a2)
+	bne	.l151
+	move.b	1(a2),d0
+	ext.w	d0
+	ext.l	d0
+	and.l	#$ff,d0
+	move.l	d0,-(sp)
+	jsr	_tolower
+	add.l	#4,sp
+	move.l	d0,d3
+	cmp.l	#120,d3
+	bne	.l152
+	move.l	#2,-(sp)
+	move.l	#0,-(sp)
+	pea	2(a2)
+	jsr	_strtoul
+	add.l	#12,sp
+	bra	.l153
+.l152:
+	cmp.l	#111,d3
+	bne	.l154
+	move.l	#8,-(sp)
+	move.l	#0,-(sp)
+	pea	2(a2)
+	jsr	_strtoul
+	add.l	#12,sp
+	bra	.l155
+.l154:
+	move.l	#16,-(sp)
+	move.l	#0,-(sp)
+	cmp.l	#104,d3
+	bne	.l156
+	move.l	#2,d0
+	bra	.l157
+.l156:
+	move.l	#1,d0
+.l157:
+	move.l	a2,d1
+	add.l	d1,d0
+	move.l	d0,-(sp)
+	jsr	_strtoul
+	add.l	#12,sp
+.l155:
+.l153:
+	bra	.l145
+.l151:
+	move.l	a2,-(sp)
+	jsr	_atoi
+	add.l	#4,sp
+.l145:
+	movem.l	(sp)+,d3/a2
+	unlk	a6
+	rts
+00_b_erase
+_b_erase:
+	link	a6,#-4
+	movem.l	d3/a2,-(sp)
+	move.l	8(a6),a2
+	tst.l	8(a2)
+	beq	.l161
+	move.l	#0,d3
+	bra	.l163
+.l162:
+	move.l	d3,d0
+	lsl.l	#2,d0
+	move.l	28(a2),d1
+	add.l	d1,d0
+	move.l	d0,-(sp)
+	jsr	_b_drop
+	add.l	#4,sp
+.l159:
+	add.l	#1,d3
+.l163:
+	cmp.l	(a2),d3
+	blt	.l162
+.l158:
+.l161:
+	move.l	28(a2),-(sp)
+	jsr	_free
+	add.l	#4,sp
+	move.l	#0,28(a2)
+	move.l	#0,d0
+	move.l	d0,4(a2)
+	move.l	d0,(a2)
+.l160:
+	movem.l	(sp)+,d3/a2
+	unlk	a6
+	rts
+00_b_dim
+_b_dim:
+	link	a6,#-8
+	movem.l	d3-d4/a2,-(sp)
+	move.l	8(a6),a2
+	move.l	#1,d4
+	tst.l	28(a2)
+	beq	.l167
+	move.l	#S148_8,-(sp)
+	jsr	_b_error
+	add.l	#4,sp
+.l167:
+	move.l	24(a6),d0
+	add.l	#1,d0
+	move.l	d0,12(a2)
+	move.l	28(a6),d0
+	add.l	#1,d0
+	move.l	d0,16(a2)
+	move.l	32(a6),d0
+	add.l	#1,d0
+	move.l	d0,20(a2)
+	move.l	36(a6),d0
+	add.l	#1,d0
+	move.l	d0,24(a2)
+	move.l	#0,d3
+	bra	.l169
+.l168:
+	move.l	d3,d0
+	lsl.l	#2,d0
+	lea	12(a2),a0
+	add.l	d0,a0
+	move.l	(a0),d0
+	cmp.l	#1,d0
+	bge	.l170
+	move.l	#S148_9,-(sp)
+	jsr	_b_error
+	add.l	#4,sp
+.l170:
+	move.l	d3,d0
+	lsl.l	#2,d0
+	lea	12(a2),a0
+	add.l	d0,a0
+	move.l	(a0),d0
+	move.l	d0,-(sp)
+	move.l	#134217727,d0
+	move.l	(sp)+,d1
+	jsr	__divsi
+	move.l	d0,-(sp)
+	move.l	d4,d0
+	cmp.l	(sp)+,d0
+	ble	.l171
+	move.l	#S148_10,-(sp)
+	jsr	_b_error
+	add.l	#4,sp
+.l171:
+	move.l	d3,d0
+	lsl.l	#2,d0
+	lea	12(a2),a0
+	add.l	d0,a0
+	move.l	(a0),d0
+	move.l	d4,d1
+	jsr	__mulsi
+	move.l	d0,d4
+.l165:
+	add.l	#1,d3
+.l169:
+	cmp.l	#4,d3
+	blt	.l168
+.l164:
+	move.l	12(a6),-(sp)
+	move.l	d4,-(sp)
+	jsr	_calloc
+	add.l	#8,sp
+	move.l	d0,28(a2)
+	tst.l	28(a2)
+	bne	.l172
+	move.l	#S148_10,-(sp)
+	jsr	_b_error
+	add.l	#4,sp
+.l172:
+	move.l	d4,(a2)
+	move.l	16(a6),8(a2)
+	move.l	20(a6),4(a2)
+.l166:
+	movem.l	(sp)+,d3-d4/a2
+	unlk	a6
+	rts
+10S148_8
+S148_8:	dc.b	68,73,77,58,32,116,104,105,115,32,97,114,114,97,121,32
+	dc.b	105,115,32,116,104,101,114,101,32,97,108,114,101,97,100,121
+	dc.b	32,40,69,82,65,83,69,32,105,116,32,102,105,114,115,116
+	dc.b	41,0
+10S148_9
+S148_9:	dc.b	68,73,77,58,32,116,104,101,32,115,105,122,101,32,105,115
+	dc.b	32,98,101,108,111,119,32,122,101,114,111,0
+10S148_10
+S148_10:	dc.b	68,73,77,58,32,116,104,101,114,101,32,105,115,32,110,111
+	dc.b	32,109,101,109,111,114,121,32,102,111,114,32,116,104,105,115,0
+00_b_range_s148
+_b_range_s148:
+	link	a6,#-100
+	move.l	8(a6),a0
+	lea	28(a0),a0
+	move.l	(a0),d0
+	tst.l	d0
+	bne	.l174
+	move.l	#S148_11,-(sp)
+	jsr	_b_error
+	add.l	#4,sp
+.l174:
+	move.l	12(a6),d0
+	lsl.l	#2,d0
+	move.l	d0,-(sp)
+	move.l	8(a6),d0
+	add.l	#12,d0
+	move.l	(sp)+,d1
+	add.l	d1,d0
+	move.l	d0,a0
+	move.l	(a0),d0
+	add.l	#-1,d0
+	move.l	d0,-(sp)
+	move.l	16(a6),-(sp)
+	move.l	#S148_12,-(sp)
+	pea	-100(a6)
+	jsr	_sprintf
+	add.l	#16,sp
+	pea	-100(a6)
+	jsr	_b_error
+	add.l	#4,sp
+.l173:
+	unlk	a6
+	rts
+10S148_11
+S148_11:	dc.b	116,104,101,32,97,114,114,97,121,32,104,97,115,32,110,111
+	dc.b	32,115,105,122,101,32,121,101,116,58,32,68,73,77,32,109
+	dc.b	117,115,116,32,99,111,109,101,32,102,105,114,115,116,0
+10S148_12
+S148_12:	dc.b	116,104,101,32,105,110,100,101,120,32,37,100,32,105,115,32
+	dc.b	111,117,116,115,105,100,101,32,116,104,101,32,97,114,114,97
+	dc.b	121,32,40,48,32,116,111,32,37,100,41,0
+00_b_at1
+_b_at1:
+	link	a6,#0
+	movem.l	d3/a2,-(sp)
+	move.l	12(a6),d3
+	move.l	8(a6),a2
+	cmp.l	(a2),d3
+	bhs	.l177
+	cmp.l	#1,4(a2)
+	beq	.l176
+.l177:
+	cmp.l	#1,4(a2)
+	ble	.l178
+	move.l	#S148_13,-(sp)
+	jsr	_b_error
+	add.l	#4,sp
+.l178:
+	move.l	d3,-(sp)
+	move.l	#0,-(sp)
+	move.l	a2,-(sp)
+	jsr	_b_range_s148
+	add.l	#12,sp
+.l176:
+	move.l	d3,d0
+.l175:
+	movem.l	(sp)+,d3/a2
+	unlk	a6
+	rts
+10S148_13
+S148_13:	dc.b	116,104,105,115,32,97,114,114,97,121,32,104,97,115,32,109
+	dc.b	111,114,101,32,116,104,97,110,32,111,110,101,32,105,110,100
+	dc.b	101,120,0
+00_b_at
+_b_at:
+	link	a6,#0
+	movem.l	d3-d6/a2,-(sp)
+	move.l	28(a6),d4
+	move.l	24(a6),d5
+	move.l	20(a6),d6
+	move.l	16(a6),d3
+	move.l	8(a6),a2
+	tst.l	28(a2)
+	bne	.l180
+	move.l	d3,-(sp)
+	move.l	#0,-(sp)
+	move.l	a2,-(sp)
+	jsr	_b_range_s148
+	add.l	#12,sp
+.l180:
+	move.l	12(a6),d0
+	cmp.l	4(a2),d0
+	beq	.l181
+	move.l	#S148_14,-(sp)
+	jsr	_b_error
+	add.l	#4,sp
+.l181:
+	cmp.l	12(a2),d3
+	blo	.l182
+	move.l	d3,-(sp)
+	move.l	#0,-(sp)
+	move.l	a2,-(sp)
+	jsr	_b_range_s148
+	add.l	#12,sp
+.l182:
+	cmp.l	16(a2),d6
+	blo	.l183
+	move.l	d6,-(sp)
+	move.l	#1,-(sp)
+	move.l	a2,-(sp)
+	jsr	_b_range_s148
+	add.l	#12,sp
+.l183:
+	cmp.l	20(a2),d5
+	blo	.l184
+	move.l	d5,-(sp)
+	move.l	#2,-(sp)
+	move.l	a2,-(sp)
+	jsr	_b_range_s148
+	add.l	#12,sp
+.l184:
+	cmp.l	24(a2),d4
+	blo	.l185
+	move.l	d4,-(sp)
+	move.l	#3,-(sp)
+	move.l	a2,-(sp)
+	jsr	_b_range_s148
+	add.l	#12,sp
+.l185:
+	move.l	d3,d0
+	move.l	16(a2),d1
+	jsr	__mulsi
+	add.l	d6,d0
+	move.l	20(a2),d1
+	jsr	__mulsi
+	add.l	d5,d0
+	move.l	24(a2),d1
+	jsr	__mulsi
+	add.l	d4,d0
+.l179:
+	movem.l	(sp)+,d3-d6/a2
+	unlk	a6
+	rts
+10S148_14
+S148_14:	dc.b	116,104,101,32,97,114,114,97,121,32,104,97,115,32,97,110
+	dc.b	111,116,104,101,114,32,110,117,109,98,101,114,32,111,102,32
+	dc.b	105,110,100,101,120,101,115,0
+00_b_nz
+_b_nz:
+	link	a6,#0
+	tst.l	8(a6)
+	bne	.l187
+	move.l	#S148_15,-(sp)
+	jsr	_b_error
+	add.l	#4,sp
+.l187:
+	move.l	8(a6),d0
+.l186:
+	unlk	a6
+	rts
+10S148_15
+S148_15:	dc.b	100,105,118,105,115,105,111,110,32,98,121,32,122,101,114,111,0
+00_b_sgn
+_b_sgn:
+	link	a6,#0
+	tst.l	8(a6)
+	bge	.l189
+	moveq	#1,d0
+	bra	.l190
+.l189:	moveq	#0,d0
+.l190:
+	move.l	d0,-(sp)
+	tst.l	8(a6)
+	ble	.l191
+	moveq	#1,d0
+	bra	.l192
+.l191:	moveq	#0,d0
+.l192:
+	move.l	(sp)+,d1
+	sub.l	d1,d0
+.l188:
+	unlk	a6
+	rts
+00_b_sgnd
+_b_sgnd:
+	link	a6,#0
+	move.l	#0,d0
+	move.l	#0,d1
+	movem.l	d0-d1,-(sp)
+	movem.l	8(a6),d0-d1
+	movem.l	d0-d1,-(sp)
+	jsr	__fp_cmpl
+	lea	16(sp),sp
+	tst.l	d0
+	bge	.l194
+	moveq	#1,d0
+	bra	.l195
+.l194:	moveq	#0,d0
+.l195:
+	move.l	d0,-(sp)
+	move.l	#0,d0
+	move.l	#0,d1
+	movem.l	d0-d1,-(sp)
+	movem.l	8(a6),d0-d1
+	movem.l	d0-d1,-(sp)
+	jsr	__fp_cmpg
+	lea	16(sp),sp
+	tst.l	d0
+	ble	.l196
+	moveq	#1,d0
+	bra	.l197
+.l196:	moveq	#0,d0
+.l197:
+	move.l	(sp)+,d1
+	sub.l	d1,d0
+.l193:
+	unlk	a6
+	rts
+00_b_max
+_b_max:
+	link	a6,#0
+	move.l	8(a6),d0
+	cmp.l	12(a6),d0
+	ble	.l199
+	move.l	8(a6),d0
+	bra	.l200
+.l199:
+	move.l	12(a6),d0
+.l200:
+.l198:
+	unlk	a6
+	rts
+00_b_min
+_b_min:
+	link	a6,#0
+	move.l	8(a6),d0
+	cmp.l	12(a6),d0
+	bge	.l202
+	move.l	8(a6),d0
+	bra	.l203
+.l202:
+	move.l	12(a6),d0
+.l203:
+.l201:
+	unlk	a6
+	rts
+00_b_even
+_b_even:
+	link	a6,#0
+	move.l	8(a6),d0
+	and.l	#1,d0
+	tst.l	d0
+	beq	.l205
+	move.l	#0,d0
+	bra	.l206
+.l205:
+	move.l	#-1,d0
+.l206:
+.l204:
+	unlk	a6
+	rts
+00_b_odd
+_b_odd:
+	link	a6,#0
+	move.l	8(a6),d0
+	and.l	#1,d0
+	neg.l	d0
+.l207:
+	unlk	a6
+	rts
+00_b_step
+_b_step:
+	tst.l	_b_seed_s148
+	bne	.l209
+	move.l	#0,-(sp)
+	jsr	_b_randomize
+	add.l	#4,sp
+.l209:
+	move.l	_b_seed_s148,d0
+	lsl.l	#8,d0
+	lsl.l	#5,d0
+	eor.l	d0,_b_seed_s148
+	move.l	_b_seed_s148,d0
+	clr.w	d0
+	swap	d0
+	lsr.l	#1,d0
+	eor.l	d0,_b_seed_s148
+	move.l	_b_seed_s148,d0
+	lsl.l	#5,d0
+	eor.l	d0,_b_seed_s148
+	move.l	_b_seed_s148,d0
+.l208:
+	rts
+00_b_randomize
+_b_randomize:
+	link	a6,#0
+	tst.l	8(a6)
+	beq	.l211
+	move.l	8(a6),d0
+	move.l	#-1640531535,d1
+	jsr	__mulsi
+	bra	.l212
+.l211:
+	jsr	_Random
+	lsl.l	#8,d0
+	add.l	#1,d0
+.l212:
+	move.l	d0,_b_seed_s148
+	tst.l	_b_seed_s148
+	bne	.l213
+	move.l	#1,_b_seed_s148
+.l213:
+.l210:
+	unlk	a6
+	rts
+00_b_random
+_b_random:
+	link	a6,#0
+	cmp.l	#1,8(a6)
+	bge	.l215
+	move.l	#0,d0
+	bra	.l216
+.l215:
+	jsr	_b_step
+	move.l	8(a6),d1
+	jsr	__umodsi
+.l216:
+.l214:
+	unlk	a6
+	rts
+00_b_ticks_s148
+_b_ticks_s148:
+	move.l	$4ba,d0
+.l217:
+	rts
+00_b_timer
+_b_timer:
+	move.l	#_b_ticks_s148,-(sp)
+	jsr	_Supexec
+	add.l	#4,sp
+.l218:
+	rts
+00_b_fre
+_b_fre:
+	move.l	#-1,-(sp)
+	jsr	_Malloc
+	add.l	#4,sp
+.l219:
+	rts
+00_b_time
+_b_time:
+	link	a6,#-16
+	movem.l	d3,-(sp)
+	jsr	_Tgettime
+	move.l	d0,d3
+	move.l	d3,d0
+	and.l	#31,d0
+	lsl.l	#1,d0
+	move.l	d0,-(sp)
+	move.l	d3,d0
+	asr.l	#5,d0
+	and.l	#63,d0
+	move.l	d0,-(sp)
+	move.l	d3,d0
+	asr.l	#8,d0
+	asr.l	#3,d0
+	and.l	#31,d0
+	move.l	d0,-(sp)
+	move.l	#S148_16,-(sp)
+	pea	-16(a6)
+	jsr	_sprintf
+	add.l	#20,sp
+	pea	-16(a6)
+	jsr	_b_new
+	add.l	#4,sp
+.l220:
+	movem.l	(sp)+,d3
+	unlk	a6
+	rts
+10S148_16
+S148_16:	dc.b	37,48,50,100,58,37,48,50,100,58,37,48,50,100,0
+00_b_date
+_b_date:
+	link	a6,#-20
+	movem.l	d3,-(sp)
+	jsr	_Tgetdate
+	move.l	d0,d3
+	move.l	d3,d0
+	asr.l	#8,d0
+	asr.l	#1,d0
+	and.l	#127,d0
+	add.l	#1980,d0
+	move.l	d0,-(sp)
+	move.l	d3,d0
+	asr.l	#5,d0
+	and.l	#15,d0
+	move.l	d0,-(sp)
+	move.l	d3,d0
+	and.l	#31,d0
+	move.l	d0,-(sp)
+	move.l	#S148_17,-(sp)
+	pea	-20(a6)
+	jsr	_sprintf
+	add.l	#20,sp
+	pea	-20(a6)
+	jsr	_b_new
+	add.l	#4,sp
+.l221:
+	movem.l	(sp)+,d3
+	unlk	a6
+	rts
+10S148_17
+S148_17:	dc.b	37,48,50,100,46,37,48,50,100,46,37,48,52,100,0
+00_b_chan_s148
+_b_chan_s148:
+	link	a6,#0
+	movem.l	d3,-(sp)
+	move.l	8(a6),d3
+	tst.l	d3
+	bne	.l223
+	move.l	#__stdout,d0
+	bra	.l222
+.l223:
+	cmp.l	#1,d3
+	blt	.l225
+	cmp.l	#99,d3
+	ble	.l224
+.l225:
+	move.l	#S148_18,-(sp)
+	jsr	_b_error
+	add.l	#4,sp
+.l224:
+	move.l	d3,d0
+	lsl.l	#2,d0
+	lea	_b_files_s148,a0
+	add.l	d0,a0
+	move.l	(a0),d0
+	tst.l	d0
+	bne	.l226
+	move.l	#S148_19,-(sp)
+	jsr	_b_error
+	add.l	#4,sp
+.l226:
+	move.l	d3,d0
+	lsl.l	#2,d0
+	lea	_b_files_s148,a0
+	add.l	d0,a0
+	move.l	(a0),d0
+.l222:
+	movem.l	(sp)+,d3
+	unlk	a6
+	rts
+10S148_18
+S148_18:	dc.b	102,105,108,101,115,32,104,97,118,101,32,116,104,101,32,110
+	dc.b	117,109,98,101,114,115,32,49,32,116,111,32,57,57,0
+10S148_19
+S148_19:	dc.b	116,104,105,115,32,102,105,108,101,32,105,115,32,110,111,116
+	dc.b	32,111,112,101,110,0
+00_b_ps
+_b_ps:
+	link	a6,#-12
+	movem.l	d3-d5/a2-a3,-(sp)
+	move.l	12(a6),a2
+	move.l	8(a6),d5
+	move.l	a2,-(sp)
+	jsr	_b_length
+	add.l	#4,sp
+	move.l	d0,d4
+	tst.l	d5
+	beq	.l230
+	moveq	#1,d0
+	bra	.l231
+.l230:	moveq	#0,d0
+.l231:
+	lsl.l	#2,d0
+	move.l	#_b_col_s148,d1
+	add.l	d1,d0
+	move.l	d0,a3
+	tst.l	d4
+	bne	.l232
+	bra	.l229
+.l232:
+	move.l	d5,-(sp)
+	jsr	_b_chan_s148
+	add.l	#4,sp
+	move.l	d0,-(sp)
+	move.l	d4,-(sp)
+	move.l	#1,-(sp)
+	move.l	a2,-(sp)
+	jsr	_fwrite
+	add.l	#16,sp
+	cmp.l	d4,d0
+	beq	.l233
+	tst.l	d5
+	beq	.l233
+	move.l	#S148_20,-(sp)
+	jsr	_b_error
+	add.l	#4,sp
+.l233:
+	move.l	#0,d3
+	bra	.l235
+.l234:
+	move.l	d3,d0
+	lea	(a2),a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	cmp.l	#10,d0
+	beq	.l238
+	move.l	d3,d0
+	lea	(a2),a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	cmp.l	#13,d0
+	bne	.l236
+.l238:
+	move.l	#0,d0
+	bra	.l237
+.l236:
+	move.l	(a3),d0
+	add.l	#1,d0
+.l237:
+	move.l	d0,(a3)
+.l228:
+	add.l	#1,d3
+.l235:
+	cmp.l	d4,d3
+	blt	.l234
+.l227:
+.l229:
+	movem.l	(sp)+,d3-d5/a2-a3
+	unlk	a6
+	rts
+10S148_20
+S148_20:	dc.b	116,104,101,32,100,105,115,107,32,105,115,32,102,117,108,108,0
+00_b_pc_s148
+_b_pc_s148:
+	link	a6,#0
+	move.l	12(a6),-(sp)
+	jsr	_strlen
+	add.l	#4,sp
+	move.l	d0,-(sp)
+	tst.l	8(a6)
+	beq	.l240
+	moveq	#1,d0
+	bra	.l241
+.l240:	moveq	#0,d0
+.l241:
+	lsl.l	#2,d0
+	lea	_b_col_s148,a0
+	add.l	d0,a0
+	move.l	(sp)+,d0
+	add.l	d0,(a0)
+	move.l	8(a6),-(sp)
+	jsr	_b_chan_s148
+	add.l	#4,sp
+	move.l	d0,-(sp)
+	move.l	12(a6),-(sp)
+	jsr	_fputs
+	add.l	#8,sp
+.l239:
+	unlk	a6
+	rts
+00_b_pi
+_b_pi:
+	link	a6,#-16
+	move.l	12(a6),-(sp)
+	move.l	#S148_5,-(sp)
+	pea	-16(a6)
+	jsr	_sprintf
+	add.l	#12,sp
+	pea	-16(a6)
+	move.l	8(a6),-(sp)
+	jsr	_b_pc_s148
+	add.l	#8,sp
+.l242:
+	unlk	a6
+	rts
+00_b_pd
+_b_pd:
+	link	a6,#-40
+	movem.l	12(a6),d0-d1
+	movem.l	d0-d1,-(sp)
+	pea	-40(a6)
+	jsr	_b_num_s148
+	add.l	#12,sp
+	pea	-40(a6)
+	move.l	8(a6),-(sp)
+	jsr	_b_pc_s148
+	add.l	#8,sp
+.l243:
+	unlk	a6
+	rts
+00_b_nl
+_b_nl:
+	link	a6,#0
+	movem.l	d3,-(sp)
+	move.l	8(a6),d3
+	move.l	d3,-(sp)
+	jsr	_b_chan_s148
+	add.l	#4,sp
+	move.l	d0,-(sp)
+	tst.l	d3
+	beq	.l245
+	move.l	#S148_21,d0
+	bra	.l246
+.l245:
+	move.l	#S148_22,d0
+.l246:
+	move.l	d0,-(sp)
+	jsr	_fputs
+	add.l	#8,sp
+	tst.l	d3
+	beq	.l247
+	moveq	#1,d0
+	bra	.l248
+.l247:	moveq	#0,d0
+.l248:
+	lsl.l	#2,d0
+	lea	_b_col_s148,a0
+	add.l	d0,a0
+	move.l	#0,(a0)
+	tst.l	d3
+	bne	.l249
+	move.l	#__stdout,-(sp)
+	jsr	_fflush
+	add.l	#4,sp
+.l249:
+.l244:
+	movem.l	(sp)+,d3
+	unlk	a6
+	rts
+10S148_21
+S148_21:	dc.b	13,10,0
+10S148_22
+S148_22:	dc.b	10,0
+00_b_tab
+_b_tab:
+	link	a6,#-4
+	movem.l	d3-d5,-(sp)
+	move.l	12(a6),d4
+	move.l	8(a6),d5
+	tst.l	d5
+	beq	.l253
+	moveq	#1,d0
+	bra	.l254
+.l253:	moveq	#0,d0
+.l254:
+	lsl.l	#2,d0
+	lea	_b_col_s148,a0
+	add.l	d0,a0
+	move.l	(a0),d0
+	move.l	d0,d3
+	tst.l	d5
+	beq	.l255
+	tst.l	d4
+	bne	.l255
+	move.l	#S148_23,-(sp)
+	move.l	d5,-(sp)
+	jsr	_b_pc_s148
+	add.l	#8,sp
+	bra	.l252
+.l255:
+	tst.l	d4
+	beq	.l256
+	move.l	d4,d0
+	add.l	#-1,d0
+	bra	.l257
+.l256:
+	move.l	d3,d0
+	move.l	#16,d1
+	jsr	__divsi
+	add.l	#1,d0
+	lsl.l	#4,d0
+.l257:
+	move.l	d0,d4
+	bra	.l259
+.l258:
+	move.l	d5,-(sp)
+	jsr	_b_chan_s148
+	add.l	#4,sp
+	move.l	d0,-(sp)
+	move.l	#32,-(sp)
+	jsr	_fputc
+	add.l	#8,sp
+	add.l	#1,d3
+.l251:
+.l259:
+	cmp.l	d4,d3
+	blt	.l258
+.l250:
+	tst.l	d5
+	beq	.l260
+	moveq	#1,d0
+	bra	.l261
+.l260:	moveq	#0,d0
+.l261:
+	lsl.l	#2,d0
+	lea	_b_col_s148,a0
+	add.l	d0,a0
+	move.l	d3,d0
+	move.l	d0,(a0)
+.l252:
+	movem.l	(sp)+,d3-d5
+	unlk	a6
+	rts
+10S148_23
+S148_23:	dc.b	44,0
+00_b_at_xy
+_b_at_xy:
+	link	a6,#0
+	movem.l	d3-d4,-(sp)
+	move.l	12(a6),d4
+	move.l	8(a6),d3
+	cmp.l	#1,d3
+	bge	.l263
+	move.l	#1,d3
+.l263:
+	cmp.l	#1,d4
+	bge	.l264
+	move.l	#1,d4
+.l264:
+	move.l	d3,d0
+	add.l	#31,d0
+	move.l	d0,-(sp)
+	move.l	d4,d0
+	add.l	#31,d0
+	move.l	d0,-(sp)
+	move.l	#S148_24,-(sp)
+	jsr	_printf
+	add.l	#12,sp
+	move.l	d3,d0
+	add.l	#-1,d0
+	move.l	d0,_b_col_s148
+.l262:
+	movem.l	(sp)+,d3-d4
+	unlk	a6
+	rts
+10S148_24
+S148_24:	dc.b	27,89,37,99,37,99,0
+00_b_using
+_b_using:
+	link	a6,#-424
+	movem.l	d3-d7/a2-a3,-(sp)
+	move.l	12(a6),a2
+	move.l	#0,d5
+	move.l	#0,d6
+	move.l	#0,d7
+	move.l	a2,-(sp)
+	jsr	_b_length
+	add.l	#4,sp
+	move.l	d0,d4
+	bra	.l273
+.l272:
+	add.l	#1,d5
+.l266:
+.l273:
+	cmp.l	d4,d5
+	bge	.l274
+	move.l	d5,d0
+	lea	(a2),a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	cmp.l	#35,d0
+	bne	.l272
+.l274:
+.l265:
+	move.l	d5,d3
+	bra	.l276
+.l275:
+	add.l	#1,d6
+.l268:
+	add.l	#1,d3
+.l276:
+	cmp.l	d4,d3
+	bge	.l277
+	move.l	d3,d0
+	lea	(a2),a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	cmp.l	#35,d0
+	beq	.l275
+.l277:
+.l267:
+	cmp.l	d4,d3
+	bge	.l278
+	move.l	d3,d0
+	lea	(a2),a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	cmp.l	#46,d0
+	bne	.l278
+	add.l	#1,d3
+	add.l	#1,d6
+	bra	.l280
+.l279:
+	add.l	#1,d3
+	add.l	#1,d6
+	add.l	#1,d7
+.l270:
+.l280:
+	cmp.l	d4,d3
+	bge	.l281
+	move.l	d3,d0
+	lea	(a2),a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	cmp.l	#35,d0
+	beq	.l279
+.l281:
+.l269:
+.l278:
+	move.l	d5,-(sp)
+	move.l	#0,-(sp)
+	move.l	a2,-(sp)
+	jsr	_b_part_s148
+	add.l	#12,sp
+	move.l	d0,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_b_ps
+	add.l	#8,sp
+	tst.l	d6
+	beq	.l282
+	movem.l	16(a6),d0-d1
+	movem.l	d0-d1,-(sp)
+	move.l	d7,-(sp)
+	move.l	d6,-(sp)
+	move.l	#S148_25,-(sp)
+	move.l	#400,-(sp)
+	pea	-420(a6)
+	jsr	_snprintf
+	add.l	#28,sp
+	lea	-420(a6),a0
+	move.l	a0,d0
+	move.l	d0,a3
+	move.l	a3,-(sp)
+	jsr	_strlen
+	add.l	#4,sp
+	cmp.l	d6,d0
+	ble	.l283
+	move.l	d6,-(sp)
+	move.l	#42,-(sp)
+	pea	-420(a6)
+	jsr	_memset
+	add.l	#12,sp
+	move.l	d6,d0
+	lea	-420(a6),a0
+	add.l	d0,a0
+	move.b	#0,(a0)
+.l283:
+	move.l	a3,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_b_pc_s148
+	add.l	#8,sp
+.l282:
+	move.l	d4,-(sp)
+	move.l	d3,-(sp)
+	move.l	a2,-(sp)
+	jsr	_b_part_s148
+	add.l	#12,sp
+	move.l	d0,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_b_ps
+	add.l	#8,sp
+.l271:
+	movem.l	(sp)+,d3-d7/a2-a3
+	unlk	a6
+	rts
+10S148_25
+S148_25:	dc.b	37,42,46,42,102,0
+00_b_line_in
+_b_line_in:
+	link	a6,#-268
+	movem.l	d3-d4/a2-a3,-(sp)
+	move.l	8(a6),d4
+	move.l	#0,a2
+	tst.l	d4
+	beq	.l287
+	move.l	d4,-(sp)
+	jsr	_b_chan_s148
+	add.l	#4,sp
+	bra	.l288
+.l287:
+	move.l	#__stdin,d0
+.l288:
+	move.l	d0,a3
+	tst.l	d4
+	bne	.l289
+	move.l	#__stdout,-(sp)
+	jsr	_fflush
+	add.l	#4,sp
+.l289:
+.l290:
+	move.l	a3,-(sp)
+	move.l	#256,-(sp)
+	pea	-256(a6)
+	jsr	_fgets
+	add.l	#12,sp
+	tst.l	d0
+	bne	.l292
+	tst.l	d4
+	beq	.l293
+	move.l	a2,d0
+	tst.l	d0
+	bne	.l293
+	move.l	#S148_26,-(sp)
+	jsr	_b_error
+	add.l	#4,sp
+.l293:
+	bra	.l284
+.l292:
+	pea	-256(a6)
+	jsr	_strlen
+	add.l	#4,sp
+	move.l	d0,d3
+	tst.l	d3
+	beq	.l294
+	move.l	d3,d0
+	add.l	#-1,d0
+	lea	-256(a6),a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	cmp.l	#10,d0
+	bne	.l294
+	sub.l	#1,d3
+	move.l	d3,d0
+	lea	-256(a6),a0
+	add.l	d0,a0
+	move.b	#0,(a0)
+	tst.l	d3
+	beq	.l295
+	move.l	d3,d0
+	add.l	#-1,d0
+	lea	-256(a6),a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	cmp.l	#13,d0
+	bne	.l295
+	sub.l	#1,d3
+	move.l	d3,d0
+	lea	-256(a6),a0
+	add.l	d0,a0
+	move.b	#0,(a0)
+.l295:
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l296
+	pea	-256(a6)
+	jsr	_b_new
+	add.l	#4,sp
+	move.l	d0,-(sp)
+	move.l	a2,-(sp)
+	jsr	_b_cat
+	add.l	#8,sp
+	bra	.l297
+.l296:
+	pea	-256(a6)
+	jsr	_b_new
+	add.l	#4,sp
+.l297:
+	move.l	d0,a2
+	bra	.l284
+.l294:
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l298
+	pea	-256(a6)
+	jsr	_b_new
+	add.l	#4,sp
+	move.l	d0,-(sp)
+	move.l	a2,-(sp)
+	jsr	_b_cat
+	add.l	#8,sp
+	bra	.l299
+.l298:
+	pea	-256(a6)
+	jsr	_b_new
+	add.l	#4,sp
+.l299:
+	move.l	d0,a2
+.l285:
+	bra	.l290
+.l284:
+	tst.l	d4
+	bne	.l300
+	move.l	#0,_b_col_s148
+.l300:
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l301
+	move.l	a2,d0
+	bra	.l302
+.l301:
+	move.l	#S148_27,-(sp)
+	jsr	_b_new
+	add.l	#4,sp
+.l302:
+.l286:
+	movem.l	(sp)+,d3-d4/a2-a3
+	unlk	a6
+	rts
+10S148_26
+S148_26:	dc.b	116,104,101,32,102,105,108,101,32,101,110,100,115,32,104,101
+	dc.b	114,101,0
+10S148_27
+S148_27:	dc.b	0
+00_b_ask
+_b_ask:
+	link	a6,#0
+	move.l	#0,_b_have_s148
+.l303:
+	unlk	a6
+	rts
+00_b_field
+_b_field:
+	link	a6,#-16
+	movem.l	d3-d5/a2-a3,-(sp)
+	move.l	8(a6),d4
+	tst.l	_b_have_s148
+	beq	.l314
+	move.l	_b_from_s148,d0
+	cmp.l	d4,d0
+	beq	.l313
+.l314:
+	tst.l	_b_have_s148
+	beq	.l315
+	tst.l	d4
+	bne	.l315
+	move.l	#S148_28,-(sp)
+	jsr	_b_new
+	add.l	#4,sp
+	move.l	d0,-(sp)
+	move.l	#0,-(sp)
+	jsr	_b_ps
+	add.l	#8,sp
+.l315:
+	move.l	d4,-(sp)
+	jsr	_b_line_in
+	add.l	#4,sp
+	move.l	d0,a2
+	move.l	a2,-(sp)
+	jsr	_b_length
+	add.l	#4,sp
+	move.l	d0,d3
+	cmp.l	#255,d3
+	ble	.l316
+	move.l	#255,d3
+.l316:
+	move.l	d3,-(sp)
+	move.l	a2,-(sp)
+	move.l	#_b_buf_s148,-(sp)
+	jsr	_memcpy
+	add.l	#12,sp
+	move.l	d3,d0
+	lea	_b_buf_s148,a0
+	add.l	d0,a0
+	move.b	#0,(a0)
+	move.l	#0,_b_pos_s148
+	move.l	#1,_b_have_s148
+	move.l	d4,_b_from_s148
+.l313:
+	bra	.l318
+.l317:
+	add.l	#1,_b_pos_s148
+.l305:
+.l318:
+	move.l	_b_pos_s148,d0
+	lea	_b_buf_s148,a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	cmp.l	#32,d0
+	beq	.l317
+.l304:
+	move.l	_b_pos_s148,d0
+	lea	_b_buf_s148,a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	cmp.l	#34,d0
+	bne	.l319
+	add.l	#1,_b_pos_s148
+	move.l	_b_pos_s148,d0
+	move.l	d0,d3
+	bra	.l321
+.l320:
+	add.l	#1,_b_pos_s148
+.l307:
+.l321:
+	move.l	_b_pos_s148,d0
+	lea	_b_buf_s148,a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	tst.l	d0
+	beq	.l322
+	move.l	_b_pos_s148,d0
+	lea	_b_buf_s148,a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	cmp.l	#34,d0
+	bne	.l320
+.l322:
+.l306:
+	move.l	_b_pos_s148,d5
+	move.l	_b_pos_s148,d0
+	lea	_b_buf_s148,a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	tst.l	d0
+	beq	.l323
+	add.l	#1,_b_pos_s148
+.l323:
+	bra	.l325
+.l324:
+	add.l	#1,_b_pos_s148
+.l309:
+.l325:
+	move.l	_b_pos_s148,d0
+	lea	_b_buf_s148,a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	tst.l	d0
+	beq	.l326
+	move.l	_b_pos_s148,d0
+	lea	_b_buf_s148,a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	cmp.l	#44,d0
+	bne	.l324
+.l326:
+.l308:
+	bra	.l327
+.l319:
+	move.l	_b_pos_s148,d3
+	bra	.l329
+.l328:
+	add.l	#1,_b_pos_s148
+.l311:
+.l329:
+	move.l	_b_pos_s148,d0
+	lea	_b_buf_s148,a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	tst.l	d0
+	beq	.l330
+	move.l	_b_pos_s148,d0
+	lea	_b_buf_s148,a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	cmp.l	#44,d0
+	bne	.l328
+.l330:
+.l310:
+	move.l	_b_pos_s148,d5
+.l327:
+	move.l	d5,d0
+	sub.l	d3,d0
+	move.l	d0,-(sp)
+	jsr	_b_make_s148
+	add.l	#4,sp
+	move.l	d0,a3
+	move.l	d5,d0
+	sub.l	d3,d0
+	move.l	d0,-(sp)
+	move.l	#_b_buf_s148,d0
+	add.l	d3,d0
+	move.l	d0,-(sp)
+	move.l	a3,-(sp)
+	jsr	_memcpy
+	add.l	#12,sp
+	move.l	_b_pos_s148,d0
+	lea	_b_buf_s148,a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	tst.l	d0
+	beq	.l331
+	add.l	#1,_b_pos_s148
+	bra	.l332
+.l331:
+	move.l	#0,_b_have_s148
+.l332:
+	move.l	a3,d0
+.l312:
+	movem.l	(sp)+,d3-d5/a2-a3
+	unlk	a6
+	rts
+10S148_28
+S148_28:	dc.b	63,32,0
+00_b_inkey
+_b_inkey:
+	link	a6,#-8
+	movem.l	d3/a2,-(sp)
+	move.l	#__stdout,-(sp)
+	jsr	_fflush
+	add.l	#4,sp
+	move.l	#2,-(sp)
+	jsr	_Bconstat
+	add.l	#4,sp
+	tst.l	d0
+	bne	.l334
+	move.l	#S148_27,-(sp)
+	jsr	_b_new
+	add.l	#4,sp
+	bra	.l333
+.l334:
+	move.l	#2,-(sp)
+	jsr	_Bconin
+	add.l	#4,sp
+	move.l	d0,d3
+	move.l	d3,d0
+	and.l	#255,d0
+	tst.l	d0
+	beq	.l335
+	move.l	d3,-(sp)
+	jsr	_b_chr
+	add.l	#4,sp
+	bra	.l333
+.l335:
+	move.l	#2,-(sp)
+	jsr	_b_make_s148
+	add.l	#4,sp
+	move.l	d0,a2
+	move.b	#0,(a2)
+	move.l	d3,d0
+	swap	d0
+	ext.l	d0
+	ext.w	d0
+	ext.l	d0
+	move.b	d0,1(a2)
+	move.l	a2,d0
+.l333:
+	movem.l	(sp)+,d3/a2
+	unlk	a6
+	rts
+00_b_inp
+_b_inp:
+	link	a6,#0
+	move.l	#__stdout,-(sp)
+	jsr	_fflush
+	add.l	#4,sp
+	move.l	8(a6),-(sp)
+	jsr	_Bconin
+	add.l	#4,sp
+	and.l	#255,d0
+.l336:
+	unlk	a6
+	rts
+00_b_keys
+_b_keys:
+	link	a6,#-8
+	movem.l	d3-d4/a2,-(sp)
+	move.l	8(a6),d4
+	move.l	#__stdout,-(sp)
+	jsr	_fflush
+	add.l	#4,sp
+	tst.l	d4
+	bge	.l340
+	move.l	#0,d4
+.l340:
+	move.l	d4,-(sp)
+	jsr	_b_make_s148
+	add.l	#4,sp
+	move.l	d0,a2
+	move.l	#0,d3
+	bra	.l342
+.l341:
+	jsr	_Crawcin
+	ext.w	d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	move.l	d3,d0
+	lea	(a2),a0
+	add.l	d0,a0
+	move.l	(sp)+,d0
+	move.b	d0,(a0)
+.l338:
+	add.l	#1,d3
+.l342:
+	cmp.l	d4,d3
+	blt	.l341
+.l337:
+	move.l	a2,d0
+.l339:
+	movem.l	(sp)+,d3-d4/a2
+	unlk	a6
+	rts
+00_b_pause
+_b_pause:
+	link	a6,#-4
+	movem.l	d3,-(sp)
+	move.l	8(a6),d0
+	lsl.l	#2,d0
+	move.l	d0,-(sp)
+	jsr	_b_timer
+	move.l	(sp)+,d1
+	add.l	d1,d0
+	move.l	d0,d3
+	move.l	#__stdout,-(sp)
+	jsr	_fflush
+	add.l	#4,sp
+	bra	.l347
+.l346:
+.l344:
+.l347:
+	jsr	_b_timer
+	sub.l	d3,d0
+	tst.l	d0
+	blt	.l346
+.l343:
+.l345:
+	movem.l	(sp)+,d3
+	unlk	a6
+	rts
+00_b_open
+_b_open:
+	link	a6,#-204
+	movem.l	d3-d4/a2,-(sp)
+	move.l	16(a6),a2
+	move.l	12(a6),d4
+	move.l	8(a6),-(sp)
+	jsr	_b_asc
+	add.l	#4,sp
+	move.l	d0,-(sp)
+	jsr	_toupper
+	add.l	#4,sp
+	move.l	d0,d3
+	cmp.l	#1,d4
+	blt	.l350
+	cmp.l	#99,d4
+	ble	.l349
+.l350:
+	move.l	#S148_18,-(sp)
+	jsr	_b_error
+	add.l	#4,sp
+.l349:
+	move.l	d4,d0
+	lsl.l	#2,d0
+	lea	_b_files_s148,a0
+	add.l	d0,a0
+	move.l	(a0),d0
+	tst.l	d0
+	beq	.l351
+	move.l	#S148_29,-(sp)
+	jsr	_b_error
+	add.l	#4,sp
+.l351:
+	cmp.l	#73,d3
+	beq	.l352
+	cmp.l	#79,d3
+	beq	.l352
+	cmp.l	#65,d3
+	beq	.l352
+	cmp.l	#85,d3
+	beq	.l352
+	move.l	#S148_30,-(sp)
+	jsr	_b_error
+	add.l	#4,sp
+.l352:
+	cmp.l	#73,d3
+	bne	.l353
+	move.l	#S148_31,d0
+	bra	.l354
+.l353:
+	cmp.l	#79,d3
+	bne	.l355
+	move.l	#S148_32,d0
+	bra	.l356
+.l355:
+	cmp.l	#65,d3
+	bne	.l357
+	move.l	#S148_33,d0
+	bra	.l358
+.l357:
+	move.l	#S148_34,d0
+.l358:
+.l356:
+.l354:
+	move.l	d0,-(sp)
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l359
+	move.l	a2,d0
+	bra	.l360
+.l359:
+	move.l	#S148_27,d0
+.l360:
+	move.l	d0,-(sp)
+	jsr	_fopen
+	add.l	#8,sp
+	move.l	d0,-(sp)
+	move.l	d4,d0
+	lsl.l	#2,d0
+	lea	_b_files_s148,a0
+	add.l	d0,a0
+	move.l	(sp)+,d0
+	move.l	d0,(a0)
+	move.l	d4,d0
+	lsl.l	#2,d0
+	lea	_b_files_s148,a0
+	add.l	d0,a0
+	move.l	(a0),d0
+	tst.l	d0
+	bne	.l361
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l362
+	move.l	a2,d0
+	bra	.l363
+.l362:
+	move.l	#S148_35,d0
+.l363:
+	move.l	d0,-(sp)
+	cmp.l	#79,d3
+	beq	.l366
+	cmp.l	#65,d3
+	bne	.l364
+.l366:
+	move.l	#S148_36,d0
+	bra	.l365
+.l364:
+	move.l	#S148_37,d0
+.l365:
+	move.l	d0,-(sp)
+	move.l	#200,-(sp)
+	pea	-204(a6)
+	jsr	_snprintf
+	add.l	#16,sp
+	pea	-204(a6)
+	jsr	_b_error
+	add.l	#4,sp
+.l361:
+.l348:
+	movem.l	(sp)+,d3-d4/a2
+	unlk	a6
+	rts
+10S148_29
+S148_29:	dc.b	97,32,102,105,108,101,32,119,105,116,104,32,116,104,105,115
+	dc.b	32,110,117,109,98,101,114,32,105,115,32,111,112,101,110,32
+	dc.b	97,108,114,101,97,100,121,0
+10S148_30
+S148_30:	dc.b	79,80,69,78,58,32,116,104,101,32,97,99,99,101,115,115
+	dc.b	32,105,115,32,34,73,34,32,40,114,101,97,100,41,44,32
+	dc.b	34,79,34,32,40,119,114,105,116,101,41,44,32,34,65,34
+	dc.b	32,40,97,100,100,41,32,111,114,32,34,85,34,32,40,98
+	dc.b	111,116,104,41,0
+10S148_31
+S148_31:	dc.b	114,98,0
+10S148_32
+S148_32:	dc.b	119,98,0
+10S148_33
+S148_33:	dc.b	97,98,0
+10S148_34
+S148_34:	dc.b	114,43,98,0
+10S148_35
+S148_35:	dc.b	40,110,111,32,110,97,109,101,41,0
+10S148_36
+S148_36:	dc.b	99,97,110,39,116,32,119,114,105,116,101,32,116,104,101,32
+	dc.b	102,105,108,101,32,37,115,0
+10S148_37
+S148_37:	dc.b	116,104,101,114,101,32,105,115,32,110,111,32,102,105,108,101
+	dc.b	32,37,115,0
+00_b_close
+_b_close:
+	link	a6,#0
+	movem.l	d3,-(sp)
+	move.l	8(a6),d3
+	tst.l	d3
+	bge	.l370
+	move.l	#1,d3
+	bra	.l372
+.l371:
+	move.l	d3,d0
+	lsl.l	#2,d0
+	lea	_b_files_s148,a0
+	add.l	d0,a0
+	move.l	(a0),d0
+	tst.l	d0
+	beq	.l373
+	move.l	d3,-(sp)
+	jsr	_b_close
+	add.l	#4,sp
+.l373:
+.l368:
+	add.l	#1,d3
+.l372:
+	cmp.l	#100,d3
+	blt	.l371
+.l367:
+	bra	.l369
+.l370:
+	move.l	d3,-(sp)
+	jsr	_b_chan_s148
+	add.l	#4,sp
+	move.l	d0,-(sp)
+	jsr	_fclose
+	add.l	#4,sp
+	tst.l	d0
+	beq	.l374
+	move.l	d3,d0
+	lsl.l	#2,d0
+	lea	_b_files_s148,a0
+	add.l	d0,a0
+	move.l	#0,(a0)
+	move.l	#S148_20,-(sp)
+	jsr	_b_error
+	add.l	#4,sp
+.l374:
+	move.l	d3,d0
+	lsl.l	#2,d0
+	lea	_b_files_s148,a0
+	add.l	d0,a0
+	move.l	#0,(a0)
+.l369:
+	movem.l	(sp)+,d3
+	unlk	a6
+	rts
+00_b_eof
+_b_eof:
+	link	a6,#-8
+	movem.l	d3/a2,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_b_chan_s148
+	add.l	#4,sp
+	move.l	d0,a2
+	tst.l	_b_have_s148
+	beq	.l376
+	move.l	_b_from_s148,d0
+	cmp.l	8(a6),d0
+	bne	.l376
+	move.l	#0,d0
+	bra	.l375
+.l376:
+	move.l	a2,-(sp)
+	jsr	_fgetc
+	add.l	#4,sp
+	move.l	d0,d3
+	cmp.l	#-1,d3
+	bne	.l377
+	move.l	#-1,d0
+	bra	.l375
+.l377:
+	move.l	a2,-(sp)
+	move.l	d3,-(sp)
+	jsr	_ungetc
+	add.l	#8,sp
+	move.l	#0,d0
+.l375:
+	movem.l	(sp)+,d3/a2
+	unlk	a6
+	rts
+00_b_lof
+_b_lof:
+	link	a6,#-12
+	movem.l	a2,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_b_chan_s148
+	add.l	#4,sp
+	move.l	d0,a2
+	move.l	a2,-(sp)
+	jsr	_ftell
+	add.l	#4,sp
+	move.l	d0,-8(a6)
+	move.l	#2,-(sp)
+	move.l	#0,-(sp)
+	move.l	a2,-(sp)
+	jsr	_fseek
+	add.l	#12,sp
+	move.l	a2,-(sp)
+	jsr	_ftell
+	add.l	#4,sp
+	move.l	d0,-12(a6)
+	move.l	#0,-(sp)
+	move.l	-8(a6),-(sp)
+	move.l	a2,-(sp)
+	jsr	_fseek
+	add.l	#12,sp
+	move.l	-12(a6),d0
+.l378:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+00_b_exist
+_b_exist:
+	link	a6,#-4
+	movem.l	a2,-(sp)
+	move.l	#S148_31,-(sp)
+	tst.l	8(a6)
+	beq	.l380
+	move.l	8(a6),d0
+	bra	.l381
+.l380:
+	move.l	#S148_27,d0
+.l381:
+	move.l	d0,-(sp)
+	jsr	_fopen
+	add.l	#8,sp
+	move.l	d0,a2
+	move.l	a2,d0
+	tst.l	d0
+	bne	.l382
+	move.l	#0,d0
+	bra	.l379
+.l382:
+	move.l	a2,-(sp)
+	jsr	_fclose
+	add.l	#4,sp
+	move.l	#-1,d0
+.l379:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+00_b_kill
+_b_kill:
+	link	a6,#0
+	tst.l	8(a6)
+	beq	.l385
+	move.l	8(a6),-(sp)
+	jsr	_remove
+	add.l	#4,sp
+	tst.l	d0
+	beq	.l384
+.l385:
+	move.l	#S148_38,-(sp)
+	jsr	_b_error
+	add.l	#4,sp
+.l384:
+.l383:
+	unlk	a6
+	rts
+10S148_38
+S148_38:	dc.b	75,73,76,76,58,32,116,104,105,115,32,102,105,108,101,32
+	dc.b	99,97,110,39,116,32,98,101,32,100,101,108,101,116,101,100,0
+00_b_read
+_b_read:
+	link	a6,#0
+	tst.l	_b_next
+	blt	.l388
+	move.l	_b_next,d0
+	lsl.l	#2,d0
+	move.l	8(a6),a0
+	add.l	d0,a0
+	move.l	(a0),d0
+	tst.l	d0
+	bne	.l387
+.l388:
+	move.l	#S148_39,-(sp)
+	jsr	_b_error
+	add.l	#4,sp
+.l387:
+	move.l	_b_next,d0
+	add.l	#1,_b_next
+	lsl.l	#2,d0
+	move.l	8(a6),a0
+	add.l	d0,a0
+	move.l	(a0),d0
+.l386:
+	unlk	a6
+	rts
+10S148_39
+S148_39:	dc.b	82,69,65,68,58,32,116,104,101,114,101,32,105,115,32,110
+	dc.b	111,32,68,65,84,65,32,108,101,102,116,0
+20_b_from_s148
+	even
+_b_from_s148:	ds.b	4
+20_b_have_s148
+	even
+_b_have_s148:	ds.b	4
+20_b_pos_s148
+	even
+_b_pos_s148:	ds.b	4
+20_b_buf_s148
+	even
+_b_buf_s148:	ds.b	256
+20_b_seed_s148
+	even
+_b_seed_s148:	ds.b	4
+20_b_col_s148
+	even
+_b_col_s148:	ds.b	8
+20_b_files_s148
+	even
+_b_files_s148:	ds.b	400
+20_b_next
+	even
+_b_next:	ds.b	4
+20_b_line
+	even
+_b_line:	ds.b	4
+20_b_mark
+	even
+_b_mark:	ds.b	4

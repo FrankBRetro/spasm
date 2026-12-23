@@ -33,6 +33,8 @@ bool peek_is(int p);            /* the token after the current one */
 void pp_open(const char *file, bool lib);
 void pp_reset(void); FILE *open_file(const char *name);
 void pp_define(const char *def);
+char *bas_to_c(const char *src, const char *file);     /* bas.c */
+bool has_ext(const char *name, const char *ext);
 void add_inc(const char *dir);
 const char *intern(const char *s, int n);
 
@@ -80,7 +82,7 @@ typedef struct Node {
 } Node;
 
 /* ---- the parser gives these to the code generator ---- */
-extern bool O_debug;
+extern bool O_debug, O_showc;
 void gen_func(Sym *f, Node *body, Sym *locals, int32_t frame, Node *at, Node *end);
 int new_label(void);
 int str_label(const char *s, int n);

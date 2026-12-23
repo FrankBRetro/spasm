@@ -113,7 +113,7 @@ const char *prj_generate(const Proj *p, const char *dir, const char *lib, int de
     sprintf(path, "%sBUILD.RSP", dir); s = fopen(path, "w"); if (!s) return "BUILD.RSP can't be written.";
     fprintf(s, "-quiet -L%s -I%s%s%s%s -o \"%sBUILD.S\"\n", lib, *dir ? dir : ".", cpu_opt[p->cpu], debug ? " -g" : "", p->type == PT_ASM && !p->forms ? " -nostart" : "", dir);
     if (debug) fprintf(s, "\"-dbg=%sBUILD.DBG\"\n", dir);
-    for (i = 0; i < p->nfile; i++) if (has_ext(p->file[i], ".C") || has_ext(p->file[i], ".S")) fprintf(s, "\"%s%s\"\n", dir, p->file[i]);
+    for (i = 0; i < p->nfile; i++) if (has_ext(p->file[i], ".C") || has_ext(p->file[i], ".BAS") || has_ext(p->file[i], ".S")) fprintf(s, "\"%s%s\"\n", dir, p->file[i]);
     if (p->forms) fprintf(s, "\"%sFORMS.S\"\n", dir);
     if ((r = closed(s))) return r;
     if (!p->forms) return NULL;

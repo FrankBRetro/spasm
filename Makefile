@@ -96,7 +96,7 @@ build/emu68: $(wildcard tests/emu/*.c) $(wildcard tests/emu/*.h)
 	$(CC) -std=gnu99 -O2 -w -o $@ $(wildcard tests/emu/*.c) -lm
 test: tools $(LIB_PRE) build/emu68
 	python3 -W ignore tests/run_tests.py bin/spasm
-	for c in 68000 68030 68030fpu 68040; do echo "spcc for the $$c:"; SPCC_TARGET=$$c python3 -W ignore tests/run_cc_tests.py bin/spcc bin/spasm build/emu68 || exit 1; done
+	for c in 68000 68030 68030fpu 68040; do echo "spcc for the $$c:"; SPCC_TARGET=$$c python3 -W ignore tests/run_cc_tests.py bin/spcc bin/spasm build/emu68 && SPCC_TARGET=$$c python3 -W ignore tests/run_bas_tests.py bin/spcc bin/spasm build/emu68 || exit 1; done
 	python3 -W ignore tests/run_gui_tests.py bin/spasm bin/spcc bin/spform build/emu68
 
 install: tools $(LIB_PRE)
