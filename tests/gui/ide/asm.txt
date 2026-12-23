@@ -1,0 +1,33 @@
+menu File|New project
+type ASMF
+clicktext Assembler
+key Return
+fsel C:\P\ASMF.PRJ
+clicktext Button
+click 260 100
+key ^K
+expect _main_button1_click
+key ^D
+alert 1
+expect Button1
+clicktext Button1
+key ^Q
+expect Done
+menu File|New project
+key Esc
+type HI
+clicktext Assembler
+clicktext GEM forms
+key Return
+fsel C:\P\HI.PRJ
+key ^T
+expect Done
+menu File|New project
+key Esc
+type MIX
+clicktext C + assembler
+key Return
+fsel C:\P\MIX.PRJ
+key ^B
+expect Done
+key ^Q

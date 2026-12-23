@@ -1,0 +1,76 @@
+/* SpIDE - a visual development environment for spasm and spcc. Copyright (c) 2026 Francis C Bullen. MIT licence. */
+#ifndef IDE_H
+#define IDE_H
+#include <gem.h>
+#include <tos.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+/* proj.h and form.h share some names with the same values */
+#define CT_BUTTON P_BUTTON
+#define CT_CHECK P_CHECK
+#define CT_RADIO P_RADIO
+#define CT_LABEL P_LABEL
+#define CT_EDIT P_EDIT
+#define CT_BOX P_BOX
+#define CT_LIST P_LIST
+#define CT_CANVAS P_CANVAS
+#define CF_DEFAULT P_DEFAULT
+#define CF_CANCEL P_CANCEL
+#define CF_DISABLED P_DISABLED
+#define CF_HIDDEN P_HIDDEN
+#define CF_CHECKED P_CHECKED
+#define CF_CLOSE P_CLOSE
+#define MK_TITLE P_TITLE
+#define MK_ITEM P_ITEM
+#define MK_LINE P_LINE
+#define MK_END P_END
+#include "proj.h"
+#undef CT_BUTTON
+#undef CT_CHECK
+#undef CT_RADIO
+#undef CT_LABEL
+#undef CT_EDIT
+#undef CT_BOX
+#undef CT_LIST
+#undef CT_CANVAS
+#undef CF_DEFAULT
+#undef CF_CANCEL
+#undef CF_DISABLED
+#undef CF_HIDDEN
+#undef CF_CHECKED
+#undef CF_CLOSE
+#undef MK_TITLE
+#undef MK_ITEM
+#undef MK_LINE
+#undef MK_END
+#include "FORMS.H"
+
+enum { W_EDIT, W_FORM, W_PROJ, W_OUT };
+typedef struct Win {                            /* a window of ours */
+    short h, kind; long top, left; short rows, cols; GRECT work, full; char name[80]; short fulled, icon; void *d; struct Win *next;
+} Win;
+/* text in lines: editor, output, project list */
+typedef struct Step { long y; int oldn, newn; char **old; long cy; short cx; struct Step *next; } Step;
+typedef struct Doc { char **l; long n, cap; long cy; short cx; short sel; long ay; short ax; short dirty, readonly, tabs; char path[130]; Step *undo; short typing; char *st; long stn, stcap; } Doc;       /* st: is line n inside a C comment? known for stn lines */
+typedef struct Design { Form f; short dirty, sel, tool; char path[130]; Form *undo; } Design;
+
+extern Win *wins; extern Proj prj; extern int have_prj, prj_dirty; extern char prj_path[130], prj_dir[130], tool_dir[130]; extern GRECT desk;
+/* ide.c */
+Win *win_open(int kind, const char *name, void *d, const GRECT *r); Win *win_find(int h); Win *win_top(void); void win_close(Win *w); void win_title(Win *w); void win_redraw(Win *w); void win_area(Win *w, GRECT *r); void win_sliders(Win *w);
+int cannot(const char *what, const char *why); int ask_save(const char *name);          /* 1 save, 2 do not, 3 cancel */
+const char *leaf(const char *path); void path_of(char *out, const char *file); int pick(char *path, const char *title, const char *mask); void prj_changed(void); void menus(void); void set_text(CONTROL *c, const char *s);
+void open_file(const char *path, long line); void open_handler(const char *name); void output(const char *s); void output_clear(void); int bp_at(const char *path, long line); void bp_move(const char *path, long from, long delta); int bp_toggle(const char *path, long line);
+/* edit.c */
+Doc *doc_new(void); void doc_free(Doc *d); const char *doc_load(Doc *d, const char *path); const char *doc_save(Doc *d); void doc_add(Doc *d, const char *s);
+void edit_draw(Win *w, const GRECT *clip); void edit_key(Win *w, int key, int ks); void edit_click(Win *w, int x, int y, int clicks, int ks); void edit_goto(Win *w, long line); void edit_view(Win *w); long edit_height(Win *w);
+void edit_cut(Win *w, int copy_only); void edit_paste(Win *w); void edit_undo(Win *w); void edit_all(Win *w); int edit_find(Win *w, const char *s, int word, int from_start); int edit_replace(Win *w, const char *from, const char *to, int all);
+int scrap_write(const char *s, long n); char *scrap_read(void);
+/* lookup.c */
+enum { S_TEXT, S_COMMENT, S_STRING, S_WORD, S_DIRECTIVE, S_NUMBER };
+int is_source(const char *path); int classify(const char *s, int lang, int st, char *k, int max); extern int coloured;
+Doc *doc_of(const char *path); Design *design_of(const char *path); void open_object(const char *path, int n); void output_more(const char *s);
+/* design.c */
+void design_draw(Win *w, const GRECT *clip); void design_click(Win *w, int x, int y, int clicks, int ks); void design_key(Win *w, int key, int ks); void design_size(Win *w); void design_delete(Win *w); void design_copy(Win *w, int cut); void design_paste(Win *w); void design_props(Win *w); void design_code(Win *w); void design_undo(Win *w); const char *design_save(Design *d);
+#endif

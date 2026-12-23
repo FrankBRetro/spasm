@@ -1,0 +1,275 @@
+/* SpIDE: windows, menus, projects, building and running. */
+#include "ide.h"
+/* the menu calls these with no form and no control */
+#define KIND (NAME | CLOSER | FULLER | MOVER | SIZER | UPARROW | DNARROW | VSLIDE | LFARROW | RTARROW | HSLIDE)
+#define MAXBP 40
+Win *wins; Proj prj; int have_prj, prj_dirty; char prj_path[130], prj_dir[130], tool_dir[130]; GRECT desk;
+static struct { char path[130]; long line; } bps[MAXBP]; static int nbps;
+static int nwin, mint, multi; static int stage, debugging, after, pid, sav1, sav2, logh; static char find_what[42];      /* stage: 0 idle, 1 compiling, 2 assembling */
+
+/* ---- small things ---- */
+const char *leaf(const char *p) { const char *q = p; for (; *p; p++) if (*p == '\\' || *p == '/' || *p == ':') q = p + 1; return q; }
+void path_of(char *o, const char *file) { if (strchr(file, ':') || *file == '\\') strcpy(o, file); else { strcpy(o, prj_dir); strcat(o, file); } }
+/* an alert has lines of at most 30 letters or so: the reason is folded */
+int cannot(const char *what, const char *why) {
+    static char b[260]; char t[160], *p = b; int col = 0, i, n; sprintf(t, "Cannot go on: %.60s. %.80s", what, why); strcpy(b, "[3]["); p += 4;
+    for (i = 0; t[i]; i += n) { for (n = 0; t[i+n] && t[i+n] != ' '; n++) ; if (col && col + n >= 30) { *p++ = '|'; col = 0; } else if (col) { *p++ = ' '; col++; } if (n > 30) { memcpy(p, t + i, 27); strcpy(p + 27, "..."); p += 30; } else { memcpy(p, t + i, n); p += n; } col += n; while (t[i+n] == ' ') n++; }
+    strcpy(p, "][ OK ]"); return app_alert(1, b);
+}
+int ask_save(const char *name) { char b[120]; sprintf(b, "[2][Save the changes to|%.26s?][Save|Discard|Cancel]", name); return app_alert(1, b); }
+int pick(char *path, const char *title, const char *mask) {     /* path: in the suggestion, out the choice */
+    char p[140], n[70]; short b; char *q; strcpy(p, path); q = (char *)leaf(p); strcpy(n, q); *q = 0; if (!*p) strcpy(p, *prj_dir ? prj_dir : tool_dir); strcat(p, mask); n[12] = 0;
+    wind_update(BEG_UPDATE); if (!fsel_exinput(p, n, &b, title)) b = 0; wind_update(END_UPDATE); if (!b || !*n) return 0;
+    q = (char *)leaf(p); *q = 0; if (strlen(p) + strlen(n) > 120) return 0; strcpy(path, p); strcat(path, n); return 1;
+}
+static int exists(const char *p) { long h = Fopen(p, 0); if (h < 0) return 0; Fclose(h); return 1; }
+void set_text(CONTROL *c, const char *s) { ctl_set_text(c, s); }
+
+/* ---- windows ---- */
+Win *win_find(int h) { Win *w; for (w = wins; w; w = w->next) if (w->h == h) return w; return NULL; }
+Win *win_top(void) { short h, d; wind_get(0, WF_TOP, &h, &d, &d, &d); return h > 0 ? win_find(h) : NULL; }
+static int dirty(Win *w) { return w->kind == W_EDIT ? ((Doc *)w->d)->dirty : w->kind == W_FORM ? ((Design *)w->d)->dirty : w->kind == W_PROJ ? prj_dirty : 0; }
+static char *path_in(Win *w) { return w->kind == W_EDIT ? ((Doc *)w->d)->path : w->kind == W_FORM ? ((Design *)w->d)->path : w->kind == W_PROJ ? prj_path : w->name; }
+void win_title(Win *w) { char *p = path_in(w); sprintf(w->name, "%s%s%s ", dirty(w) ? "*" : " ", w->kind == W_PROJ ? "Project " : "", w->kind == W_OUT ? "Output" : *p ? leaf(p) : "UNTITLED"); if (w->h) wind_str(w->h, WF_NAME, w->name); }
+static void extent(Win *w, long *rows, long *cols) { if (w->kind == W_FORM) { Design *d = w->d; *rows = d->f.h / 16 + 3; *cols = d->f.w / 8 + 14; } else { *rows = edit_height(w); *cols = 200; } }
+static int slide(long at, long all, long seen) { return all <= seen ? 0 : at * 1000 / (all - seen); }
+static int part(long all, long seen) { return all <= seen ? 1000 : seen * 1000 / all; }
+void win_sliders(Win *w) { long r, c; extent(w, &r, &c); wind_set(w->h, WF_VSLSIZE, part(r, w->rows), 0, 0, 0); wind_set(w->h, WF_VSLIDE, slide(w->top, r, w->rows), 0, 0, 0); wind_set(w->h, WF_HSLSIZE, part(c, w->cols), 0, 0, 0); wind_set(w->h, WF_HSLIDE, slide(w->left, c, w->cols), 0, 0, 0); }
+static void measure(Win *w) { long r, c; wind_rect(w->h, WF_WORKXYWH, &w->work); w->rows = w->work.h / app_ch; w->cols = w->work.w / app_cw; if (w->rows < 1) w->rows = 1; extent(w, &r, &c); if (w->top > r - w->rows) w->top = r - w->rows; if (w->top < 0) w->top = 0; if (w->left > c - w->cols) w->left = c - w->cols; if (w->left < 0) w->left = 0; }
+void win_area(Win *w, GRECT *a) {
+    GRECT r; if (!w->h) return; wind_update(BEG_UPDATE); graf_mouse(M_OFF, NULL); wind_rect(w->h, WF_FIRSTXYWH, &r);
+    while (r.w && r.h) { if (rc_intersect(&desk, &r) && rc_intersect(a, &r) && rc_intersect(&w->work, &r)) { vs_clip(app_vdi, 1, &r); if (w->icon) { vswr_mode(app_vdi, 1); vsf_interior(app_vdi, 0); vr_recfl(app_vdi, &w->work); v_gtext(app_vdi, w->work.x + 2, w->work.y + w->work.h / 2 - app_ch / 2, w->name); } else if (w->kind == W_FORM) design_draw(w, &r); else edit_draw(w, &r); vs_clip(app_vdi, 0, &r); } wind_rect(w->h, WF_NEXTXYWH, &r); }
+    graf_mouse(M_ON, NULL); wind_update(END_UPDATE);
+}
+void win_redraw(Win *w) { GRECT r = w->work; win_area(w, &r); }
+static int win_make(Win *w, const GRECT *r) { int k = KIND; if (aes_version >= 0x410) k |= SMALLER; w->h = wind_create(k, &desk); if (w->h < 0) { w->h = 0; return 0; } win_title(w); wind_open(w->h, r); measure(w); win_sliders(w); return 1; }
+Win *win_open(int kind, const char *name, void *d, const GRECT *r) {
+    Win *w = calloc(1, sizeof(Win)), *o = win_top(); GRECT q; (void)name; if (!w) return NULL; w->kind = kind; w->d = d;
+    if (r) q = *r; else { int n = nwin++ % 5; q.x = desk.x + desk.w / 5 + n * 2 * app_cw; q.y = desk.y + n * app_ch + 2; q.w = desk.w - desk.w / 5 - 12 * app_cw; q.h = desk.h - 7 * app_ch - 4; }
+    if (!win_make(w, &q)) { free(w); app_alert(1, "[3][There are no more windows.|Please close one that you|do not need.][ OK ]"); return NULL; } w->next = wins; wins = w; if (o) win_redraw(o); menus(); return w;       /* the old one loses its cursor */
+}
+static void win_kill(Win *w) { Win **p; wind_close(w->h); wind_delete(w->h); for (p = &wins; *p; p = &(*p)->next) if (*p == w) { *p = w->next; break; } if (w->kind == W_FORM) { free(((Design *)w->d)->undo); free(w->d); } else doc_free(w->d); free(w); menus(); }
+static void to_top(Win *w) { Win *o = win_top(); wind_set(w->h, WF_TOP, w->h, 0, 0, 0); if (o && o != w) win_redraw(o); win_redraw(w); menus(); }
+static Win *by_kind(int k) { Win *w; for (w = wins; w; w = w->next) if (w->kind == k) return w; return NULL; }
+static Win *by_path(const char *p) { Win *w; for (w = wins; w; w = w->next) if (w->kind <= W_FORM && !stricmp(path_in(w), p)) return w; return NULL; }
+
+/* ---- breakpoints ---- */
+static int bp_find(const char *p, long l) { int i; for (i = 0; i < nbps; i++) if (bps[i].line == l && !stricmp(bps[i].path, p)) return i; return -1; }
+int bp_at(const char *p, long l) { return nbps && bp_find(p, l) >= 0; }
+int bp_toggle(const char *p, long l) { int i = bp_find(p, l); if (i >= 0) { bps[i] = bps[--nbps]; return 0; } if (nbps == MAXBP || !*p) return 0; strcpy(bps[nbps].path, p); bps[nbps++].line = l; return 1; }
+void bp_move(const char *p, long from, long delta) { int i; for (i = 0; i < nbps; i++) if (bps[i].line >= from && !stricmp(bps[i].path, p)) bps[i].line += delta; }
+
+/* ---- output ---- */
+static Win *out_win(void) { Win *w = by_kind(W_OUT); GRECT r; Doc *d; if (w) return w; d = doc_new(); if (!d) return NULL; d->readonly = 1; r = desk; r.h = 7 * app_ch; r.y = desk.y + desk.h - r.h - 2; r.w -= 2; return win_open(W_OUT, "", d, &r); }
+void output_clear(void) { Win *w = out_win(); Doc *d; if (!w) return; d = w->d; while (d->n > 1) free(d->l[--d->n]); d->l[0][0] = 0; d->cy = 0; w->top = 0; win_redraw(w); win_sliders(w); }
+void output(const char *s) { Win *w = out_win(); Doc *d; if (!w) return; d = w->d; if (d->n == 1 && !d->l[0][0]) { char *p = strdup(s); if (p) { free(d->l[0]); d->l[0] = p; } } else doc_add(d, s); d->cy = d->n - 1; edit_view(w); }
+
+/* many lines at once: draw at the end */
+void output_more(const char *s) { Win *w = out_win(); if (w) doc_add(w->d, s); }
+Doc *doc_of(const char *p) { Win *w = by_path(p); return w && w->kind == W_EDIT ? w->d : NULL; }
+Design *design_of(const char *p) { Win *w = by_path(p); return w && w->kind == W_FORM ? w->d : NULL; }
+void open_object(const char *p, int n) { Design *d; Win *w; open_file(p, 0); d = design_of(p); if (d && n < d->f.n) { d->sel = n; w = by_path(p); win_redraw(w); menus(); } }
+
+/* ---- files ---- */
+void open_file(const char *path, long line) {
+    Win *w = by_path(path); const char *e;
+    if (!w && has_ext(path, ".FRM")) { Design *d = calloc(1, sizeof(Design)); if (!d) { cannot("the form cannot be opened", "There is not enough memory."); return; } e = frm_load(&d->f, path); if (e) { cannot(leaf(path), e); free(d); return; } strcpy(d->path, path); d->sel = -1; w = win_open(W_FORM, "", d, NULL); if (!w) free(d); return; }
+    if (!w) { Doc *d = doc_new(); if (!d) return; if ((e = doc_load(d, path)) != NULL) { cannot(leaf(path), e); doc_free(d); return; } w = win_open(W_EDIT, "", d, NULL); if (!w) { doc_free(d); return; } } else to_top(w);
+    if (line && w->kind == W_EDIT) edit_goto(w, line);
+}
+static const char *prj_store(void) { const char *e = prj_save(&prj, prj_path); if (!e) prj_dirty = 0; return e; }
+static int save_as(Win *w) { char p[140]; if (w->kind != W_EDIT) return 0; strcpy(p, path_in(w)); if (!pick(p, "Save as", "*.*")) return 0; if (stricmp(p, path_in(w)) && exists(p) && app_alert(2, "[2][This file exists already.|Replace it?][Replace|Cancel]") == 2) return 0; strcpy(path_in(w), p); return 1; }
+static int save(Win *w) {
+    const char *e; if (w->kind == W_OUT || !dirty(w) && *path_in(w)) return 1; if (!*path_in(w) && !save_as(w)) return 0;
+    graf_mouse(BUSYBEE, NULL); e = w->kind == W_EDIT ? doc_save(w->d) : w->kind == W_FORM ? design_save(w->d) : prj_store(); graf_mouse(ARROW, NULL); win_title(w); if (e) { cannot(leaf(path_in(w)), e); return 0; } return 1;
+}
+static int save_everything(void) { Win *w; for (w = wins; w; w = w->next) if (dirty(w) && !save(w)) return 0; if (prj_dirty) { const char *e = prj_store(); if (e) { cannot(leaf(prj_path), e); return 0; } } return 1; }
+void win_close(Win *w) { if (dirty(w) && w->kind != W_PROJ) { int r = ask_save(*path_in(w) ? leaf(path_in(w)) : "UNTITLED"); if (r == 3 || (r == 1 && !save(w))) return; } win_kill(w); }
+static int close_all(void) {                    /* false: the user wants to stay */
+    Win *w; for (w = wins; w; w = w->next) if (dirty(w) && w->kind != W_PROJ) { int r; to_top(w); r = ask_save(*path_in(w) ? leaf(path_in(w)) : "UNTITLED"); if (r == 3 || (r == 1 && !save(w))) return 0; }
+    if (have_prj && prj_dirty) { int r = ask_save(leaf(prj_path)); const char *e; if (r == 3) return 0; if (r == 1 && (e = prj_store()) != NULL) { cannot(leaf(prj_path), e); return 0; } prj_dirty = 0; }
+    while (wins) win_kill(wins); have_prj = 0; nbps = 0; nwin = 0; menus(); return 1;
+}
+
+/* ---- the project ---- */
+void prj_changed(void) {                        /* the project window's list */
+    Win *w = by_kind(W_PROJ); Doc *d; int i; if (!have_prj) return;
+    if (!w) { GRECT r; d = doc_new(); if (!d) return; d->readonly = 1; r = desk; r.w = desk.w / 5 - 2; r.h -= 7 * app_ch + 6; w = win_open(W_PROJ, "", d, &r); if (!w) return; }
+    d = w->d; while (d->n > 1) free(d->l[--d->n]); d->l[0][0] = 0; for (i = 0; i < prj.nfile; i++) { char *p = strdup(prj.file[i]); if (!p) break; if (!i) { free(d->l[0]); d->l[0] = p; } else { doc_add(d, p); free(p); } }
+    if (d->cy >= d->n) d->cy = d->n - 1; win_title(w); measure(w); win_sliders(w); win_redraw(w);
+}
+static int prj_add(const char *f) { int i; for (i = 0; i < prj.nfile; i++) if (!stricmp(prj.file[i], f)) return 1; if (prj.nfile == MAXFILE) { cannot("the file cannot be added", "A project has room for 40 files."); return 0; } strcpy(prj.file[prj.nfile++], f); prj_dirty = 1; return 1; }
+static void set_dir(void) { strcpy(prj_dir, prj_path); *(char *)leaf(prj_dir) = 0; }
+static void load_project(const char *p) { const char *e; if (!close_all()) return; e = prj_load(&prj, p); if (e) { cannot(leaf(p), e); return; } strcpy(prj_path, p); set_dir(); have_prj = 1; prj_dirty = 0; prj_changed(); menus(); }
+static int put_file(const char *name, const char *text) { char p[140]; FILE *f; path_of(p, name); if (exists(p)) return 1; f = fopen(p, "w"); if (!f) return 0; for (; *text; text++) { if (*text == '\n') fputc('\r', f); fputc(*text, f); } return !fclose(f); }
+void file_newprj(void) {
+    char p[140], n[12], b[16], *t; int type, forms, ok, cpu; Form *f;
+    for (;;) { if (form_modal(&frm_newprj) != &newprj_ok - frm_newprj.ctl + 1) return; strcpy(n, ctl_text(&newprj_name)); if (is_name(n)) break; app_alert(1, "[1][A project's name has up to 8|letters and digits and starts|with a letter.][ OK ]"); }
+    for (t = n; *t; t++) *t = toupper(*t); type = ctl_value(&newprj_asm) ? PT_ASM : ctl_value(&newprj_c) ? PT_C : PT_MIXED; forms = ctl_value(&newprj_forms); cpu = ctl_value(&newprj_p030) ? CPU_68030 : ctl_value(&newprj_p882) ? CPU_68882 : ctl_value(&newprj_p040) ? CPU_68040 : CPU_68000;
+    sprintf(p, "%s%s.PRJ", *prj_dir ? prj_dir : tool_dir, n); if (!pick(p, "Folder of the new project", "*.PRJ") || !close_all()) return;
+    if (exists(p) && app_alert(2, "[2][This project exists already.|Replace it?][Replace|Cancel]") == 2) return;
+    prj_new(&prj, n, type, forms); prj.cpu = cpu; strcpy(prj_path, p); set_dir(); have_prj = 1; ok = 1;
+    if (type != PT_ASM) { sprintf(b, "%s.C", n); prj_add(b); ok &= put_file(b, forms ? "#include \"FORMS.H\"\n" : type == PT_C ? "#include <stdio.h>\n\nint main(void)\n{\n    printf(\"Hello!\\n\");\n    return 0;\n}\n" : "#include <stdio.h>\n\nint twice(int n);              /* in ROUTINES.S */\n\nint main(void)\n{\n    printf(\"Twice 21 is %d.\\n\", twice(21));\n    return 0;\n}\n"); }
+    if (type != PT_C) { if (type == PT_ASM) sprintf(b, "%s.S", n); else strcpy(b, "ROUTINES.S"); prj_add(b); ok &= put_file(b, type == PT_MIXED ? "; int twice(int n)    keep d3-d7/a2-a6, the result is in d0\n\tsection\ttext\n_twice:\n\tmove.l\t4(sp),d0\n\tadd.l\td0,d0\n\trts\n" : forms ? "; the program's routines: d3-d7/a2-a6 must be kept\n\tsection\ttext\n" : "\tsection\ttext\nstart:\n\tpea\thello\n\tmove.w\t#9,-(sp)\t\t; Cconws\n\ttrap\t#1\n\taddq.l\t#6,sp\n\tclr.w\t-(sp)\t\t\t; Pterm0\n\ttrap\t#1\n\n\tsection\tdata\nhello:\tdc.b\t\"Hello!\",13,10,0\n"); }
+    if (forms) { prj_add("MAIN.FRM"); path_of(p, "MAIN.FRM"); if (!exists(p) && (f = malloc(sizeof(Form))) != NULL) { frm_new(f, "main", 0); strcpy(f->title, n); ok &= !frm_save(f, p); free(f); } }
+    if (!ok || prj_store()) cannot("the project cannot be written", "The disk is full or write-protected."); prj_changed(); path_of(p, forms ? "MAIN.FRM" : prj.file[0]); open_file(p, 0);
+}
+static int in_dir(const char *p) { int n = strlen(prj_dir), i; for (i = 0; i < n; i++) if (toupper(p[i]) != toupper(prj_dir[i])) return 0; return !strchr(p + n, '\\'); }
+void prj_addfile(void) { char p[140]; strcpy(p, prj_dir); if (!pick(p, "Add to the project", "*.*")) return; if (prj_add(in_dir(p) ? leaf(p) : p)) prj_changed(); }
+void prj_remove(void) { Win *w = by_kind(W_PROJ); char b[120]; int i; if (!w || !prj.nfile) return; i = ((Doc *)w->d)->cy; if (i >= prj.nfile) return; sprintf(b, "[2][Take %.12s out of the|project? The file stays on|the disk.][Remove|Cancel]", leaf(prj.file[i])); if (app_alert(2, b) == 2) return; for (; i < prj.nfile - 1; i++) strcpy(prj.file[i], prj.file[i+1]); prj.nfile--; prj_dirty = 1; prj_changed(); }
+void form_new_(void) {
+    char p[140], b[16], *q; Form *f; for (;;) { if (form_modal(&frm_newform) != &newform_ok - frm_newform.ctl + 1) return; if (is_name(ctl_text(&newform_name))) break; app_alert(1, "[1][A name is made of letters,|digits and _ and starts with|a letter.][ OK ]"); }
+    strcpy(b, ctl_text(&newform_name)); for (q = b; *q; q++) *q = toupper(*q); strcat(b, ".FRM"); path_of(p, b); if (exists(p)) { app_alert(1, "[1][There is a form of that|name already.][ OK ]"); return; }
+    f = malloc(sizeof(Form)); if (!f) return; frm_new(f, ctl_text(&newform_name), ctl_value(&newform_dialog)); if (frm_save(f, p)) { cannot("the form cannot be written", "The disk is full or write-protected."); free(f); return; } free(f);
+    if (prj_add(b)) { if (!prj.forms) { prj.forms = 1; if (!prj.nmenu) { Proj *t = malloc(sizeof(Proj)); if (t) { prj_new(t, "X", 0, 1); memcpy(prj.menu, t->menu, sizeof prj.menu); prj.nmenu = t->nmenu; free(t); } } } prj_changed(); open_file(p, 0); }
+}
+/* finds a routine in the project, open windows first, or adds it; then shows it */
+static void handler(const char *name, int show) {
+    char p[140]; int i, pass; long k; Win *w; const char *e; if (!have_prj) { app_alert(1, "[1][Code belongs to a project.|Please open one first.][ OK ]"); return; }
+    for (i = 0; i < prj.nfile; i++) if (has_ext(prj.file[i], ".C") || has_ext(prj.file[i], ".S")) {
+        path_of(p, prj.file[i]); w = by_path(p); if (w) { Doc *d = w->d; for (k = 0; k < d->n; k++) if (find_in_line(d->l[k], name, has_ext(p, ".C"))) { if (show) open_file(p, k + 1); return; } } else if ((k = find_handler(p, name)) != 0) { if (show) open_file(p, k); return; }
+    }
+    for (pass = 0; pass < 2; pass++) for (i = 0; i < prj.nfile; i++) if (has_ext(prj.file[i], pass == (prj.type == PT_ASM) ? ".C" : ".S")) {
+        path_of(p, prj.file[i]); w = by_path(p); if (w && !save(w)) return; if ((e = add_handler(p, name)) != NULL) { cannot(leaf(p), e); return; }
+        if (w) { long t = w->top; if ((e = doc_load(w->d, p)) != NULL) { cannot(leaf(p), e); return; } w->top = t; }
+        if (!show) { if (w) edit_view(w); return; } k = find_handler(p, name); open_file(p, k + (has_ext(p, ".C") ? 2 : 1)); return;
+    }
+    app_alert(1, "[1][The project has no source|file for the code. Please add|one.][ OK ]");
+}
+
+void open_handler(const char *name) { handler(name, 1); }
+
+/* ---- the menu editor ---- */
+void mbar_pick(FORM *f, CONTROL *c);
+static Menu *me; static int men;
+static void me_show(int sel) { static char *b; char *p; int i; if (!b) b = malloc(MAXMENU * 48); if (!b) return; p = b; *p = 0; for (i = 0; i < men; i++) { strcpy(p, me[i].kind == P_TITLE ? "" : "   "); strcat(p, me[i].kind == P_LINE ? "----------" : me[i].text); for (; *p; p++) if (*p == '\t') *p = ' '; *p++ = '\n'; *p = 0; } if (p > b) p[-1] = 0; ctl_set_text(&menued_list, b); if (sel >= 0 && sel < men) { ctl_set(&menued_list, sel); mbar_pick(NULL, NULL); } }
+void mbar_pick(FORM *f, CONTROL *c) { int i = ctl_value(&menued_list); char t[42], *q; (void)f; (void)c; if (i < 0 || i >= men) return; strcpy(t, me[i].text); q = strchr(t, '\t'); if (q) *q++ = 0; ctl_set_text(&menued_text, t); ctl_set_text(&menued_short, q ? q : ""); ctl_set_text(&menued_click, me[i].click); ctl_set(me[i].kind == P_TITLE ? &menued_title : me[i].kind == P_ITEM ? &menued_item : &menued_line, 1); }
+static int me_take(Menu *m) { const char *s = ctl_text(&menued_click); memset(m, 0, sizeof *m); m->kind = ctl_value(&menued_title) ? P_TITLE : ctl_value(&menued_item) ? P_ITEM : P_LINE; if (m->kind != P_LINE) { strcpy(m->text, ctl_text(&menued_text)); if (!m->text[0]) { app_alert(1, "[1][Please type the entry's text|first.][ OK ]"); return 0; } if (m->kind == P_ITEM && *ctl_text(&menued_short)) { strcat(m->text, "\t"); strcat(m->text, ctl_text(&menued_short)); } } if (m->kind == P_ITEM) { if (*s && !is_name(s)) { app_alert(1, "[1][The routine's name is made of|letters, digits and _.][ OK ]"); return 0; } strcpy(m->click, s); } return 1; }
+void mbar_add(FORM *f, CONTROL *c) { Menu m; int i = ctl_value(&menued_list), k; (void)f; (void)c; if (men >= MAXMENU - 1 || !me_take(&m)) return; i = i < 0 ? men : i + 1; for (k = men; k > i; k--) me[k] = me[k-1]; me[i] = m; men++; me_show(i); }
+void mbar_change(FORM *f, CONTROL *c) { Menu m; int i = ctl_value(&menued_list); (void)f; (void)c; if (i >= 0 && me_take(&m)) { me[i] = m; me_show(i); } }
+void mbar_delete(FORM *f, CONTROL *c) { int i = ctl_value(&menued_list), k; (void)f; (void)c; if (i < 0) return; for (k = i; k < men - 1; k++) me[k] = me[k+1]; men--; me_show(i < men ? i : men - 1); }
+static void me_swap(int d) { int i = ctl_value(&menued_list); Menu m; if (i < 0 || i + d < 0 || i + d >= men) return; m = me[i]; me[i] = me[i+d]; me[i+d] = m; me_show(i + d); }
+void mbar_up(FORM *f, CONTROL *c) { (void)f; (void)c; me_swap(-1); }
+void mbar_down(FORM *f, CONTROL *c) { (void)f; (void)c; me_swap(1); }
+void menu_editor(void) {
+    me = malloc(sizeof prj.menu); if (!me) return; memcpy(me, prj.menu, sizeof prj.menu); men = prj.nmenu; me_show(0);
+    for (;;) { if (form_modal(&frm_menued) != &menued_ok - frm_menued.ctl + 1) { free(me); return; } if (!men || me[0].kind == P_TITLE) break; app_alert(1, "[1][The first entry must be a|menu's title.][ OK ]"); }
+    memcpy(prj.menu, me, sizeof prj.menu); prj.nmenu = men; free(me); prj_dirty = 1; prj_changed();
+    for (men = 0; men < prj.nmenu; men++) if (prj.menu[men].kind == P_ITEM && prj.menu[men].click[0] && strcmp(prj.menu[men].click, "app_quit")) handler(prj.menu[men].click, 0);       /* those that do not exist yet */
+}
+void prj_props(void) {
+    char a[160], *q; strcpy(a, prj.about); q = strchr(a, '\n'); if (q) *q++ = 0; ctl_set_text(&pprop_name, prj.name); a[40] = 0; ctl_set_text(&pprop_about, a); ctl_set_text(&pprop_about2, q ? q : ""); ctl_set_text(&pprop_init, prj.init); ctl_set(prj.type == PT_ASM ? &pprop_asm : prj.type == PT_C ? &pprop_c : &pprop_mixed, 1); ctl_set(prj.cpu == CPU_68030 ? &pprop_p030 : prj.cpu == CPU_68882 ? &pprop_p882 : prj.cpu == CPU_68040 ? &pprop_p040 : &pprop_p000, 1);
+    if (form_modal(&frm_pprop) != &pprop_ok - frm_pprop.ctl + 1) return; if (*ctl_text(&pprop_name)) strcpy(prj.name, ctl_text(&pprop_name)); sprintf(prj.about, *ctl_text(&pprop_about2) ? "%s\n%s" : "%s", ctl_text(&pprop_about), ctl_text(&pprop_about2)); strcpy(prj.init, is_name(ctl_text(&pprop_init)) ? ctl_text(&pprop_init) : ""); prj.type = ctl_value(&pprop_asm) ? PT_ASM : ctl_value(&pprop_c) ? PT_C : PT_MIXED; prj.cpu = ctl_value(&pprop_p030) ? CPU_68030 : ctl_value(&pprop_p882) ? CPU_68882 : ctl_value(&pprop_p040) ? CPU_68040 : CPU_68000; prj_dirty = 1; prj_changed();
+}
+
+/* ---- building: SPCC.TTP, then SPASM.TTP; in the background if the system can ---- */
+static char prg[140]; static void run(int dbg); static void start_tool(void);
+static void show_log(void) { char p[140], l[200]; FILE *f; path_of(p, "BUILD.LOG"); f = fopen(p, "r"); if (!f) return; while (fgets(l, sizeof l, f)) { l[strcspn(l, "\r\n")] = 0; if (*l) output(l); } fclose(f); Fdelete(p); }
+static long launch(const char *tool, const char *rsp) {        /* output goes to BUILD.LOG */
+    char p[140], t[130]; long r; sprintf(p, "%s%s", tool_dir, tool); sprintf(t + 1, "@%s%s", prj_dir, rsp); t[0] = strlen(t + 1);
+    { char l[140]; path_of(l, "BUILD.LOG"); logh = Fcreate(l, 0); } if (logh > 0) { sav1 = Fdup(1); Fforce(1, logh); if (mint) { sav2 = Fdup(2); Fforce(2, logh); } }
+    graf_mouse(BUSYBEE, NULL); r = Pexec(mint ? 100 : 0, p, t, NULL); if (mint) graf_mouse(ARROW, NULL);
+    if (logh > 0) { Fforce(1, sav1); Fclose(sav1); if (mint) { Fforce(2, sav2); Fclose(sav2); } Fclose(logh); } return r;
+}
+static void finish(int ok) { stage = 0; hook_ms = 0; graf_mouse(ARROW, NULL); menus(); output(ok ? "Done." : "Stopped. Double-click a line above to see the place."); if (ok && after) { int d = after == 2; after = 0; run(d); } else after = 0; }
+static void next_stage(long r) {                /* the tool of this stage has ended */
+    show_log(); if (r) { if (r < 0) output(r == -33 ? "SPCC.TTP or SPASM.TTP is missing. They belong in SPIDE's folder." : r == -39 ? "There is not enough memory for the tool." : "The tool could not be run."); finish(0); return; }
+    if (stage == 1) { stage = 2; start_tool(); return; }
+    if (debugging) { char p[140]; FILE *f; int i; path_of(p, "BUILD.DBG"); f = fopen(p, "a"); if (f) { for (i = 0; i < nbps; i++) fprintf(f, "B %ld %s\n", bps[i].line, leaf(bps[i].path)); fclose(f); } }
+    finish(1);
+}
+static void start_tool(void) { long r; output(stage == 1 ? "Compiling..." : "Assembling..."); r = launch(stage == 1 ? "SPCC.TTP" : "SPASM.TTP", stage == 1 ? "BUILD.RSP" : "ASM.RSP"); if (mint && r > 0) { pid = r; hook_ms = 100; } else { graf_mouse(ARROW, NULL); next_stage(r); } }
+static void timer(void) { long r; if (!stage) return; r = Pwaitpid(pid, 1, NULL); if (!r) return; hook_ms = 0; next_stage(r < 0 ? r : (r >> 8) & 255); }
+static int build(int dbg) {
+    const char *e; char p[140]; FILE *f; static char lib[140]; if (!have_prj || stage || !save_everything()) return 0;
+    output_clear(); sprintf(lib, "%sLIB", tool_dir); debugging = dbg; e = prj_generate(&prj, prj_dir, lib, dbg); if (e) { char t[200]; sprintf(t, "%.190s", e); output(t); after = 0; return 0; }
+    sprintf(prg, "%s%.8s.%s", prj_dir, leaf(prj_path), prj.forms ? "PRG" : "TOS"); { char *q = strchr((char *)leaf(prg), '.'); strcpy(q, prj.forms ? ".PRG" : ".TOS"); }
+    path_of(p, "ASM.RSP"); f = fopen(p, "w"); if (!f) { cannot("ASM.RSP cannot be written", "The disk is full or write-protected."); return 0; } fprintf(f, "-quiet -align -Ftos -o \"%s\"\n", prg); if (dbg) fprintf(f, "\"-dbg=%sBUILD.DBG\"\n", prj_dir); fprintf(f, "\"%sBUILD.S\"\n", prj_dir); fclose(f);
+    stage = 1; menus(); start_tool(); return 1;
+}
+static void run(int dbg) {
+    char tail[2], dir[130]; long r; Win *w; (void)dbg; tail[0] = tail[1] = 0; if (!exists(prg)) return; Dgetpath(dir, 0); if (!*dir) strcpy(dir, "\\"); Dsetdrv(toupper(prg[0]) - 'A'); { char d[130]; strcpy(d, prj_dir); if (strlen(d) > 3) d[strlen(d) - 1] = 0; Dsetpath(d[1] == ':' ? d + 2 : d); }
+    if (multi) { if (!shel_write(1, prj.forms ? 1 : 0, 100, prg, tail)) app_alert(1, "[3][The program could not be|started.][ OK ]"); }
+    else {
+        struct { Win *w; GRECT r; } o[24]; int n = 0; for (w = wins; w && n < 24; w = w->next) { o[n].w = w; wind_rect(w->h, WF_CURRXYWH, &o[n++].r); wind_close(w->h); wind_delete(w->h); w->h = 0; }
+        app_suspend(); if (!prj.forms) { graf_mouse(M_OFF, NULL); Cconws("\033E\033e"); } r = Pexec(0, prg, tail, NULL); if (!prj.forms) { Cconws("\r\nPress a key."); Cnecin(); Cconws("\033f"); graf_mouse(M_ON, NULL); } app_resume();
+        while (n--) { win_make(o[n].w, &o[n].r); } if (r) { char t[60]; sprintf(t, "The program ended with %ld.", r); output(t); }
+    }
+    Dsetdrv(toupper(tool_dir[0]) - 'A'); Dsetpath(dir);
+}
+void build_only(void) { after = 0; build(0); }
+void build_run(void) { if (stage) return; after = 1; if (!build(0)) after = 0; }
+void build_debug(void) { if (stage) return; if (!nbps && app_alert(1, "[1][No breakpoint is set: the|program will only stop if it|crashes.][ OK |Cancel]") == 2) return; after = 2; if (!build(1)) after = 0; }
+void bp_menu(void) { Win *w = win_top(); if (w && w->kind == W_EDIT) { bp_toggle(path_in(w), ((Doc *)w->d)->cy + 1); win_redraw(w); } }
+void bp_clear(void) { Win *w; nbps = 0; for (w = wins; w; w = w->next) if (w->kind == W_EDIT) win_redraw(w); }
+
+/* ---- menu ---- */
+void file_new(void) { Doc *d = doc_new(); if (d && !win_open(W_EDIT, "", d, NULL)) doc_free(d); }
+void file_open(void) { char p[140]; strcpy(p, prj_dir); if (!pick(p, "Open", "*.*")) return; if (has_ext(p, ".PRJ")) load_project(p); else open_file(p, 0); }
+void file_save(void) { Win *w = win_top(); if (w) save(w); }
+void file_saveas(void) { Win *w = win_top(); if (w && w->kind == W_EDIT && save_as(w)) { ((Doc *)w->d)->dirty = 1; save(w); } }
+void file_saveall(void) { save_everything(); prj_changed(); }
+void file_close(void) { Win *w = win_top(); if (w) win_close(w); }
+void file_quit(void) { if (stage) { app_alert(1, "[1][The project is still being|built. Please wait.][ OK ]"); return; } if (close_all()) app_quit(); }
+#define DO(e, f) { Win *w = win_top(); if (w && w->kind == W_EDIT) { e; } else if (w && w->kind == W_FORM) { f; } }
+void edit_mundo(void) DO(edit_undo(w), design_undo(w))
+void edit_mcut(void) DO(edit_cut(w, 0), design_copy(w, 1))
+void edit_mcopy(void) DO(edit_cut(w, 1), design_copy(w, 0))
+void edit_mpaste(void) DO(edit_paste(w), design_paste(w))
+void edit_mdelete(void) DO(if (((Doc *)w->d)->sel) edit_key(w, 0x537f, 0), design_delete(w))
+void edit_mall(void) DO(edit_all(w), (void)0)
+static void not_found(void) { app_alert(1, "[1][The text was not found.][ OK ]"); }
+void edit_mfind(void) { Win *w = win_top(); if (!w || w->kind != W_EDIT || form_modal(&frm_find) != &find_ok - frm_find.ctl + 1) return; strcpy(find_what, ctl_text(&find_text)); if (!edit_find(w, find_what, ctl_value(&find_exact), ctl_value(&find_top))) not_found(); menus(); }
+void edit_mnext(void) { Win *w = win_top(); if (w && w->kind == W_EDIT && *find_what && !edit_find(w, find_what, ctl_value(&find_exact), 0)) not_found(); }
+void edit_mreplace(void) { Win *w = win_top(); int r, n; char b[80]; if (!w || w->kind != W_EDIT) return; for (;;) { r = form_modal(&frm_repl); if (!r) return; strcpy(find_what, ctl_text(&repl_from)); if (r == &repl_all - frm_repl.ctl + 1) { n = edit_replace(w, find_what, ctl_text(&repl_to), 1); sprintf(b, "[1][%d %s replaced.][ OK ]", n, n == 1 ? "place" : "places"); app_alert(1, b); return; } edit_replace(w, find_what, ctl_text(&repl_to), 0); if (!((Doc *)w->d)->sel) { not_found(); return; } } }
+void edit_mgoto(void) { Win *w = win_top(); if (!w || w->kind != W_EDIT || form_modal(&frm_goline) != &goline_ok - frm_goline.ctl + 1) return; edit_goto(w, atol(ctl_text(&goline_line))); }
+void colours_toggle(void) { Win *w; coloured = !coloured; menu_check(&menu_colours_toggle, coloured); for (w = wins; w; w = w->next) if (w->kind == W_EDIT) win_redraw(w); }
+void form_mprops(void) DO((void)0, design_props(w))
+void form_mcode(void) DO((void)0, design_code(w))
+void win_mproject(void) { Win *w = by_kind(W_PROJ); if (w) to_top(w); else prj_changed(); }
+void win_moutput(void) { Win *w = out_win(); if (w) to_top(w); }
+void win_mcycle(void) { Win *t = win_top(), *w; if (!wins) return; w = t && t->next ? t->next : wins; if (w != t) to_top(w); }
+void help_show(void) { char p[140]; Win *w; sprintf(p, "%sSPIDE.TXT", tool_dir); open_file(p, 0); w = win_top(); if (w && w->kind == W_EDIT && !stricmp(path_in(w), p)) ((Doc *)w->d)->readonly = 1; }
+void menus(void) {
+    Win *w = win_top(); int e = w && w->kind == W_EDIT, f = w && w->kind == W_FORM, s = f && ((Design *)w->d)->sel >= 0, idle = have_prj && !stage;
+    menu_enable(&menu_file_save, w && w->kind != W_OUT); menu_enable(&menu_file_saveas, e); menu_enable(&menu_file_saveall, wins != NULL); menu_enable(&menu_file_close, w != NULL);
+    menu_enable(&menu_edit_mundo, e || f); menu_enable(&menu_edit_mcut, e || s); menu_enable(&menu_edit_mcopy, e || s); menu_enable(&menu_edit_mpaste, e || f); menu_enable(&menu_edit_mdelete, e || s); menu_enable(&menu_edit_mall, e); menu_enable(&menu_edit_mfind, e); menu_enable(&menu_edit_mnext, e && *find_what); menu_enable(&menu_edit_mreplace, e); menu_enable(&menu_edit_mgoto, e);
+    menu_enable(&menu_look_declared, e); menu_enable(&menu_look_used, e);
+    menu_enable(&menu_form_new_, have_prj); menu_enable(&menu_form_mprops, f); menu_enable(&menu_form_mcode, f && have_prj); menu_enable(&menu_menu_editor, have_prj && prj.forms); menu_enable(&menu_prj_addfile, have_prj); menu_enable(&menu_prj_remove, have_prj && prj.nfile); menu_enable(&menu_prj_props, have_prj);
+    menu_enable(&menu_build_only, idle); menu_enable(&menu_build_run, idle); menu_enable(&menu_build_debug, idle); menu_enable(&menu_bp_menu, e); menu_enable(&menu_bp_clear, e); menu_enable(&menu_win_mproject, have_prj); menu_enable(&menu_win_mcycle, wins != NULL);
+}
+
+/* ---- events of our own windows ---- */
+static void scroll(Win *w, long top, long left) {
+    long r, c; extent(w, &r, &c); if (top > r - w->rows) top = r - w->rows; if (top < 0) top = 0; if (left > c - w->cols) left = c - w->cols; if (left < 0) left = 0; if (top == w->top && left == w->left) return;
+    w->top = top; w->left = left; win_sliders(w); win_redraw(w);
+}
+static int message(short *m) {
+    Win *w; GRECT r; long rows, cols;
+    if (m[0] == AP_TERM) { if (stage || !close_all()) { short t[8]; memset(t, 0, sizeof t); t[0] = 51; shel_write(10, 0, 0, (char *)t, NULL); return 1; } return 0; }
+    w = win_find(m[3]); if (!w) return 0; r.x = m[4]; r.y = m[5]; r.w = m[6]; r.h = m[7];
+    switch (m[0]) {
+    case WM_REDRAW: win_area(w, &r); break;
+    case WM_TOPPED: to_top(w); break; case WM_BOTTOMED: wind_set(w->h, WF_BOTTOM, 0, 0, 0, 0); menus(); break; case WM_NEWTOP: case WM_ONTOP: case WM_UNTOPPED: win_redraw(w); menus(); break;
+    case WM_CLOSED: win_close(w); break;
+    case WM_FULLED: if (w->fulled) wind_rect(w->h, WF_PREVXYWH, &r); else wind_rect(w->h, WF_FULLXYWH, &r); w->fulled = !w->fulled; wind_set(w->h, WF_CURRXYWH, r.x, r.y, r.w, r.h); measure(w); win_sliders(w); break;
+    case WM_SIZED: if (r.w < 20 * app_cw) r.w = 20 * app_cw; if (r.h < 7 * app_ch) r.h = 7 * app_ch; w->fulled = 0; /* fall through */
+    case WM_MOVED: wind_set(w->h, WF_CURRXYWH, r.x, r.y, r.w, r.h); measure(w); win_sliders(w); break;
+    case WM_ARROWED: rows = w->rows > 1 ? w->rows - 1 : 1; cols = w->cols > 1 ? w->cols - 1 : 1; switch (m[4]) { case WA_UPPAGE: scroll(w, w->top - rows, w->left); break; case WA_DNPAGE: scroll(w, w->top + rows, w->left); break; case WA_UPLINE: scroll(w, w->top - 1, w->left); break; case WA_DNLINE: scroll(w, w->top + 1, w->left); break; case WA_LFPAGE: scroll(w, w->top, w->left - cols); break; case WA_RTPAGE: scroll(w, w->top, w->left + cols); break; case WA_LFLINE: scroll(w, w->top, w->left - 1); break; case WA_RTLINE: scroll(w, w->top, w->left + 1); break; } break;
+    case WM_VSLID: extent(w, &rows, &cols); scroll(w, (rows - w->rows) * m[4] / 1000, w->left); break;
+    case WM_HSLID: extent(w, &rows, &cols); scroll(w, w->top, (cols - w->cols) * m[4] / 1000); break;
+    case WM_ICONIFY: w->icon = 1; wind_set(w->h, WF_ICONIFY, r.x, r.y, r.w, r.h); measure(w); break; case WM_UNICONIFY: w->icon = 0; wind_set(w->h, WF_UNICONIFY, r.x, r.y, r.w, r.h); measure(w); win_sliders(w); break;
+    default: return 0;
+    }
+    return 1;
+}
+static int button(int h, int x, int y, int n, int ks) { Win *w = win_find(h); if (!w || w->icon) return 0; if (w != win_top()) { to_top(w); return 1; } if (w->kind == W_FORM) design_click(w, x, y, n, ks); else edit_click(w, x, y, n, ks); return 1; }
+static int key(int h, int k, int ks) {
+    Win *w = win_find(h); int sc = k >> 8 & 255, a = k & 255;
+    if (sc == 0x62) { help_show(); return 1; } if (!w) return 0; if (sc == 0x61) { edit_mundo(); return 1; }
+    if (w->kind == W_FORM) design_key(w, k, ks); else if (w->kind == W_PROJ && (a == 127 || a == 8)) prj_remove(); else edit_key(w, k, ks); return 1;
+}
+void ide_init(void) {
+    int n; long d; wind_rect(0, WF_WORKXYWH, &desk); mint = Pgetpid() > 0; multi = aes_count != 1; d = Dgetdrv(); tool_dir[0] = 'A' + d; tool_dir[1] = ':'; Dgetpath(tool_dir + 2, 0); n = strlen(tool_dir); if (tool_dir[n-1] != '\\') strcat(tool_dir, "\\");
+    hook_message = message; hook_button = button; hook_key = key; hook_timer = timer; menus(); coloured = app_colours >= 4; menu_enable(&menu_colours_toggle, coloured); menu_check(&menu_colours_toggle, coloured);
+}

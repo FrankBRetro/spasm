@@ -1,0 +1,15 @@
+bin/
+build/
+atari-68*/
+__pycache__/
+.DS_Store
+# what building a SpIDE project leaves in its folder
+BUILD.S
+BUILD.RSP
+BUILD.DBG
+BUILD.LOG
+ASM.RSP
+FORMS.S
+FORMS.H
+tests/gui/*.PRG
+lib/*.lib

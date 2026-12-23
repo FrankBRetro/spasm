@@ -1,0 +1,14 @@
+#ifndef CPU_H
+#define CPU_H
+#include <stdint.h>
+#include <stdbool.h>
+extern uint8_t *mem; extern uint32_t memsize;
+extern uint32_t R[16], pc, usp_, ssp_; extern bool fX, fN, fZ, fV, fC, fS, fT; extern uint64_t steps;
+extern int cpu_model; extern bool has_fpu;      /* 0, 30 or 40 */
+uint32_t rd(uint32_t a, int size); void wr(uint32_t a, uint32_t v, int size);
+void step(void);                        /* one instruction */
+void trap_hook(int n);                  /* TRAP #n, called with pc after the instruction */
+void fault(int vector, const char *why);        /* an exception the program did not set a vector for ends the run */
+void exception(int vector);             /* through the vector table */
+uint16_t get_sr(void); void set_sr(uint16_t v);
+#endif

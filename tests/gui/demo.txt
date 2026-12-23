@@ -1,0 +1,28 @@
+expect Opened
+type  ST
+expect Atari ST
+clicktext Big letters
+expect Big: 0
+clicktext Green
+expect Green
+clicktext Three
+expect Item 2: Three
+click 480 220
+expect At
+clicktext Half
+expect Half is 50
+menu Options|Sound
+key ^A
+expect What is your name?
+type Jack
+key Return
+expect Hello Jack!
+absent What is your name?
+clicktext Ask...
+key Undo
+expect Cancelled
+menu DEMO|Demo...
+alert 1
+drag 300 90 340 60
+expect Cancelled
+clicktext Quit

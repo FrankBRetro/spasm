@@ -1,0 +1,75 @@
+; SpIDE is itself a SpIDE project
+project "SpIDE"
+about "SpIDE 1.0 - a visual\nenvironment for spasm and spcc.\n(c) 2026 Francis C Bullen\nMIT licence"
+type c
+forms 1
+init ide_init
+file "IDE.C"
+file "EDIT.C"
+file "DESIGN.C"
+file "PROJ.C"
+file "LOOKUP.C"
+file "NEWPRJ.FRM"
+file "NEWFORM.FRM"
+file "PPROP.FRM"
+file "PROP.FRM"
+file "FPROP.FRM"
+file "MENUED.FRM"
+file "FIND.FRM"
+file "REPL.FRM"
+file "GOLINE.FRM"
+menu "File"
+ item "New\t^N" click=file_new
+ item "Open...\t^O" click=file_open
+ item "New project..." click=file_newprj
+ line
+ item "Save\t^S" click=file_save
+ item "Save as...\t^M" click=file_saveas
+ item "Save all" click=file_saveall
+ line
+ item "Close\t^U" click=file_close
+ line
+ item "Quit\t^Q" click=file_quit
+menu "Edit"
+ item "Undo\tUndo" click=edit_mundo
+ line
+ item "Cut\t^X" click=edit_mcut
+ item "Copy\t^C" click=edit_mcopy
+ item "Paste\t^V" click=edit_mpaste
+ item "Delete" click=edit_mdelete
+ line
+ item "Select all\t^A" click=edit_mall
+menu "Search"
+ item "Find...\t^F" click=edit_mfind
+ item "Find next\t^G" click=edit_mnext
+ item "Replace...\t^R" click=edit_mreplace
+ line
+ item "Go to line...\t^L" click=edit_mgoto
+ item "Declaration\t^J" click=look_declared
+ item "Where used\t^Y" click=look_used
+menu "Project"
+ item "New form..." click=form_new_
+ item "Menu bar..." click=menu_editor
+ item "Properties...\t^E" click=form_mprops
+ item "Code\t^K" click=form_mcode
+ line
+ item "Add file..." click=prj_addfile
+ item "Remove file..." click=prj_remove
+ line
+ item "Settings..." click=prj_props
+menu "Build"
+ item "Build\t^B" click=build_only
+ item "Run\t^T" click=build_run
+ item "Debug\t^D" click=build_debug
+ line
+ item "Breakpoint\t^P" click=bp_menu
+ item "Clear breakpoints" click=bp_clear
+menu "Window"
+ item "Next\t^W" click=win_mcycle
+ line
+ item "Project" click=win_mproject
+ item "Output" click=win_moutput
+ line
+ item "Syntax colours" click=colours_toggle
+menu "Help"
+ item "Contents...\tHelp" click=help_show

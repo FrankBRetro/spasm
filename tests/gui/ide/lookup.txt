@@ -1,0 +1,118 @@
+menu File|Open...
+fsel C:\P\T.PRJ
+click 30 45 2
+key ^Home
+menu Search|Find...
+key Esc
+type q + total
+key Return
+key Left
+menu Search|Declaration
+type /*0*/
+click 30 200
+click 30 45 2
+key ^Home
+menu Search|Find...
+key Esc
+type n * GREEN
+key Return
+key Left
+key Left
+key Left
+key Left
+key Left
+key Left
+key Left
+key Left
+key Left
+menu Search|Declaration
+type /*1*/
+click 30 200
+click 30 45 2
+key ^Home
+menu Search|Find...
+key Esc
+type * GREEN
+key Return
+key Left
+menu Search|Declaration
+type /*2*/
+click 30 200
+click 30 45 2
+key ^Home
+menu Search|Find...
+key Esc
+type pt; int n
+key Return
+menu Search|Find...
+key Esc
+type Pt pt
+key Return
+key Left
+key Left
+key Left
+menu Search|Declaration
+type /*3*/
+click 30 200
+click 30 45 2
+key ^Home
+menu Search|Find...
+key Esc
+type twice(LIMIT
+key Return
+key Left
+key Left
+key Left
+key Left
+key Left
+key Left
+key Left
+menu Search|Declaration
+type /*4*/
+click 30 200
+click 30 45 2
+key ^Home
+menu Search|Find...
+key Esc
+type &pt
+key Return
+key Left
+menu Search|Declaration
+type /*5*/
+click 30 200
+click 30 45 2
+key ^Home
+menu Search|Find...
+key Esc
+type p->x
+key Return
+key Left
+menu Search|Declaration
+type /*6*/
+click 30 200
+click 30 45 2
+key ^Home
+menu Search|Find...
+key Esc
+type total2, *q
+key Return
+key Left
+key Left
+key Left
+key Left
+key Left
+key Left
+menu Search|Declaration
+type /*7*/
+click 30 200
+click 30 45 2
+key ^Home
+menu Search|Find...
+key Esc
+type (LIMIT
+key Return
+key Left
+menu Search|Declaration
+type /*8*/
+menu File|Save all
+key ^Q

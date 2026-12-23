@@ -1,0 +1,204 @@
+/* spcc: the driver. Copyright (c) 2026 Francis C Bullen. MIT licence. */
+#include "cc.h"
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+
+bool O_debug; static bool quiet; static int nwarn;
+int g_fileno;
+Chunk *chunks, *ch; static Chunk **tail = &chunks;
+
+/* ---- memory ---- */
+typedef struct Blk { struct Blk *next; size_t used, size; } Blk;
+static Blk *ab, *pb, *fb;
+static void *alloc(Blk **l, size_t n) {
+    n = (n + 7) & ~(size_t)7;
+    if (!*l || (*l)->used + n > (*l)->size) {
+        size_t z = n > 16000 ? n : 16000; Blk *b = malloc(sizeof *b + z);
+        if (!b) { fputs("fatal error: out of memory\n", stderr); exit(1); }
+        b->next = *l; b->used = 0; b->size = z; *l = b;
+    }
+    void *p = (char *)(*l + 1) + (*l)->used; (*l)->used += n; return p;
+}
+void *cmalloc(size_t n) { return alloc(&ab, n); }
+void *fmalloc(size_t n) { return alloc(&fb, n); }
+void ffree(void) { while (fb && fb->next) { Blk *b = fb->next; free(fb); fb = b; } if (fb) fb->used = 0; }
+void *pmalloc(size_t n) { return alloc(&pb, n); }
+void cfree_all(void) { ffree(); while (ab) { Blk *b = ab->next; free(ab); ab = b; } }
+
+/* ---- messages: the same shape as spasm's ---- */
+static void say(const char *what, const char *fmt, va_list ap) { bool here = !parsing || strstr(fmt, "type is expected") || strstr(fmt, "expression expected"); int l = here ? tk.line : prev_line; const char *f = here ? tk.file : prev_file; fprintf(stderr, "%s in line %d of \"%s\": ", what, l, f ? f : "?"); vfprintf(stderr, fmt, ap); fputc('\n', stderr); }
+void die(const char *fmt, ...) { va_list ap; va_start(ap, fmt); say("error", fmt, ap); va_end(ap); exit(1); }
+void cwarn(const char *fmt, ...) { va_list ap; nwarn++; va_start(ap, fmt); say("warning", fmt, ap); va_end(ap); }
+
+/* ---- output ---- */
+static Chunk *hash[1024];
+static unsigned hs(const char *s, int n) { unsigned h = 0; for (int i = 0; i < n; i++) h = h * 31 + (unsigned char)s[i]; return h & 1023; }
+
+static bool in_lib;
+Chunk *new_chunk(const char *lab, int sect, bool root) { Chunk *c = calloc(1, sizeof *c); if (!c) exit(1); c->lab = lab; c->sect = sect; c->root = root; c->file = g_fileno; c->lib = in_lib; *tail = c; tail = &c->next; if (lab) { unsigned h = hs(lab, (int)strlen(lab)); c->hnext = hash[h]; hash[h] = c; } return ch = c; }
+void out(const char *fmt, ...) {
+    va_list ap; char b[700]; va_start(ap, fmt); int n = vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
+    if (ch->n + (size_t)n + 1 > ch->cap) { ch->cap = (ch->n + (size_t)n + 1) * 2 + 64; ch->text = realloc(ch->text, ch->cap); if (!ch->text) { fputs("fatal error: out of memory\n", stderr); exit(1); } }
+    if (n < (int)sizeof b) memcpy(ch->text + ch->n, b, (size_t)n + 1);
+    else { va_start(ap, fmt); vsnprintf(ch->text + ch->n, (size_t)n + 1, fmt, ap); va_end(ap); }     /* a long asm("...") */
+    ch->n += (size_t)n;
+}
+/* strings: equal ones share a label */
+int g_cpu; bool g_fpu, g_usesfp;
+typedef struct SL { const char *s; int n, id; struct SL *next; } SL;
+static SL *strl; static int nstr;
+int str_label(const char *s, int n) {
+    for (SL *p = strl; p; p = p->next) if (p->n == n && !memcmp(p->s, s, (size_t)n)) return p->id;
+    SL *p = cmalloc(sizeof *p); p->s = s; p->n = n; p->id = ++nstr; p->next = strl; strl = p;
+    Chunk *sv = ch; char b[32]; snprintf(b, sizeof b, "S%d_%d", g_fileno, p->id); new_chunk(intern(b, (int)strlen(b)), 1, false);
+    out("%s:", b); for (int i = 0; i < n; i++) out(i % 16 ? ",%d" : i ? "\n\tdc.b\t%d" : "\tdc.b\t%d", (unsigned char)s[i]); out(n ? ",0\n" : "\tdc.b\t0\n"); ch = sv; return p->id;
+}
+
+int str_const(const char *s, int n) {
+    for (SL *p = strl; p; p = p->next) if (p->n == -n && !memcmp(p->s, s, (size_t)n)) return p->id;
+    SL *p = cmalloc(sizeof *p); char *q = cmalloc((size_t)n); memcpy(q, s, (size_t)n); p->s = q; p->n = -n; p->id = ++nstr; p->next = strl; strl = p;
+    Chunk *sv = ch; char b[32]; snprintf(b, sizeof b, "S%d_%d", g_fileno, p->id); new_chunk(intern(b, (int)strlen(b)), 1, false); out("\teven\n%s:\tdc.b\t", b); for (int i = 0; i < n; i++) out(i ? ",%d" : "%d", (unsigned char)s[i]); out("\n"); ch = sv; return p->id;
+}
+
+/* ---- leaving out what nobody uses ---- */
+static Chunk *find(const char *s, int n) { for (Chunk *c = hash[hs(s, n)]; c; c = c->hnext) if (c->lab[1] == s[1] && !strncmp(c->lab, s, (size_t)n) && !c->lab[n]) return c; return NULL; }
+static char *undef[600]; static int nundef;
+static void mark(Chunk *c);
+static void scan(const char *t, size_t n) {
+    for (size_t i = 0; i < n; ) {
+        char c = t[i];
+        if (c == '"' || c == '\'') { size_t j = i + 1; while (j < n && t[j] != c && t[j] != '\n') j++; i = j + 1; continue; }
+        if (c == ';') { while (i < n && t[i] != '\n') i++; continue; }
+        if (c == '_' || c == '.' || isalpha((unsigned char)c)) {
+            size_t j = i; while (j < n && (t[j] == '_' || t[j] == '$' || t[j] == '.' || isalnum((unsigned char)t[j]))) { if (t[j] == '.' && j > i) break; j++; }
+            if (c == '_' || (c == 'S' && isdigit((unsigned char)t[i+1]))) {
+                Chunk *k = find(t + i, (int)(j - i));
+                if (k) mark(k);
+                else { char *s = malloc(j - i + 1); memcpy(s, t + i, j - i); s[j-i] = 0; int q = 0; while (q < nundef && strcmp(undef[q], s)) q++; if (q == nundef && nundef < 600) undef[nundef++] = s; else free(s); }
+            }
+            i = j; continue;
+        }
+        i++;
+    }
+}
+static void mark(Chunk *c) { if (c->live) return; c->live = true; scan(c->text, c->n); }
+
+static char *slurp(const char *name, size_t *n) {
+    FILE *f = fopen(name, "rb"); if (!f) return NULL;
+    size_t cap = 8192, k; char *b = malloc(cap + 1); *n = 0; while (b && (k = fread(b + *n, 1, cap - *n, f)) > 0) { *n += k; if (*n == cap) b = realloc(b, (cap *= 2) + 1); }
+    fclose(f); if (b) b[*n] = 0; return b;
+}
+static const char *defs[32]; static int ndefs;
+static void compile(const char *name, bool lib) {
+    g_fileno++; strl = NULL; nstr = 0; pp_reset(); pp_define("__SPCC__=1"); pp_define("__atarist__=1"); pp_define("__m68k__=1"); if (g_cpu) pp_define("__mc68020__=1"); if (g_cpu == 30) pp_define("__mc68030__=1"); if (g_cpu == 40) pp_define("__mc68040__=1"); if (g_fpu) pp_define("__HAVE_FPU__=1"); if (g_fpu && g_cpu != 40) pp_define("__HAVE_68881__=1"); for (int i = 0; i < ndefs; i++) pp_define(defs[i]);
+    bool g = O_debug; if (lib) O_debug = false;          /* no source lines for the library */
+    in_lib = lib; compile_file(name, lib); in_lib = false; cfree_all(); O_debug = g;
+}
+/* The library's C modules ready compiled: NAME.lib next to NAME.c, made by spcc -mklib. Its first line has the size of
+ * the source, so that one that is out of date is not used. Then for each chunk: \1 section root label, text. */
+static long size_of_file(const char *n) { FILE *f = fopen(n, "rb"); long r; if (!f) return -1; fseek(f, 0, SEEK_END); r = ftell(f); fclose(f); return r; }
+static void lib_name(const char *dir, const char *file, char *src, char *pre) { sprintf(src, "%.200s/%.60s", dir, file); strcpy(pre, src); strcpy(strrchr(pre, '.'), ".lib"); }
+static bool load_lib(const char *dir, const char *file) {
+    char src[300], pre[300]; size_t n; if (g_fpu && !strcmp(file, "math.c")) return false;          /* that one is made for the FPU */
+    lib_name(dir, file, src, pre); char *b = slurp(pre, &n), *p, *e; if (!b) return false;
+    if (strncmp(b, "spcc1 ", 6) || atol(b + 6) != size_of_file(src)) { free(b); return false; }
+    in_lib = true;
+    for (p = strchr(b, 1); p; p = e) { int sect = p[1] - '0'; bool root = p[2] == '1'; char *lab = p + 3, *t = strchr(lab, '\n'); *t++ = 0; e = strchr(t, 1); Chunk *c = new_chunk(*lab ? lab : NULL, sect, root); c->text = t; c->n = e ? (size_t)(e - t) : strlen(t); }
+    in_lib = false; return true;
+}
+static int make_lib(const char *dir, const char *file, int no) {
+    char src[300], pre[300]; lib_name(dir, file, src, pre); g_fileno = 100 + no; compile(file, true); if (nwarn) return 1;
+    FILE *f = fopen(pre, "wb"); if (!f) { fprintf(stderr, "can't write <%s>\n", pre); return 1; } fprintf(f, "spcc1 %ld\n", size_of_file(src));
+    for (Chunk *c = chunks; c; c = c->next) { fprintf(f, "\1%d%d%s\n", c->sect, c->root, c->lab ? c->lab : ""); fwrite(c->text, 1, c->n, f); }
+    return fclose(f) ? 1 : 0;
+}
+static bool has_ext(const char *n, const char *e) { size_t a = strlen(n), b = strlen(e); if (a < b) return false; for (size_t i = 0; i < b; i++) if (tolower((unsigned char)n[a-b+i]) != e[i]) return false; return true; }
+
+/* @file: more arguments, one or several a line, "with spaces" */
+static char **response(int *argc, char **argv) {
+    static char *av[400]; int n = 0;
+    for (int i = 0; i < *argc && n < 399; i++) {
+        if (i == 0 || argv[i][0] != '@') { av[n++] = argv[i]; continue; }
+        FILE *f = fopen(argv[i] + 1, "r"); int c; if (!f) { fprintf(stderr, "can't open <%s>\n", argv[i] + 1); exit(1); }
+        while ((c = fgetc(f)) != EOF && n < 399) {
+            if (c == ' ' || c == '\n' || c == '\r' || c == '\t') continue;
+            char b[300]; int k = 0; bool q = false;
+            for (; c != EOF && (q || (c != ' ' && c != '\n' && c != '\r' && c != '\t')); c = fgetc(f)) { if (c == '"') q = !q; else if (k < 299) b[k++] = (char)c; }
+            b[k] = 0; av[n] = malloc((size_t)k + 1); if (!av[n]) exit(1); strcpy(av[n++], b);
+        }
+        fclose(f);
+    }
+    av[n] = NULL; *argc = n; return av;
+}
+#define NOSRC "\tdbgline\t\"\",0\n"          /* tells the debugger: no source from here on */
+int main(int argc, char **argv) {
+    argv = response(&argc, argv);
+    const char *in[64], *o = NULL, *lib = NULL; int nin = 0; bool startup = true, mk = false; const char *dbg = NULL;
+    for (int i = 1; i < argc; i++) {
+        const char *a = argv[i];
+        if (*a != '-') { if (nin < 64) in[nin++] = a; }
+        else if (!strcmp(a, "-o") && i + 1 < argc) o = argv[++i];
+        else if (!strncmp(a, "-I", 2)) add_inc(a[2] ? a + 2 : i + 1 < argc ? argv[++i] : ".");
+        else if (!strncmp(a, "-D", 2)) { if (ndefs < 32) defs[ndefs++] = a + 2; }
+        else if (!strncmp(a, "-L", 2)) lib = a[2] ? a + 2 : i + 1 < argc ? argv[++i] : NULL;
+        else if (!strcmp(a, "-g")) O_debug = true;
+        else if (!strncmp(a, "-dbg=", 5)) { dbg = a + 5; scan("_dbg_start", 10); }
+        else if (!strcmp(a, "-m68000")) { g_cpu = 0; g_fpu = false; }
+        else if (!strcmp(a, "-m68030") || !strcmp(a, "-m68020")) g_cpu = 30;
+        else if (!strcmp(a, "-m68881") || !strcmp(a, "-m68882")) { if (!g_cpu) g_cpu = 30; g_fpu = true; }
+        else if (!strcmp(a, "-m68040")) { g_cpu = 40; g_fpu = true; }
+        else if (!strcmp(a, "-mklib")) mk = true;
+        else if (!strcmp(a, "-quiet")) quiet = true;
+        else if (!strcmp(a, "-nostart")) startup = false;
+        else { fprintf(stderr, "unknown option <%s>\n", a); return 1; }
+    }
+    if (!quiet) puts("spcc 1.0 (c) 2026 Francis C Bullen");
+    if (!nin) { puts("usage: spcc [-o out.s] [-Idir] [-Dname[=value]] [-Llibdir] [-m68030] [-m68882] [-m68040] [-g] [-nostart] file.c ... file.s ...\nC files are compiled; .s files are included in the result, so that C and assembly can use each other's _names."); return 1; }
+    if (lib) add_inc(lib);
+    if (mk) { const char *q = strrchr(in[0], '.'); int no = 0; for (const char *k = in[0]; k < q; k++) no = no * 31 + *k; return make_lib(lib ? lib : ".", in[0], (no & 1023) + 1); }
+    for (int i = 0; i < nin; i++) if (!has_ext(in[i], ".s")) compile(in[i], false);
+    /* what main needs, what the assembly files mention, then library modules until nothing is missing */
+    for (Chunk *c = chunks; c; c = c->next) if (c->root || !startup) mark(c);
+    for (int i = 0; i < nin; i++) if (has_ext(in[i], ".s")) { size_t n; char *b = slurp(in[i], &n); if (!b) { fprintf(stderr, "fatal error: can't open <%s>\n", in[i]); return 1; } scan(b, n); free(b); }
+    if (dbg && g_fpu) g_usesfp = true;          /* the debugger shows fp0-fp7 */
+    if (g_usesfp) scan("__fp_format", 11);       /* printf needs it only then */
+    char *asmmod[32]; int nasm = 0;
+    if (lib) {
+        char p[300]; size_t n; snprintf(p, sizeof p, "%s/index.txt", lib); char *ix = slurp(p, &n); if (!ix) { fprintf(stderr, "fatal error: can't open <%s>\n", p); return 1; }
+        struct { char *file, *syms; bool done; } mod[32]; int nm = 0;
+        for (char *l = strtok(ix, "\r\n"); l; l = strtok(NULL, "\r\n")) { char *c = strchr(l, ':'); if (c && nm < 32) { *c = 0; mod[nm].file = l; mod[nm].syms = c + 1; mod[nm++].done = false; } }
+        for (bool again = true; again; ) {
+            again = false;
+            for (int i = 0; i < nm; i++) if (!mod[i].done) {
+                bool want = startup && !strcmp(mod[i].file, "start.s");
+                for (int u = 0; u < nundef && !want; u++) { char *s = strstr(mod[i].syms, undef[u]); size_t k = strlen(undef[u]); while (s && !((s[k] == ' ' || !s[k]) && (s == mod[i].syms || s[-1] == ' '))) s = strstr(s + 1, undef[u]); if (s) want = true; }
+                if (!want) continue;
+                mod[i].done = again = true; snprintf(p, sizeof p, "%s/%s", lib, mod[i].file);
+                if (has_ext(mod[i].file, ".s")) { char *b = slurp(p, &n); if (!b) { fprintf(stderr, "fatal error: can't open <%s>\n", p); return 1; } asmmod[nasm++] = b; scan(b, n); }
+                else { if (!load_lib(lib, mod[i].file)) compile(mod[i].file, true); int k = nundef; for (int u = 0; u < k; u++) { Chunk *c = find(undef[u], (int)strlen(undef[u])); if (c) mark(c); } }
+            }
+        }
+    }
+    FILE *f = o ? fopen(o, "wb") : stdout; if (!f) { fprintf(stderr, "fatal error: can't write <%s>\n", o); return 1; }
+    fprintf(f, "; made by spcc\n"); if (g_cpu) fprintf(f, "\tmc680%d\n__CPU\tequ\t%d\n", g_cpu, g_cpu); if (g_fpu) fprintf(f, "%s__FPU\tequ\t1\n", g_cpu == 40 ? "" : "\tmc68882\n");
+    fprintf(f, "\tsection\ttext\n");
+    for (int i = 0; i < nundef; i++) if (!strcmp(undef[i], "__fp_hook")) fprintf(f, "\tsection\tdata\n\teven\n__fp_hook:\tdc.l\t%s\n\tsection\ttext\n", g_usesfp ? "__fp_format" : "0");
+    if (dbg) {                                  /* the debugger starts first; the names keep start.s free of it */
+        fprintf(f, "DEBUG\tequ\t1\nDBGSTART\tequ\t_dbg_start\n__text0:%s\n\tsection\tdata\n_dbg_file:\tdc.b\t", startup ? "" : "\tjsr\tDBGSTART");
+        for (const char *q = dbg; *q; q++) fprintf(f, "%d,", (unsigned char)*q);
+        Chunk *ar = find("_app_run", 8); fprintf(f, "0\n\teven\n_dbg_gemvar:\tdc.l\t%s\n\tsection\ttext\n", ar && ar->live ? "_app_vdi" : "0");
+    }
+    if (!startup) for (int i = 0; i < nin; i++) if (has_ext(in[i], ".s")) fprintf(f, "\tsection\ttext\n\tinclude\t\"%s\"\n", in[i]);     /* a program of its own starts with its first file */
+    static const char *const sn[] = { "\tsection\ttext\n", "\tsection\tdata\n", "\tsection\tbss\n" };
+    for (int i = 0; i < nasm; i++) if (!strncmp(asmmod[i], ";start", 6)) { if (dbg) fputs(NOSRC, f); fputs(asmmod[i], f); }
+    bool wl = false;
+    for (int s = 0; s < 3; s++) { bool h = false; for (Chunk *c = chunks; c; c = c->next) if (c->live && c->sect == s) { if (!h) { fputs(sn[s], f); h = true; } if (dbg && !s && c->lib != wl) { wl = c->lib; if (wl) fputs(NOSRC, f); } fwrite(c->text, 1, c->n, f); } }
+    for (int i = 0; i < nasm; i++) if (strncmp(asmmod[i], ";start", 6)) { if (dbg) fputs("\tsection\ttext\n" NOSRC, f); fputs(asmmod[i], f); }
+    if (startup) for (int i = 0; i < nin; i++) if (has_ext(in[i], ".s")) fprintf(f, "\tsection\ttext\n\tinclude\t\"%s\"\n", in[i]);
+    if (dbg) fprintf(f, "\tsection\ttext\n__text1:\n");
+    if (f != stdout && fclose(f)) { fprintf(stderr, "fatal error: can't write <%s>\n", o); return 1; }
+    return 0;
+}

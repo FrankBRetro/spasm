@@ -1,0 +1,37 @@
+menu File|New project
+type CPU
+clicktext CHOICE
+key Return
+fsel C:\P\CPU.PRJ
+expect Canvas
+clicktext Button
+drag 240 160 340 185
+clicktext Edit
+click 240 80
+clicktext Label
+click 240 120
+clicktext Button1 2
+expect main_button1_click
+type static char b[40]; sprintf(b, "%.10g", sqrt(atof(ctl_text(&main_edit1))) * 1.5);
+key Return
+type ctl_set_text(&main_label1, b);
+key Return
+key ^Home
+type #include <math.h>
+key Return
+type #include <stdlib.h>
+key Return
+type #include <stdio.h>
+key Return
+key ^T
+expect Label1
+type 2
+clicktext Button1
+expect 2.121320344
+key ^Q
+expect Done
+menu Project|Settings
+expect CHOICE
+key Esc
+clicktext Cancel
+key ^Q

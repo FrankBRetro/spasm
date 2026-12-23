@@ -1,0 +1,3 @@
+#!/bin/sh
+# The same as make: ./build.sh, ./build.sh test, ./build.sh install ...
+cd "$(dirname "$0")" && exec make "$@"

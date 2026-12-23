@@ -1,0 +1,49 @@
+menu File|Open...
+fsel C:\P\T.PRJ
+click 30 45 2
+# cut two lines, undo, cut again and paste them at the end
+key ^A
+key ^C
+key ^^Home
+key Return
+key ^V
+expect printf
+key Undo
+key Undo
+# typing is undone line by line; words and lines go
+key Home
+type xyz abc
+key ^Backspace
+key Return
+key Undo
+key Undo
+menu Search|Replace
+type total
+key Tab
+type sum
+clicktext All
+alert 1
+menu Search|Go to line
+type 8
+key Return
+key ShiftDelete
+menu File|Save as
+fsel C:\P\NEW.C
+menu Project|Add file
+fsel C:\P\NEW.C
+expect NEW.C
+# unsaved text: Cancel stays, Discard goes
+type junk
+menu File|Close
+alert 3
+expect junk
+menu File|Close
+alert 2
+absent junk
+# project window: remove the first file
+click 30 45
+key Delete
+alert 1
+expect NEW.C
+key ^Q
+alert 1

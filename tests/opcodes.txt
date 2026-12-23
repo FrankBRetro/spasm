@@ -1,0 +1,233 @@
+# source | expected bytes (hex). Lines starting with @ give the options for what follows.
+# Expected values worked out by hand from the instruction formats in Motorola's Programmer's Reference Manual.
+@ -no-opt -m68000
+move.b d1,d2 | 1401
+move.w #$1234,d0 | 303c1234
+move.l (a0)+,-(a1) | 2318
+move.l 4(a7),a5 | 2a6f0004
+move.w 2(a0,d1.w),$1234.w | 31f010021234
+move.b (a0,d3.l),d4 | 18303800
+move.l $12345678,d0 | 203912345678
+move.w lab(pc),d0\nlab: | 303a0002
+move.w lab(pc,d1.w),d0\nlab: | 303b1002
+move.w -2(a3,a4.l),d7 | 3e33c8fe
+movea.w d0,a1 | 3240
+move.l a0,usp | 4e60
+move usp,a7 | 4e6f
+move #$2700,sr | 46fc2700
+move sr,d0 | 40c0
+move d0,ccr | 44c0
+moveq #-1,d7 | 7eff
+movem.l d0-d7/a0-a6,-(sp) | 48e7fffe
+movem.l (sp)+,d0-d7/a0-a6 | 4cdf7fff
+movem.w d0/d2/a1,8(a0) | 48a802050008
+movem.l d3,-(sp) | 48e71000
+movep.l d1,4(a2) | 03ca0004
+movep.w 0(a3),d2 | 050b0000
+add.w d0,d1 | d240
+add.w d1,(a0) | d350
+add.l #$400,d0 | d0bc00000400
+add.w #5,(a0) | 06500005
+add.l d0,a1 | d3c0
+adda.w (a0)+,a2 | d4d8
+addi.b #1,d3 | 06030001
+addq.w #8,a0 | 5048
+subq.l #1,d7 | 5387
+sub.w (a1),d3 | 9651
+suba.l a0,a0 | 91c8
+subi.l #$10000,(a0)+ | 049800010000
+addx.l d1,d2 | d581
+addx.b -(a1),-(a2) | d509
+subx.w d0,d0 | 9140
+abcd d1,d2 | c501
+sbcd -(a0),-(a1) | 8308
+and.w #15,d0 | c07c000f
+and.b d1,(a0)+ | c318
+andi.w #1,(a0) | 02500001
+andi #$f8ff,sr | 027cf8ff
+or.l (a0),d1 | 8290
+ori #4,ccr | 003c0004
+eor.w d1,d0 | b340
+eor.b #3,d0 | 0a000003
+eori.l #1,d1 | 0a8100000001
+cmp.w #1,d1 | b27c0001
+cmp.w #1,(a0) | 0c500001
+cmpi.w #1,d1 | 0c410001
+cmp.l a0,d1 | b288
+cmpa.l d0,a1 | b3c0
+cmpa.w #4,a0 | b0fc0004
+cmp.b (a0)+,(a1)+ | b308
+cmpm.l (a1)+,(a2)+ | b589
+clr.l d0 | 4280
+neg.b (a0) | 4410
+negx.w d1 | 4041
+not.l d2 | 4682
+nbcd d3 | 4803
+tst.w 6(a0) | 4a680006
+tas (a0) | 4ad0
+asl.w #1,d0 | e340
+asl.w d0 | e340
+asr.l #8,d1 | e081
+lsl.b d2,d3 | e52b
+lsr.w (a0) | e2d0
+rol.l #4,d0 | e998
+ror.b #1,d0 | e218
+roxl.w d1,d2 | e372
+roxr.w -(a0) | e4e0
+btst #7,(a0) | 08100007
+btst d1,d0 | 0300
+btst #1,lab(pc)\nlab: | 083a00010002
+btst d0,#5 | 013c0005
+bset.b #3,4(a0) | 08e800030004
+bclr d0,(a1) | 0191
+bchg #0,d0 | 08400000
+bra.s *-2 | 60fc
+bra.w *+4 | 60000002
+bne.w *-126 | 6600ff80
+bsr.s lab\nnop\nlab: | 61024e71
+bhs.s *+4 | 6402
+blo.s *+4 | 6502
+dbra d3,*-2 | 51cbfffc
+dbeq d0,*+2 | 57c80000
+st (a0) | 50d0
+sne d1 | 56c1
+seq -(a0) | 57e0
+mulu #10,d0 | c0fc000a
+muls.w d1,d2 | c5c1
+divu (a0),d1 | 82d0
+divs.w d0,d1 | 83c0
+exg d0,d1 | c141
+exg a0,a1 | c149
+exg a1,d2 | c589
+ext.w d0 | 4880
+ext.l d1 | 48c1
+swap d2 | 4842
+lea 4(a0),a1 | 43e80004
+lea $ff8240,a0 | 41f900ff8240
+lea $ffff8240.w,a0 | 41f88240
+pea (a0) | 4850
+pea 2(pc) | 487a0002
+jmp (a0) | 4ed0
+jsr $1234.w | 4eb81234
+jmp 2(pc,d0.w) | 4efb0002
+link a6,#-8 | 4e56fff8
+unlk a6 | 4e5e
+trap #1 | 4e41
+stop #$2300 | 4e722300
+chk #5,d0 | 41bc0005
+nop | 4e71
+reset | 4e70
+rte | 4e73
+rtr | 4e77
+trapv | 4e76
+illegal | 4afc
+@ -no-opt -m68010
+move ccr,d0 | 42c0
+rtd #8 | 4e740008
+bkpt #3 | 484b
+movec d0,vbr | 4e7b0801
+movec sfc,a1 | 4e7a9000
+moves.w d1,(a0) | 0e501800
+moves.b (a1)+,d2 | 0e192000
+@ -no-opt -m68020
+move.l (a0,d1.w*4),d0 | 20301400
+move.l ($12345,a0),d0 | 2030017000012345
+move.l ($1234.w,a0,d1.l*2),d0 | 20301b201234
+move.l ([a0]),d0 | 20300151
+move.l ([4.w,a0],d1.w*4,8.w),d0 | 2030152600040008
+move.l ([$10.w,a0,d1.l],$20.w),d0 | 2030192200100020
+extb.l d0 | 49c0
+bra.l *+6 | 60ff00000004
+muls.l d1,d2 | 4c012800
+mulu.l d1,d3:d2 | 4c012403
+divs.l d1,d2 | 4c412802
+divu.l (a0),d3:d2 | 4c502403
+divul.l d0,d1:d2 | 4c402001
+bfextu (a0){4:8},d1 | e9d01108
+bfins d2,(a1){d3:32} | efd128c0
+bftst d0{1:2} | e8c00042
+bfffo d1{0:32},d2 | edc12000
+cas.w d0,d1,(a0) | 0cd00040
+cas2.l d0:d1,d2:d3,(a0):(a1) | 0efc808090c1
+chk2.w (a0),d1 | 02d01800
+cmp2.b (a0),a1 | 00d09000
+chk.l d0,d1 | 4300
+link.l a5,#-$10000 | 480dffff0000
+pack d0,d1,#$10 | 83400010
+unpk -(a0),-(a1),#0 | 83880000
+trapeq | 57fc
+trapne.w #2 | 56fa0002
+tst.l a0 | 4a88
+cmpi.w #1,lab(pc)\nlab: | 0c7a00010002
+callm #2,(a0) | 06d00002
+@ -no-opt -m68030 -m68882
+movec d1,cacr | 4e7b1002
+pflusha | f0002400
+pmove tc,(a0) | f0104200
+pmove (a0),tt0 | f0100800
+pmove crp,(a1) | f0114e00
+fmove.x fp0,fp1 | f2000080
+fmove.w #2,fp0 | f23c50000002
+fmove.d (a0),fp2 | f2105500
+fmove.s fp1,(a0) | f2106480
+fmove.l d0,fp3 | f2004180
+fadd.x fp1,fp2 | f2000522
+fmul.d (a0)+,fp0 | f2185423
+fsqrt.x fp3 | f2000d84
+fcmp.x fp0,fp1 | f20000b8
+ftst.x fp2 | f200083a
+fmovem.x fp2-fp7,-(sp) | f227e0fc
+fmovem.x (sp)+,fp2-fp7 | f21fd03f
+fmove.l fpcr,d0 | f200b000
+fmove.l d1,fpsr | f2018800
+fmovem.l fpcr/fpsr,(a0) | f210b800
+fmovecr #0,fp0 | f2005c00
+fsincos.x fp1,fp2:fp3 | f20005b2
+fbne.w *+4 | f28e0002
+fdbeq d0,*+4 | f24800010000
+fsgt d1 | f2410012
+ftrapeq | f27c0001
+fsave -(sp) | f327
+frestore (sp)+ | f35f
+fnop | f2800000
+fmove.s #1.5,fp0 | f23c44003fc00000
+fmove.p fp0,(a0){#3} | f2106c03
+@ -no-opt -m68040
+move16 (a0)+,(a1)+ | f6209000
+move16 (a0),$1000 | f61000001000
+cinva bc | f4d8
+cpushl dc,(a0) | f468
+pflusha | f518
+pflush (a1) | f509
+ptestr (a0) | f568
+movec d0,itt0 | 4e7b0004
+fsadd.x fp1,fp2 | f2000562
+fdmul.d (a0),fp1 | f21054e7
+@ -no-opt -m68060
+lpstop #$2000 | f80001c02000
+plpaw (a0) | f588
+movec pcr,d0 | 4e7a0808
+# optimising (the default)
+@ -m68000
+move.l #5,d0 | 7005
+move.l #200,d0 | 203c000000c8
+move.l #0,a0 | 91c8
+move.l #4,a0 | 307c0004
+add.l #4,d0 | 5880
+add.w #100,a0 | 41e80064
+sub.l #8,a1 | 5189
+add.l #0,a0 |
+cmp.w #0,d1 | 4a41
+move.w 0(a0),d0 | 3010
+lea 0(a0),a0 |
+lea 4(a0),a0 | 5848
+lea (a1),a0 | 2049
+move.w $ffff8240,d0 | 30388240
+clr.l d0 | 7000
+move.w lab,d0\nlab: | 303a0002
+bra lab\nnop\nlab: | 60024e71
+bra lab\nlab: | 60000002
+beq lab\nds.b 200\nlab: | 670000ca*
+jsr lab\nds.b 200\nlab: | 610000ca*
+bra lab\nds.b 40000\nlab: | 4ef900009c46*
+beq lab\nds.b 40000\nlab: | 66064ef900009c48*

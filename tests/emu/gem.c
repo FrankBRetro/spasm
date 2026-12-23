@@ -1,0 +1,283 @@
+/* A stand-in for GEM, for tests: windows, menus, dialogs and drawing in memory, driven by a script.
+ *   menu Title|Item   click X Y [clicks]   clicktext TEXT [clicks]   drag X1 Y1 X2 Y2   type TEXT   key ^S|Return|F1...
+ *   alert N   fsel PATH   shot FILE   idle N   expect TEXT   close   print TEXT
+ * Copyright (c) 2026 Francis C Bullen. MIT licence. */
+#include "emu68.h"
+#include "cpu.h"
+#include "font.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+
+#define W 640
+#define H 400
+#define BAR 19
+typedef struct { int x, y, w, h; } Rc;
+static uint8_t scr[H][W]; static FILE *sc; static int mono;
+static struct Win { bool used, open; int kind, app; Rc cur, prev, full; char name[128], info[128]; int hs, vs, hz, vz; bool icon; } win[24]; static int z[24], nz_;     /* z[0] is the top one */
+static int app; static uint32_t menu[8], newdesk[8]; static int mx = 320, my = 200, mb, mk_;
+static struct { short m[8]; } mq[200]; static int nmq;
+static int path[8][3], npath, ipath;            /* where the mouse goes during a drag */
+static struct T { char s[130]; Rc r; } txt[1500]; static int ntxt;
+static uint32_t cb, ii, io, pi, po, ai, ao;
+static int gi(int n) { return (int16_t)rd(ii + 2u * (unsigned)n, 2); }
+static uint32_t ga(int n) { return rd(ai + 4u * (unsigned)n, 4); }
+static void so(int n, int v) { wr(io + 2u * (unsigned)n, (uint32_t)v, 2); }
+static int g16(uint32_t a) { return (int16_t)rd(a, 2); }
+
+/* ---- drawing ---- */
+static Rc clip = { 0, 0, W, H };
+static bool cut(Rc a, Rc *b) { int x = a.x > b->x ? a.x : b->x, y = a.y > b->y ? a.y : b->y, r = a.x + a.w < b->x + b->w ? a.x + a.w : b->x + b->w, d = a.y + a.h < b->y + b->h ? a.y + a.h : b->y + b->h; b->x = x; b->y = y; b->w = r - x; b->h = d - y; return b->w > 0 && b->h > 0; }
+static void px(int x, int y, int c, int mode) { if (x < clip.x || y < clip.y || x >= clip.x + clip.w || y >= clip.y + clip.h || x < 0 || y < 0 || x >= W || y >= H) return; if (mode == 3) scr[y][x] = scr[y][x] ? 0 : 1; else scr[y][x] = (uint8_t)(mono ? c != 0 : c); }
+static void forget(Rc r) { int k = 0; if (!cut(clip, &r)) return; for (int i = 0; i < ntxt; i++) { Rc q = txt[i].r; if (q.x >= r.x && q.y + 3 >= r.y && q.x + q.w <= r.x + r.w && q.y + q.h - 3 <= r.y + r.h) continue; txt[k++] = txt[i]; } ntxt = k; }
+static void box(Rc r, int c, int pat, int mode) { if (mode != 3) forget(r); for (int y = r.y; y < r.y + r.h; y++) for (int x = r.x; x < r.x + r.w; x++) { bool on = pat >= 8 || pat == -1 || (pat == 4 ? (x + y) & 1 : pat > 0 ? !((x + y * 2) % (9 - pat)) : false); if (mode == 2 && !on) continue; px(x, y, on ? c : 0, mode); } }
+static void frame(Rc r, int c, int n) { for (int i = 0; i < n; i++) { for (int x = r.x + i; x < r.x + r.w - i; x++) { px(x, r.y + i, c, 1); px(x, r.y + r.h - 1 - i, c, 1); } for (int y = r.y + i; y < r.y + r.h - i; y++) { px(r.x + i, y, c, 1); px(r.x + r.w - 1 - i, y, c, 1); } } }
+static void text(int x, int y, const char *s, int n, int c, int mode, int eff, int small) {     /* y: top */
+    if (n <= 0) return;
+    Rc r = { x, y, n * (small ? 6 : 8), small ? 6 : 16 }, q = r; if (mode == 1) forget(r);
+    for (int i = 0; i < n; i++) for (int j = 0; j < r.h; j++) { int b = small ? font[(uint8_t)toupper(s[i])][j * 2 + 3] : font[(uint8_t)s[i]][j]; if (eff & 1) b |= b >> 1; if (eff & 8 && j == 15) b = 255; if (eff & 2 && (j & 1)) b &= 0x55; else if (eff & 2) b &= 0xaa; for (int k = 0; k < (small ? 6 : 8); k++) { if (b & 0x80 >> k) px(x + i * (small ? 6 : 8) + k, y + j, c, mode == 3 ? 3 : 1); else if (mode == 1) px(x + i * (small ? 6 : 8) + k, y + j, 0, 1); } }
+    if (cut(clip, &q) && q.h > 3) { if (ntxt == 1500) { memmove(txt, txt + 500, sizeof *txt * 1000); ntxt = 1000; } struct T *t = &txt[ntxt++]; int a = (q.x - x) / 8, m = n - a; if (m > 129) m = 129; memcpy(t->s, s + a, (size_t)m); t->s[m] = 0; t->r = r; }
+}
+static void shot(const char *f) {
+    static const uint8_t pal[16][3] = { {255,255,255},{0,0,0},{255,0,0},{0,220,0},{0,0,255},{0,200,200},{230,230,0},{220,0,220},{204,204,204},{136,136,136},{136,0,0},{0,136,0},{0,0,136},{0,136,136},{136,136,0},{136,0,136} };
+    FILE *o = fopen(f, "wb"); if (!o) return; fprintf(o, "P6 %d %d 255\n", W, H); for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) fwrite(pal[scr[y][x] & 15], 1, 3, o); fclose(o);
+}
+
+/* ---- windows ---- */
+static Rc calc(int type, int k, Rc r) {         /* 1: outside to work area, 0: back */
+    int t = 1 + (k & 11 ? BAR : 0) + (k & 16 ? BAR : 0), b = 1 + (k & (512|1024|2048) ? BAR : k & 32 && !(k & (64|128|256)) ? BAR : 0), l = 1, g = 1 + (k & (64|128|256|32) ? BAR : 0), s = type ? 1 : -1;
+    r.x += s * l; r.y += s * t; r.w -= s * (l + g); r.h -= s * (t + b); return r;
+}
+static Rc work(int w) { if (!w) return (Rc){ 0, BAR, W, H - BAR }; return calc(1, win[w].icon ? 1 : win[w].kind, win[w].cur); }
+static int visible(int w, Rc in, Rc *o, int max) {      /* the parts of `in` that no higher window covers */
+    int n = 0; if (!cut((Rc){ 0, BAR, W, H - BAR }, &in)) return 0;
+    o[n++] = in;
+    for (int i = 0; i < nz_ && z[i] != w; i++) { Rc c = win[z[i]].cur; c.w += 2; c.h += 2; for (int j = 0, m = n; j < m; j++) { Rc a = o[j], q = c; if (!cut(a, &q)) continue; o[j].w = 0; if (q.y > a.y && n < max) o[n++] = (Rc){ a.x, a.y, a.w, q.y - a.y }; if (q.x > a.x && n < max) o[n++] = (Rc){ a.x, q.y, q.x - a.x, q.h }; if (q.x + q.w < a.x + a.w && n < max) o[n++] = (Rc){ q.x + q.w, q.y, a.x + a.w - q.x - q.w, q.h }; if (q.y + q.h < a.y + a.h && n < max) o[n++] = (Rc){ a.x, q.y + q.h, a.w, a.y + a.h - q.y - q.h }; } int k = 0; for (int j = 0; j < n; j++) if (o[j].w > 0 && o[j].h > 0) o[k++] = o[j]; n = k; }
+    return n;
+}
+static void msg(int m, int w, int a, int b, int c, int d) { if (nmq == 200) return; if (m == 20) for (int i = 0; i < nmq; i++) if (mq[i].m[0] == 20 && mq[i].m[3] == w) { Rc r = { mq[i].m[4], mq[i].m[5], mq[i].m[6], mq[i].m[7] }; int x = a < r.x ? a : r.x, y = b < r.y ? b : r.y, e = a + c > r.x + r.w ? a + c : r.x + r.w, f = b + d > r.y + r.h ? b + d : r.y + r.h; mq[i].m[4] = (short)x; mq[i].m[5] = (short)y; mq[i].m[6] = (short)(e - x); mq[i].m[7] = (short)(f - y); return; }
+    short t[8] = { (short)m, 0, 0, (short)w, (short)a, (short)b, (short)c, (short)d }; memcpy(mq[nmq++].m, t, sizeof t); }
+static void odraw(uint32_t t, int ob, int depth, int ox, int oy);
+static void gadget(Rc r, const char *s) { box(r, 0, 0, 1); frame(r, 1, 1); if (s) text(r.x + (r.w - 8) / 2, r.y + 2, s, 1, 1, 2, 0, 0); }
+static void wframe(int w) {
+    struct Win *p = &win[w]; Rc r = p->cur, o[64]; int n = visible(w, (Rc){ r.x, r.y, r.w + 2, r.h + 2 }, o, 64), k = p->icon ? 1 : p->kind; bool top = nz_ && z[0] == w;
+    for (int i = 0; i < n; i++) {
+        clip = o[i]; Rc wk = work(w); frame(r, 1, 1); box((Rc){ r.x + 2, r.y + r.h, r.w, 2 }, 1, 8, 1); box((Rc){ r.x + r.w, r.y + 2, 2, r.h }, 1, 8, 1);
+        int y = r.y + 1; if (k & 11) { Rc t = { r.x, y - 1, r.w, BAR + 1 }; box(t, top ? 8 : 0, 8, 1); frame(t, 1, 1); if (k & 1) { int l = (int)strlen(p->name), m = (r.w - 50) / 8; if (l > m) l = m; text(r.x + (r.w - l * 8) / 2, y + 1, p->name, l, top ? 1 : 9, 2, 0, 0); } if (k & 2) gadget((Rc){ r.x, y - 1, BAR + 1, BAR + 1 }, "\5"); if (k & 4) gadget((Rc){ r.x + r.w - BAR - 1, y - 1, BAR + 1, BAR + 1 }, "\4"); y += BAR; }
+        if (k & 16) { Rc t = { r.x, y - 1, r.w, BAR + 1 }; box(t, 0, 0, 1); frame(t, 1, 1); text(r.x + 6, y + 1, p->info, (int)strlen(p->info) < (r.w - 8) / 8 ? (int)strlen(p->info) : (r.w - 8) / 8, 1, 2, 0, 0); }
+        if (k & (64|128|256|32)) { int x = wk.x + wk.w, h = wk.h; box((Rc){ x, wk.y - 1, BAR + 1, h + 2 }, 0, 0, 1); frame((Rc){ x, wk.y - 1, BAR + 1, h + 2 }, 1, 1); if (k & 64) gadget((Rc){ x, wk.y - 1, BAR + 1, BAR + 1 }, "\1"); if (k & 128) gadget((Rc){ x, wk.y + h - BAR, BAR + 1, BAR + 1 }, "\2"); if (k & 256) { int g = h - 2 * BAR, s = p->vz <= 0 ? BAR : g * p->vz / 1000; if (s < BAR) s = BAR; if (s > g) s = g; box((Rc){ x + 1, wk.y + BAR, BAR - 1, g }, 1, 4, 1); gadget((Rc){ x, wk.y + BAR + (g - s) * p->vs / 1000, BAR + 1, s }, NULL); } }
+        if (k & (512|1024|2048)) { int yy = wk.y + wk.h; box((Rc){ r.x, yy, wk.w + 2, BAR + 1 }, 0, 0, 1); frame((Rc){ r.x, yy, wk.w + 2, BAR + 1 }, 1, 1); if (k & 512) gadget((Rc){ r.x, yy, BAR + 1, BAR + 1 }, "\4"); if (k & 1024) gadget((Rc){ wk.x + wk.w - BAR, yy, BAR + 1, BAR + 1 }, "\3"); if (k & 2048) { int g = wk.w - 2 * BAR, s = p->hz <= 0 ? BAR : g * p->hz / 1000; if (s < BAR) s = BAR; if (s > g) s = g; box((Rc){ wk.x + BAR, yy + 1, g, BAR - 1 }, 1, 4, 1); gadget((Rc){ wk.x + BAR + (g - s) * p->hs / 1000, yy, s, BAR + 1 }, NULL); } }
+        if (k & 32) gadget((Rc){ wk.x + wk.w, wk.y + wk.h, BAR + 1, BAR + 1 }, NULL);
+    }
+    clip = (Rc){ 0, 0, W, H };
+}
+static void redraw(Rc d) {                      /* something changed there: desktop, frames, and messages to the owners */
+    Rc o[64]; int n = visible(-1, d, o, 64); for (int i = 0; i < n; i++) { clip = o[i]; if (newdesk[app]) { odraw(newdesk[app], 0, 8, 0, 0); } else box(o[i], mono ? 1 : 3, 4, 1); }
+    clip = (Rc){ 0, 0, W, H };
+    for (int i = nz_ - 1; i >= 0; i--) { Rc r = win[z[i]].cur; r.w += 2; r.h += 2; if (!cut(d, &r)) continue; wframe(z[i]); r = work(z[i]); if (cut(d, &r)) msg(20, z[i], r.x, r.y, r.w, r.h); }
+}
+static void rez(int w) { int k = 0; for (int i = 0; i < nz_; i++) if (z[i] != w) z[k++] = z[i]; nz_ = k; }
+static void topw(int w) { if (nz_ && z[0] == w) return; int old = nz_ ? z[0] : 0; rez(w); memmove(z + 1, z, sizeof *z * (size_t)nz_++); z[0] = w; if (old) wframe(old); wframe(w); Rc r = work(w); msg(20, w, r.x, r.y, r.w, r.h); }
+static void movew(int w, Rc r) { Rc a = win[w].cur; win[w].prev = a; win[w].cur = r; Rc d = { a.x < r.x ? a.x : r.x, a.y < r.y ? a.y : r.y, 0, 0 }; d.w = (a.x + a.w > r.x + r.w ? a.x + a.w : r.x + r.w) + 2 - d.x; d.h = (a.y + a.h > r.y + r.h ? a.y + a.h : r.y + r.h) + 2 - d.y; if (win[w].open) redraw(d); }
+
+/* ---- objects ---- */
+#define OB(t, o) ((t) + 24u * (unsigned)(o))
+enum { NX = 0, HD = 2, TL = 4, TY = 6, FL = 8, ST = 10, SP = 12, OX = 16, OY = 18, OW = 20, OH = 22 };
+static int of(uint32_t t, int o, int f) { return g16(OB(t, o) + (unsigned)f); }
+static void os(uint32_t t, int o, int f, int v) { wr(OB(t, o) + (unsigned)f, (uint32_t)v, 2); }
+static uint32_t spec(uint32_t t, int o) { uint32_t s = rd(OB(t, o) + SP, 4); return of(t, o, FL) & 256 ? rd(s, 4) : s; }
+static int parent(uint32_t t, int o) { int p; if (!o) return -1; do { p = o; o = of(t, o, NX); } while (o >= 0 && of(t, o, TL) != p); return o; }
+static void offs(uint32_t t, int o, int *x, int *y) { *x = *y = 0; while (o >= 0) { *x += of(t, o, OX); *y += of(t, o, OY); o = parent(t, o); } }
+static void tedtext(uint32_t te, char *b) { const char *p = gstr(rd(te, 4)), *m = gstr(rd(te + 4, 4)); int i = 0; if (*p == '@') p = ""; for (; *m && i < 128; m++) b[i++] = *m == '_' ? (*p ? *p++ : '_') : *m; b[i] = 0; }
+static void odraw(uint32_t t, int o, int depth, int x, int y) {
+    int f = of(t, o, FL), s = of(t, o, ST), ty = of(t, o, TY) & 255; if (f & 128) return;
+    x += of(t, o, OX); y += of(t, o, OY); Rc r = { x, y, of(t, o, OW), of(t, o, OH) }; uint32_t sp = spec(t, o); int th = 0, bc = 1, tc = 1, fc = 0, pat = 0; char b[140] = ""; int just = 2, small = 0;
+    switch (ty) {
+    case 20: case 25: case 27: th = (int8_t)(sp >> 16); bc = sp >> 12 & 15; tc = sp >> 8 & 15; pat = sp >> 4 & 7; fc = sp & 15; if (ty == 27) { b[0] = (char)(sp >> 24); b[1] = 0; } break;
+    case 21: case 22: case 29: case 30: { int c = g16(sp + 18); th = (int8_t)g16(sp + 22); bc = c >> 12 & 15; tc = c >> 8 & 15; pat = c >> 4 & 7; fc = c & 15; just = g16(sp + 16); small = g16(sp + 12) == 5; if (ty >= 29) tedtext(sp, b); else snprintf(b, sizeof b, "%.129s", gstr(rd(sp, 4))); if (ty == 21 || ty == 29) { th = 0; if (c & 128) box(r, fc, 8, 1); } break; }
+    case 26: th = f & 2 ? f & 4 ? -3 : -2 : f & 4 ? -2 : -1; snprintf(b, sizeof b, "%.129s", gstr(sp)); break;
+    case 28: case 32: snprintf(b, sizeof b, "%.129s", gstr(sp)); just = 0; break;
+    }
+    if (s & 16) { Rc q = { r.x - 3, r.y - 3, r.w + 6, r.h + 6 }; box(q, 0, 0, 1); frame(q, 1, 1); } if (s & 32) { box((Rc){ r.x + 3, r.y + r.h, r.w, 3 }, bc, 8, 1); box((Rc){ r.x + r.w, r.y + 3, 3, r.h }, bc, 8, 1); }
+    Rc fr = r; if (th < 0) { fr.x += th; fr.y += th; fr.w -= 2 * th; fr.h -= 2 * th; }
+    if (ty == 20 || ty == 22 || ty == 26 || ty == 27 || ty == 30) { box(fr, pat == 7 ? fc : fc ? fc : 1, pat == 7 ? 8 : pat, 1); if (th) frame(fr, bc, th < 0 ? -th : th); } else if (ty == 25 && th) frame(fr, bc, th < 0 ? -th : th);
+    if (*b) { int l = (int)strlen(b), cw = small ? 6 : 8; int tx = just == 2 ? r.x + (r.w - l * cw) / 2 : just == 1 ? r.x + r.w - l * cw : r.x; text(tx, r.y + (r.h - (small ? 6 : 16)) / 2, b, l, tc, 2, s & 8 ? 2 : 0, small); }
+    if (s & 4) text(r.x + 2, r.y + (r.h - 16) / 2, "\10", 1, 1, 2, 0, 0);
+    if (s & 2) for (int i = 0; i < r.h; i++) { px(r.x + i * r.w / r.h, r.y + i, 1, 1); px(r.x + r.w - 1 - i * r.w / r.h, r.y + i, 1, 1); }
+    if (s & 1) box(r, 1, 8, 3);
+    if (depth > 0) for (int c = of(t, o, HD); c >= 0 && c != o; c = of(t, c, NX)) odraw(t, c, depth - 1, x, y);
+}
+static int ofind(uint32_t t, int o, int d, int x, int y, int px_, int py) { if (of(t, o, FL) & 128) return -1; int ox = px_ + of(t, o, OX), oy = py + of(t, o, OY); if (x < ox || y < oy || x >= ox + of(t, o, OW) || y >= oy + of(t, o, OH)) return -1; int f = o; if (d > 0) for (int c = of(t, o, HD); c >= 0 && c != o; c = of(t, c, NX)) { int q = ofind(t, c, d - 1, x, y, ox, oy); if (q >= 0) f = q; } return f; }
+static void show(uint32_t t, int o) { int x, y; offs(t, o, &x, &y); Rc c = clip; clip = (Rc){ 0, 0, W, H }; if (x > -1000) odraw(t, o, 8, x - of(t, o, OX), y - of(t, o, OY)); clip = c; }
+static bool obutton(uint32_t t, int o, int clicks, int *next) {     /* false: the dialog is over */
+    int f = of(t, o, FL), s = of(t, o, ST); *next = f & 8 ? o : 0; if (s & 8) return true;
+    if (f & 64) { *next = o | (clicks > 1 ? 0x8000 : 0); return false; }
+    if (!(f & 1)) return true;
+    if (f & 16) { int p = parent(t, o); for (int c = of(t, p, HD); c >= 0 && c != p; c = of(t, c, NX)) if (of(t, c, FL) & 16 && c != o && of(t, c, ST) & 1) { os(t, c, ST, of(t, c, ST) & ~1); show(t, c); } os(t, o, ST, s | 1); } else os(t, o, ST, s ^ 1);
+    show(t, o); if (f & 4 && of(t, o, ST) & 1) { *next = o; return false; } return true;
+}
+static int nextedit(uint32_t t, int o, int dir) { int n = 0; while (!(of(t, n, FL) & 32)) n++; for (int i = 0; i <= n; i++) { o += dir; if (o > n) o = 0; if (o < 0) o = n; if (of(t, o, FL) & 8 && !(of(t, o, FL) & 128)) return o; } return 0; }
+static void oedit(uint32_t t, int o, int key, int *idx, int kind) {
+    uint32_t te = spec(t, o), tp = rd(te, 4); char s[140]; snprintf(s, sizeof s, "%.139s", gstr(tp)); if (*s == '@') *s = 0; int l = (int)strlen(s), max = g16(te + 24) - 1, a = key & 255, k = key >> 8 & 255; const char *v = gstr(rd(te + 8, 4));
+    if (kind == 1) { *idx = l; } if (*idx > l) *idx = l;
+    if (kind == 2) {
+        if (a == 8) { if (*idx) { memmove(s + *idx - 1, s + *idx, (size_t)(l - *idx + 1)); --*idx; } } else if (a == 127) { if (*idx < l) memmove(s + *idx, s + *idx + 1, (size_t)(l - *idx)); } else if (a == 27) { *s = 0; *idx = 0; } else if (k == 0x4b) { if (*idx) --*idx; } else if (k == 0x4d) { if (*idx < l) ++*idx; }
+        else if (a >= 32 && l < max) { int vc = v[strlen(v) > (size_t)*idx ? *idx : (int)strlen(v) - 1]; if (vc == '9' && !isdigit(a)) return; if (vc == 'F' && strchr(" ,;", a)) return; memmove(s + *idx + 1, s + *idx, (size_t)(l - *idx + 1)); s[(*idx)++] = (char)a; }
+        for (int i = 0;; i++) { wr(tp + (unsigned)i, (uint8_t)s[i], 1); if (!s[i]) break; }
+    }
+    show(t, o); if (kind == 1 || kind == 2) { int x, y; offs(t, o, &x, &y); const char *m = gstr(rd(te + 4, 4)); int c = 0, n = *idx; while (m[c] && (m[c] != '_' || n--)) c++; char b[140]; tedtext(te, b); int just = g16(te + 16); if (just == 2) x += (of(t, o, OW) - (int)strlen(b) * 8) / 2; for (int i = 0; i < 16; i++) px(x + c * 8, y + i, 1, 1); }
+}
+
+/* ---- the script ---- */
+static char line[600]; static bool held; static int lineno;
+static bool peek(void) { if (held) return true; while (sc && fgets(line, sizeof line, sc)) { lineno++; line[strcspn(line, "\r\n")] = 0; if (*line && *line != '#') return held = true; } return false; }
+static bool cmd(const char *c, char **arg) { size_t l = strlen(c); if (!peek() || strncmp(line, c, l) || (line[l] && line[l] != ' ')) return false; *arg = line + l + (line[l] == ' '); return true; }
+static void stop(const char *why) { fflush(stdout); fprintf(stderr, "GEM script line %d: %s: %s\n", lineno, why, line); shot("fail.ppm"); exit(96); }
+static int keycode(const char *s) {
+    static const struct { const char *n; int k; } t[] = { {"Return",0x1c0d},{"Esc",0x011b},{"Tab",0x0f09},{"Undo",0x6100},{"Help",0x6200},{"Backspace",0x0e08},{"Delete",0x537f},{"Up",0x4800},{"Down",0x5000},{"Left",0x4b00},{"Right",0x4d00},{"Home",0x4700},{"End",0x4737},{"Space",0x3920},{"PgUp",0x4838},{"PgDn",0x5032},{"F1",0x3b00},{"F2",0x3c00},{"F5",0x3f00},{"F7",0x4100},{"F8",0x4200},{"F9",0x4300},{"F10",0x4400} };
+    static const char rows[] = "1234567890-= qwertyuiop[]  asdfghjkl;'  \\zxcvbnm,./"; mk_ = 0;
+    if (*s == '^' && s[1]) { mk_ = 4; if (s[1] == '^') { mk_ = 5; s++; } int c = tolower(s[1]); const char *p = strchr(rows, c); int sn = p ? (int)(p - rows) + (p - rows < 13 ? 2 : 3) : 0; if (strlen(s) > 2) { for (size_t i = 0; i < sizeof t / sizeof *t; i++) if (!strcmp(s + 1, t[i].n)) return t[i].k; } return sn << 8 | (c & 31); }
+    if (!strncmp(s, "Shift", 5)) { mk_ = 1; s += 5; } if (!strncmp(s, "Alt", 3)) { mk_ = 8; s += 3; const char *p = strchr(rows, tolower(*s)); return (p ? (int)(p - rows) + 2 : 0) << 8; }
+    for (size_t i = 0; i < sizeof t / sizeof *t; i++) if (!strcmp(s, t[i].n)) return t[i].k;
+    if (strlen(s) == 1) { const char *p = strchr(rows, tolower(*s)); return (p ? (int)(p - rows) + (p - rows < 13 ? 2 : 3) : 0) << 8 | (uint8_t)*s; } stop("unknown key"); return 0;
+}
+/* things any wait can do: true if the line was used up */
+static bool common(void) {
+    char *a;
+    if (cmd("shot", &a)) { shot(a); held = false; return true; }
+    if (cmd("print", &a)) { puts(a); held = false; return true; }
+    if (cmd("expect", &a)) { for (int i = ntxt - 1; i >= 0; i--) if (strstr(txt[i].s, a)) { held = false; return true; } stop("text is not on the screen"); }
+    if (cmd("absent", &a)) { for (int i = ntxt - 1; i >= 0; i--) if (strstr(txt[i].s, a)) stop("text is on the screen"); held = false; return true; }
+    return false;
+}
+int depth_apps(void);
+static int clicks;
+static bool mouse(void) {                       /* a click or drag: sets mx my mb path */
+    char *a; int x, y, x2, y2, n = 1; npath = ipath = 0;
+    if (cmd("click", &a)) { if (sscanf(a, "%d %d %d", &x, &y, &n) < 2) stop("numbers expected"); mx = x; my = y; clicks = n; mb = 1; path[0][0] = x; path[0][1] = y; path[0][2] = 0; npath = 1; held = false; return true; }
+    if (cmd("clicktext", &a)) { char s[200]; strcpy(s, a); size_t l = strlen(s); if (l > 2 && s[l-2] == ' ' && isdigit((uint8_t)s[l-1])) { n = s[l-1] - '0'; s[l-2] = 0; } int f = -1; for (int i = ntxt - 1; i >= 0 && f < 0; i--) if (strstr(txt[i].s, s)) f = i; if (f < 0) stop("text is not on the screen"); mx = txt[f].r.x + (int)(strstr(txt[f].s, s) - txt[f].s) * 8 + (int)strlen(s) * 4; my = txt[f].r.y + txt[f].r.h / 2; clicks = n; mb = 1; path[0][0] = mx; path[0][1] = my; path[0][2] = 0; npath = 1; held = false; return true; }
+    if (cmd("drag", &a)) { if (sscanf(a, "%d %d %d %d", &x, &y, &x2, &y2) != 4) stop("numbers expected"); mx = x; my = y; mb = 1; clicks = 1; int p[5][3] = { {x,y,1},{(x+x2)/2,(y+y2)/2,1},{x2,y2,1},{x2,y2,1},{x2,y2,0} }; memcpy(path, p, sizeof p); npath = 5; held = false; return true; }
+    return false;
+}
+static void track(void) { if (ipath < npath) { mx = path[ipath][0]; my = path[ipath][1]; mb = path[ipath++][2]; } else mb = 0; }
+static void endpath(void) { while (ipath < npath) track(); mb = 0; }
+
+static int formdo(uint32_t t, int ed) {
+    int idx = 0, nx; if (!ed) ed = nextedit(t, -1, 1); if (ed) oedit(t, ed, 0, &idx, 1);
+    for (;;) {
+        char *a; int key = 0; if (common()) continue;
+        if (mouse()) { endpath(); int o = ofind(t, 0, 8, mx, my, 0, 0); if (o < 0) stop("click outside the dialog"); if (!obutton(t, o, clicks, &nx)) { if (ed) oedit(t, ed, 0, &idx, 3); return nx; } if (nx && nx != ed) { oedit(t, ed, 0, &idx, 3); ed = nx; oedit(t, ed, 0, &idx, 1); } continue; }
+        if (cmd("type", &a)) { for (; *a; a++) if (ed) oedit(t, ed, (uint8_t)*a, &idx, 2); held = false; continue; }
+        if (cmd("key", &a)) {
+            key = keycode(a); held = false; int n = 0; while (!(of(t, n, FL) & 32)) n++;
+            if ((key & 255) == 13) { for (int o = 0; o <= n; o++) if (of(t, o, FL) & 2) { os(t, o, ST, of(t, o, ST) | 1); show(t, o); if (ed) oedit(t, ed, 0, &idx, 3); return o; } continue; }
+            if (key == 0x0f09 || key == 0x5000 || key == 0x4800) { if (ed) { oedit(t, ed, 0, &idx, 3); ed = nextedit(t, ed, key == 0x4800 || mk_ & 3 ? -1 : 1); oedit(t, ed, 0, &idx, 1); } continue; }
+            if (ed) oedit(t, ed, key, &idx, 2); continue;
+        }
+        if (peek()) stop("not possible in a dialog"); fflush(stdout); fprintf(stderr, "script ended in a dialog\n"); shot("fail.ppm"); exit(96);
+    }
+}
+static int alert(int def, const char *s) {
+    char ln[6][100], bt[4][40]; int nl = 0, nb = 0, r = def; char *a; const char *p = strchr(s, ']'); if (!p || p[1] != '[') stop("bad alert string"); p += 2;
+    for (int part = 0; part < 2; part++) { int k = 0; for (;; p++) { if (*p == '|' || *p == ']' || !*p) { if (part) { bt[nb < 3 ? nb : 3][k] = 0; nb++; } else { ln[nl < 5 ? nl : 5][k] = 0; nl++; } k = 0; if (*p != '|') break; } else if (part) { if (nb < 3 && k < 39) bt[nb][k++] = *p; } else if (nl < 5 && k < 99) ln[nl][k++] = *p; } if (!part) { if (*p) p++; if (*p != '[') stop("bad alert string"); p++; } }
+    if (nl > 5) stop("alert has more than 5 lines"); if (nb > 3) stop("alert has more than 3 buttons"); size_t w = 0; printf("ALERT"); for (int i = 0; i < nl; i++) { if (strlen(ln[i]) > 40) stop("alert line too long"); if (strlen(ln[i]) > w) w = strlen(ln[i]); printf(" %s", ln[i]); } printf(" ["); size_t bw = 0; for (int i = 0; i < nb; i++) { printf("%s%s", i ? "|" : "", bt[i]); if (strlen(bt[i]) > 10) stop("alert button too long"); bw += strlen(bt[i]) * 8 + 24; } printf("]\n");
+    Rc q = { 0, 0, (int)(w * 8 + 70 > bw + 20 ? w * 8 + 70 : bw + 20), nl * 16 + 50 }; q.x = (W - q.w) / 2; q.y = (H - q.h) / 2; static uint8_t sv[H][W]; memcpy(sv, scr, sizeof sv); static struct T ts[1500]; memcpy(ts, txt, sizeof ts); int tn = ntxt; clip = (Rc){ 0, 0, W, H }; box(q, 0, 0, 1); frame(q, 1, 2); for (int i = 0; i < nl; i++) text(q.x + 55, q.y + 10 + i * 16, ln[i], (int)strlen(ln[i]), 1, 2, 0, 0); int x = q.x + 20; for (int i = 0; i < nb; i++) { Rc b = { x, q.y + q.h - 30, (int)strlen(bt[i]) * 8 + 12, 20 }; frame(b, 1, i + 1 == def ? 2 : 1); text(b.x + 6, b.y + 2, bt[i], (int)strlen(bt[i]), 1, 2, 0, 0); x += b.w + 12; }
+    while (common()) ; if (cmd("alert", &a)) { r = atoi(a); held = false; } if (r < 1 || r > nb) stop("alert has no such button"); memcpy(scr, sv, sizeof sv); memcpy(txt, ts, sizeof ts); ntxt = tn; return r;
+}
+static void wclick(int w, int *ev) {            /* the frame of a window */
+    struct Win *p = &win[w]; Rc r = p->cur, k = work(w); int kd = p->kind; *ev = 0;
+    if (z[0] != w) { endpath(); msg(21, w, 0, 0, 0, 0); return; }
+    if (my < r.y + BAR + 1 && kd & 11) { if (kd & 2 && mx < r.x + BAR) { endpath(); msg(22, w, 0, 0, 0, 0); } else if (kd & 4 && mx > r.x + r.w - BAR) { endpath(); msg(23, w, 0, 0, 0, 0); } else if (kd & 8 && npath > 1) { int x = mx, y = my; endpath(); msg(28, w, r.x + mx - x, r.y + my - y < BAR ? BAR : r.y + my - y, r.w, r.h); } return; }
+    if (mx >= k.x + k.w && my >= k.y + k.h) { int x = mx, y = my; endpath(); if (kd & 32) msg(27, w, r.x, r.y, r.w + mx - x, r.h + my - y); return; }
+    if (mx >= k.x + k.w) { int y = my; if (y < k.y + BAR) msg(24, w, 2, 0, 0, 0); else if (y > k.y + k.h - BAR) msg(24, w, 3, 0, 0, 0); else if (npath > 1) { endpath(); int v = (my - k.y - BAR) * 1000 / (k.h - 2 * BAR); msg(26, w, v < 0 ? 0 : v > 1000 ? 1000 : v, 0, 0, 0); } else msg(24, w, y < k.y + BAR + (k.h - 2 * BAR) * p->vs / 1000 ? 0 : 1, 0, 0, 0); endpath(); return; }
+    if (my >= k.y + k.h) { if (mx < k.x + BAR) msg(24, w, 6, 0, 0, 0); else if (mx > k.x + k.w - BAR) msg(24, w, 7, 0, 0, 0); else msg(24, w, mx < k.x + k.w / 2 ? 4 : 5, 0, 0, 0); endpath(); return; }
+}
+static int wfind(int x, int y) { for (int i = 0; i < nz_; i++) { Rc r = win[z[i]].cur; if (x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h) return z[i]; } return 0; }
+static void domenu(char *a) {
+    uint32_t t = menu[app]; if (!t) stop("no menu"); char ti[100]; char *b = strchr(a, '|'); if (!b) stop("Title|Item expected"); memcpy(ti, a, (size_t)(b - a)); ti[b-a] = 0; b++;
+    int bar = of(t, 0, HD), act = of(t, bar, HD), scrn = of(t, 0, TL), bx = of(t, scrn, HD);
+    for (int c = of(t, act, HD); c >= 0 && c != act; c = of(t, c, NX), bx = of(t, bx, NX)) if (strstr(gstr(spec(t, c)), ti)) { for (int i = of(t, bx, HD); i >= 0 && i != bx; i = of(t, i, NX)) if (strstr(gstr(spec(t, i)), b)) { if (of(t, i, ST) & 8) stop("menu item is disabled"); held = false; os(t, c, ST, of(t, c, ST) | 1); show(t, c); msg(10, c, i, 0, 0, 0); return; } stop("no such menu item"); } stop("no such menu");
+}
+static int multi(void) {
+    int f = gi(0), ev = 0, key = 0, br = 0; long ms = (uint16_t)gi(14) | (long)gi(15) << 16; char *a; static int idle; static uint64_t s0;
+    for (int spin = 0;; spin++) {
+        if (nmq && f & 16) { uint32_t p = ga(0); for (int i = 0; i < 8; i++) wr(p + 2u * (unsigned)i, (uint16_t)mq[0].m[i], 2); memmove(mq, mq + 1, sizeof *mq * (size_t)--nmq); ev |= 16; break; }
+        if (idle && f & 32) { idle--; ev |= 32; break; }
+        if (common()) continue;
+        if (cmd("menu", &a)) { domenu(a); continue; } if (cmd("close", &a)) { if (!nz_) stop("no window"); held = false; msg(22, z[0], 0, 0, 0, 0); continue; } if (cmd("message", &a)) { msg(atoi(a), nz_ ? z[0] : 0, 0, 0, 0, 0); held = false; continue; }
+        if (cmd("idle", &a)) { idle = atoi(a); held = false; if (!(f & 32)) idle = 0; continue; }
+        if (cmd("until", &a)) { bool on = false; for (int i = 0; i < ntxt && !on; i++) on = strstr(txt[i].s, a); if (on) { held = false; s0 = 0; continue; } if (!s0) s0 = steps; if (steps - s0 > 3000000000u) stop("never appeared"); if (f & 32) { ev |= 32; break; } stop("waiting without a timer"); }
+        if (cmd("key", &a) && f & 1) { key = keycode(a); held = false; ev |= 1; break; }
+        if (cmd("type", &a) && f & 1) { if (!*a) { held = false; continue; } char c[2] = { *a, 0 }; key = keycode(*a == ' ' ? "Space" : c); memmove(a, a + 1, strlen(a)); if (!*a) held = false; ev |= 1; break; }
+        if (mouse()) { int w = wfind(mx, my); if (w) { Rc k = work(w); if (mx < k.x || my < k.y || mx >= k.x + k.w || my >= k.y + k.h) { int e; wclick(w, &e); continue; } if (z[0] != w && !(f & 2 && gi(2) >> 8)) { endpath(); msg(21, w, 0, 0, 0, 0); continue; } } if (!(f & 2)) stop("the program does not want clicks"); if (npath > 1) mb = 1; ev |= 2; br = clicks < gi(1) ? clicks : gi(1) & 255; if (!br) br = 1; break; }
+        if (peek()) stop("unknown command, or not possible now");
+        if (f & 32 && ms < 100000 && spin == 0 && depth_apps() > 1) { ev |= 32; break; }
+        fflush(stdout); exit(0);                /* the end of the script */
+    }
+    so(0, ev); so(1, mx); so(2, my); so(3, mb); so(4, mk_); so(5, key); so(6, br); if (!(ev & 1)) mk_ = 0; return ev;
+}
+int depth_apps(void) { return app; }
+
+static void aes(void) {
+    int op = (int)rd(cb, 2), w = gi(0); uint32_t t = rd(ai, 4); int r = 1, x, y; Rc q = { gi(1), gi(2), gi(3), gi(4) };
+    switch (op) {
+    case 10: { app++; menu[app] = newdesk[app] = 0; uint32_t g = rd(R[1] + 4, 4); wr(g, 0x0340, 2); wr(g + 2, 1, 2); wr(g + 4, (uint32_t)app, 2); r = app; break; }
+    case 19: for (int i = 1; i < 24; i++) if (win[i].used && win[i].app == app) { printf("WARNING: window %d left open\n", i); if (win[i].open) { rez(i); win[i].open = false; redraw(win[i].cur); } win[i].used = false; } if (app > 1) { app--; redraw((Rc){ 0, 0, W, H }); if (menu[app]) odraw(menu[app], of(menu[app], 0, HD), 8, 0, 0); } else app = 0; break;
+    case 12: { uint32_t p = t; if (nmq < 200) { for (int i = 0; i < 8; i++) mq[nmq].m[i] = (short)g16(p + 2u * (unsigned)i); nmq++; } break; } case 13: r = -1; break; case 130: so(1, 0); so(2, 0); so(3, 0); so(4, 0); r = 1; break;
+    case 24: r = 1; break; case 25: multi(); return; case 21: for (;;) { if (common()) continue; if (mouse()) { so(1, mx); so(2, my); so(3, 1); so(4, 0); r = 1; break; } stop("a click is expected"); } break;
+    case 30: menu[app] = w ? t : 0; clip = (Rc){ 0, 0, W, H }; box((Rc){ 0, 0, W, BAR }, 0, 0, 1); box((Rc){ 0, BAR - 1, W, 1 }, 1, 8, 1); if (w) odraw(t, of(t, 0, HD), 8, 0, 0); break;
+    case 31: os(t, w, ST, gi(1) ? of(t, w, ST) | 4 : of(t, w, ST) & ~4); break; case 32: w &= 0x7fff; os(t, w, ST, gi(1) ? of(t, w, ST) & ~8 : of(t, w, ST) | 8); break; case 33: os(t, w, ST, gi(1) ? of(t, w, ST) & ~1 : of(t, w, ST) | 1); offs(t, w, &x, &y); box((Rc){ x, y, of(t, w, OW), of(t, w, OH) - 1 }, 0, 0, 1); show(t, w); break;
+    case 34: { uint32_t d = spec(t, w), s = ga(1); for (int i = 0;; i++) { int c = (int)rd(s + (unsigned)i, 1); wr(d + (unsigned)i, (uint32_t)c, 1); if (!c) break; } break; } case 35: r = 0; break;
+    case 42: { clip = (Rc){ gi(2), gi(3), gi(4), gi(5) }; if (cut((Rc){ 0, 0, W, H }, &clip)) { offs(t, w, &x, &y); odraw(t, w, gi(1), x - of(t, w, OX), y - of(t, w, OY)); } clip = (Rc){ 0, 0, W, H }; break; }
+    case 43: { offs(t, w, &x, &y); r = ofind(t, w, gi(1), gi(2), gi(3), x - of(t, w, OX), y - of(t, w, OY)); break; }
+    case 44: offs(t, w, &x, &y); so(1, x); so(2, y); break; case 46: { int i = gi(2); oedit(t, w, gi(1) & 0xffff, &i, gi(3)); so(1, i); break; }
+    case 47: os(t, w, ST, gi(6)); if (gi(7)) { clip = (Rc){ gi(2), gi(3), gi(4), gi(5) }; if (cut((Rc){ 0, 0, W, H }, &clip)) { offs(t, w, &x, &y); odraw(t, w, 8, x - of(t, w, OX), y - of(t, w, OY)); } clip = (Rc){ 0, 0, W, H }; } break;
+    case 50: r = formdo(t, w); break; case 51: if (w == 3) { Rc d = { gi(5), gi(6), gi(7), gi(8) }; redraw(d); if (d.y < BAR && menu[app]) odraw(menu[app], of(menu[app], 0, HD), 8, 0, 0); } break; case 52: r = alert(w, gstr(t)); break;
+    case 54: { int ww = of(t, 0, OW), h = of(t, 0, OH); x = (W - ww) / 2; y = (H - BAR - h) / 2 + BAR; os(t, 0, OX, x); os(t, 0, OY, y); so(1, x - 3); so(2, y - 3); so(3, ww + 6); so(4, h + 6); break; }
+    case 55: { int key = gi(1) & 0xffff, nk = key, no = w, n = 0; while (!(of(t, n, FL) & 32)) n++; if ((key & 255) == 13) { for (int o = 0; o <= n; o++) if (of(t, o, FL) & 2 && !(of(t, o, ST) & 8)) { os(t, o, ST, of(t, o, ST) | 1); show(t, o); no = o; r = 0; nk = 0; break; } } else if (key == 0x0f09 || key == 0x5000) { no = nextedit(t, w, 1); nk = 0; } else if (key == 0x4800) { no = nextedit(t, w, -1); nk = 0; } so(1, no); so(2, nk); break; }
+    case 56: { int n; r = obutton(t, w, gi(1), &n); so(1, n); break; }
+    case 70: { int x0 = w, y0 = gi(1); endpath(); so(1, mx - x0 < gi(2) ? gi(2) : mx - x0); so(2, my - y0 < gi(3) ? gi(3) : my - y0); break; }
+    case 71: { int sx = path[0][0], sy = path[0][1]; endpath(); x = gi(2) + mx - sx; y = gi(3) + my - sy; if (x > gi(4) + gi(6) - w) x = gi(4) + gi(6) - w; if (y > gi(5) + gi(7) - gi(1)) y = gi(5) + gi(7) - gi(1); if (x < gi(4)) x = gi(4); if (y < gi(5)) y = gi(5); so(1, x); so(2, y); break; }
+    case 77: so(1, 8); so(2, 16); so(3, 19); so(4, 19); r = 1; break; case 78: break; case 79: track(); so(1, mx); so(2, my); so(3, mb); so(4, mk_); break;
+    case 80: { const char *c = "C:\\CLIPBRD\\"; for (int i = 0;; i++) { wr(t + (unsigned)i, (uint8_t)c[i], 1); if (!c[i]) break; } break; } case 81: break;
+    case 90: case 91: { char *a; while (common()) ; printf("FSEL %s\n", op == 91 ? gstr(ga(2)) : ""); if (!cmd("fsel", &a)) stop("a file selector is open"); if (!strcmp(a, "cancel")) so(1, 0); else { char p[300]; snprintf(p, sizeof p, "%s", a); char *b = strrchr(p, '\\'); const char *n = b ? b + 1 : p; uint32_t d = ga(1); for (int i = 0;; i++) { wr(d + (unsigned)i, (uint8_t)n[i], 1); if (!n[i]) break; } if (b) { b[1] = 0; strcat(p, "*.*"); for (int i = 0;; i++) { wr(t + (unsigned)i, (uint8_t)p[i], 1); if (!p[i]) break; } } so(1, 1); } held = false; break; }
+    case 100: r = -1; for (int i = 1; i < 24; i++) if (!win[i].used) { memset(&win[i], 0, sizeof win[i]); win[i].used = true; win[i].kind = w & 0xffff; win[i].full = q; win[i].app = app; win[i].hz = win[i].vz = 1000; r = i; break; } break;
+    case 101: win[w].cur = win[w].prev = q; win[w].open = true; rez(w); { int old = nz_ ? z[0] : 0; memmove(z + 1, z, sizeof *z * (size_t)nz_++); z[0] = w; if (old) wframe(old); } wframe(w); { Rc k = work(w); msg(20, w, k.x, k.y, k.w, k.h); } break;
+    case 102: { if (!win[w].open) stop("window is not open"); win[w].open = false; rez(w); int k = 0; for (int i = 0; i < nmq; i++) if (mq[i].m[3] != w || mq[i].m[0] == 10) mq[k++] = mq[i]; nmq = k; Rc d = win[w].cur; d.w += 2; d.h += 2; redraw(d); if (nz_) { wframe(z[0]); if (win[z[0]].app == app) msg(31, z[0], 0, 0, 0, 0); } break; }
+    case 103: win[w].used = false; break;
+    case 104: { static Rc o[64]; static int n, i; Rc v = { 0, 0, 0, 0 }; switch (gi(1)) { case 4: v = work(w); break; case 5: v = w ? win[w].cur : (Rc){ 0, 0, W, H }; break; case 6: v = win[w].prev; break; case 7: v = w ? win[w].full : (Rc){ 0, BAR, W, H - BAR }; break; case 8: v.x = win[w].hs; break; case 9: v.x = win[w].vs; break; case 10: v.x = nz_ ? z[0] : 0; v.y = nz_ ? win[z[0]].app : 0; break; case 11: n = visible(w, work(w), o, 64); i = 0; /* fall through */ case 12: if (i < n) v = o[i++]; break; case 15: v.x = win[w].hz; break; case 16: v.x = win[w].vz; break; case 26: v.x = win[w].icon; break; default: r = 0; } so(1, v.x); so(2, v.y); so(3, v.w); so(4, v.h); break; }
+    case 105: { int f = gi(1); uint32_t p = (uint32_t)(uint16_t)gi(2) << 16 | (uint16_t)gi(3); q = (Rc){ gi(2), gi(3), gi(4), gi(5) }; switch (f) { case 2: snprintf(win[w].name, 128, "%.127s", gstr(p)); if (win[w].open) wframe(w); break; case 3: snprintf(win[w].info, 128, "%.127s", gstr(p)); if (win[w].open) wframe(w); break; case 5: movew(w, q); break; case 8: win[w].hs = gi(2); if (win[w].open) wframe(w); break; case 9: win[w].vs = gi(2); if (win[w].open) wframe(w); break; case 15: win[w].hz = gi(2); if (win[w].open) wframe(w); break; case 16: win[w].vz = gi(2); if (win[w].open) wframe(w); break; case 10: topw(w); break; case 14: newdesk[app] = p; break; case 25: rez(w); z[nz_++] = w; redraw((Rc){ 0, BAR, W, H - BAR }); break; case 26: win[w].icon = true; movew(w, q); break; case 27: win[w].icon = false; movew(w, q); break; case 24: break; default: r = 0; } break; }
+    case 106: r = wfind(w, gi(1)); break; case 107: break; case 108: { Rc v = calc(w, gi(1), (Rc){ gi(2), gi(3), gi(4), gi(5) }); so(1, v.x); so(2, v.y); so(3, v.w); so(4, v.h); break; }
+    case 114: { static const int s[4] = { 8, 16, 8, 16 }; for (int i = 0; i < 4; i++) { int v = of(t, w, OX + i * 2) & 0xffff; os(t, w, OX + i * 2, (v & 255) * s[i] + (int8_t)(v >> 8)); } break; }
+    case 121: { int n = (int)rd(ga(1), 1); printf("SHEL_WRITE %d %d %d %s %.*s\n", w, gi(1), gi(2), gstr(t), n, gstr(ga(1) + 1)); break; } case 124: { FILE *f = NULL; (void)f; r = 0; break; } case 125: wr(t, 0, 4); break;
+    default: fflush(stdout); fprintf(stderr, "AES call %d is not simulated\n", op); exit(96);
+    }
+    so(0, r);
+}
+
+/* ---- VDI ---- */
+static struct V { int fc, fi, fs, lc, lt, lw, tc, te, mode, ha, va, on, h; Rc cl; } vw[16];
+static int pt(int n) { return (int16_t)rd(pi + 2u * (unsigned)n, 2); }
+static void pline(int x0, int y0, int x1, int y1, int c, int mode, int ty) { int dx = abs(x1 - x0), dy = -abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = dx + dy, i = 0; for (;; i++) { if (ty < 2 || (ty == 3 ? !(i & 1) : (i & 7) < 4)) px(x0, y0, c, mode); if (x0 == x1 && y0 == y1) break; int e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } } }
+static void vdi(void) {
+    int op = (int)rd(cb, 2), h = (int)rd(cb + 12, 2) & 15, i0 = gi(0); struct V *v = &vw[h]; clip = v->on ? v->cl : (Rc){ 0, 0, W, H }; int nin = (int)rd(cb + 6, 2), np = (int)rd(cb + 2, 2);
+    #define PO(n, x) wr(po + 2u * (unsigned)(n), (uint32_t)(x), 2)
+    switch (op) {
+    case 100: { static int n = 2; h = n++ & 15; if (h < 2) h = n = 2, n++; memset(&vw[h], 0, sizeof *vw); vw[h].fc = vw[h].lc = vw[h].tc = 1; vw[h].mode = 1; vw[h].fi = 1; vw[h].h = 16; wr(cb + 12, (uint32_t)h, 2); for (int i = 0; i < 45; i++) so(i, 0); so(0, W - 1); so(1, H - 1); so(13, mono ? 2 : 16); break; }
+    case 101: break; case 129: v->on = i0; if (np) { v->cl = (Rc){ pt(0), pt(1), pt(2) - pt(0) + 1, pt(3) - pt(1) + 1 }; cut((Rc){ 0, 0, W, H }, &v->cl); } break;
+    case 8: { char s[132]; int n = nin > 130 ? 130 : nin; for (int i = 0; i < n; i++) s[i] = (char)gi(i); int x = pt(0), y = pt(1); if (v->ha == 1) x -= n * 4; if (v->ha == 2) x -= n * 8; if (v->va == 0) y -= 12; else if (v->va == 3) y -= 15; text(x, y, s, n, v->tc, v->mode == 1 ? 1 : v->mode, v->te, 0); break; }
+    case 114: { Rc r = { pt(0) < pt(2) ? pt(0) : pt(2), pt(1) < pt(3) ? pt(1) : pt(3), abs(pt(2) - pt(0)) + 1, abs(pt(3) - pt(1)) + 1 }; box(r, v->fc, v->fi == 0 ? 0 : v->fi == 1 ? 8 : v->fs, v->mode); break; }
+    case 6: for (int i = 0; i + 1 < np; i++) pline(pt(2*i), pt(2*i+1), pt(2*i+2), pt(2*i+3), v->lc, v->mode, v->lt); break;
+    case 11: { int x = pt(0), y = pt(1), a = pt(2), b = pt(3); for (int j = -b; j <= b; j++) for (int i = -a; i <= a; i++) if ((long)i * i * b * b + (long)j * j * a * a <= (long)a * a * b * b) px(x + i, y + j, v->fi ? v->fc : 0, v->mode); break; }
+    case 12: PO(0, 7); PO(1, 13); PO(2, 8); PO(3, 16); break; case 15: v->lt = i0; break; case 16: break; case 17: v->lc = i0; break; case 22: v->tc = i0; break; case 23: v->fi = i0; break; case 24: v->fs = i0; break; case 25: v->fc = i0; break; case 32: v->mode = i0; break; case 39: v->ha = i0; v->va = gi(1); break; case 104: break; case 106: v->te = i0; break;
+    default: fflush(stdout); fprintf(stderr, "VDI call %d is not simulated\n", op); exit(96);
+    }
+    clip = (Rc){ 0, 0, W, H };
+}
+void gem_trap(void) {
+    uint32_t p = R[1]; int w = (int)(R[0] & 0xffff); cb = rd(p, 4);
+    if (w == 200) { ii = rd(p + 8, 4); io = rd(p + 12, 4); ai = rd(p + 16, 4); ao = rd(p + 20, 4); (void)ao; aes(); } else if (w == 0x73) { ii = rd(p + 4, 4); pi = rd(p + 8, 4); io = rd(p + 12, 4); po = rd(p + 16, 4); vdi(); } else fault(34, " unknown trap #2 function");
+}
+void gem_init(const char *s) { if (s) { sc = fopen(s, "r"); if (!sc) { fprintf(stderr, "can't open script %s\n", s); exit(1); } } mono = getenv("EMU_MONO") != NULL; box((Rc){ 0, 0, W, H }, mono ? 1 : 3, 4, 1); }
+void gem_done(void) { if (sc && peek()) stop("the program ended before the script"); }

@@ -1,0 +1,47 @@
+menu File|New project
+type HELLO
+key Return
+fsel C:\P\HELLO.PRJ
+expect Canvas
+clicktext Button
+drag 240 160 340 185
+clicktext Edit
+click 240 80
+clicktext Label
+click 240 120
+expect Label1
+key Return
+expect Label properties
+key Return
+clicktext Button1 2
+expect main_button1_click
+type  ctl_set_text(&main_label1, ctl_text(&main_edit1));
+key Return
+# debugging: a breakpoint on the routine's line
+key Up
+menu Build|Breakpoint
+menu Build|Debug
+expect Label1
+type Q
+clicktext Button1
+expect Breakpoint at HELLO.C line 5
+clicktext Over
+expect Step at HELLO.C line 6
+type v main_label1
+key Return
+expect long
+type m main_label1
+key Return
+clicktext Go on
+expect Q
+key ^Q
+expect Done
+# a mistake: the message leads to the line
+clicktext HELLO.C
+click 30 45
+click 30 45 2
+key End
+type  oops
+menu Build|Build
+expect Stopped
+key ^Q

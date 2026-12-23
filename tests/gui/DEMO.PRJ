@@ -1,0 +1,14 @@
+project "Demo"
+about "Forms demo\nby SpIDE"
+type mixed
+forms 1
+file "DEMO.C"
+file "HALF.S"
+file "MAIN.FRM"
+file "ASK.FRM"
+menu "File"
+ item "Ask...\t^A" click=ask_name
+ line
+ item "Quit\t^Q" click=app_quit
+menu "Options"
+ item "Sound" click=toggle_sound

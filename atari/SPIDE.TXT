@@ -1,0 +1,55 @@
+SpIDE - a visual development environment for the Atari
+======================================================
+
+SPIDE.PRG, SPASM.TTP (assembler), SPCC.TTP (C compiler) and the folder
+LIB belong in one folder. Start SpIDE from there. It needs 80 columns
+(ST medium or high resolution, or better) and about 1.5 MB to build a
+program with forms.
+
+A first program
+  1. Project, File > New project. Give a name, choose assembler, C or both.
+  2. In the form, click Button in the toolbox, then draw it in the form.
+  3. Double-click the button: its routine opens in the editor.
+  4. Type   ctl_set_text(&main_button1, "Hello");   press Control-T.
+
+The form designer
+  Toolbox      choose an object, then click or draw in the form
+  Drag         moves an object; its lower right corner sizes it
+  Double-click opens the routine of the object's main event
+  Return       properties: name, text, events, default button...
+  Arrows, Tab  the next object; with Control they move it
+  Esc          the form itself (then Return for its properties)
+  In a list's text, | starts a new line.
+  Object NAME of form FORM is FORM_NAME in C, _FORM_NAME in assembly.
+
+The editor
+  Control-arrow   word          Shift-arrow   line start/end, page
+  Home            start         Shift-Home    end
+  Shift-click     extends       Shift-Delete  deletes the line
+  Undo            40 steps      Click margin  breakpoint (*)
+  Control-J  goes to where the name at the cursor is declared: in C,
+             assembly, headers and forms
+  Control-Y  lists every place that declares or uses the name;
+             double-click a line to go there
+  Colours are shown when the screen has 4 colours or more.
+
+Building
+  Control-B builds, Control-T builds and runs, Control-D debugs. Under
+  MiNT or MultiTOS the build runs in the background. Double-click an
+  error to see the place.
+
+  "Runs on" in a new project or Project, Settings chooses the
+  processor: every Atari, 68030, 68030 with 68882, or 68040. Float and
+  double work on all of them, and are much faster with an FPU.
+
+The debugger (in the program itself; only in debug builds)
+  Step   to the next line, into calls   Over  steps over calls
+  Go on  to the next breakpoint         Quit  ends the program
+  Commands (type, then Return):
+    b 12     breakpoint on line 12      b name  on a routine
+    m name   shows memory there         v name  shows a variable
+    i        one instruction           f       shows fp0 to fp7
+  Local variables have no names here; registers are shown.
+
+Routines for forms: see LIB\FORM.H. The calls of GEM and TOS: LIB\GEM.H
+and LIB\TOS.H.

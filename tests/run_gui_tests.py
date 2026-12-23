@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Tests for the form library, the debugger and SpIDE: everything is built from the sources, then run on the simulated
+Atari in tests/emu, driven by the scripts in tests/gui.   run_gui_tests.py SPASM SPCC SPFORM EMU68"""
+import glob, os, re, shutil, subprocess, sys, tempfile, unittest
+HERE = os.path.dirname(os.path.abspath(__file__)); TOP = os.path.dirname(HERE); LIB = os.path.join(TOP, 'lib')
+SPASM, SPCC, SPFORM, EMU = [os.path.abspath(a) for a in sys.argv[1:5]]
+WORK = tempfile.mkdtemp(prefix='spide')
+def run(cmd, cwd, **env): return subprocess.run([str(c) for c in cmd], cwd=cwd, env=dict(os.environ, **env), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
+def must(cmd, cwd):
+    r = run(cmd, cwd)
+    if r.returncode: sys.exit('%s\n%s' % (' '.join(map(str, cmd)), r.stdout.decode('latin-1')))
+def tool(out, src, *opts): must([SPCC, '-quiet', '-L' + LIB, '-o', out + '.s'] + sorted(glob.glob(os.path.join(TOP, src, '*.c'))), WORK); must([SPASM, '-quiet', '-nosym', '-DSTACK=49152', '-Ftos', '-tos-flags=7', '-o', out, out + '.s'], WORK)
+def project(where, prj, out, *opts): must([SPFORM, '-L' + LIB, prj], where); must([SPCC, '@BUILD.RSP'], where); must([SPASM, '-quiet', '-align', '-Ftos', *opts, '-o', out, 'BUILD.S'], where)
+def upper(src, dst):
+    os.makedirs(dst, exist_ok=True)
+    for f in glob.glob(src): shutil.copy(f, os.path.join(dst, re.sub(r'^(.*)\.c$', lambda m: m[0].upper(), os.path.basename(f))))      # names in SPIDE.PRJ are the Atari's
+
+def write(d, f, s, how='w'):
+    with open(os.path.join(d, f), how) as h: h.write(s)
+
+class Gui(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        tool('SPCC.TTP', 'cc'); tool('SPASM.TTP', 'src')
+        upper(os.path.join(TOP, 'ide', '*'), os.path.join(WORK, 'ide')); project(os.path.join(WORK, 'ide'), 'SPIDE.PRJ', 'SPIDE.PRG', '-nosym', '-DSTACK=24576', '-tos-flags=7')
+    def ide(self, script, files=(), choice='', **env):
+        d = tempfile.mkdtemp(dir=WORK); p = os.path.join(d, 'P'); os.mkdir(p); os.mkdir(os.path.join(d, 'CLIPBRD'))
+        shutil.copytree(LIB, os.path.join(d, 'LIB'))
+        for f in ('SPCC.TTP', 'SPASM.TTP', 'ide/SPIDE.PRG'): shutil.copy(os.path.join(WORK, f), d)
+        for f in files: shutil.copy(os.path.join(HERE, 'gui', 'ide', f), p)
+        with open(os.path.join(HERE, 'gui', 'ide', script)) as h: write(d, 'script', h.read().replace('clicktext CHOICE', 'click 352 200' if choice == '68030' else 'clicktext CHOICE').replace('CHOICE', choice))
+        r = run([EMU, '-max', 60000, '-gem', 'script', 'SPIDE.PRG'], d, **env)
+        self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1')); self.assertNotIn(b'left open', r.stdout)
+        return lambda f: open(os.path.join(p, f), 'rb').read().decode('latin-1').replace('\r\n', '\n')
+    def demo(self, **env):
+        d = os.path.join(WORK, 'demo'); shutil.rmtree(d, True); shutil.copytree(os.path.join(HERE, 'gui'), d, ignore=shutil.ignore_patterns('ide')); project(d, 'DEMO.PRJ', 'DEMO.PRG')
+        r = run([EMU, '-gem', 'demo.txt', 'DEMO.PRG'], d, **env); self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1'))
+    def test_forms(self): self.demo()
+    def test_forms_mono(self): self.demo(EMU_MONO='1')
+    def test_design_build_run(self): self.ide('form.txt')
+    def test_mono(self): self.ide('form.txt', EMU_MONO='1')
+    def test_processors(self):
+        for choice, cpu, want in ('Every Atari', '68000', None), ('68030', '68030', 'cpu 68030\n'), ('68030 + 68882', '68030fpu', 'cpu 68030+68882\n'), ('68040', '68040', 'cpu 68040\n'):
+            with self.subTest(choice): p = self.ide('cpu.txt', choice=choice, EMU_CPU=cpu)('CPU.PRJ'); self.assertIn(want, p) if want else self.assertNotIn('\ncpu', p)
+    def test_little_memory(self): self.ide('form.txt', EMU_KB='1536')
+    def test_background_build(self): self.ide('mint.txt', EMU_MINT='1')
+    def test_debugger(self): self.ide('debug.txt')
+    def test_assembler_and_mixed(self): self.ide('asm.txt')
+    T = ('T.C', 'T.H', 'R.S', 'T.PRJ')
+    def test_declarations(self):       # each look-up left a numbered comment where it arrived
+        f = self.ide('lookup.txt', self.T); at = {}
+        for n in ('T.C', 'T.H', 'R.S'):
+            for i, l in enumerate(f(n).split('\n')):
+                for m in re.findall(r'/\*(\d)\*/', l): at[int(m)] = (n, i + 1)
+        self.assertEqual(at, {0: ('T.C', 5), 1: ('T.C', 11), 2: ('T.C', 6), 3: ('T.C', 7), 4: ('R.S', 3), 5: ('T.C', 17), 6: ('T.C', 7), 7: ('T.C', 9), 8: ('T.H', 1)})
+    def test_editor(self):
+        f = self.ide('edit.txt', self.T); want = open(os.path.join(HERE, 'gui', 'ide', 'T.C')).read().replace('total', 'sum').split('\n'); del want[7]
+        self.assertEqual(f('NEW.C'), 'xyz abc' + '\n'.join(want)); self.assertEqual(re.findall('file "(.*)"', f('T.PRJ')), ['R.S', 'NEW.C'])
+    def test_designer(self):
+        f = self.ide('design.txt'); m = f('MAIN.FRM').split('\n'); self.assertEqual(m[1:5], ['form main "DESX" window 320 192', 'list list1 24 8 120 64 "One\\nTwo"', 'check check1 192 8 120 16 "Check1"', 'check check2 200 24 120 16 "Check1"'])
+        self.assertIn(' item "Ask\\t^A" click=show_ask\n item "Quit\\t^Q" click=app_quit', f('DES.PRJ')); self.assertIn('void show_ask(FORM *f, CONTROL *c)', f('DES.C')); self.assertIn('about "About me"', f('DES.PRJ'))
+
+class Machine(unittest.TestCase):               # a program says so if the machine is not the right one
+    def test_refusal(self):
+        d = tempfile.mkdtemp(dir=WORK); write(d, 'F.C', '#include <stdio.h>\nint main(void) { printf("runs"); return 0; }\n')
+        for opts, good, bad in (['-m68030'], ('68030', '68030fpu', '68040'), ('68000',)), (['-m68882'], ('68030fpu', '68040'), ('68000', '68030')), (['-m68040'], ('68040',), ('68000', '68030')):
+            must([SPCC, '-quiet', *opts, '-L' + LIB, '-o', 'F.S', 'F.C'], d); must([SPASM, '-quiet', '-Ftos', '-o', 'F.TOS', 'F.S'], d)
+            for c in good + bad:
+                r = run([EMU, 'F.TOS'], d, EMU_CPU=c)
+                with self.subTest(opts=opts, cpu=c): self.assertEqual(r.stdout.decode()[:19], 'runs' if c in good else 'This program needs a'[:19])
+
+class Debugger(unittest.TestCase):              # the text version, in a program without forms
+    def test_steps(self):
+        d = tempfile.mkdtemp(dir=WORK); open(os.path.join(d, 'F.C'), 'w').write('#include <stdio.h>\nint fact(int n)\n{\n    if (n < 2) return 1;\n    n = n * fact(n - 1);\n    return n;\n}\nint main(void)\n{\n    int r = fact(4);\n    printf("%d\\n", r);\n    return 0;\n}\n')
+        must([SPCC, '-quiet', '-g', '-dbg=F.DBG', '-L' + LIB, '-o', 'F.S', 'F.C'], d); must([SPASM, '-quiet', '-align', '-dbg=F.DBG', '-Ftos', '-o', 'F.TOS', 'F.S'], d); open(os.path.join(d, 'F.DBG'), 'a').write('B 10 F.C\n')
+        def lines(keys): r = subprocess.run([EMU, 'F.TOS'], cwd=d, input=keys.replace(' ', '\n').encode() + b'\n', stdout=subprocess.PIPE, timeout=60); return [int(x) for x in re.findall(rb'at F.C line (\d+)', r.stdout)]
+        self.assertEqual(lines('n n n c'), [10, 11, 12, 13]); self.assertEqual(lines('s s s n n n c'), [10, 3, 4, 5, 6, 7, 11])
+    def test_fpu(self):                         # each machine: a breakpoint, the FPU's registers, a double by name
+        for cpu, opts in ('68030', ['-m68030']), ('68030fpu', ['-m68030', '-m68882']), ('68040', ['-m68040']):
+            d = tempfile.mkdtemp(dir=WORK); write(d, 'F.C', '#include <stdio.h>\ndouble g;\nint main(void)\n{\n    int i; double t = 0;\n    for (i = 0; i < 4; i++) t += i * 0.5;\n    g = t + 0.25;\n    printf("%g\\n", t * g);\n    return 0;\n}\n')
+            must([SPCC, '-quiet', '-g', '-dbg=F.DBG', *opts, '-L' + LIB, '-o', 'F.S', 'F.C'], d); must([SPASM, '-quiet', '-align', '-dbg=F.DBG', '-Ftos', '-o', 'F.TOS', 'F.S'], d); write(d, 'F.DBG', 'B 8 F.C\n', 'a')
+            r = subprocess.run([EMU, 'F.TOS'], cwd=d, input=b'v g\nf\nn\nc\n', stdout=subprocess.PIPE, timeout=60, env=dict(os.environ, EMU_CPU=cpu)).stdout.decode('latin-1')
+            with self.subTest(cpu): self.assertIn('Breakpoint at F.C line 8', r); self.assertIn(', 3.25', r); self.assertIn('9.75', r); self.assertIn('Step at F.C line 9', r); self.assertEqual(bool(re.search(r'fp[2-7]  3 ', r)), cpu != '68030', r)
+if __name__ == '__main__':
+    del sys.argv[1:5]
+    try: unittest.main(verbosity=2, warnings='ignore')
+    finally: shutil.rmtree(WORK, True)

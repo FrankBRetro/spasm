@@ -1,0 +1,27 @@
+menu File|New project
+type HELLO
+key Return
+fsel C:\P\HELLO.PRJ
+expect Canvas
+clicktext Button
+drag 240 160 340 185
+clicktext Edit
+click 240 80
+clicktext Label
+click 240 120
+expect Label1
+key Return
+expect Label properties
+key Return
+clicktext Button1 2
+expect main_button1_click
+type  ctl_set_text(&main_label1, ctl_text(&main_edit1));
+key Return
+key ^B
+until Done
+absent Stopped
+key ^T
+expect Compiling
+until HELLO 
+key ^Q
+key ^Q

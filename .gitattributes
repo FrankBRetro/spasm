@@ -1,0 +1,4 @@
+# the Atari files byte for byte: the library checks sizes
+atari/** -text
+*.PRG binary
+*.TTP binary

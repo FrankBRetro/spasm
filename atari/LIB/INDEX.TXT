@@ -1,0 +1,18 @@
+start.s: __exit __basepage
+ll.s: __llmul __lldiv __lludiv __llmod __llumod __llshl __llshr __llushr __llcmp __llucmp
+rt.s: __udivrem __mulsi __divsi __udivsi __modsi __umodsi
+tos.s: _Cconrs _Ssystem _Fdatime _Pgetpid _Pwaitpid _Fforce _Fdup _Pterm0 _Cconin _Cconout _Crawio _Crawcin _Cnecin _Cconws _Cconis _Dsetdrv _Dgetdrv _Fsetdta _Super _Tgetdate _Tgettime _Fgetdta _Sversion _Dfree _Dcreate _Ddelete _Dsetpath _Fcreate _Fopen _Fclose _Fread _Fwrite _Fdelete _Fseek _Fattrib _Mxalloc _Dgetpath _Malloc _Mfree _Pexec _Fsfirst _Fsnext _Frename _Bconstat _Bconin _Bconout _Setexc _Kbshift _Physbase _Logbase _Getrez _Setscreen _Setpalette _Setcolor _Random _Giaccess _Dosound _Vsync _Supexec _Blitmode
+stdio.c: _fopen _fclose _fread _fwrite _fgetc _fputc _getc _putc _fgets _fputs _puts _putchar _getchar _printf _fprintf _sprintf _snprintf _vsnprintf _vprintf _vfprintf _fseek _ftell _rewind _feof _ferror _fflush _remove _rename _ungetc _exit __stdin __stdout __stderr _perror
+str.s: _strlen _strcpy _strcmp _strncmp _strchr _memcmp _memmove _memcpy _memset
+string.c: _strncpy _strcat _strncat _strrchr _strstr _strspn _strcspn _strdup _strtok _stricmp
+stdlib.c: _malloc _free _calloc _realloc _atoi _atol _strtol _strtoul _strtoull _abs _labs _rand _srand _qsort _bsearch
+ctype.c: __ctab _toupper _tolower
+gem.s: _gemtrap
+gem.c: _appl_init _appl_exit _appl_write _appl_find _appl_getinfo _evnt_multi _evnt_timer _evnt_button _menu_bar _menu_icheck _menu_ienable _menu_tnormal _menu_text _menu_register _objc_draw _objc_find _objc_offset _objc_edit _objc_change _form_do _form_dial _form_alert _form_center _form_keybd _form_button _graf_handle _graf_mouse _graf_mkstate _graf_rubberbox _graf_dragbox _scrp_read _scrp_write _fsel_exinput _wind_create _wind_open _wind_close _wind_delete _wind_get _wind_rect _wind_set _wind_str _wind_find _wind_update _wind_calc _rsrc_obfix _shel_write _shel_envrn _shel_find _v_opnvwk _v_clsvwk _vs_clip _v_gtext _v_gtextn _vr_recfl _v_pline _v_ellipse _vsf_color _vsf_interior _vsf_style _vsf_perimeter _vsl_color _vsl_type _vsl_width _vst_color _vst_height _vst_alignment _vst_effects _vswr_mode _rc_intersect __global __intin __intout __ptsin __ptsout
+form.c: _app_run _app_quit _app_suspend _app_resume _form_show _form_modal _form_close _form_redraw _form_title _form_control _app_alert _ctl_text _ctl_set_text _ctl_value _ctl_set _ctl_enable _ctl_hide _ctl_focus _ctl_redraw _ctl_line _ctl_rect _menu_enable _menu_check _hook_message _hook_button _hook_key _hook_timer _hook_ms _app_colours _app_vdi _app_cw _app_ch
+dbg.s: _dbg_start _dbg_done _dbg_text _dbg_pc _dbg_regs _dbg_sr _dbg_fp
+dbg.c: _dbg_setup _dbg_stop
+fp.c: __fp_add __fp_sub __fp_mul __fp_div __fp_cmpl __fp_cmpg __fp_ull2d __fp_ll2d __fp_ul2d __fp_l2d __fp_d2ll __fp_d2ull __fp_d2l __fp_s2d __fp_d2s
+fpconv.c: __fp_atod __fp_digits __fp_format
+fpu.s: __ftoi
+math.c: _atof _strtod _fabs _sqrt _floor _ceil _trunc _round _fmod _modf _frexp _ldexp _sin _cos _tan _asin _acos _atan _atan2 _sinh _cosh _tanh _exp _log _log10 _log2 _pow _hypot _isnan _isinf

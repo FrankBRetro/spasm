@@ -1,0 +1,58 @@
+menu File|New project
+type DES
+key Return
+fsel C:\P\DES.PRJ
+clicktext List
+click 240 60
+clicktext Check
+click 400 60
+# move the check box by one grid step to the right, copy it, delete the list, undo that
+key ^Right
+key ^C
+key ^V
+# Tab goes round to the list
+key Tab
+menu Project|Properties
+expect List properties
+key Tab
+type One|Two
+key Return
+expect Two
+key Delete
+key Undo
+expect Two
+# the form itself
+key Esc
+menu Project|Properties
+expect Form properties
+key Tab
+type X
+key Return
+menu Project|New form
+type ask
+key Return
+expect ASK.FRM
+menu Project|Menu bar
+clicktext Quit
+expect app_quit
+click 440 78
+key Esc
+type Ask
+clicktext Entry
+key Tab
+key Esc
+type ^A
+key Tab
+key Esc
+type show_ask
+clicktext Add
+expect Ask ^A
+clicktext Up
+key Return
+menu Project|Settings
+key Tab
+type About me
+key Return
+key ^B
+expect Done
+key ^Q

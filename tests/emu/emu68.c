@@ -1,0 +1,127 @@
+/* Runs an Atari .PRG/.TTP/.TOS on the host: GEMDOS console and files, enough for tests.
+ * emu68 [-max millions] [-gem script.txt] program.prg [arguments]
+ * Copyright (c) 2026 Francis C Bullen. MIT licence. */
+#include "cpu.h"
+extern uint32_t *prof;
+#include "emu68.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+#include <unistd.h>
+#include <dirent.h>
+#include <sys/stat.h>
+
+uint32_t brk_, basepage; static int depth; static FILE *fh[40]; static bool running; static int retcode; static FILE *redir; static bool mint;
+#define OUT (redir ? redir : stdout)
+static uint32_t dta;
+void fault(int v, const char *why) {
+    static const char *const n[] = { "","","bus error","address error","illegal instruction","division by zero","CHK","TRAPV","privilege violation","trace","line A","line F" };
+    fflush(stdout); fprintf(stderr, "\n68000 exception %d (%s) at $%x (program+$%x)%s\n", v, v < 12 ? n[v] : "?", pc, pc - basepage - 0x100, why ? why : "");
+    for (int i = 0; i < 16; i++) fprintf(stderr, "%c%d=%08x%s", i < 8 ? 'd' : 'a', i & 7, R[i], i % 8 == 7 ? "\n" : " ");
+    exit(99);
+}
+uint32_t stk(int off, int z) { return rd(R[15] + (uint32_t)off, z); }
+char *gstr(uint32_t a) { static char b[4][1024]; static int k; char *p = b[k++ & 3]; int i = 0; while (i < 1023 && (p[i] = (char)rd(a + (uint32_t)i, 1))) i++; p[i] = 0; return p; }
+/* C:\DIR\NAME.EXT to a host path, any case */
+static char *host(const char *g) {
+    static char o[1200]; char t[1024]; int n = 0; if (*g == '/') { snprintf(o, sizeof o, "%s", g); return o; }   /* a host path, from the tests */
+    if (isalpha((unsigned char)g[0]) && g[1] == ':') g += 2; while (*g == '\\') g++;
+    for (; *g && n < 1000; g++) t[n++] = *g == '\\' ? '/' : *g;
+    t[n] = 0; strcpy(o, "./"); char *p = strtok(t, "/");
+    while (p) { char *q = strtok(NULL, "/"); DIR *d = opendir(o); struct dirent *e; const char *use = p; static char f[300]; if (d) { while ((e = readdir(d))) if (!strcasecmp(e->d_name, p)) { snprintf(f, sizeof f, "%s", e->d_name); use = f; if (!strcmp(f, p)) break; } closedir(d); } strcat(o, use); if (q) strcat(o, "/"); p = q; }
+    return o;
+}
+static uint32_t alloc_(uint32_t n) { uint32_t a = (brk_ + 15) & ~15u; if (a + n > memsize - 0x10000) return 0; brk_ = a + n; return a; }
+static struct { uint32_t a, n; } blk[4000]; static int nblk;
+static uint32_t Malloc(int32_t n) {
+    if (n == -1) return memsize - 0x10000 - brk_;
+    n = (n + 15) & ~15; for (int i = 0; i < nblk; i++) if (blk[i].n >> 31 && (blk[i].n & 0x7fffffff) >= (uint32_t)n) { blk[i].n &= 0x7fffffff; return blk[i].a; }
+    uint32_t a = alloc_((uint32_t)n); if (a && nblk < 4000) { blk[nblk].a = a; blk[nblk++].n = (uint32_t)n; } return a;
+}
+static int32_t load(const char *name, const char *cmd, uint32_t *bp) {     /* -33 not found, -66 not a program */
+    FILE *f = fopen(host(name), "rb"); if (!f) return -33; static uint8_t h[28]; if (fread(h, 1, 28, f) != 28 || h[0] != 0x60 || h[1] != 0x1a) { fclose(f); return -66; }
+#define L(o) ((uint32_t)h[o] << 24 | (uint32_t)h[o+1] << 16 | (uint32_t)h[o+2] << 8 | h[o+3])
+    uint32_t t = L(2), d = L(6), b = L(10), s = L(14), base = alloc_(0x100); uint32_t top = memsize - 0x20000 * (uint32_t)(depth + 1); if (base + 0x100 + t + d + b > top) { fclose(f); return -39; }
+    memset(mem + base, 0, top - base); if (fread(mem + base + 0x100, 1, t + d, f) != t + d) { fclose(f); return -66; } fseek(f, 28 + (long)(t + d + s), SEEK_SET);
+    int c[4]; for (int i = 0; i < 4; i++) c[i] = fgetc(f); uint32_t o = (uint32_t)c[0] << 24 | (uint32_t)c[1] << 16 | (uint32_t)c[2] << 8 | (uint32_t)c[3];
+    if (o && c[3] != EOF) { uint32_t p = base + 0x100; for (;;) { wr(p + o, rd(p + o, 4) + p, 4); int x; while ((x = fgetc(f)) == 1) o += 254; if (x <= 0) break; o += (uint32_t)x; } }
+    fclose(f); wr(base, base, 4); wr(base + 4, top, 4); wr(base + 8, base + 0x100, 4); wr(base + 12, t, 4); wr(base + 16, base + 0x100 + t, 4); wr(base + 20, d, 4); wr(base + 24, base + 0x100 + t + d, 4); wr(base + 28, b, 4); wr(base + 32, base + 0x80, 4); wr(base + 0x24, basepage, 4);
+    size_t cl = strlen(cmd); if (cl > 126) cl = 126; mem[base + 0x80] = (uint8_t)cl; memcpy(mem + base + 0x81, cmd, cl); wr(base + 0x2c, 0x700, 4); brk_ = top; *bp = base; return 0;
+}
+static int run(uint32_t bp) {
+    uint32_t sv[16], spc = pc, su = usp_, ss = ssp_, sb = basepage; uint16_t sr = get_sr(); bool rr = running; memcpy(sv, R, sizeof sv);
+    depth++; basepage = bp; set_sr(0x2000); R[15] = 0x8000 + 0x400u * (uint32_t)depth; ssp_ = R[15]; set_sr(0); memset(R, 0, sizeof R); R[15] = rd(bp + 4, 4) - 8; wr(R[15] + 4, bp, 4); wr(R[15], 0, 4); pc = bp + 0x100; running = true; retcode = 0;
+    while (running) { if (steps > maxsteps) { fflush(stdout); fprintf(stderr, "\nstopped: too many instructions (pc program+$%x)\n", pc - bp - 0x100); exit(98); } step(); }
+    int rc = retcode; depth--; running = rr; set_sr(0x2000); ssp_ = ss; set_sr(sr); memcpy(R, sv, sizeof sv); usp_ = su; pc = spc; basepage = sb; return rc;
+}
+uint64_t maxsteps = 400000000;
+int32_t pexec(int mode, const char *name, const char *cmd, uint32_t bp) {
+    uint32_t sb = brk_; int32_t e = 0; int c0 = nblk;
+    if (mode == 0 || mode == 3 || mode == 100) { e = load(name, cmd, &bp); if (e) { brk_ = sb; return e; } if (mode == 3) return (int32_t)bp; }
+    if (mode == 100 && !mint) { brk_ = sb; return -32; }
+    if (mode == 100) { int rc = run(bp); brk_ = sb; nblk = c0; async_code = rc; return 1; }
+    e = run(bp); if (mode == 0) { brk_ = sb; nblk = c0; } return e;
+}
+int async_code = -1;
+static DIR *sd; static char spat[64], sdir[1200];
+static bool wild(const char *p, const char *s) { if (!*p) return !*s; if (*p == '*') { if (p[1] == '.' && !strchr(s, '.')) return wild(p + 2, "") && !p[2]; for (;; s++) { if (wild(p + 1, s)) return true; if (!*s) return false; } } return *s && (*p == '?' || toupper((unsigned char)*p) == toupper((unsigned char)*s)) && wild(p + 1, s + 1); }
+static int32_t snext(void) {
+    struct dirent *e; if (!sd) return -49;
+    while ((e = readdir(sd))) { char f[1500]; struct stat st; const char *n = e->d_name; const char *dot = strrchr(n, '.'); size_t b = dot ? (size_t)(dot - n) : strlen(n); if (*n == '.' || b > 8 || (dot && strlen(dot) > 4) || !wild(spat, n)) continue; snprintf(f, sizeof f, "%s%s", sdir, n); if (stat(f, &st)) continue; wr(dta + 21, S_ISDIR(st.st_mode) ? 0x10 : 0, 1); wr(dta + 22, 0, 4); wr(dta + 26, (uint32_t)st.st_size, 4); size_t i = 0; for (; n[i]; i++) wr(dta + 30 + (uint32_t)i, (uint32_t)toupper((unsigned char)n[i]), 1); wr(dta + 30 + (uint32_t)i, 0, 1); return 0; }
+    closedir(sd); sd = NULL; return -49;
+}
+/* calls a routine and comes back */
+static void subr(uint32_t a) { uint16_t sr = get_sr(); uint32_t sp, back = pc; set_sr((uint16_t)(sr | 0x2000)); sp = R[15]; R[15] -= 4; wr(R[15], 0xfffffe, 4); pc = a; while (pc != 0xfffffe) step(); R[15] = sp; set_sr(sr); pc = back; }
+static void endproc(void) { uint32_t v = rd(0x408, 4); if (v) { wr(0x408, 0, 4); subr(v); } }
+static void gemdos(void) {
+    int f = (int)stk(0, 2); uint32_t r = 0; int h; FILE *p;
+    switch (f) {
+    case 0: endproc(); running = false; break; case 0x4c: retcode = (int)(int16_t)stk(2, 2); endproc(); running = false; break;
+    case 1: case 7: case 8: { fflush(stdout); int c = getchar(); r = c == EOF ? 0 : (uint32_t)c; break; }
+    case 2: fputc((int)stk(2, 2) & 255, OUT); break; case 6: { int c = (int)stk(2, 2) & 255; if (c != 255) fputc(c, OUT); break; }
+    case 9: fputs(gstr(stk(2, 4)), OUT); break;
+    case 10: { uint32_t b = stk(2, 4); int n = 0, c, m = (int)rd(b, 1); fflush(stdout); while ((c = getchar()) != EOF && c != '\n') if (n < m) wr(b + 2 + (uint32_t)n++, (uint32_t)c, 1); wr(b + 1, (uint32_t)n, 1); break; }
+    case 11: r = 0; break; case 0x19: r = 2; break; case 0x0e: r = 4; break; case 0x1a: dta = stk(2, 4); break; case 0x2f: r = dta; break;
+    case 0x20: { uint32_t a = stk(2, 4); if (a == 1) { r = fS ? 0xffffffffu : 0; break; } if (fS) { usp_ = R[15]; uint32_t sp = R[15]; R[15] = a ? a : sp; set_sr((uint16_t)(get_sr() & ~0x2000)); R[15] = sp; } else { uint32_t old = ssp_, sp = R[15]; if (a) ssp_ = a; set_sr((uint16_t)(get_sr() | 0x2000)); R[15] = sp; r = old; } break; }
+    case 0x2a: r = 0x5d97; break; case 0x2c: r = 0x6000; break; case 0x30: r = 0x1900; break; case 0x47: wr(stk(2, 4), 0, 1); break;
+    case 0x39: r = mkdir(host(gstr(stk(2, 4))), 0777) ? (uint32_t)-36 : 0; break; case 0x3b: r = 0; break;
+    case 0x3c: case 0x3d: { const char *n = gstr(stk(2, 4)); int md = (int)stk(6, 2) & 7; if (!strcasecmp(n, "con:")) { r = (uint32_t)-1; break; } for (h = 6; h < 40 && fh[h]; h++) ; p = h < 40 ? fopen(host(n), f == 0x3c ? "w+b" : md ? "r+b" : "rb") : NULL; struct stat st; if (p && !fstat(fileno(p), &st) && S_ISDIR(st.st_mode)) { fclose(p); p = NULL; } if (!p) r = (uint32_t)(h == 40 ? -35 : -33); else { fh[h] = p; r = (uint32_t)h; } break; }
+    case 0x3e: h = (int)stk(2, 2); if (h < 6 || h >= 40 || !fh[h]) r = h < 6 ? 0 : (uint32_t)-37; else { fclose(fh[h]); fh[h] = NULL; } break;
+    case 0x3f: case 0x40: { h = (int)stk(2, 2); uint32_t n = stk(4, 4), a = stk(8, 4); p = h < 6 ? (f == 0x3f ? stdin : h == 2 ? stderr : OUT) : h < 40 ? fh[h] : NULL; if (!p) { r = (uint32_t)-37; break; } if (a + n > memsize) { r = (uint32_t)-1; break; } if (h >= 6) fseek(p, 0, SEEK_CUR);
+        if (f == 0x3f && h < 6) { fflush(stdout); int c = 0; r = 0; while (r < n && (c = getchar()) != EOF && c != '\n') mem[a + r++] = (uint8_t)c; break; } r = (uint32_t)(f == 0x3f ? fread(mem + a, 1, n, p) : fwrite(mem + a, 1, n, p)); break; }
+    case 0x41: r = unlink(host(gstr(stk(2, 4)))) ? (uint32_t)-33 : 0; break;
+    case 0x42: { int32_t o = (int32_t)stk(2, 4); h = (int)stk(6, 2); int w = (int)stk(8, 2); if (h < 6 || h >= 40 || !fh[h]) { r = (uint32_t)-37; break; } fseek(fh[h], o, w); r = (uint32_t)ftell(fh[h]); break; }
+    case 0x43: { struct stat st; r = stat(host(gstr(stk(2, 4))), &st) ? (uint32_t)-33 : S_ISDIR(st.st_mode) ? 0x10 : 0; break; }
+    case 0x44: case 0x48: r = f == 0x44 && (int32_t)stk(2, 4) == -1 ? Malloc(-1) : Malloc((int32_t)stk(2, 4)); break;
+    case 0x49: { uint32_t a = stk(2, 4); r = (uint32_t)-40; for (int i = 0; i < nblk; i++) if (blk[i].a == a && !(blk[i].n >> 31)) { blk[i].n |= 0x80000000u; r = 0; break; } break; }
+    case 0x4a: { uint32_t a = stk(4, 4), n = stk(8, 4); if (a == basepage) brk_ = a + n; break; }
+    case 0x4b: { int m = (int)stk(2, 2); uint32_t a = stk(4, 4), c = stk(8, 4); char cmd[130] = ""; if (m != 4 && c) { int n = (int)rd(c, 1); if (n > 126) n = (int)strlen(gstr(c + 1)); for (int i = 0; i < n; i++) cmd[i] = (char)rd(c + 1 + (uint32_t)i, 1); cmd[n] = 0; } char nm[300]; snprintf(nm, sizeof nm, "%s", m == 4 || m == 6 ? "" : gstr(a)); fflush(stdout); r = (uint32_t)pexec(m == 6 ? 4 : m, nm, cmd, c); break; }
+    case 0x45: r = stk(2, 2) == 1 ? 30 : 31; break; case 0x46: { int h1 = (int)stk(2, 2), h2 = (int)stk(4, 2); if (h1 == 1) redir = h2 >= 30 ? NULL : fh[h2]; r = 0; break; }
+    case 0x4e: { char t[1200]; strcpy(t, host(gstr(stk(2, 4)))); char *q = strrchr(t, '/'); snprintf(spat, sizeof spat, "%.60s", q ? q + 1 : t); if (q) q[1] = 0; strcpy(sdir, t); if (sd) closedir(sd); sd = opendir(sdir); r = sd ? (uint32_t)snext() : (uint32_t)-33; break; }
+    case 0x4f: r = (uint32_t)snext(); break;
+    case 0x56: { char t[1200]; strcpy(t, host(gstr(stk(4, 4)))); r = rename(t, host(gstr(stk(8, 4)))) ? (uint32_t)-33 : 0; break; }
+    case 0x57: r = 0; break;
+    case 0x10b: r = mint ? 5 : (uint32_t)-32; break;
+    case 0x13a: if (!mint) r = (uint32_t)-32; else if (async_code < 0) r = 0; else { r = 6u << 16 | (uint32_t)(async_code & 255) << 8; async_code = -1; } break;
+    default: r = (uint32_t)-32;         /* no MiNT calls: programs must cope */
+    }
+    R[0] = r;
+}
+static void xbios(void) { int f = (int)stk(0, 2); R[0] = f == 17 ? 0x1234567 + (uint32_t)steps : f == 4 ? 2 : 0; if (f == 38) subr(stk(2, 4));  }
+static void bios(void) { int f = (int)stk(0, 2); R[0] = 0; if (f == 3) putchar((int)stk(4, 2) & 255); if (f == 5) { uint32_t v = stk(2, 2) & 0x3fff, n = stk(4, 4); R[0] = rd(v * 4, 4); if (n != 0xffffffffu) wr(v * 4 < 8 ? 8 : v * 4, n, 4); } }
+void trap_hook(int n) {
+    uint32_t v = rd((32u + (uint32_t)n) * 4, 4); if (v) { exception(32 + n); return; }
+    if (n == 1) gemdos(); else if (n == 14) xbios(); else if (n == 13) bios(); else if (n == 2) gem_trap(); else fault(32 + n, " trap without a handler");
+}
+int main(int argc, char **argv) {
+    int i = 1; const char *script = NULL;
+    for (; i < argc && argv[i][0] == '-'; i += 2) { if (!strcmp(argv[i], "-max") && i + 1 < argc) maxsteps = strtoull(argv[i+1], NULL, 0) * 1000000; else if (!strcmp(argv[i], "-gem") && i + 1 < argc) script = argv[i+1]; else break; }
+    if (i >= argc) { fputs("usage: emu68 [-max millions] [-gem script] program [arguments]\n", stderr); return 1; }
+    memsize = 0x400000; { const char *mb = getenv("EMU_KB"); if (mb) memsize = (uint32_t)atoi(mb) * 1024; } mem = calloc(1, memsize); brk_ = 0x10000; ssp_ = 0x8000; dta = 0x780; { const char *c = getenv("EMU_CPU"); if (c) { cpu_model = atoi(c) % 100; has_fpu = cpu_model == 40 || strstr(c, "fpu"); } }      /* EMU_CPU=68030, 68030fpu or 68040; the cookies say so */
+    wr(0x5a0, 0x600, 4); wr(0x600, 0x5f435055, 4); wr(0x604, (uint32_t)cpu_model, 4); wr(0x608, 0x5f465055, 4); wr(0x60c, !has_fpu ? 0 : cpu_model == 40 ? 0x80000 : 0x60000, 4); wr(0x610, 0, 4); mem[0x4f2] = 0; gem_init(script); mint = getenv("EMU_MINT") != NULL;
+    const char *prog = argv[i++]; char cmd[200] = ""; for (; i < argc; i++) { if (strlen(cmd) + strlen(argv[i]) > 124) break; if (*cmd) strcat(cmd, " "); strcat(cmd, argv[i]); }
+    if (getenv("EMU_PROF")) prof = calloc(0x200000, 4);
+    int32_t rc = pexec(0, prog, cmd, 0); fflush(stdout); gem_done(); if (rc < 0) { fprintf(stderr, "can't run %s: error %d\n", prog, rc); return 97; } if (prof) { FILE *f = fopen(getenv("EMU_PROF"), "w"); for (uint32_t k = 0; k < 0x200000; k++) if (prof[k]) fprintf(f, "%x %u\n", k * 2, prof[k]); fclose(f); }
+    if (getenv("EMU_STEPS")) fprintf(stderr, "%llu instructions\n", (unsigned long long)steps); return rc & 255;
+}
