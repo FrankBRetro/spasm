@@ -43,27 +43,27 @@ static int state(Doc *d, long y) {              /* does line y start inside a co
 static const char pens16[] = { 1, 11, 10, 12, 15, 13 }, pens4[] = { 1, 3, 2, 1, 2, 1 };
 static void coloured_text(int x, int y, const char *b, const char *k, int n) {
     const char *pen = app_colours >= 16 ? pens16 : pens4; int i = 0, j;
-    while (i < n) { int c = pen[k[i]]; for (j = i + 1; j < n && (b[j] == ' ' || pen[k[j]] == c); j++) ; vst_color(app_vdi, c); v_gtextn(app_vdi, x + i * app_cw, y, b + i, j - i); i = j; } vst_color(app_vdi, 1);
+    while (i < n) { int c = pen[k[i]]; for (j = i + 1; j < n && (b[j] == ' ' || pen[k[j]] == c); j++) ; vst_color(app_vdi, c); v_gtextn(app_vdi, x + i * app_tw, y, b + i, j - i); i = j; } vst_color(app_vdi, 1);
 }
 static void row(Win *w, long y, const GRECT *clip) {    /* one line, padded so that nothing needs clearing first */
-    static char b[260], kind[260], ks[600]; int lang; Doc *d = w->d; GRECT r; int gut = w->kind == W_EDIT ? GUT : 1, cols = w->work.w / app_cw + 1, i, c = 0; const char *s = y < d->n ? d->l[y] : ""; int off = w->left;
-    r.x = w->work.x; r.y = w->work.y + (y - w->top) * app_ch; r.w = w->work.w; r.h = app_ch; if (r.y + r.h > clip->y + clip->h) r.h = clip->y + clip->h - r.y; if (cols > 250) cols = 250; memset(b, ' ', cols); b[cols] = 0;
+    static char b[260], kind[260], ks[600]; int lang; Doc *d = w->d; GRECT r; int gut = w->kind == W_EDIT ? GUT : 1, cols = w->work.w / app_tw + 1, i, c = 0; const char *s = y < d->n ? d->l[y] : ""; int off = w->left;
+    r.x = w->work.x; r.y = w->work.y + (y - w->top) * app_th; r.w = w->work.w; r.h = app_th; if (r.y + r.h > clip->y + clip->h) r.h = clip->y + clip->h - r.y; if (cols > 250) cols = 250; memset(b, ' ', cols); b[cols] = 0;
     if (w->kind == W_EDIT && y < d->n && bp_at(d->path, y + 1)) b[0] = '*';
     lang = coloured && app_colours >= 4 && w->kind == W_EDIT && y < d->n ? is_source(d->path) : 0; if (lang) { classify(s, lang, state(d, y), ks, sizeof ks); memset(kind, S_TEXT, cols); }
     for (i = 0; s[i]; i++) { if (s[i] == '\t') { c = (c | 7) + 1; continue; } if (c >= off + cols - gut) break; if (c >= off) { b[gut + c - off] = s[i]; if (lang) kind[gut + c - off] = i < sizeof ks ? ks[i] : S_TEXT; } c++; }
     if (lang) coloured_text(r.x, r.y, b, kind, cols); else v_gtextn(app_vdi, r.x, r.y, b, cols);
     if (d->sel && y < d->n) {
         long y0, y1; int x0, x1, a, e; order(d, &y0, &x0, &y1, &x1);
-        if (y >= y0 && y <= y1) { a = y == y0 ? col_of(s, x0) : 0; e = y == y1 ? col_of(s, x1) : col_of(s, 9999) + 1; a -= off; e -= off; if (a < 0) a = 0; if (e > a) { r.x += (gut + a) * app_cw; r.w = (e - a) * app_cw; vswr_mode(app_vdi, 3); vsf_color(app_vdi, 1); vsf_interior(app_vdi, 1); vr_recfl(app_vdi, &r); vswr_mode(app_vdi, 1); } }
+        if (y >= y0 && y <= y1) { a = y == y0 ? col_of(s, x0) : 0; e = y == y1 ? col_of(s, x1) : col_of(s, 9999) + 1; a -= off; e -= off; if (a < 0) a = 0; if (e > a) { r.x += (gut + a) * app_tw; r.w = (e - a) * app_tw; vswr_mode(app_vdi, 3); vsf_color(app_vdi, 1); vsf_interior(app_vdi, 1); vr_recfl(app_vdi, &r); vswr_mode(app_vdi, 1); } }
     }
     if (y == d->cy && !d->sel && (w->kind == W_EDIT || w->kind == W_PROJ || w->kind == W_OUT) && win_top() == w) {
         r.x = w->work.x; r.w = w->work.w; vswr_mode(app_vdi, 3); vsf_color(app_vdi, 1); vsf_interior(app_vdi, 1);
-        if (w->kind == W_EDIT) { r.x += (gut + col_of(s, d->cx) - off) * app_cw; r.w = 2; if (col_of(s, d->cx) >= off) vr_recfl(app_vdi, &r); } else if (d->n > 1 || d->l[0][0]) vr_recfl(app_vdi, &r);
+        if (w->kind == W_EDIT) { r.x += (gut + col_of(s, d->cx) - off) * app_tw; r.w = 2; if (col_of(s, d->cx) >= off) vr_recfl(app_vdi, &r); } else if (d->n > 1 || d->l[0][0]) vr_recfl(app_vdi, &r);
         vswr_mode(app_vdi, 1);
     }
 }
-void edit_draw(Win *w, const GRECT *clip) { long y = w->top + (clip->y - w->work.y) / app_ch, e = w->top + (clip->y + clip->h - 1 - w->work.y) / app_ch; vswr_mode(app_vdi, 1); vst_color(app_vdi, 1); vst_effects(app_vdi, 0); for (; y <= e; y++) row(w, y, clip); }
-static void lines(Win *w, long a, long b) { GRECT r; if (a > b) { long t = a; a = b; b = t; } if (a < w->top) a = w->top; if (b > w->top + w->rows) b = w->top + w->rows; if (a > b) return; r = w->work; r.y += (a - w->top) * app_ch; r.h = (b - a + 1) * app_ch; win_area(w, &r); }
+void edit_draw(Win *w, const GRECT *clip) { long y = w->top + (clip->y - w->work.y) / app_th, e = w->top + (clip->y + clip->h - 1 - w->work.y) / app_th; vswr_mode(app_vdi, 1); vst_color(app_vdi, 1); vst_effects(app_vdi, 0); for (; y <= e; y++) row(w, y, clip); }
+static void lines(Win *w, long a, long b) { GRECT r; if (a > b) { long t = a; a = b; b = t; } if (a < w->top) a = w->top; if (b > w->top + w->rows) b = w->top + w->rows; if (a > b) return; r = w->work; r.y += (a - w->top) * app_th; r.h = (b - a + 1) * app_th; win_area(w, &r); }
 /* scrolls if the cursor is outside; true if everything was drawn again */
 static int follow(Win *w) {
     Doc *d = w->d; long t = w->top, l = w->left; int c = col_of(d->l[d->cy], d->cx), vis = w->cols - GUT;
@@ -148,18 +148,18 @@ void edit_key(Win *w, int key, int ks) {
     case 0x47: case 0x77: if (sh || a == '7') { y = d->n - 1; x = strlen(d->l[y]); } else y = x = 0; break;
     default: move = 0;
     }
-    if (w->kind != W_EDIT) { if (a == 13) { edit_click(w, w->work.x, w->work.y + (d->cy - w->top) * app_ch, 2, 0); return; } if (move) { long o = d->cy; d->cy = y; if (!follow(w)) { lines(w, o, o); lines(w, y, y); } } return; }
+    if (w->kind != W_EDIT) { if (a == 13) { edit_click(w, w->work.x, w->work.y + (d->cy - w->top) * app_th, 2, 0); return; } if (move) { long o = d->cy; d->cy = y; if (!follow(w)) { lines(w, o, o); lines(w, y, y); } } return; }
     if (move) { long o = d->cy; int pg = sh && (k == 0x48 || k == 0x50); d->typing = 0; d->cy = y; d->cx = want >= 0 ? cx_of(d->l[y], want) : x; d->sel = 0; if (pg) { follow(w); win_sliders(w); win_redraw(w); } else if (!follow(w)) { if (was) win_redraw(w); else { lines(w, o, o); if (o != y) lines(w, y, y); } } return; }
     if (d->readonly) return;
     if (k == 0x0e) rub(w, 0, ct); else if (k == 0x53) { if (sh && !d->sel) { char *p = dup_n("", 0); d->cx = 0; if (d->n > 1) { long at = d->cy; if (at == d->n - 1) d->cy--; replace(w, at, 1, &p, 0, 0); free(p); } else replace(w, 0, 1, &p, 1, 0); edit_view(w); } else rub(w, 1, ct); }
     else if (a == 13 && !(ct && k == 0x32)) newline(w); else if (ct || ks & K_ALT) return; else if (a == 9 || (a >= 32 && a != 127)) type_(w, a);
 }
 void edit_click(Win *w, int x, int y, int clicks, int ks) {
-    Doc *d = w->d; long ny = w->top + (y - w->work.y) / app_ch, o = d->cy; int was = d->sel, nx; short mx, my, mb, k;
+    Doc *d = w->d; long ny = w->top + (y - w->work.y) / app_th, o = d->cy; int was = d->sel, nx; short mx, my, mb, k;
     if (ny >= d->n) ny = d->n - 1; d->typing = 0;
     if (w->kind != W_EDIT) { d->cy = ny; lines(w, o, o); lines(w, ny, ny); if (clicks > 1) { if (w->kind == W_PROJ && ny < prj.nfile) { char p[140]; path_of(p, prj.file[ny]); open_file(p, 0); } if (w->kind == W_OUT) { char *s = d->l[ny], *q, *e; long n; while (ny > 0 && *s == '>') s = d->l[--ny]; q = strstr(s, "in line "); if (q) { n = atol(q + 8); q = strchr(q, '"'); e = q ? strchr(q + 1, '"') : NULL; if (e) { char p[140]; strncpy(p, q + 1, e - q - 1); p[e - q - 1] = 0; open_file(p, n); } } } } return; }
-    if (x < w->work.x + GUT * app_cw) { bp_toggle(d->path, ny + 1); lines(w, ny, ny); return; }        /* the margin: breakpoints */
-    nx = cx_of(d->l[ny], (x - w->work.x) / app_cw - GUT + w->left);
+    if (x < w->work.x + GUT * app_tw) { bp_toggle(d->path, ny + 1); lines(w, ny, ny); return; }        /* the margin: breakpoints */
+    nx = cx_of(d->l[ny], (x - w->work.x) / app_tw - GUT + w->left);
     if (ks & 3) { if (!d->sel) { d->ay = d->cy; d->ax = d->cx; } d->sel = 1; d->cy = ny; d->cx = nx; win_redraw(w); return; }
     d->cy = ny; d->cx = nx; d->sel = 0; if (was) win_redraw(w); else { lines(w, o, o); lines(w, ny, ny); }
     if (clicks > 1) { char *l = d->l[ny]; int a = nx, b = nx; while (a && wordch(l[a-1])) a--; while (l[b] && wordch(l[b])) b++; if (b > a) { d->sel = 1; d->ay = ny; d->ax = a; d->cx = b; lines(w, ny, ny); } return; }
@@ -167,7 +167,7 @@ void edit_click(Win *w, int x, int y, int clicks, int ks) {
     for (;;) {                                  /* drag: mark; scrolls at the edges */
         long oy = d->cy; int ox = d->cx; graf_mkstate(&mx, &my, &mb, &k); if (!(mb & 1)) break;
         if (my < w->work.y && w->top) { w->top--; win_redraw(w); } if (my >= w->work.y + w->work.h && w->top + w->rows < d->n) { w->top++; win_redraw(w); }
-        ny = w->top + (my - w->work.y) / app_ch; if (my < w->work.y) ny = w->top; if (ny >= d->n) ny = d->n - 1; nx = cx_of(d->l[ny], mx < w->work.x ? 0 : (mx - w->work.x) / app_cw - GUT + w->left); if (ny == oy && nx == ox) continue;
+        ny = w->top + (my - w->work.y) / app_th; if (my < w->work.y) ny = w->top; if (ny >= d->n) ny = d->n - 1; nx = cx_of(d->l[ny], mx < w->work.x ? 0 : (mx - w->work.x) / app_tw - GUT + w->left); if (ny == oy && nx == ox) continue;
         d->cy = ny; d->cx = nx; d->sel = d->cy != d->ay || d->cx != d->ax; lines(w, oy, ny);
     }
     wind_update(END_MCTRL); win_sliders(w);

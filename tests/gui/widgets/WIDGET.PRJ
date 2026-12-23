@@ -1,0 +1,13 @@
+project "Widgets"
+about "Every widget, multitasking"
+type c
+forms 1
+multitask 1
+file "WIDGET.C"
+file "MAIN.FRM"
+file "ASK.FRM"
+menu "File"
+ item "Open...\t^O" click=open_file
+ item "Alert...\t^L" click=an_alert
+ line
+ item "Quit\t^Q" click=app_quit

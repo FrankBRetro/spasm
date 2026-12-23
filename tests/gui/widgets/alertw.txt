@@ -1,0 +1,12 @@
+key ^L
+expect Others carry on.
+shot w6.ppm
+clicktext Maybe
+expect Button 3
+key ^L
+key Return
+expect Button 2
+menu WIDGETS|Widgets...
+expect Every widget
+clicktext OK
+key ^Q

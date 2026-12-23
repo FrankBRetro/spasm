@@ -1,0 +1,13 @@
+near 12 0 Colour:
+clicktext Green
+expect Debugger
+expect Breakpoint at WIDGET.C line 7
+key Return
+expect s step
+type v main_info
+key Return
+expect main_info
+drag 320 30 330 60
+clicktext Go on
+expect Colour 1: Green
+key ^Q

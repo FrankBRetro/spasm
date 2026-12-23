@@ -1,0 +1,40 @@
+menu File|New project
+type MUL
+key Return
+# the file selector is a window
+expect Folder of the new project
+expect MUL.PRJ
+key Return
+expect Canvas
+# tabs with a combo box on the second page
+clicktext Tabs
+at 4 1
+clicktext Two
+clicktext Combo
+at 6 4
+key Return
+expect Combo properties
+key Tab
+key Esc
+type Red|Green
+key Return
+expect Red
+clicktext One
+absent Combo properties
+clicktext Slider
+at 6 6
+clicktext Progress
+at 1 0
+clicktext Spin box
+at 6 4
+# a routine for the spin box
+near 1 0 0 100
+key Return
+expect Spin box properties
+key Undo
+key ^K
+expect main_spin1_change
+key ^S
+clicktext MUL.C
+menu Build|Run
+until Done.

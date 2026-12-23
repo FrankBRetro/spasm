@@ -1,8 +1,9 @@
 /* The form designer: a toolbox at the left, the form at the right. Sizes are kept for 8 x 16 characters on a grid of 8. */
 #include "ide.h"
-#define TOOLW 9                                 /* width of the toolbox in characters */
-static const char *const tools[] = { "Select", "Button", "Check", "Radio", "Label", "Edit", "Box", "List", "Canvas" };
-static const short defw[] = { 80, 120, 120, 80, 160, 120, 120, 120 }, defh[] = { 16, 16, 16, 16, 16, 64, 64, 64 };
+#define TOOLW 10                                /* width of the toolbox in characters */
+static const char *const tools[] = { "Select", "Button", "Check", "Radio", "Label", "Edit", "Box", "List", "Canvas", "Combo", "Spin box", "Slider", "Progress", "Tabs" };
+#define NTOOL 14
+static const short defw[] = { 80, 120, 120, 80, 160, 120, 120, 120, 120, 80, 120, 120, 200 }, defh[] = { 16, 16, 16, 16, 16, 64, 64, 64, 16, 16, 16, 16, 120 };
 static Ctl board; static int have_board;        /* the designer's own clipboard: one object */
 
 static int px(int v) { return v * app_cw / 8; }
@@ -10,37 +11,49 @@ static int py(int v) { return v * app_ch / 16; }
 static int ux(int v) { return v * 8 / app_cw; }
 static int uy(int v) { return v * 16 / app_ch; }
 static int snap(int v) { return (v + 4) & ~7; }
-static void origin(Win *w, int *x, int *y) { *x = w->work.x + (TOOLW + 1 - w->left) * app_cw; *y = w->work.y + app_ch / 2 - w->top * app_ch; }
+/* one column of tools, two if the window is too low for that */
+static int tcols(const Win *w) { return w->work.h + 4 >= NTOOL * app_ch ? 1 : 2; }
+static int toolw(const Win *w) { return TOOLW * tcols(w); }
+static void origin(Win *w, int *x, int *y) { *x = w->work.x + (toolw(w) + 1 - w->left) * app_cw; *y = w->work.y + app_ch / 2 - w->top * app_ch; }
 static void place(Win *w, int i, GRECT *r) { Design *d = w->d; int x, y; origin(w, &x, &y); if (i < 0) { r->x = x; r->y = y; r->w = px(d->f.w); r->h = py(d->f.h); } else { Ctl *c = &d->f.c[i]; r->x = x + px(c->x); r->y = y + py(c->y); r->w = px(c->w); r->h = py(c->h); } }
 static void fill(const GRECT *r, int color, int inside, int style) { vsf_color(app_vdi, color); vsf_interior(app_vdi, inside); vsf_style(app_vdi, style); vr_recfl(app_vdi, r); }
 static void frame(const GRECT *r) { short p[10]; p[0] = p[6] = p[8] = r->x; p[1] = p[3] = p[9] = r->y; p[2] = p[4] = r->x + r->w - 1; p[5] = p[7] = r->y + r->h - 1; vsl_color(app_vdi, 1); v_pline(app_vdi, 5, p); }
-static void text(int x, int y, const char *s, int max) { int n = strcspn(s, "\n"); if (n > max) n = max; if (n > 0) v_gtextn(app_vdi, x, y, s, n); }
+static void text(int x, int y, const char *s, int max) { app_text(x, y, s, max * app_cw); }
 static void handle(const GRECT *r) { GRECT h; h.x = r->x + r->w - 6; h.y = r->y + r->h - 6; h.w = h.h = 6; fill(&h, 1, 1, 0); }
 
+static int page;                                /* of the tabs, from 0: what is shown and where new objects go */
+static int other_page(const Form *f, const Ctl *c) { int i; if (!c->page) return 0; for (i = 0; i < f->n; i++) if (f->c[i].type == P_TABS) return c->page != page + 1; return 0; }
+static int back(const Ctl *c) { return c->type == P_BOX || c->type == P_TABS; }      /* others lie on it */
 static void ctl_draw(const Ctl *c, GRECT r) {
     GRECT q; int cols = r.w / app_cw, n; const char *s = c->text; int ty = r.y + (r.h - app_ch) / 2;
     switch (c->type) {
-    case P_BUTTON: q = r; n = c->flags & P_DEFAULT ? 3 : 2; while (n--) { q.x--; q.y--; q.w += 2; q.h += 2; frame(&q); } n = strlen(s); if (n > cols) n = cols; text(r.x + (r.w - n * app_cw) / 2, ty, s, cols); break;
+    case P_BUTTON: q = r; n = c->flags & P_DEFAULT ? 3 : 2; while (n--) { q.x--; q.y--; q.w += 2; q.h += 2; frame(&q); } n = app_text_width(s, -1); if (n > r.w) n = r.w; text(r.x + (r.w - n) / 2, ty, s, cols); break;
     case P_CHECK: case P_RADIO: q = r; q.w = 2 * app_cw; q.h = app_ch; q.y = ty; if (c->flags & P_CHECKED) { if (c->type == P_RADIO) fill(&q, 1, 1, 0); else { short p[4]; p[0] = q.x; p[1] = q.y; p[2] = q.x + q.w - 1; p[3] = q.y + q.h - 1; v_pline(app_vdi, 2, p); p[1] = p[3]; p[3] = q.y; v_pline(app_vdi, 2, p); } } frame(&q); text(r.x + 3 * app_cw, ty, s, cols - 3); break;
     case P_LABEL: text(r.x, ty, s, cols); break;
     case P_EDIT: frame(&r); text(r.x, ty, *s ? s : "________________________________________________________________________________", cols); break;
-    case P_BOX: frame(&r); if (*s) { q = r; q.x += app_cw; q.y -= app_ch / 2; q.w = strlen(s) * app_cw; q.h = app_ch; fill(&q, 0, 1, 0); text(q.x, q.y, s, cols - 1); } break;
+    case P_BOX: frame(&r); if (*s) { q = r; q.x += app_cw; q.y -= app_ch / 2; q.w = app_text_width(s, -1); q.h = app_ch; fill(&q, 0, 1, 0); text(q.x, q.y, s, cols - 1); } break;
     case P_LIST: frame(&r); for (n = 0; s && *s && n < r.h / app_ch; n++) { text(r.x + app_cw / 2, r.y + 1 + n * app_ch, s, cols - 3); s = strchr(s, '\n'); if (s) s++; } q = r; q.x = r.x + r.w - 2 * app_cw; q.w = 2 * app_cw; frame(&q); break;
+    case P_COMBO: frame(&r); text(r.x + app_cw / 2, ty, s, cols - 3); q = r; q.x = r.x + r.w - 2 * app_cw; q.w = 2 * app_cw; frame(&q); text(q.x + app_cw / 2, ty, "v", 1); break;
+    case P_SPIN: frame(&r); text(r.x + app_cw / 2, ty, s, cols - 5); q = r; q.w = 2 * app_cw; q.x = r.x + r.w - 2 * q.w; frame(&q); text(q.x + app_cw / 2, ty, "-", 1); q.x += q.w; frame(&q); text(q.x + app_cw / 2, ty, "+", 1); break;
+    case P_SLIDER: q = r; if (r.w >= r.h) { q.y += r.h / 2 - 2; q.h = 4; frame(&q); q = r; q.w = 2 * app_cw; } else { q.x += r.w / 2 - 2; q.w = 4; frame(&q); q = r; q.y += r.h - app_ch; q.h = app_ch; } fill(&q, 0, 1, 0); frame(&q); break;
+    case P_PROGRESS: frame(&r); q = r; q.x++; q.y++; q.h -= 2; q.w = r.w / 3; fill(&q, 1, 2, 4); break;
+    case P_TABS: { int x = r.x + 2, h = app_ch + app_ch / 4, i; q = r; q.y += h; q.h -= h; frame(&q); for (i = 0; s && *s; i++) { char b[80]; int k = strcspn(s, "\n"); memcpy(b, s, k); b[k] = 0; q.x = x; q.y = r.y; q.h = h + 1; q.w = app_text_width(b, -1) + 2 * app_cw; if (i == page) { fill(&q, 1, 2, 1); } frame(&q); text(x + app_cw, r.y + h / 8, b, 40); x += q.w + 2; s = strchr(s, '\n'); if (s) s++; } break; }
     case P_CANVAS: frame(&r); text(r.x + 4, r.y + 2, c->name, cols - 1); break;
     }
 }
 void design_draw(Win *w, const GRECT *clip) {
-    Design *d = w->d; GRECT r, q; int i; (void)clip;
+    Design *d = w->d; GRECT r, q; int i, n; (void)clip;
     fill(&w->work, 1, 2, 2); vswr_mode(app_vdi, 2); vst_color(app_vdi, 1); vst_effects(app_vdi, 0);
     place(w, -1, &r); fill(&r, 0, 1, 0); frame(&r);
-    for (i = 0; i < d->f.n; i++) if (d->f.c[i].type == P_BOX) { place(w, i, &q); ctl_draw(&d->f.c[i], q); }
-    for (i = 0; i < d->f.n; i++) if (d->f.c[i].type != P_BOX) { place(w, i, &q); ctl_draw(&d->f.c[i], q); if (d->f.c[i].flags & P_DISABLED) ; }
+    for (i = 0; i < d->f.n; i++) if (back(&d->f.c[i]) && !other_page(&d->f, &d->f.c[i])) { place(w, i, &q); ctl_draw(&d->f.c[i], q); }
+    for (i = 0; i < d->f.n; i++) if (!back(&d->f.c[i]) && !other_page(&d->f, &d->f.c[i])) { place(w, i, &q); ctl_draw(&d->f.c[i], q); }
     place(w, d->sel, &q); vsl_type(app_vdi, 3); if (d->sel >= 0) { r = q; r.x -= 4; r.y -= 4; r.w += 8; r.h += 8; frame(&r); } vsl_type(app_vdi, 1); handle(&q);
-    r = w->work; r.w = TOOLW * app_cw; fill(&r, 0, 1, 0); frame(&r);
-    for (i = 0; i < 9; i++) { text(w->work.x + app_cw, w->work.y + 2 + i * app_ch, tools[i], 8); if (i == d->tool) { q = r; q.y += 2 + i * app_ch; q.h = app_ch; vswr_mode(app_vdi, 3); fill(&q, 1, 1, 0); vswr_mode(app_vdi, 2); } }
+    r = w->work; r.w = toolw(w) * app_cw; fill(&r, 0, 1, 0); frame(&r);
+    n = (NTOOL + tcols(w) - 1) / tcols(w);
+    for (i = 0; i < NTOOL; i++) { int row = i % n, col = i / n * TOOLW * app_cw; text(w->work.x + app_cw + col, w->work.y + 2 + row * app_ch, tools[i], TOOLW - 1); if (i == d->tool) { q = r; q.x += col; q.w = TOOLW * app_cw; q.y += 2 + row * app_ch; q.h = app_ch; vswr_mode(app_vdi, 3); fill(&q, 1, 1, 0); vswr_mode(app_vdi, 2); } }
     vswr_mode(app_vdi, 1);
 }
-void design_size(Win *w) { Design *d = w->d; int c = TOOLW + 3 + px(d->f.w) / app_cw - w->work.w / app_cw, r = 2 + py(d->f.h) / app_ch - w->work.h / app_ch; if (c < 0) c = 0; if (r < 0) r = 0; if (w->left > c) w->left = c; if (w->top > r) w->top = r; }
+void design_size(Win *w) { Design *d = w->d; int c = toolw(w) + 3 + px(d->f.w) / app_cw - w->work.w / app_cw, r = 2 + py(d->f.h) / app_ch - w->work.h / app_ch; if (c < 0) c = 0; if (r < 0) r = 0; if (w->left > c) w->left = c; if (w->top > r) w->top = r; }
 static void before(Win *w) { Design *d = w->d; if (!d->undo) d->undo = malloc(sizeof(Form)); if (d->undo) *d->undo = d->f; if (!d->dirty) { d->dirty = 1; win_title(w); } menus(); }
 void design_undo(Win *w) { Design *d = w->d; Form *t; if (!d->undo || (t = malloc(sizeof(Form))) == NULL) return; *t = d->f; d->f = *d->undo; free(d->undo); d->undo = t; if (d->sel >= d->f.n) d->sel = -1; d->dirty = 1; win_title(w); win_redraw(w); }
 static int named(const Form *f, const char *n, int but) { int i; for (i = 0; i < f->n; i++) if (i != but && !strcmp(f->c[i].name, n)) return 1; return 0; }
@@ -48,17 +61,18 @@ static void new_name(const Form *f, const char *stem, char *b) { int k = 1; do s
 static int add_ctl(Win *w, const Ctl *c) { Design *d = w->d; if (d->f.n == MAXCTL) { cannot("the object cannot be added", "A form has room for 60 objects."); return 0; } before(w); d->f.c[d->f.n] = *c; d->sel = d->f.n++; win_redraw(w); menus(); return 1; }
 static void inside(const Form *f, Ctl *c) { if (c->w > f->w) c->w = f->w; if (c->h > f->h) c->h = f->h; if (c->x + c->w > f->w) c->x = f->w - c->w; if (c->y + c->h > f->h) c->y = f->h - c->h; if (c->x < 0) c->x = 0; if (c->y < 0) c->y = 0; }
 static int within(const GRECT *r, int x, int y) { return x >= r->x - 3 && y >= r->y - 3 && x < r->x + r->w + 3 && y < r->y + r->h + 3; }
-static int hit(Win *w, int x, int y) { Design *d = w->d; GRECT r; int i, pass; for (pass = 0; pass < 2; pass++) for (i = d->f.n - 1; i >= 0; i--) if ((d->f.c[i].type == P_BOX) == pass) { place(w, i, &r); if (within(&r, x, y)) return i; } return -1; }
+static int hit(Win *w, int x, int y) { Design *d = w->d; GRECT r; int i, pass; for (pass = 0; pass < 2; pass++) for (i = d->f.n - 1; i >= 0; i--) if (back(&d->f.c[i]) == pass && !other_page(&d->f, &d->f.c[i])) { place(w, i, &r); if (within(&r, x, y)) return i; } return -1; }
 
 void design_click(Win *w, int x, int y, int clicks, int ks) {
-    Design *d = w->d; GRECT r, b; short a, c, mx, my, mb, k; int i; (void)ks;
-    if (x < w->work.x + TOOLW * app_cw) { i = (y - w->work.y - 2) / app_ch; if (i >= 0 && i < 9 && i != d->tool) { d->tool = i; b = w->work; b.w = TOOLW * app_cw; win_area(w, &b); } return; }
+    Design *d = w->d; GRECT r, b; short a, c, mx, my, mb, k; int i, n; (void)ks;
+    if (x < w->work.x + toolw(w) * app_cw) { n = (NTOOL + tcols(w) - 1) / tcols(w); i = (y - w->work.y - 2) / app_ch; if (y < w->work.y + 2 || i >= n) return; i += (x - w->work.x) / (TOOLW * app_cw) * n; if (i >= 0 && i < NTOOL && i != d->tool) { d->tool = i; b = w->work; b.w = toolw(w) * app_cw; win_area(w, &b); } return; }
     place(w, -1, &b);
     if (d->tool) {
         Ctl n; int ty = d->tool - 1; if (!within(&b, x, y)) return; memset(&n, 0, sizeof n); n.type = ty; n.x = ux(x - b.x) & ~7; n.y = uy(y - b.y) & ~7; n.w = defw[ty]; n.h = defh[ty];
         graf_mkstate(&mx, &my, &mb, &k); if (mb & 1) { graf_rubberbox(x, y, 8, 8, &a, &c); if (a > 12 || c > 12) { n.w = snap(ux(a)); n.h = snap(uy(c)); } }
-        if (n.w < 16) n.w = 16; if (n.h < 16) n.h = 16; if (ty != P_BOX && ty != P_LIST && ty != P_CANVAS && ty != P_BUTTON) n.h = 16;
-        inside(&d->f, &n); new_name(&d->f, ct_name[ty], n.name); if (ty != P_EDIT && ty != P_CANVAS && ty != P_LIST) { strcpy(n.text, n.name); n.text[0] = toupper(n.text[0]); }
+        if (n.w < 16) n.w = 16; if (n.h < 16) n.h = 16; if (ty != P_BOX && ty != P_LIST && ty != P_CANVAS && ty != P_BUTTON && ty != P_TABS && ty != P_SLIDER) n.h = 16;
+        inside(&d->f, &n); new_name(&d->f, ct_name[ty], n.name); for (i = 0; i < d->f.n && ty != P_TABS; i++) if (d->f.c[i].type == P_TABS) { Ctl *q = &d->f.c[i]; if (n.x >= q->x && n.y >= q->y && n.x < q->x + q->w && n.y < q->y + q->h) n.page = page + 1; }
+        if (ty == P_COMBO || ty == P_TABS) strcpy(n.text, "One\nTwo"); else if (ty >= P_SPIN) strcpy(n.text, "0 100"); else if (ty != P_EDIT && ty != P_CANVAS && ty != P_LIST) { strcpy(n.text, n.name); n.text[0] = toupper(n.text[0]); }
         d->tool = 0; add_ctl(w, &n); return;
     }
     place(w, d->sel, &r); graf_mkstate(&mx, &my, &mb, &k);
@@ -68,7 +82,11 @@ void design_click(Win *w, int x, int y, int clicks, int ks) {
         else { Ctl *q = &d->f.c[d->sel]; q->w = a < 16 ? 16 : a; q->h = c < 16 ? 16 : c; if (q->x + q->w > d->f.w) q->w = d->f.w - q->x; if (q->y + q->h > d->f.h) q->h = d->f.h - q->y; }
         win_sliders(w); win_redraw(w); return;
     }
-    i = hit(w, x, y); if (i != d->sel) { d->sel = i; win_redraw(w); menus(); }
+    i = hit(w, x, y);
+    if (i >= 0 && d->f.c[i].type == P_TABS && clicks < 2) {          /* a click on a tab shows its page */
+        const char *s = d->f.c[i].text; int tx, k = 0; place(w, i, &r); if (y < r.y + app_ch + app_ch / 4) for (tx = r.x + 2; s && *s; k++) { int l = app_text_width(s, strcspn(s, "\n")) + 2 * app_cw + 2; if (x >= tx && x < tx + l) { if (k != page) { page = k; d->sel = i; win_redraw(w); menus(); return; } break; } tx += l; s = strchr(s, '\n'); if (s) s++; }
+    }
+    if (i != d->sel) { d->sel = i; win_redraw(w); menus(); }
     if (clicks > 1) { design_code(w); return; }
     if (i >= 0 && mb & 1) { place(w, i, &r); graf_dragbox(r.w, r.h, r.x, r.y, &b, &a, &c); if (abs(a - r.x) > 3 || abs(c - r.y) > 3) { Ctl *q = &d->f.c[i]; before(w); q->x = snap(ux(a - b.x)); q->y = snap(uy(c - b.y)); inside(&d->f, q); win_redraw(w); } }
 }
@@ -93,29 +111,29 @@ static int bad_name(CONTROL *c, int need) { const char *s = ctl_text(c); if (!*s
 static int ok_props(FORM *f) { return form_modal(f); }
 static void form_props(Win *w) {
     Design *d = w->d; Form *f = &d->f;
-    ctl_set_text(&fprop_name, f->name); ctl_set_text(&fprop_title, f->title); put(&fprop_w, f->w); put(&fprop_h, f->h); ctl_set(f->kind ? &fprop_dialog : &fprop_window, 1); ctl_set_text(&fprop_open, f->open); ctl_set_text(&fprop_close, f->close); ctl_set_text(&fprop_key, f->key);
-    do if (!ok_props(&frm_fprop)) return; while (bad_name(&fprop_name, 1) || bad_name(&fprop_open, 0) || bad_name(&fprop_close, 0) || bad_name(&fprop_key, 0));
-    before(w); strcpy(f->name, ctl_text(&fprop_name)); strcpy(f->title, ctl_text(&fprop_title)); f->w = snap(num(&fprop_w, 48)); f->h = snap(num(&fprop_h, 32)); f->kind = ctl_value(&fprop_dialog); strcpy(f->open, ctl_text(&fprop_open)); strcpy(f->close, ctl_text(&fprop_close)); strcpy(f->key, ctl_text(&fprop_key));
+    ctl_set_text(&fprop_name, f->name); ctl_set_text(&fprop_title, f->title); put(&fprop_w, f->w); put(&fprop_h, f->h); ctl_set(f->kind ? &fprop_dialog : &fprop_window, 1); ctl_set_text(&fprop_open, f->open); ctl_set_text(&fprop_close, f->close); ctl_set_text(&fprop_key, f->key); ctl_set_text(&fprop_done, f->done); ctl_set(&fprop_block, f->block);
+    do if (!ok_props(&frm_fprop)) return; while (bad_name(&fprop_name, 1) || bad_name(&fprop_open, 0) || bad_name(&fprop_close, 0) || bad_name(&fprop_key, 0) || bad_name(&fprop_done, 0));
+    before(w); strcpy(f->name, ctl_text(&fprop_name)); strcpy(f->title, ctl_text(&fprop_title)); f->w = snap(num(&fprop_w, 48)); f->h = snap(num(&fprop_h, 32)); f->kind = ctl_value(&fprop_dialog); strcpy(f->open, ctl_text(&fprop_open)); strcpy(f->close, ctl_text(&fprop_close)); strcpy(f->key, ctl_text(&fprop_key)); strcpy(f->done, ctl_text(&fprop_done)); f->block = ctl_value(&fprop_block);
     { int i; for (i = 0; i < f->n; i++) inside(f, &f->c[i]); } win_title(w); win_sliders(w); win_redraw(w);
 }
 void design_props(Win *w) {
     Design *d = w->d; Ctl *c, n; char t[80]; int ty;
     if (d->sel < 0) { form_props(w); return; } c = &d->f.c[d->sel]; ty = c->type;
-    strcpy(t, c->text); bars(t, '\n', '|'); ctl_set_text(&prop_name, c->name); ctl_set_text(&prop_text, t); put(&prop_x, c->x); put(&prop_y, c->y); put(&prop_w, c->w); put(&prop_h, c->h); put(&prop_max, c->max);
+    strcpy(t, c->text); bars(t, '\n', '|'); ctl_set_text(&prop_name, c->name); ctl_set_text(&prop_text, t); put(&prop_x, c->x); put(&prop_y, c->y); put(&prop_w, c->w); put(&prop_h, c->h); put(&prop_max, c->max); put(&prop_page, c->page);
     ctl_set_text(&prop_click, c->click); ctl_set_text(&prop_change, c->change); ctl_set_text(&prop_draw, c->draw);
     ctl_set(&prop_def, (c->flags & P_DEFAULT) != 0); ctl_set(&prop_can, (c->flags & P_CANCEL) != 0); ctl_set(&prop_clo, (c->flags & P_CLOSE) != 0); ctl_set(&prop_dis, (c->flags & P_DISABLED) != 0); ctl_set(&prop_hid, (c->flags & P_HIDDEN) != 0); ctl_set(&prop_chk, (c->flags & P_CHECKED) != 0);
-    ctl_enable(&prop_def, ty == P_BUTTON); ctl_enable(&prop_can, ty == P_BUTTON); ctl_enable(&prop_clo, ty == P_BUTTON); ctl_enable(&prop_chk, ty == P_CHECK || ty == P_RADIO); ctl_enable(&prop_max, ty == P_EDIT); ctl_enable(&prop_change, ty == P_EDIT || ty == P_LIST); ctl_enable(&prop_draw, ty == P_CANVAS); ctl_enable(&prop_click, ty != P_BOX && ty != P_EDIT);
+    ctl_enable(&prop_def, ty == P_BUTTON); ctl_enable(&prop_can, ty == P_BUTTON); ctl_enable(&prop_clo, ty == P_BUTTON); ctl_enable(&prop_chk, ty == P_CHECK || ty == P_RADIO); ctl_enable(&prop_max, ty == P_EDIT || ty == P_COMBO); ctl_enable(&prop_change, ty == P_EDIT || ty == P_LIST || (ty >= P_COMBO && ty != P_PROGRESS)); ctl_enable(&prop_draw, ty == P_CANVAS); ctl_enable(&prop_click, ty != P_BOX && ty != P_EDIT && ty < P_COMBO);
     sprintf(t, "%s properties", tools[ty+1]); form_title(&frm_prop, t);
     for (;;) { if (!ok_props(&frm_prop)) return; if (bad_name(&prop_name, 1) || bad_name(&prop_click, 0) || bad_name(&prop_change, 0) || bad_name(&prop_draw, 0)) continue; if (named(&d->f, ctl_text(&prop_name), d->sel)) { app_alert(1, "[1][Another object of this form|has that name.][OK]"); continue; } break; }
-    n = *c; strcpy(n.name, ctl_text(&prop_name)); strcpy(n.text, ctl_text(&prop_text)); if (ty == P_LIST) bars(n.text, '|', '\n'); n.x = num(&prop_x, 0); n.y = num(&prop_y, 0); n.w = num(&prop_w, 8); n.h = num(&prop_h, 8); n.max = num(&prop_max, 0); strcpy(n.click, ctl_text(&prop_click)); strcpy(n.change, ctl_text(&prop_change)); strcpy(n.draw, ctl_text(&prop_draw));
+    n = *c; strcpy(n.name, ctl_text(&prop_name)); strcpy(n.text, ctl_text(&prop_text)); if (ty == P_LIST || ty == P_COMBO || ty == P_TABS) bars(n.text, '|', '\n'); n.x = num(&prop_x, 0); n.y = num(&prop_y, 0); n.w = num(&prop_w, 8); n.h = num(&prop_h, 8); n.max = num(&prop_max, 0); n.page = num(&prop_page, 0); strcpy(n.click, ctl_text(&prop_click)); strcpy(n.change, ctl_text(&prop_change)); strcpy(n.draw, ctl_text(&prop_draw));
     n.flags = (ctl_value(&prop_def) ? P_DEFAULT : 0) | (ctl_value(&prop_can) ? P_CANCEL : 0) | (ctl_value(&prop_clo) ? P_CLOSE : 0) | (ctl_value(&prop_dis) ? P_DISABLED : 0) | (ctl_value(&prop_hid) ? P_HIDDEN : 0) | (ctl_value(&prop_chk) ? P_CHECKED : 0);
     inside(&d->f, &n); before(w); if (n.flags & P_DEFAULT) for (ty = 0; ty < d->f.n; ty++) d->f.c[ty].flags &= ~P_DEFAULT; *c = n; win_redraw(w);
 }
 /* the routine for the object's main event: made if there is none yet */
 void design_code(Win *w) {
     Design *d = w->d; Ctl *c = d->sel < 0 ? NULL : &d->f.c[d->sel]; char *e; const char *what; char b[80];
-    if (c && c->type == P_BOX) { design_props(w); return; }
-    if (!c) { e = d->f.open; what = "open"; } else if (c->type == P_CANVAS) { e = c->draw; what = "draw"; } else if (c->type == P_EDIT || c->type == P_LIST) { e = c->change; what = "change"; } else { e = c->click; what = "click"; }
+    if (c && (c->type == P_BOX || c->type == P_PROGRESS)) { design_props(w); return; }
+    if (!c) { e = d->f.open; what = "opened"; } else if (c->type == P_CANVAS) { e = c->draw; what = "draw"; } else if (c->type == P_EDIT || c->type == P_LIST || c->type >= P_COMBO) { e = c->change; what = "change"; } else { e = c->click; what = "click"; }
     if (!*e) { if (c) sprintf(b, "%s_%s_%s", d->f.name, c->name, what); else sprintf(b, "%s_%s", d->f.name, what); b[NAMELEN-1] = 0; before(w); strcpy(e, b); }
     open_handler(e);
 }

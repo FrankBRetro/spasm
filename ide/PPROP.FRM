@@ -1,4 +1,4 @@
-form pprop "Project settings" dialog 416 264
+form pprop "Project settings" dialog 416 288
 label l1 16 16 96 16 "Name:"
 edit name 120 16 160 16 "" max=20
 label l2 16 40 96 16 "About:"
@@ -15,5 +15,6 @@ radio p000 232 128 160 16 "Every Atari" checked
 radio p030 232 152 160 16 "68030"
 radio p882 232 176 160 16 "68030 + 68882"
 radio p040 232 200 160 16 "68040"
-button ok 112 240 80 16 "OK" default close
-button cancel 224 240 80 16 "Cancel" cancel
+check multi 16 232 368 16 "Multitasking: alerts and selectors in windows"
+button ok 112 256 80 16 "OK" default close
+button cancel 224 256 80 16 "Cancel" cancel

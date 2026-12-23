@@ -18,9 +18,7 @@ int cannot(const char *what, const char *why) {
 }
 int ask_save(const char *name) { char b[120]; sprintf(b, "[2][Save the changes to|%.26s?][Save|Discard|Cancel]", name); return app_alert(1, b); }
 int pick(char *path, const char *title, const char *mask) {     /* path: in the suggestion, out the choice */
-    char p[140], n[70]; short b; char *q; strcpy(p, path); q = (char *)leaf(p); strcpy(n, q); *q = 0; if (!*p) strcpy(p, *prj_dir ? prj_dir : tool_dir); strcat(p, mask); n[12] = 0;
-    wind_update(BEG_UPDATE); if (!fsel_exinput(p, n, &b, title)) b = 0; wind_update(END_UPDATE); if (!b || !*n) return 0;
-    q = (char *)leaf(p); *q = 0; if (strlen(p) + strlen(n) > 120) return 0; strcpy(path, p); strcat(path, n); return 1;
+    char p[140]; if (leaf(path) == path) { strcpy(p, *prj_dir ? prj_dir : tool_dir); strcat(p, path); } else strcpy(p, path); if (!file_pick(p, title, mask)) return 0; strcpy(path, p); return 1;
 }
 static int exists(const char *p) { long h = Fopen(p, 0); if (h < 0) return 0; Fclose(h); return 1; }
 void set_text(CONTROL *c, const char *s) { ctl_set_text(c, s); }
@@ -31,14 +29,14 @@ Win *win_top(void) { short h, d; wind_get(0, WF_TOP, &h, &d, &d, &d); return h >
 static int dirty(Win *w) { return w->kind == W_EDIT ? ((Doc *)w->d)->dirty : w->kind == W_FORM ? ((Design *)w->d)->dirty : w->kind == W_PROJ ? prj_dirty : 0; }
 static char *path_in(Win *w) { return w->kind == W_EDIT ? ((Doc *)w->d)->path : w->kind == W_FORM ? ((Design *)w->d)->path : w->kind == W_PROJ ? prj_path : w->name; }
 void win_title(Win *w) { char *p = path_in(w); sprintf(w->name, "%s%s%s ", dirty(w) ? "*" : " ", w->kind == W_PROJ ? "Project " : "", w->kind == W_OUT ? "Output" : *p ? leaf(p) : "UNTITLED"); if (w->h) wind_str(w->h, WF_NAME, w->name); }
-static void extent(Win *w, long *rows, long *cols) { if (w->kind == W_FORM) { Design *d = w->d; *rows = d->f.h / 16 + 3; *cols = d->f.w / 8 + 14; } else { *rows = edit_height(w); *cols = 200; } }
+static void extent(Win *w, long *rows, long *cols) { if (w->kind == W_FORM) { Design *d = w->d; *rows = d->f.h / 16 + 3; if (*rows < 16) *rows = 16; *cols = d->f.w / 8 + 14; } else { *rows = edit_height(w); *cols = 200; } }
 static int slide(long at, long all, long seen) { return all <= seen ? 0 : at * 1000 / (all - seen); }
 static int part(long all, long seen) { return all <= seen ? 1000 : seen * 1000 / all; }
 void win_sliders(Win *w) { long r, c; extent(w, &r, &c); wind_set(w->h, WF_VSLSIZE, part(r, w->rows), 0, 0, 0); wind_set(w->h, WF_VSLIDE, slide(w->top, r, w->rows), 0, 0, 0); wind_set(w->h, WF_HSLSIZE, part(c, w->cols), 0, 0, 0); wind_set(w->h, WF_HSLIDE, slide(w->left, c, w->cols), 0, 0, 0); }
-static void measure(Win *w) { long r, c; wind_rect(w->h, WF_WORKXYWH, &w->work); w->rows = w->work.h / app_ch; w->cols = w->work.w / app_cw; if (w->rows < 1) w->rows = 1; extent(w, &r, &c); if (w->top > r - w->rows) w->top = r - w->rows; if (w->top < 0) w->top = 0; if (w->left > c - w->cols) w->left = c - w->cols; if (w->left < 0) w->left = 0; }
+static void measure(Win *w) { long r, c; wind_rect(w->h, WF_WORKXYWH, &w->work); w->rows = w->work.h / (w->kind == W_FORM ? app_ch : app_th); w->cols = w->work.w / (w->kind == W_FORM ? app_cw : app_tw); if (w->rows < 1) w->rows = 1; extent(w, &r, &c); if (w->top > r - w->rows) w->top = r - w->rows; if (w->top < 0) w->top = 0; if (w->left > c - w->cols) w->left = c - w->cols; if (w->left < 0) w->left = 0; }
 void win_area(Win *w, GRECT *a) {
     GRECT r; if (!w->h) return; wind_update(BEG_UPDATE); graf_mouse(M_OFF, NULL); wind_rect(w->h, WF_FIRSTXYWH, &r);
-    while (r.w && r.h) { if (rc_intersect(&desk, &r) && rc_intersect(a, &r) && rc_intersect(&w->work, &r)) { vs_clip(app_vdi, 1, &r); if (w->icon) { vswr_mode(app_vdi, 1); vsf_interior(app_vdi, 0); vr_recfl(app_vdi, &w->work); v_gtext(app_vdi, w->work.x + 2, w->work.y + w->work.h / 2 - app_ch / 2, w->name); } else if (w->kind == W_FORM) design_draw(w, &r); else edit_draw(w, &r); vs_clip(app_vdi, 0, &r); } wind_rect(w->h, WF_NEXTXYWH, &r); }
+    while (r.w && r.h) { if (rc_intersect(&desk, &r) && rc_intersect(a, &r) && rc_intersect(&w->work, &r)) { vs_clip(app_vdi, 1, &r); if (w->icon) { vswr_mode(app_vdi, 1); vsf_interior(app_vdi, 0); vr_recfl(app_vdi, &w->work); app_text(w->work.x + 2, w->work.y + w->work.h / 2 - app_ch / 2, w->name, w->work.w - 2); } else if (w->kind == W_FORM) design_draw(w, &r); else edit_draw(w, &r); vs_clip(app_vdi, 0, &r); } wind_rect(w->h, WF_NEXTXYWH, &r); }
     graf_mouse(M_ON, NULL); wind_update(END_UPDATE);
 }
 void win_redraw(Win *w) { GRECT r = w->work; win_area(w, &r); }
@@ -103,12 +101,12 @@ static void set_dir(void) { strcpy(prj_dir, prj_path); *(char *)leaf(prj_dir) = 
 static void load_project(const char *p) { const char *e; if (!close_all()) return; e = prj_load(&prj, p); if (e) { cannot(leaf(p), e); return; } strcpy(prj_path, p); set_dir(); have_prj = 1; prj_dirty = 0; prj_changed(); menus(); }
 static int put_file(const char *name, const char *text) { char p[140]; FILE *f; path_of(p, name); if (exists(p)) return 1; f = fopen(p, "w"); if (!f) return 0; for (; *text; text++) { if (*text == '\n') fputc('\r', f); fputc(*text, f); } return !fclose(f); }
 void file_newprj(void) {
-    char p[140], n[12], b[16], *t; int type, forms, ok, cpu; Form *f;
+    char p[140], n[12], b[16], *t; int type, forms, ok, cpu, multi_; Form *f;
     for (;;) { if (form_modal(&frm_newprj) != &newprj_ok - frm_newprj.ctl + 1) return; strcpy(n, ctl_text(&newprj_name)); if (is_name(n)) break; app_alert(1, "[1][A project's name has up to 8|letters and digits and starts|with a letter.][ OK ]"); }
-    for (t = n; *t; t++) *t = toupper(*t); type = ctl_value(&newprj_asm) ? PT_ASM : ctl_value(&newprj_c) ? PT_C : PT_MIXED; forms = ctl_value(&newprj_forms); cpu = ctl_value(&newprj_p030) ? CPU_68030 : ctl_value(&newprj_p882) ? CPU_68882 : ctl_value(&newprj_p040) ? CPU_68040 : CPU_68000;
+    for (t = n; *t; t++) *t = toupper(*t); type = ctl_value(&newprj_asm) ? PT_ASM : ctl_value(&newprj_c) ? PT_C : PT_MIXED; forms = ctl_value(&newprj_forms); multi_ = ctl_value(&newprj_multi); cpu = ctl_value(&newprj_p030) ? CPU_68030 : ctl_value(&newprj_p882) ? CPU_68882 : ctl_value(&newprj_p040) ? CPU_68040 : CPU_68000;
     sprintf(p, "%s%s.PRJ", *prj_dir ? prj_dir : tool_dir, n); if (!pick(p, "Folder of the new project", "*.PRJ") || !close_all()) return;
     if (exists(p) && app_alert(2, "[2][This project exists already.|Replace it?][Replace|Cancel]") == 2) return;
-    prj_new(&prj, n, type, forms); prj.cpu = cpu; strcpy(prj_path, p); set_dir(); have_prj = 1; ok = 1;
+    prj_new(&prj, n, type, forms); prj.cpu = cpu; prj.multitask = multi_; strcpy(prj_path, p); set_dir(); have_prj = 1; ok = 1;
     if (type != PT_ASM) { sprintf(b, "%s.C", n); prj_add(b); ok &= put_file(b, forms ? "#include \"FORMS.H\"\n" : type == PT_C ? "#include <stdio.h>\n\nint main(void)\n{\n    printf(\"Hello!\\n\");\n    return 0;\n}\n" : "#include <stdio.h>\n\nint twice(int n);              /* in ROUTINES.S */\n\nint main(void)\n{\n    printf(\"Twice 21 is %d.\\n\", twice(21));\n    return 0;\n}\n"); }
     if (type != PT_C) { if (type == PT_ASM) sprintf(b, "%s.S", n); else strcpy(b, "ROUTINES.S"); prj_add(b); ok &= put_file(b, type == PT_MIXED ? "; int twice(int n)    keep d3-d7/a2-a6, the result is in d0\n\tsection\ttext\n_twice:\n\tmove.l\t4(sp),d0\n\tadd.l\td0,d0\n\trts\n" : forms ? "; the program's routines: d3-d7/a2-a6 must be kept\n\tsection\ttext\n" : "\tsection\ttext\nstart:\n\tpea\thello\n\tmove.w\t#9,-(sp)\t\t; Cconws\n\ttrap\t#1\n\taddq.l\t#6,sp\n\tclr.w\t-(sp)\t\t\t; Pterm0\n\ttrap\t#1\n\n\tsection\tdata\nhello:\tdc.b\t\"Hello!\",13,10,0\n"); }
     if (forms) { prj_add("MAIN.FRM"); path_of(p, "MAIN.FRM"); if (!exists(p) && (f = malloc(sizeof(Form))) != NULL) { frm_new(f, "main", 0); strcpy(f->title, n); ok &= !frm_save(f, p); free(f); } }
@@ -158,8 +156,8 @@ void menu_editor(void) {
     for (men = 0; men < prj.nmenu; men++) if (prj.menu[men].kind == P_ITEM && prj.menu[men].click[0] && strcmp(prj.menu[men].click, "app_quit")) handler(prj.menu[men].click, 0);       /* those that do not exist yet */
 }
 void prj_props(void) {
-    char a[160], *q; strcpy(a, prj.about); q = strchr(a, '\n'); if (q) *q++ = 0; ctl_set_text(&pprop_name, prj.name); a[40] = 0; ctl_set_text(&pprop_about, a); ctl_set_text(&pprop_about2, q ? q : ""); ctl_set_text(&pprop_init, prj.init); ctl_set(prj.type == PT_ASM ? &pprop_asm : prj.type == PT_C ? &pprop_c : &pprop_mixed, 1); ctl_set(prj.cpu == CPU_68030 ? &pprop_p030 : prj.cpu == CPU_68882 ? &pprop_p882 : prj.cpu == CPU_68040 ? &pprop_p040 : &pprop_p000, 1);
-    if (form_modal(&frm_pprop) != &pprop_ok - frm_pprop.ctl + 1) return; if (*ctl_text(&pprop_name)) strcpy(prj.name, ctl_text(&pprop_name)); sprintf(prj.about, *ctl_text(&pprop_about2) ? "%s\n%s" : "%s", ctl_text(&pprop_about), ctl_text(&pprop_about2)); strcpy(prj.init, is_name(ctl_text(&pprop_init)) ? ctl_text(&pprop_init) : ""); prj.type = ctl_value(&pprop_asm) ? PT_ASM : ctl_value(&pprop_c) ? PT_C : PT_MIXED; prj.cpu = ctl_value(&pprop_p030) ? CPU_68030 : ctl_value(&pprop_p882) ? CPU_68882 : ctl_value(&pprop_p040) ? CPU_68040 : CPU_68000; prj_dirty = 1; prj_changed();
+    char a[160], *q; strcpy(a, prj.about); q = strchr(a, '\n'); if (q) *q++ = 0; ctl_set_text(&pprop_name, prj.name); a[40] = 0; ctl_set_text(&pprop_about, a); ctl_set_text(&pprop_about2, q ? q : ""); ctl_set_text(&pprop_init, prj.init); ctl_set(prj.type == PT_ASM ? &pprop_asm : prj.type == PT_C ? &pprop_c : &pprop_mixed, 1); ctl_set(&pprop_multi, prj.multitask); ctl_set(prj.cpu == CPU_68030 ? &pprop_p030 : prj.cpu == CPU_68882 ? &pprop_p882 : prj.cpu == CPU_68040 ? &pprop_p040 : &pprop_p000, 1);
+    if (form_modal(&frm_pprop) != &pprop_ok - frm_pprop.ctl + 1) return; if (*ctl_text(&pprop_name)) strcpy(prj.name, ctl_text(&pprop_name)); sprintf(prj.about, *ctl_text(&pprop_about2) ? "%s\n%s" : "%s", ctl_text(&pprop_about), ctl_text(&pprop_about2)); strcpy(prj.init, is_name(ctl_text(&pprop_init)) ? ctl_text(&pprop_init) : ""); prj.type = ctl_value(&pprop_asm) ? PT_ASM : ctl_value(&pprop_c) ? PT_C : PT_MIXED; prj.cpu = ctl_value(&pprop_p030) ? CPU_68030 : ctl_value(&pprop_p882) ? CPU_68882 : ctl_value(&pprop_p040) ? CPU_68040 : CPU_68000; prj.multitask = ctl_value(&pprop_multi); prj_dirty = 1; prj_changed();
 }
 
 /* ---- building: SPCC.TTP, then SPASM.TTP; in the background if the system can ---- */

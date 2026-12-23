@@ -16,6 +16,11 @@
 #define CT_BOX P_BOX
 #define CT_LIST P_LIST
 #define CT_CANVAS P_CANVAS
+#define CT_COMBO P_COMBO
+#define CT_SPIN P_SPIN
+#define CT_SLIDER P_SLIDER
+#define CT_PROGRESS P_PROGRESS
+#define CT_TABS P_TABS
 #define CF_DEFAULT P_DEFAULT
 #define CF_CANCEL P_CANCEL
 #define CF_DISABLED P_DISABLED
@@ -35,6 +40,11 @@
 #undef CT_BOX
 #undef CT_LIST
 #undef CT_CANVAS
+#undef CT_COMBO
+#undef CT_SPIN
+#undef CT_SLIDER
+#undef CT_PROGRESS
+#undef CT_TABS
 #undef CF_DEFAULT
 #undef CF_CANCEL
 #undef CF_DISABLED

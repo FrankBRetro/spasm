@@ -7,15 +7,15 @@
 #define MAXCTL 60
 #define MAXFILE 40
 #define MAXMENU 80
-enum { CT_BUTTON, CT_CHECK, CT_RADIO, CT_LABEL, CT_EDIT, CT_BOX, CT_LIST, CT_CANVAS, CT_KINDS };
+enum { CT_BUTTON, CT_CHECK, CT_RADIO, CT_LABEL, CT_EDIT, CT_BOX, CT_LIST, CT_CANVAS, CT_COMBO, CT_SPIN, CT_SLIDER, CT_PROGRESS, CT_TABS, CT_KINDS };
 enum { CF_DEFAULT = 1, CF_CANCEL = 2, CF_DISABLED = 4, CF_HIDDEN = 8, CF_CHECKED = 16, CF_CLOSE = 32 };
 enum { MK_TITLE, MK_ITEM, MK_LINE, MK_END };
 enum { PT_ASM, PT_C, PT_MIXED };
 enum { CPU_68000, CPU_68030, CPU_68882, CPU_68040, CPU_KINDS };         /* 68882: with a 68030 */
-typedef struct { short type, x, y, w, h, flags, max; char name[NAMELEN], text[80], click[NAMELEN], change[NAMELEN], draw[NAMELEN]; } Ctl;
-typedef struct { char name[NAMELEN], title[64], open[NAMELEN], close[NAMELEN], key[NAMELEN]; short kind, w, h, n; Ctl c[MAXCTL]; } Form;
+typedef struct { short type, x, y, w, h, flags, max, page; char name[NAMELEN], text[80], click[NAMELEN], change[NAMELEN], draw[NAMELEN]; } Ctl;
+typedef struct { char name[NAMELEN], title[64], open[NAMELEN], close[NAMELEN], key[NAMELEN], done[NAMELEN]; short block, kind, w, h, n; Ctl c[MAXCTL]; } Form;
 typedef struct { short kind; char text[40], click[NAMELEN]; } Menu;
-typedef struct { char name[NAMELEN], about[160], init[NAMELEN]; short type, forms, cpu; short nfile; char file[MAXFILE][64]; short nmenu; Menu menu[MAXMENU]; } Proj;
+typedef struct { char name[NAMELEN], about[160], init[NAMELEN]; short type, forms, cpu, multitask; short nfile; char file[MAXFILE][64]; short nmenu; Menu menu[MAXMENU]; } Proj;
 extern const char *const ct_name[CT_KINDS];
 const char *prj_load(Proj *p, const char *path);        /* NULL, or what is wrong */
 const char *prj_save(const Proj *p, const char *path);

@@ -23,18 +23,42 @@ class Gui(unittest.TestCase):
     def setUpClass(cls):
         tool('SPCC.TTP', 'cc'); tool('SPASM.TTP', 'src')
         upper(os.path.join(TOP, 'ide', '*'), os.path.join(WORK, 'ide')); project(os.path.join(WORK, 'ide'), 'SPIDE.PRJ', 'SPIDE.PRG', '-nosym', '-DSTACK=24576', '-tos-flags=7')
-    def ide(self, script, files=(), choice='', **env):
+    def ide(self, script, files=(), choice='', folder='P', tools=1, **env):
         d = tempfile.mkdtemp(dir=WORK); p = os.path.join(d, 'P'); os.mkdir(p); os.mkdir(os.path.join(d, 'CLIPBRD'))
         shutil.copytree(LIB, os.path.join(d, 'LIB'))
         for f in ('SPCC.TTP', 'SPASM.TTP', 'ide/SPIDE.PRG'): shutil.copy(os.path.join(WORK, f), d)
         for f in files: shutil.copy(os.path.join(HERE, 'gui', 'ide', f), p)
-        with open(os.path.join(HERE, 'gui', 'ide', script)) as h: write(d, 'script', h.read().replace('clicktext CHOICE', 'click 352 200' if choice == '68030' else 'clicktext CHOICE').replace('CHOICE', choice))
+        with open(os.path.join(HERE, 'gui', 'ide', script)) as h: write(d, 'script', re.sub(r'(?m)^at (\d+) (\d+)$', lambda m: 'near %d %s Select' % (int(m[1]) + 10 * tools, m[2]), h.read()).replace('clicktext CHOICE', 'click 352 188' if choice == '68030' else 'clicktext CHOICE').replace('CHOICE', choice))
         r = run([EMU, '-max', 60000, '-gem', 'script', 'SPIDE.PRG'], d, **env)
         self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1')); self.assertNotIn(b'left open', r.stdout)
-        return lambda f: open(os.path.join(p, f), 'rb').read().decode('latin-1').replace('\r\n', '\n')
+        p = self.where = os.path.normpath(os.path.join(d, folder)); return lambda f: open(os.path.join(p, f), 'rb').read().decode('latin-1').replace('\r\n', '\n')
     def demo(self, **env):
         d = os.path.join(WORK, 'demo'); shutil.rmtree(d, True); shutil.copytree(os.path.join(HERE, 'gui'), d, ignore=shutil.ignore_patterns('ide')); project(d, 'DEMO.PRJ', 'DEMO.PRG')
         r = run([EMU, '-gem', 'demo.txt', 'DEMO.PRG'], d, **env); self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1'))
+    def widgets(self, scripts, debug=False, font=None, **env):
+        d = tempfile.mkdtemp(dir=WORK); shutil.copytree(os.path.join(HERE, 'gui', 'widgets'), d, dirs_exist_ok=True); os.makedirs(os.path.join(d, 'FILES', 'SUB'))
+        for f in ('ONE.TXT', 'TWO.DOC', 'SUB/THREE.TXT'): write(d, 'FILES/' + f, '')
+        must([SPFORM, *(['-g'] if debug else []), '-L' + LIB, 'WIDGET.PRJ'], d); must([SPCC, '@BUILD.RSP'], d); must([SPASM, '-quiet', '-align', '-Ftos', *(['-dbg=BUILD.DBG'] if debug else []), '-o', 'WIDGET.PRG', 'BUILD.S'], d)
+        if debug: write(d, 'BUILD.DBG', 'B 7 WIDGET.C\n', 'a')
+        text = ''
+        for f in scripts:
+            with open(os.path.join(d, f)) as h: text += h.read()
+        write(d, 'script', '\n'.join(l for l in text.split('\n') if not l.startswith('shot'))); r = run([EMU, '-max', 4000, '-gem', 'script', 'WIDGET.PRG'], d, **({'EMU_FONT': font} if font else {}), **env)
+        self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1')); self.assertNotIn(b'left open', r.stdout)
+    # EMU_MULTI: whatever would stop other programs (form_alert, a locked screen...) is a failure
+    def test_widgets(self):
+        for font in None, '8x8', '10x20', 'prop':
+            with self.subTest(font): self.widgets(['widget.txt', 'alertw.txt'], font=font, EMU_MULTI='1')
+    def test_widgets_mono(self): self.widgets(['widget.txt', 'alertw.txt'], EMU_MONO='1', EMU_MULTI='1')
+    def test_widgets_single_tasking(self): self.widgets(['widget.txt'])
+    def test_debugger_window(self): self.widgets(['debug.txt'], debug=True, EMU_MULTI='1')
+    def test_ide_multitasking(self):
+        for font in None, '10x20', 'prop':
+            with self.subTest(font): self.widgets_ide(font)
+    def widgets_ide(self, font):
+        f = self.ide('multi.txt', folder='.', tools=2 if font else 1, EMU_MULTI='1', EMU_MINT='1', **({'EMU_FONT': font} if font else {})); m = f('MAIN.FRM')
+        for want in 'tabs tabs1 ', 'combo combo1 ', '"Red\\nGreen" page=2', 'spin spin1 ', '"0 100" page=1 change=main_spin1_change', 'slider slider1 ', 'progress progress1 ': self.assertIn(want, m)
+        self.assertIn('multitask 1', f('MUL.PRJ')); self.assertTrue(os.path.exists(os.path.join(self.where, 'MUL.PRG')))
     def test_forms(self): self.demo()
     def test_forms_mono(self): self.demo(EMU_MONO='1')
     def test_design_build_run(self): self.ide('form.txt')
@@ -57,7 +81,7 @@ class Gui(unittest.TestCase):
         f = self.ide('edit.txt', self.T); want = open(os.path.join(HERE, 'gui', 'ide', 'T.C')).read().replace('total', 'sum').split('\n'); del want[7]
         self.assertEqual(f('NEW.C'), 'xyz abc' + '\n'.join(want)); self.assertEqual(re.findall('file "(.*)"', f('T.PRJ')), ['R.S', 'NEW.C'])
     def test_designer(self):
-        f = self.ide('design.txt'); m = f('MAIN.FRM').split('\n'); self.assertEqual(m[1:5], ['form main "DESX" window 320 192', 'list list1 24 8 120 64 "One\\nTwo"', 'check check1 192 8 120 16 "Check1"', 'check check2 200 24 120 16 "Check1"'])
+        f = self.ide('design.txt'); m = f('MAIN.FRM').split('\n'); self.assertEqual(m[1:5], ['form main "DESX" window 320 192', 'list list1 16 8 120 64 "One\\nTwo"', 'check check1 184 8 120 16 "Check1"', 'check check2 200 24 120 16 "Check1"'])
         self.assertIn(' item "Ask\\t^A" click=show_ask\n item "Quit\\t^Q" click=app_quit', f('DES.PRJ')); self.assertIn('void show_ask(FORM *f, CONTROL *c)', f('DES.C')); self.assertIn('about "About me"', f('DES.PRJ'))
 
 class Machine(unittest.TestCase):               # a program says so if the machine is not the right one

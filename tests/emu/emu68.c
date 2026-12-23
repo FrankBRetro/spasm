@@ -65,7 +65,7 @@ int32_t pexec(int mode, const char *name, const char *cmd, uint32_t bp) {
 }
 int async_code = -1;
 static DIR *sd; static char spat[64], sdir[1200];
-static bool wild(const char *p, const char *s) { if (!*p) return !*s; if (*p == '*') { if (p[1] == '.' && !strchr(s, '.')) return wild(p + 2, "") && !p[2]; for (;; s++) { if (wild(p + 1, s)) return true; if (!*s) return false; } } return *s && (*p == '?' || toupper((unsigned char)*p) == toupper((unsigned char)*s)) && wild(p + 1, s + 1); }
+static bool wild(const char *p, const char *s) { if (!*p) return !*s; if (*p == '*') { if (p[1] == '.' && !strchr(s, '.')) return wild(p + 2, ""); for (;; s++) { if (wild(p + 1, s)) return true; if (!*s) return false; } } return *s && (*p == '?' || toupper((unsigned char)*p) == toupper((unsigned char)*s)) && wild(p + 1, s + 1); }
 static int32_t snext(void) {
     struct dirent *e; if (!sd) return -49;
     while ((e = readdir(sd))) { char f[1500]; struct stat st; const char *n = e->d_name; const char *dot = strrchr(n, '.'); size_t b = dot ? (size_t)(dot - n) : strlen(n); if (*n == '.' || b > 8 || (dot && strlen(dot) > 4) || !wild(spat, n)) continue; snprintf(f, sizeof f, "%s%s", sdir, n); if (stat(f, &st)) continue; wr(dta + 21, S_ISDIR(st.st_mode) ? 0x10 : 0, 1); wr(dta + 22, 0, 4); wr(dta + 26, (uint32_t)st.st_size, 4); size_t i = 0; for (; n[i]; i++) wr(dta + 30 + (uint32_t)i, (uint32_t)toupper((unsigned char)n[i]), 1); wr(dta + 30 + (uint32_t)i, 0, 1); return 0; }

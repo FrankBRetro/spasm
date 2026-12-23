@@ -19,8 +19,39 @@ The form designer
   Return       properties: name, text, events, default button...
   Arrows, Tab  the next object; with Control they move it
   Esc          the form itself (then Return for its properties)
-  In a list's text, | starts a new line.
+  In the text of a list, combo box or tabs, | starts a new line.
   Object NAME of form FORM is FORM_NAME in C, _FORM_NAME in assembly.
+
+Combo boxes, spin boxes, sliders, progress bars and tabs
+  Combo       text: the choices. Max above 0: one can also type in it
+  Spin box    text: lowest and highest number, and the step: 0 100 5
+  Slider, Progress  the same
+  Tabs        text: the pages. Click a page in the designer to work on
+              it; what you then draw inside belongs to that page (Page
+              in its properties; 0 means every page)
+  Their event is Change. ctl_value and ctl_set get and set them.
+  Widgets of your own: a Canvas with a Draw and a Click routine. Draw
+  with the VDI handle app_vdi, inside ctl_rect; app_text writes in the
+  system's font and app_text_width measures it. SpIDE clips the drawing
+  to the visible part of the window. The bigger the system's font, the
+  bigger the form: 8 by 16 units are always one letter.
+
+Multitasking
+  With "Multitasking" on (Project, Settings; on in new projects) a
+  program does not stop the others: dialogs, alerts and file selectors
+  are ordinary windows. TOS on its own keeps the system's file selector
+  and alerts, unless the program asks for a window with file_ask.
+  Form properties, "Modal": while the form is open the program's other
+  windows do not answer. Off: it is a window beside the others, and its
+  Done routine is called at the end; f->result is 0 for Cancel, else
+  the number of the button.
+    file_ask(path, "Open", "*.TXT", opened);   goes on at once, and
+              calls opened(path) later, with NULL for Cancel
+    file_pick(path, "Open", "*.TXT")           waits for the choice
+    app_poll()  call it often during long work: windows are redrawn and
+              events handled. 0 means that the program is to end.
+  Only an open combo box list and menus hold the screen, while they are
+  open.
 
 The editor
   Control-arrow   word          Shift-arrow   line start/end, page
@@ -49,7 +80,9 @@ The debugger (in the program itself; only in debug builds)
     b 12     breakpoint on line 12      b name  on a routine
     m name   shows memory there         v name  shows a variable
     i        one instruction           f       shows fp0 to fp7
-  Local variables have no names here; registers are shown.
+  Local and static variables have no names here; registers are shown.
+  Under a multitasking AES the debugger is a window, and the other
+  programs carry on while yours stands still.
 
 Routines for forms: see LIB\FORM.H. The calls of GEM and TOS: LIB\GEM.H
 and LIB\TOS.H.

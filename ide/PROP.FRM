@@ -13,6 +13,8 @@ label l6 264 72 64 16 "Height:"
 edit h 328 72 32 16 "" max=4
 label l7 376 72 48 16 "Max.:"
 edit max 432 72 24 16 "" max=2
+label l11 320 256 40 16 "Page:"
+edit page 368 256 16 16 "" max=2
 box ev 16 112 288 88 "Routines"
 label l8 24 128 64 16 "Click:"
 edit click 88 128 208 16 "" max=26
@@ -26,5 +28,5 @@ check clo 320 160 152 16 "Closes form"
 check dis 320 184 152 16 "Disabled"
 check hid 320 208 152 16 "Hidden"
 check chk 320 232 152 16 "Checked"
-button ok 136 256 80 16 "OK" default close
-button cancel 248 256 80 16 "Cancel" cancel
+button ok 40 256 80 16 "OK" default close
+button cancel 152 256 80 16 "Cancel" cancel

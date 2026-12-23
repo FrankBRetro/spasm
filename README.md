@@ -64,15 +64,21 @@ it is stored. With an FPU a double is returned in fp0 and fp2-fp7 are kept; with
     make project PRJ=tests/gui/DEMO.PRJ       # with DEBUG=1 for the debugger; or step by step:
     spform -Llib DEMO.PRJ && spcc @BUILD.RSP && spasm -align -Ftos -o DEMO.PRG BUILD.S
 
+Programs made with it are friendly to MultiTOS and other multitasking systems. Dialogs, alerts and file selectors can be
+ordinary windows, waiting or not, and `app_poll` keeps a program alive during long work. Besides the GEM objects there are
+combo boxes, spin boxes, sliders, progress bars and tabs (`lib/widget.c`). All are drawn by the VDI and AES, inside the
+window's visible rectangles, never straight to the screen. Sizes follow the system's font, proportional ones included.
+
 The look follows the style guides in the Atari Compendium and tos.hyp. Where they differ (closing a window), SpIDE uses
 Control-U to close and Control-W for the next window, as most later programs do.
 
 ## What has been tested, and where
 
-The tests run on a 68000 interpreter with simulated GEMDOS and GEM (`tests/emu`), including the assembler and compiler
+The tests run on a 68000 interpreter with simulated GEMDOS and GEM (`tests/emu`), with several system fonts and
+a mode that fails any program that stops the others with an alert, a dialog or the file selector, including the assembler and compiler
 rebuilding themselves there, bit for bit, and the compiler's tests run for all four processors. The simulated FPU
 calculates with doubles, so a real 68882's own functions have not been measured. **Not yet tried on Hatari or on a real Atari.** Try these first there:
-redrawing and window handling with a real AES, building in the background under MiNT, the debugger's exception
+windowed dialogs, file selector and alerts under MultiTOS, system fonts other than 8 x 16 and 8 x 8, redrawing and window handling with a real AES, building in the background under MiNT, the debugger's exception
 handling (above all with memory protection and on a 68030 or 68040), programs with the FPU, and the 4-colour screen.
 
 A small program with one form takes about 85 million instructions to build: some two minutes on an 8 MHz ST

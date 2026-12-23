@@ -1,0 +1,90 @@
+expect Widgets
+expect 25%
+shot w1.ppm
+# a combo box: by mouse, then by keyboard
+near 12 0 Colour:
+expect Blue
+shot w2.ppm
+clicktext Green
+expect Colour 1: Green
+near 12 0 Colour:
+key Down
+key Return
+expect Colour 2: Blue
+near 12 0 Colour:
+key Esc
+absent Colour 1
+# one to type in, longer than its list
+near 9 0 Type:
+key Esc
+type Vampire
+expect Type Vampire.
+near 24 0 Type:
+expect MiSTer
+clicktext TT
+expect Type TT.
+# spin box: up, up, down
+near 20 0 Number:
+expect Number 2
+near 20 0 Number:
+expect Number 4
+near 18 0 Number:
+expect Number 2
+# slider: the track goes by tenths
+near 20 0 Volume:
+expect Volume 10
+# tabs
+expect On the first page
+clicktext Second
+expect Page 2
+expect On the second page
+clicktext Sound
+near 10 0 Both
+clicktext None
+shot w3.ppm
+clicktext First
+expect On the first page
+# work with a responsive program
+clicktext Work
+expect Worked
+expect 100%
+# a dialog beside the window: both answer
+clicktext Ask...
+expect in the way
+shot w4.ppm
+# the first click brings the window to the front
+near 20 0 Number:
+near 20 0 Number:
+expect Number 4
+clicktext Ask...
+clicktext Yes
+expect The answer is 2
+clicktext Ask...
+key Undo
+expect The answer is 0
+# the file selector beside the window
+key ^O
+expect Name:
+expect ONE.TXT
+absent TWO.DOC
+shot w5.ppm
+# the first click brings the window to the front
+near 51 0 Colour:
+near 51 0 Colour:
+clicktext Falcon
+expect Type Falcon.
+clicktext Open...
+expect Busy
+clicktext SUB
+expect THREE.TXT
+clicktext THREE.TXT
+clicktext OK
+expect File: C:\FILES\SUB\THREE.TXT
+key ^O
+near 8 0 Mask:
+key Esc
+type *.DOC
+key Return
+expect TWO.DOC
+clicktext Cancel
+expect File: none

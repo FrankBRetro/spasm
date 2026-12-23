@@ -7,3 +7,15 @@ _gemtrap:
 	trap	#2
 	movem.l	(sp)+,d2/a2
 	rts
+; is there a GDOS?
+_vq_gdos:
+	movem.l	d2/a2,-(sp)
+	moveq	#-2,d0
+	trap	#2
+	moveq	#0,d1
+	cmp.w	#-2,d0
+	beq.s	.no
+	moveq	#1,d1
+.no:	move.l	d1,d0
+	movem.l	(sp)+,d2/a2
+	rts

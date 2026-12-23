@@ -3,6 +3,7 @@ project "SpIDE"
 about "SpIDE 1.0 - a visual\nenvironment for spasm and spcc.\n(c) 2026 Francis C Bullen\nMIT licence"
 type c
 forms 1
+multitask 1
 init ide_init
 file "IDE.C"
 file "EDIT.C"

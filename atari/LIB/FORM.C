@@ -3,19 +3,43 @@
 #include <string.h>
 #include <ctype.h>
 int (*hook_message)(short *msg); int (*hook_button)(int win, int x, int y, int clicks, int ks); int (*hook_key)(int win, int key, int ks); void (*hook_timer)(void); long hook_ms;
-int app_vdi, app_cw, app_ch; static short bw, bh; int app_colours; static int quit, three_d;
+int app_vdi, app_cw, app_ch, app_tw, app_th, app_colours, app_3d; static short bw, bh; static int quit;
+extern void (*widget_draw)(CONTROL *c, const GRECT *clip); extern void (*widget_click)(CONTROL *c, int x, int y); extern int (*alert_hook)(int b, const char *s);      /* the generator fills them in if they are needed */
 static short apid; static OBJECT *menu_tree; static short *menu_owner; static char *about_line; static FORM *modal; static GRECT desk;
-static int nforms;
+static int nforms; static FORM **all = app_forms;
 #define CF_OWNED 0x4000                         /* the text was allocated here */
-#define EACH(f) FORM **pf_, *f; for (pf_ = app_forms; (f = *pf_) != NULL; pf_++)
+#define EACH(f) FORM **pf_, *f; for (pf_ = all; (f = *pf_) != NULL; pf_++)
 
 static int sx(int x) { return x * app_cw / 8; }
 static int sy(int y) { return y * app_ch / 16; }
 static char *copy(const char *s, int room) { int n = strlen(s); char *p = malloc((n > room ? n : room) + 1); if (p) strcpy(p, s); return p; }
 
+/* ---- the font ---- the AES's own, which may be proportional and need a GDOS; app_vdi's is otherwise the fixed one */
+static int ui_id, ui_size, fonts;
+static void find_font(void) {
+    short h = 0, id = 1, t, d, w, c; vqt_cell(app_vdi, &w, &c); app_tw = w; app_th = c; ui_id = 0;
+    if (aes_version >= 0x400 || appl_find("?AGI") >= 0) { appl_getinfo(0, &h, &id, &t, &d); if (h > 0) { ui_id = id; ui_size = h; } }
+    if (ui_id > 1) { if (!vq_gdos()) ui_id = 0; else { if (!fonts) fonts = vst_load_fonts(app_vdi) + 1; if (vst_font(app_vdi, ui_id) != ui_id) ui_id = 0; vst_font(app_vdi, 1); } }
+    if (!ui_id && app_ch != c) { ui_id = 1; ui_size = app_ch == 8 ? 6 : app_ch * 13 / 16; }
+}
+static void font(int on) { if (!ui_id) return; vst_font(app_vdi, on ? ui_id : 1); vst_height(app_vdi, on ? ui_size : app_th == 8 ? 6 : app_th * 13 / 16, NULL, NULL, NULL, NULL); }
+static int measure(const char *s, int n) { return ui_id ? vqt_width(app_vdi, s, n) : n * app_cw; }
+int app_text_width(const char *s, int n) { int w; int l = strlen(s); if (n < 0 || n > l) n = l; font(1); w = measure(s, n); font(0); return w; }
+static void text_n(int x, int y, const char *s, int n, int w) { while (n > 0 && measure(s, n) > w) n--; if (n > 0) v_gtextn(app_vdi, x, y, s, n); }
+void app_text(int x, int y, const char *s, int w) { font(1); text_n(x, y, s, strcspn(s, "\n"), w); font(0); }
+
 /* ---- object trees ---- */
 static void add(OBJECT *t, int parent, int o) { t[o].ob_next = parent; t[o].ob_head = t[o].ob_tail = -1; if (t[parent].ob_tail < 0) t[parent].ob_head = o; else t[t[parent].ob_tail].ob_next = o; t[parent].ob_tail = o; }
 static void obj(OBJECT *o, int type, int flags, int state, long spec, int x, int y, int w, int h) { o->ob_type = type; o->ob_flags = flags; o->ob_state = state; o->ob_spec = spec; o->ob_x = x; o->ob_y = y; o->ob_width = w; o->ob_height = h; }
+static int field(CONTROL *c) { return c->type == CT_EDIT || (c->type == CT_COMBO && c->max); }       /* can one type in it? */
+static int fob(CONTROL *c) { return c->type == CT_COMBO ? c->ob + 1 : c->ob; }
+static char *etext(CONTROL *c) { return c->type == CT_COMBO ? c->str : c->text; }
+static int away(CONTROL *c) { FORM *f = c->form; int i; if (c->flags & CF_HIDDEN) return 1; if (c->page) for (i = 0; i < f->n; i++) if (f->ctl[i].type == CT_TABS) return f->ctl[i].value + 1 != c->page; return 0; }
+static void pages(FORM *f) {                    /* what is on another page of the tabs is hidden */
+    int i; CONTROL *c; for (i = 0; i < f->n; i++) { OBJECT *o = &f->tree[f->ctl[i].ob]; if (away(&f->ctl[i])) o->ob_flags |= OF_HIDETREE; else o->ob_flags &= ~OF_HIDETREE; }
+    if (f->edit && !away(&f->ctl[f->owner[f->edit]])) return;
+    for (i = f->edit = 0; i < f->n; i++) { c = &f->ctl[i]; if (field(c) && !away(c) && !(c->flags & CF_DISABLED)) { f->edit = fob(c); f->idx = strlen(etext(c)); break; } }
+}
 static int state_of(CONTROL *c) { int s = c->flags & CF_DISABLED ? OS_DISABLED : 0; if (c->value && c->type == CT_CHECK) s |= OS_CROSSED; if (c->value && c->type == CT_RADIO) s |= OS_SELECTED; return s; }
 static int build(FORM *f) {
     OBJECT *t; TEDINFO *e; int i, n = 1; CONTROL *c;
@@ -23,12 +47,12 @@ static int build(FORM *f) {
     f->tree = t = calloc(3 * f->n + 2, sizeof(OBJECT)); f->ted = e = calloc(f->n + 1, sizeof(TEDINFO)); f->owner = calloc(3 * f->n + 2, sizeof(short)); f->tmpl = malloc(82);
     if (!t || !e || !f->owner || !f->tmpl) { app_alert(1, "[3][There is not enough memory|for this form.][Cancel]"); return 0; }
     memset(f->tmpl, '_', 80); f->tmpl[80] = 0; f->edit = 0;
-    obj(t, G_BOX, 0, 0, three_d ? 0x1178 : 0x1170, 0, 0, sx(f->w), sy(f->h)); t->ob_next = t->ob_head = t->ob_tail = -1; if (three_d) t->ob_flags = OF_FL3DBAK;
+    obj(t, G_BOX, 0, 0, app_3d ? 0x1178 : 0x1170, 0, 0, sx(f->w), sy(f->h)); t->ob_next = t->ob_head = t->ob_tail = -1; if (app_3d) t->ob_flags = OF_FL3DBAK;
     for (i = 0; i < f->n; i++) {
         int x, y, w, h, hid; c = &f->ctl[i]; c->form = f; c->ob = n; x = sx(c->x); y = sy(c->y); w = sx(c->w); h = sy(c->h); hid = c->flags & CF_HIDDEN ? OF_HIDETREE : 0; add(t, 0, n); f->owner[n] = i;
         if (c->flags & CF_CHECKED) { c->value = 1; c->flags &= ~CF_CHECKED; }
         switch (c->type) {
-        case CT_BUTTON: obj(&t[n], G_BUTTON, OF_SELECTABLE | OF_EXIT | (c->flags & CF_DEFAULT ? OF_DEFAULT : 0) | (three_d ? OF_FL3DACT : 0) | hid, state_of(c), (long)c->text, x, y, w, h); break;
+        case CT_BUTTON: obj(&t[n], G_BUTTON, OF_SELECTABLE | OF_EXIT | (c->flags & CF_DEFAULT ? OF_DEFAULT : 0) | (app_3d ? OF_FL3DACT : 0) | hid, state_of(c), (long)c->text, x, y, w, h); break;
         case CT_CHECK: case CT_RADIO:
             obj(&t[n], G_IBOX, hid, 0, 0, x, y, w, h); add(t, n, n + 1); f->owner[n+1] = i; obj(&t[n+1], G_BOX, OF_SELECTABLE | (c->type == CT_RADIO ? OF_RBUTTON : 0), state_of(c), 0x11170, 0, (h - app_ch) / 2, 2 * app_cw, app_ch);
             add(t, n, n + 2); f->owner[n+2] = i; obj(&t[n+2], G_STRING, 0, c->flags & CF_DISABLED ? OS_DISABLED : 0, (long)c->text, 3 * app_cw, (h - app_ch) / 2, w - 3 * app_cw, app_ch); n += 2; break;
@@ -36,14 +60,18 @@ static int build(FORM *f) {
         case CT_EDIT: {
             int k = c->w / 8; if (k > 78) k = 78; if (!c->max || c->max > k) c->max = k; if (strlen(c->text) > c->max) c->text[c->max] = 0;
             e->te_ptext = c->text; e->te_ptmplt = f->tmpl + 80 - k; e->te_pvalid = "X"; e->te_font = 3; e->te_just = 0; e->te_color = 0x1170; e->te_thickness = -1; e->te_txtlen = c->max + 1; e->te_tmplen = k + 1;
-            obj(&t[n], G_FBOXTEXT, OF_EDITABLE | hid, state_of(c), (long)e, x, y, w, h); if (!f->edit && !hid && !(c->flags & CF_DISABLED)) f->edit = n; e++; break; }
-        case CT_BOX: obj(&t[n], G_IBOX, hid, 0, 0x11100, x, y, w, h); if (c->text[0]) { add(t, n, n + 1); f->owner[n+1] = i; e->te_ptext = c->text; e->te_ptmplt = e->te_pvalid = ""; e->te_font = 3; e->te_color = three_d ? 0x11F8 : 0x11F0; e->te_txtlen = strlen(c->text) + 1; obj(&t[n+1], G_TEXT, 0, 0, (long)e, app_cw, -app_ch / 2, strlen(c->text) * app_cw, app_ch); e++; n++; } break;
+            obj(&t[n], G_FBOXTEXT, OF_EDITABLE | hid, state_of(c), (long)e, x, y, w, h); e++; break; }
+        case CT_COMBO:
+            obj(&t[n], G_IBOX, hid, 0, 0, x, y, w, h); if (!c->max) break;
+            { int k = c->w / 8 - 3; if (k > 78) k = 78; if (c->max > k) c->max = k; add(t, n, n + 1); f->owner[n+1] = i; n++; e->te_ptext = c->str; e->te_ptmplt = f->tmpl + 80 - k; e->te_pvalid = "X"; e->te_font = 3; e->te_just = 0; e->te_color = 0x1170; e->te_thickness = -1; e->te_txtlen = c->max + 1; e->te_tmplen = k + 1; obj(&t[n], G_FBOXTEXT, OF_EDITABLE, state_of(c), (long)e, 0, 0, w - 2 * app_cw - 2, h); e++; } break;
+        case CT_SPIN: case CT_SLIDER: case CT_PROGRESS: case CT_TABS: obj(&t[n], G_IBOX, hid, 0, 0, x, y, w, h); break;
+        case CT_BOX: obj(&t[n], G_IBOX, hid, 0, 0x11100, x, y, w, h); if (c->text[0]) { add(t, n, n + 1); f->owner[n+1] = i; e->te_ptext = c->text; e->te_ptmplt = e->te_pvalid = ""; e->te_font = 3; e->te_color = app_3d ? 0x11F8 : 0x11F0; e->te_txtlen = strlen(c->text) + 1; obj(&t[n+1], G_TEXT, 0, 0, (long)e, app_cw, -app_ch / 2, strlen(c->text) * app_cw, app_ch); e++; n++; } break;
         case CT_LIST: obj(&t[n], G_BOX, hid, 0, 0x11170, x, y, w, h); add(t, n, n + 1); f->owner[n+1] = i; obj(&t[n+1], G_BOXCHAR, OF_TOUCHEXIT, 0, 0x01011170, w - 2 * app_cw, 0, 2 * app_cw, app_ch); add(t, n, n + 2); f->owner[n+2] = i; obj(&t[n+2], G_BOXCHAR, OF_TOUCHEXIT, 0, 0x02011170, w - 2 * app_cw, h - app_ch, 2 * app_cw, app_ch); n += 2; break;
         case CT_CANVAS: obj(&t[n], G_BOX, hid, 0, 0x11170, x, y, w, h); break;
         }
         n++;
     }
-    t[n-1].ob_flags |= OF_LASTOB; return 1;
+    t[n-1].ob_flags |= OF_LASTOB; pages(f); return 1;
 }
 void ctl_rect(CONTROL *c, GRECT *r) { OBJECT *o; if (!build(c->form)) return; o = &c->form->tree[c->ob]; objc_offset(c->form->tree, c->ob, &r->x, &r->y); r->w = o->ob_width; r->h = o->ob_height; }
 
@@ -52,14 +80,15 @@ static char *nth(char *s, int n) { while (n > 0 && s) { s = strchr(s, '\n'); if 
 static int lines(CONTROL *c) { int n = 0; char *s = c->text; if (!*s) return 0; while (s) { n++; s = nth(s, 1); } return n; }
 static int rows(CONTROL *c) { return sy(c->h) / app_ch; }
 static void draw_list(CONTROL *c, const GRECT *clip) {
-    GRECT r, q; int i, n; char *s; ctl_rect(c, &r); r.x++; r.y++; r.w -= 2 * app_cw + 2; r.h -= 2; q = r; if (!rc_intersect(clip, &q)) return;
-    vs_clip(app_vdi, 1, &q); vswr_mode(app_vdi, 2); vst_color(app_vdi, 1); s = nth(c->text, c->top);
+    GRECT r, q; int i; char *s; ctl_rect(c, &r); r.x++; r.y++; r.w -= 2 * app_cw + 2; r.h -= 2; q = r; if (!rc_intersect(clip, &q)) return;
+    vs_clip(app_vdi, 1, &q); vswr_mode(app_vdi, 2); vst_color(app_vdi, 1); font(1); s = nth(c->text, c->top);
     for (i = 0; s && *s && i < rows(c); i++) {
-        n = strcspn(s, "\n"); if (n > r.w / app_cw) n = r.w / app_cw; v_gtextn(app_vdi, r.x + app_cw / 2, r.y + i * app_ch, s, n);
+        text_n(r.x + app_cw / 2, r.y + i * app_ch, s, strcspn(s, "\n"), r.w - app_cw / 2);
         if (c->top + i == c->value) { GRECT l; l = r; l.y += i * app_ch; l.h = app_ch; vswr_mode(app_vdi, 3); vsf_color(app_vdi, 1); vsf_interior(app_vdi, 1); vr_recfl(app_vdi, &l); vswr_mode(app_vdi, 2); }
         s = nth(s, 1);
     }
-    vs_clip(app_vdi, 0, &q);
+    font(0); vs_clip(app_vdi, 0, &q); i = lines(c);
+    if (i > rows(c)) { ctl_rect(c, &r); r.x += r.w - 2 * app_cw; r.w = 2 * app_cw; r.y += app_ch; r.h -= 2 * app_ch; r.y += r.h * c->top / i; r.h = r.h * rows(c) / i + 1; r.x++; r.w -= 2; if (rc_intersect(clip, &r)) { vs_clip(app_vdi, 1, &r); vswr_mode(app_vdi, 1); vsf_color(app_vdi, 1); vsf_interior(app_vdi, 2); vsf_style(app_vdi, 4); vr_recfl(app_vdi, &r); vs_clip(app_vdi, 0, &r); } }
 }
 static int is_top(FORM *f) { short w, d; wind_get(0, WF_TOP, &w, &d, &d, &d); return w == f->win && !f->iconified; }
 static int cursor_on;
@@ -74,11 +103,11 @@ static void draw(FORM *f, const GRECT *area) {
     wind_rect(f->win, WF_WORKXYWH, &w); wind_rect(f->win, WF_FIRSTXYWH, &r);
     while (r.w && r.h) {
         if (rc_intersect(&desk, &r) && rc_intersect(area, &r)) {
-            if (f->iconified) { vs_clip(app_vdi, 1, &r); vswr_mode(app_vdi, 1); vsf_interior(app_vdi, 0); vr_recfl(app_vdi, &w); v_gtextn(app_vdi, w.x + 2, w.y + w.h / 2 - app_ch / 2, f->title, w.w / app_cw); vs_clip(app_vdi, 0, &r); }
+            if (f->iconified) { vs_clip(app_vdi, 1, &r); vswr_mode(app_vdi, 1); vsf_interior(app_vdi, 0); vr_recfl(app_vdi, &w); app_text(w.x + 2, w.y + w.h / 2 - app_ch / 2, f->title, w.w - 2); vs_clip(app_vdi, 0, &r); }
             else {
                 objc_draw(f->tree, 0, 8, &r);
                 if (w.w > f->tree->ob_width || w.h > f->tree->ob_height) ;
-                for (i = 0; i < f->n; i++) { CONTROL *c = &f->ctl[i]; if (c->flags & CF_HIDDEN) continue; if (c->type == CT_LIST) draw_list(c, &r); if (c->type == CT_CANVAS && c->draw) { ctl_rect(c, &o); o.x++; o.y++; o.w -= 2; o.h -= 2; if (rc_intersect(&r, &o)) { vs_clip(app_vdi, 1, &o); c->draw(f, c); vs_clip(app_vdi, 0, &o); } } }
+                for (i = 0; i < f->n; i++) { CONTROL *c = &f->ctl[i]; if (away(c)) continue; if (c->type == CT_LIST) draw_list(c, &r); if (c->type >= CT_COMBO && widget_draw) { ctl_rect(c, &o); if (rc_intersect(&r, &o)) { vs_clip(app_vdi, 1, &o); font(1); widget_draw(c, &o); font(0); vswr_mode(app_vdi, 1); vst_color(app_vdi, 1); vst_effects(app_vdi, 0); vsf_perimeter(app_vdi, 1); vs_clip(app_vdi, 0, &o); } } if (c->type == CT_CANVAS && c->draw) { ctl_rect(c, &o); o.x++; o.y++; o.w -= 2; o.h -= 2; if (rc_intersect(&r, &o)) { vs_clip(app_vdi, 1, &o); c->draw(f, c); vs_clip(app_vdi, 0, &o); } } }
             }
         }
         wind_rect(f->win, WF_NEXTXYWH, &r);
@@ -91,11 +120,12 @@ void ctl_redraw(CONTROL *c) { GRECT r; if (!c->form || !c->form->win) return; ct
 
 /* ---- what programs call ---- */
 void app_quit(void) { quit = 1; }
-int app_alert(int b, const char *s) { int r; graf_mouse(ARROW, NULL); wind_update(BEG_UPDATE); r = form_alert(b, s); wind_update(END_UPDATE); return r; }
+int app_alert(int b, const char *s) { int r; if (alert_hook && app_multitask && aes_count != 1 && app_vdi && !quit) return alert_hook(b, s); graf_mouse(ARROW, NULL); wind_update(BEG_UPDATE); r = form_alert(b, s); wind_update(END_UPDATE); return r; }
 static void place(FORM *f) { GRECT r; wind_rect(f->win, WF_WORKXYWH, &r); f->tree->ob_x = r.x; f->tree->ob_y = r.y; }
 int form_show(FORM *f) {
     GRECT r, o; int kind = f->modal ? NAME | MOVER : NAME | CLOSER | MOVER;     /* a modal dialog has no closer */
     if (f->win) { wind_set(f->win, WF_TOP, f->win, 0, 0, 0); return 1; }
+    if (f->block && !f->modal) return form_modal(f);
     if (!build(f)) return 0;
     if (aes_version >= 0x410 && !f->modal) kind |= SMALLER;
     r.w = f->tree->ob_width; r.h = f->tree->ob_height; r.x = desk.x + (desk.w - r.w) / 2 + nforms * 2 * app_cw; r.y = desk.y + (desk.h - r.h) / 2 + nforms * app_ch;
@@ -109,33 +139,42 @@ void form_close(FORM *f) {
     int w = f->win; if (!w) return;
     if (is_top(f)) cursor(f, 0);
     f->win = 0; wind_close(w); wind_delete(w); if (modal == f) modal = NULL;
+    if (!f->modal && f->done && !quit) f->done(f, NULL);
 }
 static void ask_close(FORM *f) { f->result = 0; if (f->close) { f->tag = 0; f->close(f, NULL); if (f->tag == -1) return; } form_close(f); }      /* a close handler can refuse with f->tag = -1 */
 void form_title(FORM *f, const char *s) { f->title = copy(s, 0); if (f->win) wind_str(f->win, WF_NAME, f->title); }
 CONTROL *form_control(FORM *f, const char *n) { int i; for (i = 0; i < f->n; i++) if (!strcmp(f->ctl[i].name, n)) return &f->ctl[i]; return NULL; }
-char *ctl_text(CONTROL *c) { return c->text; }
+char *ctl_text(CONTROL *c) { return field(c) ? etext(c) : c->text; }
+void ctl_set_edit(CONTROL *c, const char *s) {
+    FORM *f = c->form; int on; if (!build(f)) return; on = f->win && f->edit == fob(c);
+    if (on) cursor(f, 0); strncpy(etext(c), s, c->max); etext(c)[c->max] = 0; if (on) f->idx = strlen(etext(c)); ctl_redraw(c); if (on) cursor(f, 1);
+}
 void ctl_set_text(CONTROL *c, const char *s) {
-    FORM *f = c->form; int on = f && f->edit == c->ob;
+    FORM *f = c->form;
     if (f && !build(f)) return;
-    if (c->type == CT_EDIT) { if (on) cursor(f, 0); strncpy(c->text, s, c->max); c->text[c->max] = 0; if (on) f->idx = strlen(c->text); ctl_redraw(c); if (on) cursor(f, 1); return; }
+    if (c->type == CT_EDIT) { ctl_set_edit(c, s); return; }
     if (c->flags & CF_OWNED) free(c->text); c->flags |= CF_OWNED;
-    c->text = copy(s, 0); if (c->type == CT_LIST) { c->top = 0; c->value = -1; }
-    if (f) { OBJECT *o = &f->tree[c->ob]; if (c->type == CT_CHECK || c->type == CT_RADIO) o[2].ob_spec = (long)c->text; else if (c->type == CT_BOX) { if (o->ob_head > 0) ((TEDINFO *)o[1].ob_spec)->te_ptext = c->text; } else if (c->type != CT_LIST && c->type != CT_CANVAS) o->ob_spec = (long)c->text; ctl_redraw(c); }
+    c->text = copy(s, 0); if (c->type == CT_LIST || c->type == CT_COMBO) { c->top = 0; c->value = -1; } else if (c->type == CT_TABS) c->value = 0;
+    if (f) { OBJECT *o = &f->tree[c->ob]; if (c->type == CT_CHECK || c->type == CT_RADIO) o[2].ob_spec = (long)c->text; else if (c->type == CT_BOX) { if (o->ob_head > 0) ((TEDINFO *)o[1].ob_spec)->te_ptext = c->text; } else if (c->type < CT_LIST) o->ob_spec = (long)c->text; ctl_redraw(c); }
 }
 long ctl_value(CONTROL *c) { return c->value; }
+void ctl_range(CONTROL *c, long low, long high, long step) { c->low = low; c->high = high; c->step = step ? step : 1; ctl_set(c, c->value); }
 static CONTROL *group_of(CONTROL *c) { FORM *f = c->form; int i; for (i = 0; i < f->n; i++) { CONTROL *b = &f->ctl[i]; if (b->type == CT_BOX && c->x >= b->x && c->y >= b->y && c->x < b->x + b->w && c->y < b->y + b->h) return b; } return NULL; }
 void ctl_set(CONTROL *c, long v) {
     FORM *f = c->form; int i;
     if (!f || !build(f)) { c->value = v; return; }
+    if (c->type >= CT_SPIN && c->type <= CT_PROGRESS) { if (v > c->high) v = c->high; if (v < c->low) v = c->low; if (v == c->value) return; }
+    if (c->type == CT_COMBO) { c->value = v; if (c->max && v >= 0) { char b[80]; int n = c->max; char *s = nth(c->text, v); if (n > 79) n = 79; if (s) { if (n > strcspn(s, "\n")) n = strcspn(s, "\n"); memcpy(b, s, n); b[n] = 0; ctl_set_edit(c, b); } } }
+    if (c->type == CT_TABS) { int on = f->win && cursor_on; if (v < 0 || v >= lines(c)) return; if (on) cursor(f, 0); c->value = v; pages(f); ctl_redraw(c); if (on) cursor(f, 1); return; }
     if (c->type == CT_RADIO && v) for (i = 0; i < f->n; i++) { CONTROL *o = &f->ctl[i]; if (o->type == CT_RADIO && o != c && o->value && group_of(o) == group_of(c)) { o->value = 0; f->tree[o->ob + 1].ob_state = state_of(o); ctl_redraw(o); } }
     c->value = v; if (c->type == CT_CHECK || c->type == CT_RADIO) f->tree[c->ob + 1].ob_state = state_of(c);
     if (c->type == CT_LIST && v >= 0) { if (v < c->top) c->top = v; if (v >= c->top + rows(c)) c->top = v - rows(c) + 1; }
     ctl_redraw(c);
 }
-char *ctl_line(CONTROL *c, char *b, int size) { char *s = c->value < 0 ? NULL : nth(c->text, c->value); int n = s ? strcspn(s, "\n") : 0; if (n > size - 1) n = size - 1; if (n) memcpy(b, s, n); b[n] = 0; return b; }
-void ctl_enable(CONTROL *c, int on) { FORM *f = c->form; if (on) c->flags &= ~CF_DISABLED; else c->flags |= CF_DISABLED; if (f && f->tree) { OBJECT *o = &f->tree[c->ob]; if (c->type == CT_CHECK || c->type == CT_RADIO) { o[1].ob_state = state_of(c); o[2].ob_state = on ? 0 : OS_DISABLED; } else o->ob_state = state_of(c); ctl_redraw(c); } }
-void ctl_hide(CONTROL *c, int h) { FORM *f = c->form; if (h) c->flags |= CF_HIDDEN; else c->flags &= ~CF_HIDDEN; if (f && f->tree) { if (h) f->tree[c->ob].ob_flags |= OF_HIDETREE; else f->tree[c->ob].ob_flags &= ~OF_HIDETREE; ctl_redraw(c); } }
-void ctl_focus(CONTROL *c) { FORM *f = c->form; if (c->type != CT_EDIT || c->flags & (CF_DISABLED | CF_HIDDEN)) return; if (f->win) cursor(f, 0); f->edit = c->ob; f->idx = strlen(c->text); if (f->win) cursor(f, 1); }
+char *ctl_line(CONTROL *c, char *b, int size) { char *s = field(c) ? etext(c) : c->value < 0 ? NULL : nth(c->text, c->value); int n = s ? strcspn(s, "\n") : 0; if (n > size - 1) n = size - 1; if (n) memcpy(b, s, n); b[n] = 0; return b; }
+void ctl_enable(CONTROL *c, int on) { FORM *f = c->form; if (on) c->flags &= ~CF_DISABLED; else c->flags |= CF_DISABLED; if (f && f->tree) { OBJECT *o = &f->tree[c->ob]; if (c->type == CT_CHECK || c->type == CT_RADIO) { o[1].ob_state = state_of(c); o[2].ob_state = on ? 0 : OS_DISABLED; } else if (c->type == CT_COMBO && c->max) o[1].ob_state = state_of(c); else if (c->type < CT_COMBO) o->ob_state = state_of(c); ctl_redraw(c); } }
+void ctl_hide(CONTROL *c, int h) { FORM *f = c->form; if (h) c->flags |= CF_HIDDEN; else c->flags &= ~CF_HIDDEN; if (f && f->tree) { int on = f->win && cursor_on; if (on) cursor(f, 0); pages(f); ctl_redraw(c); if (on) cursor(f, 1); } }
+void ctl_focus(CONTROL *c) { FORM *f = c->form; if (!build(f) || !field(c) || c->flags & CF_DISABLED || away(c)) return; if (f->win) cursor(f, 0); f->edit = fob(c); f->idx = strlen(etext(c)); if (f->win) cursor(f, 1); }
 void menu_enable(MENUITEM *m, int on) { if (menu_tree) menu_ienable(menu_tree, m->ob, on); }
 void menu_check(MENUITEM *m, int on) { if (menu_tree) menu_icheck(menu_tree, m->ob, on); }
 
@@ -175,6 +214,7 @@ static void click(FORM *f, int x, int y, int n) {
     if (o <= 0) return;
     c = &f->ctl[f->owner[o]]; if (c->flags & CF_DISABLED) return;
     ctl_rect(c, &r); f->mx = x - r.x; f->my = y - r.y; f->clicks = n;
+    if (field(c) && (c->type == CT_EDIT || x - r.x < r.w - 2 * app_cw - 2)) { int i = 0, l = strlen(etext(c)); font(1); while (i < l && measure(etext(c), i + 1) <= x - r.x + app_cw / 4) i++; font(0); cursor(f, 0); f->edit = fob(c); f->idx = i; cursor(f, 1); return; }
     switch (c->type) {
     case CT_BUTTON: {
         int in = 1, was = 1; f->tree[o].ob_state |= OS_SELECTED; ctl_redraw(c); wind_update(BEG_MCTRL);
@@ -182,21 +222,25 @@ static void click(FORM *f, int x, int y, int n) {
         wind_update(END_MCTRL); f->tree[o].ob_state &= ~OS_SELECTED; ctl_redraw(c); if (in) press(f, c); return; }
     case CT_CHECK: ctl_set(c, !c->value); if (c->click) c->click(f, c); return;
     case CT_RADIO: if (!c->value) { ctl_set(c, 1); if (c->click) c->click(f, c); } return;
-    case CT_EDIT: { int i = (x - r.x) / app_cw, l = strlen(c->text); cursor(f, 0); f->edit = c->ob; f->idx = i > l ? l : i; cursor(f, 1); return; }
     case CT_LIST:
-        if (o == c->ob + 1) { if (c->top) { c->top--; ctl_redraw(c); } } else if (o == c->ob + 2) { if (c->top + rows(c) < lines(c)) { c->top++; ctl_redraw(c); } }
+        if (o == c->ob + 1 || o == c->ob + 2 || x >= r.x + r.w - 2 * app_cw) {     /* the arrows repeat, between them it goes by pages */
+            int d = o == c->ob + 1 ? -1 : o == c->ob + 2 ? 1 : 0, all_ = lines(c), v = rows(c), t, wait = 250; if (!d) d = y - r.y - app_ch < (r.h - 2 * app_ch) * c->top / (all_ ? all_ : 1) ? 1 - v : v - 1; wind_update(BEG_MCTRL);
+            do { t = c->top + d; if (t > all_ - v) t = all_ - v; if (t < 0) t = 0; if (t == c->top) break; c->top = t; ctl_redraw(c); evnt_timer(wait); wait = 60; graf_mkstate(&mx, &my, &mb, &ks); } while (mb & 1);
+            wind_update(END_MCTRL);
+        }
         else { int i = c->top + (y - r.y) / app_ch; if (i < lines(c)) { ctl_set(c, i); if (c->change) c->change(f, c); if (n > 1 && c->click) c->click(f, c); } } return;
+    case CT_COMBO: case CT_SPIN: case CT_SLIDER: case CT_TABS: if (widget_click) widget_click(c, x, y); return;
     case CT_LABEL: case CT_CANVAS: if (c->click) c->click(f, c); return;
     }
 }
-static int next_edit(FORM *f, int o, int dir) { int i, n = f->n, k = f->owner[o]; for (i = 0; i < n; i++) { k = (k + dir + n) % n; if (f->ctl[k].type == CT_EDIT && !(f->ctl[k].flags & (CF_DISABLED | CF_HIDDEN))) return f->ctl[k].ob; } return o; }
-static CONTROL *flagged(FORM *f, int flag) { int i; for (i = 0; i < f->n; i++) if (f->ctl[i].type == CT_BUTTON && f->ctl[i].flags & flag && !(f->ctl[i].flags & (CF_DISABLED | CF_HIDDEN))) return &f->ctl[i]; return NULL; }
+static int next_edit(FORM *f, int o, int dir) { int i, n = f->n, k = f->owner[o]; for (i = 0; i < n; i++) { k = (k + dir + n) % n; if (field(&f->ctl[k]) && !(f->ctl[k].flags & CF_DISABLED) && !away(&f->ctl[k])) return fob(&f->ctl[k]); } return o; }
+static CONTROL *flagged(FORM *f, int flag) { int i; for (i = 0; i < f->n; i++) if (f->ctl[i].type == CT_BUTTON && f->ctl[i].flags & flag && !(f->ctl[i].flags & CF_DISABLED) && !away(&f->ctl[i])) return &f->ctl[i]; return NULL; }
 static int shortcut(int key, int ks) {          /* "\t^S" in a menu text */
     MENUITEM *m; if (!(ks & K_CTRL) || !(key & 255) || (key & 255) > 26) return 0;
     for (m = app_menu; m->kind != MK_END; m++) if (m->kind == MK_ITEM) { char *t = strchr(m->text, '\t'); if (t && t[1] == '^' && (t[2] & 31) == (key & 255) && t[3] == 0 && (t[2] != 'M' || (key >> 8 & 255) == 0x32)) { menu_click(m); return 1; } }
     return 0;
 }
-static void cycle(FORM *f) { FORM **p = app_forms, **q; int n; while (*p && *p != f) p++; for (q = p, n = 0; n < 200; n++) { if (*q) q++; if (!*q) q = app_forms; if (*q == f || !*q) return; if ((*q)->win) { cursor(f, 0); form_show(*q); cursor(*q, 1); return; } } }
+static void cycle(FORM *f) { FORM **p = all, **q; int n; while (*p && *p != f) p++; for (q = p, n = 0; n < 200; n++) { if (*q) q++; if (!*q) q = all; if (*q == f || !*q) return; if ((*q)->win) { cursor(f, 0); form_show(*q); cursor(*q, 1); return; } } }
 static void keypress(FORM *f, int key, int ks) {
     CONTROL *c; int a = key & 255, k = key >> 8 & 255;
     if (!modal && shortcut(key, ks)) return;
@@ -208,7 +252,7 @@ static void keypress(FORM *f, int key, int ks) {
     if (a == 13) { if ((c = flagged(f, CF_DEFAULT)) != NULL) press(f, c); return; }
     if (k == 0x61) { if ((c = flagged(f, CF_CANCEL)) != NULL) press(f, c); return; }
     if (!f->edit || !is_top(f)) return;
-    if (a == 9 || k == 0x50 || k == 0x48) { int o = next_edit(f, f->edit, k == 0x48 || ks & 3 ? -1 : 1); cursor(f, 0); f->edit = o; f->idx = strlen(f->ctl[f->owner[o]].text); cursor(f, 1); return; }
+    if (a == 9 || k == 0x50 || k == 0x48) { int o = next_edit(f, f->edit, k == 0x48 || ks & 3 ? -1 : 1); cursor(f, 0); f->edit = o; f->idx = strlen(etext(&f->ctl[f->owner[o]])); cursor(f, 1); return; }
     if (ks & (K_CTRL | K_ALT)) return;
     graf_mouse(M_OFF, NULL); objc_edit(f->tree, f->edit, key, &f->idx, ED_CHAR); graf_mouse(M_ON, NULL);
     c = &f->ctl[f->owner[f->edit]]; if (c->change && (a >= 32 || a == 8 || a == 27 || a == 127)) c->change(f, c);
@@ -217,7 +261,7 @@ static FORM *by_window(int w) { EACH(f) if (f->win == w && w) return f; return N
 static void message(short *m) {
     FORM *f = by_window(m[3]); GRECT r; r.x = m[4]; r.y = m[5]; r.w = m[6]; r.h = m[7];
     if (m[0] == AP_TERM) { quit = 1; return; }
-    if (m[0] == MN_SELECTED) { int o = menu_owner[m[4]]; if (o == -1) app_alert(1, app_about); else if (o > 0) menu_click(&app_menu[o-1]); menu_tnormal(menu_tree, m[3], 1); return; }
+    if (m[0] == MN_SELECTED) { int o = menu_owner[m[4]]; if (!modal) { if (o == -1) app_alert(1, app_about); else if (o > 0) menu_click(&app_menu[o-1]); } menu_tnormal(menu_tree, m[3], 1); return; }
     if (!f) return;
     if (m[0] == WM_REDRAW) { draw(f, &r); return; }
     if (modal && f != modal && m[0] != WM_MOVED) { wind_set(modal->win, WF_TOP, modal->win, 0, 0, 0); return; }
@@ -231,26 +275,41 @@ static void message(short *m) {
     }
 }
 static FORM *top_form(void) { short w, d; wind_get(0, WF_TOP, &w, &d, &d, &d); return by_window(w); }
-static void event(void) {
-    short m[8], x, y, b, ks, key, n; int e = evnt_multi(MU_MESAG | MU_BUTTON | MU_KEYBD | (hook_ms ? MU_TIMER : 0), 2, 1, 1, 0, NULL, 0, NULL, m, hook_ms, &x, &y, &b, &ks, &key, &n);
-    if (e & MU_TIMER && hook_timer) hook_timer();
+static int event(int poll) {
+    short m[8], x, y, b, ks, key, n; int e = evnt_multi(MU_MESAG | MU_BUTTON | MU_KEYBD | (hook_ms || poll ? MU_TIMER : 0), 2, 1, 1, 0, NULL, 0, NULL, m, poll ? 0 : hook_ms, &x, &y, &b, &ks, &key, &n);
+    if (e & MU_TIMER && hook_timer && !poll) hook_timer();
     if (e & MU_MESAG && !(hook_message && m[0] != MN_SELECTED && !by_window(m[3]) && (!modal || m[0] == WM_REDRAW || m[0] == WM_MOVED || m[0] == AP_TERM) && hook_message(m))) message(m);
     if (e & MU_KEYBD && !quit) { FORM *f = modal ? modal : top_form(); if (f || !hook_key || shortcut(key, ks)) { if (f) keypress(f, key, ks); } else { short w, d; wind_get(0, WF_TOP, &w, &d, &d, &d); hook_key(w, key, ks); } }
-    if (e & MU_BUTTON && !quit) { int w = wind_find(x, y); FORM *f = by_window(w); if (!f && w && !modal && hook_button) { hook_button(w, x, y, n, ks); return; } if (f && !f->iconified && (!modal || f == modal)) click(f, x, y, n); }
+    if (e & MU_BUTTON && !quit) { int w = wind_find(x, y); FORM *f = by_window(w); if (!f && w && !modal && hook_button) { hook_button(w, x, y, n, ks); return e; } if (f && !f->iconified && (!modal || f == modal)) click(f, x, y, n); }
+    return e & ~MU_TIMER;
 }
-int form_modal(FORM *f) { FORM *old = modal; f->modal = 1; if (!form_show(f)) { f->modal = 0; return 0; } modal = f; while (f->win && !quit) event(); f->modal = 0; modal = old; if (old && old->win) cursor(old, 1); return f->result; }
-static void station(void) { short in[11], wo[57]; int i; for (i = 0; i < 10; i++) in[i] = 1; in[10] = 2; app_vdi = v_opnvwk(in, wo); app_colours = wo[13]; vst_alignment(app_vdi, 0, 5); }
+int app_poll(void) { int n = 0; while (!quit && event(1) && ++n < 50) ; return !quit; }
+int form_modal(FORM *f) { FORM *old = modal; f->modal = 1; if (!form_show(f)) { f->modal = 0; return 0; } modal = f; while (f->win && !quit) event(0); f->modal = 0; modal = old; if (old && old->win) cursor(old, 1); if (f->done && !quit) f->done(f, NULL); return f->result; }
+static void station(void) { short in[11], wo[57]; int i; for (i = 0; i < 10; i++) in[i] = 1; in[10] = 2; app_vdi = v_opnvwk(in, wo); app_colours = wo[13]; vst_alignment(app_vdi, 0, 5); find_font(); }
+static void leave_station(void) { if (fonts) vst_unload_fonts(app_vdi); fonts = 0; v_clsvwk(app_vdi); app_vdi = 0; }
 /* around running another program under a single-tasking TOS; close your own windows first */
-void app_suspend(void) { if (menu_tree) menu_bar(menu_tree, 0); v_clsvwk(app_vdi); appl_exit(); }
+void app_suspend(void) { if (menu_tree) menu_bar(menu_tree, 0); leave_station(); appl_exit(); }
 void app_resume(void) { appl_init(); station(); graf_mouse(ARROW, NULL); wind_update(BEG_UPDATE); form_dial(FMD_FINISH, &desk); wind_update(END_UPDATE); if (menu_tree) menu_bar(menu_tree, 1); }
+static void prepare(FORM *f) {
+    int i; for (i = 0; i < f->n; i++) {
+        CONTROL *c = &f->ctl[i]; c->form = f; if (c->type == CT_EDIT) c->text = copy(c->text, 80); if (c->type == CT_LIST) c->value = -1;
+        if (c->type == CT_COMBO) { c->str = calloc(1, 80); if (c->max) { int n = strcspn(c->text, "\n"); if (n > c->max) n = c->max; if (c->str) memcpy(c->str, c->text, n); } }
+        if (c->type >= CT_SPIN && c->type <= CT_PROGRESS) { char *s = c->text; c->low = strtol(s, &s, 10); c->high = strtol(s, &s, 10); c->step = strtol(s, &s, 10); if (c->high <= c->low) c->high = c->low + 100; if (!c->step) c->step = 1; c->value = c->low; }
+    }
+}
+int form_add(FORM *f) { FORM **a; int n = 0; while (all[n]) if (all[n++] == f) return 1; a = malloc((n + 2) * sizeof(FORM *)); if (!a) return 0; memcpy(a, all, n * sizeof(FORM *)); a[n] = f; a[n+1] = NULL; if (all != app_forms) free(all); all = a; prepare(f); return 1; }
+void form_drop(FORM *f) {
+    int i; FORM **p = all; if (f->win) form_close(f); while (*p && *p != f) p++; if (!*p) return; do p[0] = p[1]; while (*p++);
+    for (i = 0; i < f->n; i++) { CONTROL *c = &f->ctl[i]; if (c->type == CT_EDIT || c->flags & CF_OWNED) free(c->text); free(c->str); } free(f->tree); free(f->ted); free(f->owner); free(f->tmpl); f->tree = NULL;
+}
 int app_run(void) {
-    short cw, ch; int i;
+    short cw, ch;
     apid = appl_init(); if (apid < 0) return 1;
     graf_handle(&cw, &ch, &bw, &bh); app_cw = cw; app_ch = ch; wind_rect(0, WF_WORKXYWH, &desk); station();
-    three_d = app_colours >= 16 && aes_version >= 0x340; { EACH(f) for (i = 0; i < f->n; i++) { CONTROL *c = &f->ctl[i]; c->form = f; if (c->type == CT_EDIT) c->text = copy(c->text, 80); if (c->type == CT_LIST) c->value = -1; } }
+    app_3d = app_colours >= 16 && aes_version >= 0x340; { EACH(f) prepare(f); }
     graf_mouse(ARROW, NULL); if (aes_version >= 0x400) shel_write(9, 1, 0, "", "");        /* we understand AP_TERM */
     make_menu(); if (app_init) app_init(); else if (app_forms[0]) form_show(app_forms[0]);
-    while (!quit) { int open = hook_message != NULL; { EACH(f) if (f->win) open = 1; } if (!open && app_menu[0].kind == MK_END) break; event(); }
+    while (!quit) { int open = hook_message != NULL; { EACH(f) if (f->win) open = 1; } if (!open && app_menu[0].kind == MK_END) break; event(0); }
     { EACH(f) form_close(f); } if (menu_tree) menu_bar(menu_tree, 0);
-    v_clsvwk(app_vdi); appl_exit(); return 0;
+    leave_station(); appl_exit(); return 0;
 }

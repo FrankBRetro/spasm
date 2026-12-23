@@ -143,7 +143,7 @@ static int in_forms(int uses) {
         for (k = -1; k < f->n; k++) {
             Ctl *c = &f->c[k < 0 ? 0 : k]; if (k < 0) sprintf(b, "frm_%s", f->name); else sprintf(b, "%s_%s", f->name, c->name);
             if (!strcmp(b, want)) { n++; if (!uses) { free(f); open_object(p, k); return 1; } sprintf(b, "defined  in line %d of \"%s\": the %s", k + 2, p, k < 0 ? "form" : ct_name[c->type]); output(b); }
-            if (uses && (k < 0 ? !strcmp(f->open, want) || !strcmp(f->close, want) || !strcmp(f->key, want) : !strcmp(c->click, want) || !strcmp(c->change, want) || !strcmp(c->draw, want))) { n++; sprintf(b, "used     in line %d of \"%s\": %s %s", k + 2, p, k < 0 ? "form" : ct_name[c->type], k < 0 ? f->name : c->name); output(b); }
+            if (uses && (k < 0 ? !strcmp(f->open, want) || !strcmp(f->close, want) || !strcmp(f->key, want) || !strcmp(f->done, want) : !strcmp(c->click, want) || !strcmp(c->change, want) || !strcmp(c->draw, want))) { n++; sprintf(b, "used     in line %d of \"%s\": %s %s", k + 2, p, k < 0 ? "form" : ct_name[c->type], k < 0 ? f->name : c->name); output(b); }
         }
     }
     if (uses) for (i = 0; i < prj.nmenu; i++) if (prj.menu[i].click[0] && !strcmp(prj.menu[i].click, want)) { char t[42], *q; strcpy(t, prj.menu[i].text); q = strchr(t, '\t'); if (q) *q = 0; n++; sprintf(b, "used     by the menu entry %s", t); output(b); }

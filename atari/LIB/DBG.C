@@ -87,6 +87,25 @@ extern int *dbg_gemvar;                         /* spcc points it at app_vdi if 
 #define app_vdi (dbg_gemvar && *dbg_gemvar)
 static OBJECT tree[30]; static TEDINFO ted;
 static int button(int n, const char *s, int x, int fl) { OBJECT *o = &tree[n]; o->ob_next = n + 1; o->ob_head = o->ob_tail = -1; o->ob_type = G_BUTTON; o->ob_flags = OF_SELECTABLE | OF_EXIT | fl; o->ob_state = 0; o->ob_spec = (long)s; o->ob_x = x; o->ob_width = 10; o->ob_height = 1; o->ob_y = 20; return n; }
+/* under a multitasking AES: in a window, and the screen is not locked while the program stands still. What arrives for
+ * the program's own windows is kept and sent again when it goes on. */
+static int ask_window(OBJECT *t) {
+    static short kept[16][8]; short m[8], x, y, b, ks, key, n, idx = 0, no, nk, nx; int nkept = 0, i, w, edit = 19, e, k = 0, kind = NAME | MOVER; GRECT r, o, c;
+    form_center(t, &o); r.x = t->ob_x; r.y = t->ob_y; r.w = t->ob_width; r.h = t->ob_height; t->ob_state = 0; wind_calc(WC_BORDER, kind, &r, &o); wind_rect(0, WF_WORKXYWH, &c); if (o.y < c.y) o.y = c.y; if (o.x < c.x) o.x = c.x;
+    w = wind_create(kind, &o); if (w < 0) return -1; wind_str(w, WF_NAME, " Debugger "); wind_open(w, &o); wind_rect(w, WF_WORKXYWH, &r); t->ob_x = r.x; t->ob_y = r.y; graf_mouse(ARROW, NULL);
+    while (!k) {
+        e = evnt_multi(MU_MESAG | MU_BUTTON | MU_KEYBD, 1, 1, 1, 0, NULL, 0, NULL, m, 0, &x, &y, &b, &ks, &key, &n);
+        if (e & MU_MESAG) {
+            if (m[0] != MN_SELECTED && m[3] != w) { if (nkept < 16) memcpy(kept[nkept++], m, 16); continue; }
+            if (m[0] == WM_REDRAW) { c.x = m[4]; c.y = m[5]; c.w = m[6]; c.h = m[7]; wind_update(BEG_UPDATE); graf_mouse(M_OFF, NULL); if (idx >= 0) objc_edit(t, edit, 0, &idx, ED_END); wind_rect(w, WF_FIRSTXYWH, &o); while (o.w && o.h) { if (rc_intersect(&c, &o)) objc_draw(t, 0, 8, &o); wind_rect(w, WF_NEXTXYWH, &o); } objc_edit(t, edit, 0, &idx, ED_INIT); graf_mouse(M_ON, NULL); wind_update(END_UPDATE); }
+            else if (m[0] == WM_TOPPED) wind_set(w, WF_TOP, w, 0, 0, 0); else if (m[0] == WM_MOVED) { wind_set(w, WF_CURRXYWH, m[4], m[5], m[6], m[7]); wind_rect(w, WF_WORKXYWH, &r); t->ob_x = r.x; t->ob_y = r.y; }
+            else if (m[0] == MN_SELECTED && nkept < 16) memcpy(kept[nkept++], m, 16);
+        }
+        if (e & MU_KEYBD) { if (!form_keybd(t, edit, 0, key, &no, &nk)) k = no; else if (nk) objc_edit(t, edit, nk, &idx, ED_CHAR); }
+        if (e & MU_BUTTON && !k && wind_find(x, y) == w && (i = objc_find(t, 0, 8, x, y)) > 0 && !form_button(t, i, n, &nx)) k = nx;
+    }
+    wind_close(w); wind_delete(w); for (i = 0; i < nkept; i++) appl_write(_global[2], 16, kept[i]); return k & 0x7fff;
+}
 static int ask_gem(void) {
     short cw, ch, bw, bh; GRECT r; int i, k; static char tmpl[31]; OBJECT *t = tree;
     graf_handle(&cw, &ch, &bw, &bh);
@@ -96,7 +115,8 @@ static int ask_gem(void) {
     button(20, "Step", 1, 0); button(21, "Over", 13, 0); button(22, "Go on", 25, 0); button(23, "Command", 37, OF_DEFAULT); button(24, "Quit", 67, OF_LASTOB); t[24].ob_next = 0;
     t[0].ob_next = -1; t[0].ob_head = 1; t[0].ob_tail = 24; t[0].ob_type = G_BOX; t[0].ob_flags = 0; t[0].ob_state = OS_OUTLINED; t[0].ob_spec = 0x21100; t[0].ob_x = t[0].ob_y = 0; t[0].ob_width = 78; t[0].ob_height = 22;
     for (i = 0; i < 25; i++) { t[i].ob_x *= cw; t[i].ob_y *= ch; t[i].ob_width *= cw; t[i].ob_height *= ch; }
-    wind_update(BEG_UPDATE); wind_update(BEG_MCTRL); form_center(t, &r); form_dial(FMD_START, &r); graf_mouse(ARROW, NULL); objc_draw(t, 0, 8, &r); k = form_do(t, 19) & 0x7fff; form_dial(FMD_FINISH, &r); wind_update(END_MCTRL); wind_update(END_UPDATE);
+    k = -1; if (aes_count != 1) k = ask_window(t);
+    if (k < 0) { wind_update(BEG_UPDATE); wind_update(BEG_MCTRL); form_center(t, &r); form_dial(FMD_START, &r); graf_mouse(ARROW, NULL); objc_draw(t, 0, 8, &r); k = form_do(t, 19) & 0x7fff; form_dial(FMD_FINISH, &r); wind_update(END_MCTRL); wind_update(END_UPDATE); }
     if (k == 20) strcpy(cmd, "s"); else if (k == 21) strcpy(cmd, "n"); else if (k == 22) strcpy(cmd, "c"); else if (k == 24) strcpy(cmd, "q"); else if (!cmd[0]) strcpy(cmd, "?");
     return command(cmd);
 }

@@ -2,7 +2,7 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
-const char *const ct_name[CT_KINDS] = { "button", "check", "radio", "label", "edit", "box", "list", "canvas" };
+const char *const ct_name[CT_KINDS] = { "button", "check", "radio", "label", "edit", "box", "list", "canvas", "combo", "spin", "slider", "progress", "tabs" };
 static const struct { const char *s; int f; } flagn[] = { { "default", CF_DEFAULT }, { "cancel", CF_CANCEL }, { "disabled", CF_DISABLED }, { "hidden", CF_HIDDEN }, { "checked", CF_CHECKED }, { "close", CF_CLOSE } };
 #define NFLAG 6
 static const char *const cpu_name[CPU_KINDS] = { "68000", "68030", "68030+68882", "68040" }, *const cpu_opt[CPU_KINDS] = { "", " -m68030", " -m68030 -m68882", " -m68040" };
@@ -38,6 +38,7 @@ const char *prj_load(Proj *p, const char *path) {
         else if (!strcmp(w, "cpu")) { int i; if (!word(&q, w, sizeof w)) *w = 0; for (i = 0; i < CPU_KINDS && strcmp(w, cpu_name[i]); i++) ; if (i == CPU_KINDS) e = bad("cpu is 68000, 68030, 68030+68882 or 68040", n); else p->cpu = (short)i; }
         else if (!strcmp(w, "init")) word(&q, p->init, NAMELEN);
         else if (!strcmp(w, "forms")) number(&q, &p->forms);
+        else if (!strcmp(w, "multitask")) number(&q, &p->multitask);
         else if (!strcmp(w, "file")) { if (p->nfile == MAXFILE) e = bad("too many files", n); else if (!word(&q, p->file[p->nfile], 64)) e = bad("file name expected", n); else p->nfile++; }
         else if (!strcmp(w, "menu") || !strcmp(w, "item") || !strcmp(w, "line")) {
             if (p->nmenu == MAXMENU - 1) { e = bad("too many menu items", n); break; }
@@ -52,13 +53,13 @@ static void put_str(FILE *f, const char *s) { fputc('"', f); for (; *s; s++) { i
 static const char *closed(FILE *f) { int e = ferror(f); if (fclose(f) || e) return "The disk is full or write-protected."; return NULL; }
 const char *prj_save(const Proj *p, const char *path) {
     static const char *const t[] = { "asm", "c", "mixed" }; FILE *f = fopen(path, "w"); int i; if (!f) return "The file can't be written.";
-    fputs("; SpIDE project\nproject ", f); put_str(f, p->name); fputs("\nabout ", f); put_str(f, p->about); fprintf(f, "\ntype %s\nforms %d\n", t[p->type], p->forms); if (p->cpu) fprintf(f, "cpu %s\n", cpu_name[p->cpu]); if (*p->init) fprintf(f, "init %s\n", p->init);
+    fputs("; SpIDE project\nproject ", f); put_str(f, p->name); fputs("\nabout ", f); put_str(f, p->about); fprintf(f, "\ntype %s\nforms %d\n", t[p->type], p->forms); if (p->multitask) fputs("multitask 1\n", f); if (p->cpu) fprintf(f, "cpu %s\n", cpu_name[p->cpu]); if (*p->init) fprintf(f, "init %s\n", p->init);
     for (i = 0; i < p->nfile; i++) { fputs("file ", f); put_str(f, p->file[i]); fputc('\n', f); }
     for (i = 0; i < p->nmenu; i++) { const Menu *m = &p->menu[i]; if (m->kind == MK_LINE) { fputs(" line\n", f); continue; } fputs(m->kind == MK_TITLE ? "menu " : " item ", f); put_str(f, m->text); if (*m->click) fprintf(f, " click=%s", m->click); fputc('\n', f); }
     return closed(f);
 }
 void prj_new(Proj *p, const char *name, int type, int forms) {
-    memset(p, 0, sizeof *p); strncpy(p->name, name, NAMELEN - 1); p->type = (short)type; p->forms = (short)forms;
+    memset(p, 0, sizeof *p); strncpy(p->name, name, NAMELEN - 1); p->type = (short)type; p->forms = (short)forms; p->multitask = 1;
     if (forms) { p->nmenu = 2; strcpy(p->menu[0].text, "File"); p->menu[1].kind = MK_ITEM; strcpy(p->menu[1].text, "Quit\t^Q"); strcpy(p->menu[1].click, "app_quit"); }
 }
 const char *frm_load(Form *f, const char *path) {
@@ -70,7 +71,7 @@ const char *frm_load(Form *f, const char *path) {
         if (!strcmp(w, "form")) {
             if (!word(&q, f->name, NAMELEN) || !word(&q, f->title, sizeof f->title) || !word(&q, w, sizeof w)) { e = bad("form name \"title\" window|dialog w h", n); break; }
             f->kind = *w == 'd'; if (!number(&q, &f->w) || !number(&q, &f->h)) e = bad("size expected", n);
-            while (!e && word(&q, w, sizeof w)) if (!key_is(w, "open", f->open, NAMELEN) && !key_is(w, "close", f->close, NAMELEN) && !key_is(w, "key", f->key, NAMELEN)) e = bad("open=, close= or key= expected", n);
+            while (!e && word(&q, w, sizeof w)) if (!strcmp(w, "modal")) f->block = 1; else if (!key_is(w, "done", f->done, NAMELEN) && !key_is(w, "open", f->open, NAMELEN) && !key_is(w, "close", f->close, NAMELEN) && !key_is(w, "key", f->key, NAMELEN)) e = bad("open=, close=, key=, done= or modal expected", n);
             continue;
         }
         for (k = 0; k < CT_KINDS && strcmp(w, ct_name[k]); k++) ;
@@ -80,6 +81,7 @@ const char *frm_load(Form *f, const char *path) {
         if (!word(&q, c->name, NAMELEN) || !number(&q, &c->x) || !number(&q, &c->y) || !number(&q, &c->w) || !number(&q, &c->h) || !word(&q, c->text, sizeof c->text)) { e = bad("name x y w h \"text\" expected", n); break; }
         while (!e && word(&q, w, sizeof w)) {
             char t[12]; if (key_is(w, "click", c->click, NAMELEN) || key_is(w, "change", c->change, NAMELEN) || key_is(w, "draw", c->draw, NAMELEN)) continue;
+            if (key_is(w, "page", t, sizeof t)) { c->page = (short)atoi(t); continue; }
             if (key_is(w, "max", t, sizeof t)) { c->max = (short)atoi(t); continue; }
             for (i = 0; i < NFLAG && strcmp(w, flagn[i].s); i++) ;
             if (i == NFLAG) e = bad("unknown property", n); else c->flags |= (short)flagn[i].f;
@@ -90,11 +92,11 @@ const char *frm_load(Form *f, const char *path) {
 const char *frm_save(const Form *f, const char *path) {
     FILE *h = fopen(path, "w"); int i, k; if (!h) return "The file can't be written.";
     fprintf(h, "; SpIDE form\nform %s ", f->name); put_str(h, f->title); fprintf(h, " %s %d %d", f->kind ? "dialog" : "window", f->w, f->h);
-    if (*f->open) fprintf(h, " open=%s", f->open); if (*f->close) fprintf(h, " close=%s", f->close); if (*f->key) fprintf(h, " key=%s", f->key); fputc('\n', h);
+    if (f->block) fputs(" modal", h); if (*f->done) fprintf(h, " done=%s", f->done); if (*f->open) fprintf(h, " open=%s", f->open); if (*f->close) fprintf(h, " close=%s", f->close); if (*f->key) fprintf(h, " key=%s", f->key); fputc('\n', h);
     for (i = 0; i < f->n; i++) {
         const Ctl *c = &f->c[i]; fprintf(h, "%s %s %d %d %d %d ", ct_name[c->type], c->name, c->x, c->y, c->w, c->h); put_str(h, c->text);
         for (k = 0; k < NFLAG; k++) if (c->flags & flagn[k].f) fprintf(h, " %s", flagn[k].s);
-        if (c->max) fprintf(h, " max=%d", c->max); if (*c->click) fprintf(h, " click=%s", c->click); if (*c->change) fprintf(h, " change=%s", c->change); if (*c->draw) fprintf(h, " draw=%s", c->draw); fputc('\n', h);
+        if (c->max) fprintf(h, " max=%d", c->max); if (c->page) fprintf(h, " page=%d", c->page); if (*c->click) fprintf(h, " click=%s", c->click); if (*c->change) fprintf(h, " change=%s", c->change); if (*c->draw) fprintf(h, " draw=%s", c->draw); fputc('\n', h);
     }
     return closed(h);
 }
@@ -107,7 +109,7 @@ void frm_new(Form *f, const char *name, int kind) {
 static void bytes(FILE *f, const char *lab, const char *s) { int i; fprintf(f, "%s:", lab); for (i = 0; s[i]; i++) fprintf(f, i % 16 ? ",%d" : i ? "\n\tdc.b\t%d" : "\tdc.b\t%d", (unsigned char)s[i]); fputs(i ? ",0\n" : "\tdc.b\t0\n", f); }
 static const char *lab(const char *h, char *b) { if (*h) sprintf(b, "_%s", h); else strcpy(b, "0"); return b; }
 const char *prj_generate(const Proj *p, const char *dir, const char *lib, int debug) {
-    char path[300], a[40], b[40], c[40]; FILE *s, *h; Form *f; int i, k, n = 0; const char *e; const char *r;
+    char path[300], a[40], b[40], c[40]; FILE *s, *h; Form *f; int i, k, n = 0, widgets = 0; const char *e; const char *r;
     sprintf(path, "%sBUILD.RSP", dir); s = fopen(path, "w"); if (!s) return "BUILD.RSP can't be written.";
     fprintf(s, "-quiet -L%s -I%s%s%s%s -o \"%sBUILD.S\"\n", lib, *dir ? dir : ".", cpu_opt[p->cpu], debug ? " -g" : "", p->type == PT_ASM && !p->forms ? " -nostart" : "", dir);
     if (debug) fprintf(s, "\"-dbg=%sBUILD.DBG\"\n", dir);
@@ -122,14 +124,14 @@ const char *prj_generate(const Proj *p, const char *dir, const char *lib, int de
     for (i = 0; i < p->nfile; i++) if (has_ext(p->file[i], ".FRM")) {
         sprintf(path, "%s%s", dir, p->file[i]); e = frm_load(f, path); if (e) { static char m[200]; sprintf(m, "%s: %s", p->file[i], e); fclose(s); fclose(h); free(f); return m; }
         n++; fprintf(h, "extern FORM frm_%s;\n", f->name);
-        fprintf(s, "\teven\n_frm_%s:\n\tdc.l\t.n,.t\n\tdc.w\t%d,%d,%d,%d\n\tdc.l\t%s,%s", f->name, f->kind, f->w, f->h, f->n, f->n ? ".c" : "0", lab(f->open, a)); fprintf(s, ",%s,%s\n\tdcb.w\t10,0\n\tdcb.l\t5,0\n.c:\n", lab(f->close, a), lab(f->key, b));
-        for (k = 0; k < f->n; k++) { Ctl *q = &f->c[k]; fprintf(s, "\tdc.w\t%d,%d,%d,%d,%d,%d,%d\n\tdc.l\t.t%d,%s,%s,%s,.n%d,0,_frm_%s\n\tdc.w\t0,0\n", q->type, q->x, q->y, q->w, q->h, q->flags, q->max, k, lab(q->click, a), lab(q->change, b), lab(q->draw, c), k, f->name); fprintf(h, "extern CONTROL %s_%s;\n", f->name, q->name); }
+        fprintf(s, "\teven\n_frm_%s:\n\tdc.l\t.n,.t\n\tdc.w\t%d,%d,%d,%d\n\tdc.l\t%s,%s", f->name, f->kind, f->w, f->h, f->n, f->n ? ".c" : "0", lab(f->open, a)); fprintf(s, ",%s,%s", lab(f->close, a), lab(f->key, b)); fprintf(s, ",%s\n\tdc.w\t%d\n\tdcb.w\t10,0\n\tdcb.l\t5,0\n.c:\n", lab(f->done, a), f->block);
+        for (k = 0; k < f->n; k++) { Ctl *q = &f->c[k]; fprintf(s, "\tdc.w\t%d,%d,%d,%d,%d,%d,%d\n\tdc.l\t.t%d,%s,%s,%s,.n%d,0,_frm_%s\n\tdc.w\t0,0,%d\n\tdcb.l\t4,0\n", q->type, q->x, q->y, q->w, q->h, q->flags, q->max, k, lab(q->click, a), lab(q->change, b), lab(q->draw, c), k, f->name, q->page); if (q->type >= CT_COMBO) widgets = 1; fprintf(h, "extern CONTROL %s_%s;\n", f->name, q->name); }
         bytes(s, ".n", f->name); bytes(s, ".t", f->title);
         for (k = 0; k < f->n; k++) { sprintf(a, ".n%d", k); bytes(s, a, f->c[k].name); sprintf(a, ".t%d", k); bytes(s, a, f->c[k].text); }
-        for (k = 0; k < f->n; k++) fprintf(s, "_%s_%s\tequ\t_frm_%s+%d\n", f->name, f->c[k].name, f->name, 72 + 46 * k);
+        for (k = 0; k < f->n; k++) fprintf(s, "_%s_%s\tequ\t_frm_%s+%d\n", f->name, f->c[k].name, f->name, 78 + 64 * k);
     }
     fputs("\teven\n_app_forms:\n", s); for (i = 0; i < p->nfile; i++) if (has_ext(p->file[i], ".FRM")) { sprintf(path, "%s%s", dir, p->file[i]); frm_load(f, path); fprintf(s, "\tdc.l\t_frm_%s\n", f->name); }
-    fprintf(s, "\tdc.l\t0\n_app_init:\tdc.l\t%s\n_app_menu:\n", lab(p->init, a));
+    fprintf(s, "\tdc.l\t0\n_app_init:\tdc.l\t%s\n_app_multitask:\tdc.w\t%d\n_alert_hook:\tdc.l\t%s\n_widget_draw:\tdc.l\t%s\n_widget_click:\tdc.l\t%s\n_app_menu:\n", lab(p->init, a), p->multitask, p->multitask ? "_alert_window" : "0", widgets ? "__widget_draw" : "0", widgets ? "__widget_click" : "0");
     for (i = 0; i < p->nmenu; i++) { const Menu *m = &p->menu[i]; if (*m->click && strcmp(m->click, "app_quit")) { fprintf(s, "_menu_%s:\n", m->click); fprintf(h, "extern MENUITEM menu_%s;\n", m->click); } fprintf(s, "\tdc.w\t%d\n\tdc.l\tMT%d,%s\n\tdc.w\t0\n", m->kind, i, lab(m->click, a)); }
     fputs("\tdc.w\t3\n\tdc.l\t0,0\n\tdc.w\t0\n", s);
     fclose(h); free(f); sprintf(path, "%sFORMS.H", dir); h = fopen(path, "a"); if (!h) { fclose(s); return "FORMS.H can't be written."; } fputs("#endif\n", h);

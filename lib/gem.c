@@ -85,6 +85,13 @@ void vst_effects(int h, int c) { vdi1(106, h, c); }
 void vswr_mode(int h, int c) { vdi1(32, h, c); }
 void vst_height(int h, int px, short *a, short *b, short *c, short *d) { _ptsin[0] = 0; _ptsin[1] = px; vdi(12, 0, 1, 0, h); if (a) *a = _ptsout[0]; if (b) *b = _ptsout[1]; if (c) *c = _ptsout[2]; if (d) *d = _ptsout[3]; }
 void vst_alignment(int h, int a, int b) { I[0] = a; I[1] = b; vdi(39, 0, 0, 2, h); }
+int vst_font(int h, int id) { return vdi1(21, h, id); }
+int vst_load_fonts(int h) { return vdi1(119, h, 0); }
+void vst_unload_fonts(int h) { vdi1(120, h, 0); }
+/* the width in pixels of the first n letters as the VDI will draw them, whatever the font */
+int vqt_width(int h, const char *s, int n) { short *p = I; int i, x0, x1; if (n > 128) n = 128; for (i = 0; i < n && *s; i++) *p++ = (unsigned char)*s++; if (!i) return 0; vdi(116, 0, 0, i, h); x0 = _ptsout[0]; x1 = _ptsout[2]; return x1 > x0 ? x1 - x0 : x0 - x1; }
+/* the size of a letter's cell in the font that is set */
+void vqt_cell(int h, short *w, short *ch) { vdi(38, 0, 0, 0, h); if (w) *w = _ptsout[2]; if (ch) *ch = _ptsout[3]; }
 int rc_intersect(const GRECT *a, GRECT *b) {
     int x = a->x > b->x ? a->x : b->x, y = a->y > b->y ? a->y : b->y, r = a->x + a->w < b->x + b->w ? a->x + a->w : b->x + b->w, d = a->y + a->h < b->y + b->h ? a->y + a->h : b->y + b->h;
     b->x = x; b->y = y; b->w = r - x; b->h = d - y; return b->w > 0 && b->h > 0;
