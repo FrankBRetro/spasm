@@ -105,7 +105,7 @@ plain text.
   - *Single document*: a window that scrolls, for one file at a time. Closing it ends the program.
   - *Several documents*: the same with a window for each file.
   - *Desk accessory*: a form that is opened from the first menu. The `.ACC` file also runs as a program if it is started like one.
-- **Written in**: assembler, C, or both.
+- **Written in**: assembler, C, both, or BASIC, which has [a page of its own](BASIC.md).
 - **Runs on**: the least the program needs. *Every Atari* is plain 68000 code. The others are faster, but refuse to start
   on a lesser machine, with a message. `float` and `double` work with all four.
 - **Multitasking**: dialogs, alerts and file selectors are ordinary windows, so other programs carry on beside them.

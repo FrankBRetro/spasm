@@ -1,4 +1,4 @@
-spcc1 5469
+spcc1 5779
 00__draw_begin
 __draw_begin:
 	link	a6,#0
@@ -60,23 +60,28 @@ __draw_end:
 	add.l	#12,sp
 .l2:
 	rts
+00__draw_active
+__draw_active:
+	move.l	_D_s426,d0
+.l3:
+	rts
 00_draw_color
 _draw_color:
 	link	a6,#0
 	movem.l	d3,-(sp)
 	move.l	8(a6),d3
 	tst.l	d3
-	blt	.l6
+	blt	.l7
 	cmp.l	_app_colours,d3
-	blt	.l4
-.l6:
+	blt	.l5
+.l7:
 	move.l	#1,d0
-	bra	.l5
-.l4:
-	move.l	d3,d0
+	bra	.l6
 .l5:
+	move.l	d3,d0
+.l6:
 	move.l	d0,_D_s426+12
-.l3:
+.l4:
 	movem.l	(sp)+,d3
 	unlk	a6
 	rts
@@ -86,21 +91,21 @@ _draw_width:
 	movem.l	d3,-(sp)
 	move.l	8(a6),d3
 	cmp.l	#1,d3
-	bge	.l8
+	bge	.l9
 	move.l	#1,d0
-	bra	.l9
-.l8:
+	bra	.l10
+.l9:
 	cmp.l	#39,d3
-	ble	.l10
+	ble	.l11
 	move.l	#39,d0
-	bra	.l11
-.l10:
+	bra	.l12
+.l11:
 	move.l	d3,d0
 	or.l	#1,d0
-.l11:
-.l9:
+.l12:
+.l10:
 	move.l	d0,_D_s426+16
-.l7:
+.l8:
 	movem.l	(sp)+,d3
 	unlk	a6
 	rts
@@ -110,20 +115,20 @@ _draw_pattern:
 	movem.l	d3,-(sp)
 	move.l	8(a6),d3
 	tst.l	d3
-	bge	.l13
+	bge	.l14
 	move.l	#0,d0
-	bra	.l14
-.l13:
-	cmp.l	#8,d3
-	ble	.l15
-	move.l	#8,d0
-	bra	.l16
-.l15:
-	move.l	d3,d0
-.l16:
+	bra	.l15
 .l14:
+	cmp.l	#8,d3
+	ble	.l16
+	move.l	#8,d0
+	bra	.l17
+.l16:
+	move.l	d3,d0
+.l17:
+.l15:
 	move.l	d0,_D_s426+20
-.l12:
+.l13:
 	movem.l	(sp)+,d3
 	unlk	a6
 	rts
@@ -133,20 +138,20 @@ _draw_style:
 	move.l	8(a6),d0
 	and.l	#15,d0
 	move.l	d0,_D_s426+24
-.l17:
+.l18:
 	unlk	a6
 	rts
 00_draw_font
 _draw_font:
 	link	a6,#0
 	move.l	8(a6),_D_s426+28
-.l18:
+.l19:
 	unlk	a6
 	rts
 00_draw_colours
 _draw_colours:
 	move.l	_app_colours,d0
-.l19:
+.l20:
 	rts
 00_draw_area
 _draw_area:
@@ -169,7 +174,7 @@ _draw_area:
 	move.w	_D_s426+38,d0
 	ext.l	d0
 	move.l	d0,(a0)
-.l20:
+.l21:
 	unlk	a6
 	rts
 00_part_s426
@@ -180,15 +185,15 @@ _part_s426:
 	move.l	12(a6),d3
 	move.l	8(a6),d4
 	tst.l	_D_s426
-	beq	.l23
+	beq	.l24
 	tst.l	16(a6)
-	ble	.l23
+	ble	.l24
 	tst.l	20(a6)
-	bgt	.l22
-.l23:
+	bgt	.l23
+.l24:
 	move.l	#0,d0
-	bra	.l21
-.l22:
+	bra	.l22
+.l23:
 	move.l	_D_s426+4,d0
 	add.l	d0,d4
 	move.l	_D_s426+8,d0
@@ -203,18 +208,18 @@ _part_s426:
 	move.w	_D_s426+32,d1
 	ext.l	d1
 	cmp.l	d1,d0
-	bge	.l24
+	bge	.l25
 	move.w	_D_s426+32,d4
 	ext.l	d4
-.l24:
+.l25:
 	move.l	d3,d0
 	move.w	_D_s426+34,d1
 	ext.l	d1
 	cmp.l	d1,d0
-	bge	.l25
+	bge	.l26
 	move.w	_D_s426+34,d3
 	ext.l	d3
-.l25:
+.l26:
 	move.w	_D_s426+32,d0
 	ext.l	d0
 	move.w	_D_s426+36,d1
@@ -223,14 +228,14 @@ _part_s426:
 	move.l	d0,-(sp)
 	move.l	d6,d0
 	cmp.l	(sp)+,d0
-	ble	.l26
+	ble	.l27
 	move.w	_D_s426+32,d0
 	ext.l	d0
 	move.w	_D_s426+36,d1
 	ext.l	d1
 	add.l	d1,d0
 	move.l	d0,d6
-.l26:
+.l27:
 	move.w	_D_s426+34,d0
 	ext.l	d0
 	move.w	_D_s426+38,d1
@@ -239,14 +244,14 @@ _part_s426:
 	move.l	d0,-(sp)
 	move.l	d5,d0
 	cmp.l	(sp)+,d0
-	ble	.l27
+	ble	.l28
 	move.w	_D_s426+34,d0
 	ext.l	d0
 	move.w	_D_s426+38,d1
 	ext.l	d1
 	add.l	d1,d0
 	move.l	d0,d5
-.l27:
+.l28:
 	move.l	d4,d0
 	ext.l	d0
 	move.w	d0,(a2)
@@ -262,14 +267,14 @@ _part_s426:
 	ext.l	d0
 	move.w	d0,6(a2)
 	cmp.l	d4,d6
-	ble	.l28
+	ble	.l29
 	cmp.l	d3,d5
-	ble	.l28
+	ble	.l29
 	moveq	#1,d0
-	bra	.l29
-.l28:	moveq	#0,d0
-.l29:
-.l21:
+	bra	.l30
+.l29:	moveq	#0,d0
+.l30:
+.l22:
 	movem.l	(sp)+,d3-d6/a2
 	unlk	a6
 	rts
@@ -285,29 +290,29 @@ _inside_s426:
 	jsr	_vsf_color
 	add.l	#8,sp
 	tst.l	_D_s426+20
-	beq	.l31
+	beq	.l32
 	move.l	#2,d0
-	bra	.l32
-.l31:
-	move.l	#1,d0
+	bra	.l33
 .l32:
+	move.l	#1,d0
+.l33:
 	move.l	d0,-(sp)
 	move.l	_app_vdi,-(sp)
 	jsr	_vsf_interior
 	add.l	#8,sp
 	tst.l	_D_s426+20
-	beq	.l33
+	beq	.l34
 	move.l	_D_s426+20,-(sp)
 	move.l	_app_vdi,-(sp)
 	jsr	_vsf_style
 	add.l	#8,sp
 	move.l	#1,__draw_patterned
-.l33:
+.l34:
 	move.l	#0,-(sp)
 	move.l	_app_vdi,-(sp)
 	jsr	_vsf_perimeter
 	add.l	#8,sp
-.l30:
+.l31:
 	unlk	a6
 	rts
 00_draw_box
@@ -321,7 +326,7 @@ _draw_box:
 	jsr	_part_s426
 	add.l	#20,sp
 	tst.l	d0
-	beq	.l35
+	beq	.l36
 	move.l	#1,-(sp)
 	jsr	_inside_s426
 	add.l	#4,sp
@@ -329,8 +334,8 @@ _draw_box:
 	move.l	_app_vdi,-(sp)
 	jsr	_vr_recfl
 	add.l	#8,sp
+.l36:
 .l35:
-.l34:
 	unlk	a6
 	rts
 00_draw_invert
@@ -344,7 +349,7 @@ _draw_invert:
 	jsr	_part_s426
 	add.l	#20,sp
 	tst.l	d0
-	beq	.l37
+	beq	.l38
 	move.l	#3,-(sp)
 	move.l	_app_vdi,-(sp)
 	jsr	_vswr_mode
@@ -365,8 +370,8 @@ _draw_invert:
 	move.l	_app_vdi,-(sp)
 	jsr	_vr_recfl
 	add.l	#8,sp
+.l38:
 .l37:
-.l36:
 	unlk	a6
 	rts
 00_far_s426
@@ -375,19 +380,19 @@ _far_s426:
 	movem.l	d3,-(sp)
 	move.l	8(a6),d3
 	cmp.l	#-16000,d3
-	bge	.l39
+	bge	.l40
 	move.l	#-16000,d0
-	bra	.l40
-.l39:
-	cmp.l	#16000,d3
-	ble	.l41
-	move.l	#16000,d0
-	bra	.l42
-.l41:
-	move.l	d3,d0
-.l42:
+	bra	.l41
 .l40:
-.l38:
+	cmp.l	#16000,d3
+	ble	.l42
+	move.l	#16000,d0
+	bra	.l43
+.l42:
+	move.l	d3,d0
+.l43:
+.l41:
+.l39:
 	movem.l	(sp)+,d3
 	unlk	a6
 	rts
@@ -401,9 +406,9 @@ _draw_line:
 	move.l	8(a6),d4
 	move.l	_D_s426+16,-16(a6)
 	tst.l	_D_s426
-	bne	.l46
-	bra	.l45
-.l46:
+	bne	.l47
+	bra	.l46
+.l47:
 	move.l	_D_s426+4,d0
 	add.l	d0,d4
 	move.l	_D_s426+4,d0
@@ -413,27 +418,27 @@ _draw_line:
 	move.l	_D_s426+8,d0
 	add.l	d0,d5
 	cmp.l	d6,d4
-	bge	.l47
+	bge	.l48
 	move.l	d4,d0
-	bra	.l48
-.l47:
-	move.l	d6,d0
+	bra	.l49
 .l48:
+	move.l	d6,d0
+.l49:
 	move.l	d0,d7
 	cmp.l	d6,d4
-	bge	.l49
+	bge	.l50
 	move.l	d6,d0
-	bra	.l50
-.l49:
-	move.l	d4,d0
+	bra	.l51
 .l50:
+	move.l	d4,d0
+.l51:
 	move.l	d0,-24(a6)
 	move.l	-24(a6),d0
 	add.l	-16(a6),d0
 	move.w	_D_s426+32,d1
 	ext.l	d1
 	cmp.l	d1,d0
-	blt	.l52
+	blt	.l53
 	move.w	_D_s426+32,d0
 	ext.l	d0
 	move.w	_D_s426+36,d1
@@ -443,32 +448,32 @@ _draw_line:
 	move.l	d7,d0
 	sub.l	-16(a6),d0
 	cmp.l	(sp)+,d0
-	blt	.l51
-.l52:
-	bra	.l45
-.l51:
-	cmp.l	d5,d3
-	bge	.l53
-	move.l	d3,d0
-	bra	.l54
+	blt	.l52
 .l53:
-	move.l	d5,d0
+	bra	.l46
+.l52:
+	cmp.l	d5,d3
+	bge	.l54
+	move.l	d3,d0
+	bra	.l55
 .l54:
+	move.l	d5,d0
+.l55:
 	move.l	d0,d7
 	cmp.l	d5,d3
-	bge	.l55
+	bge	.l56
 	move.l	d5,d0
-	bra	.l56
-.l55:
-	move.l	d3,d0
+	bra	.l57
 .l56:
+	move.l	d3,d0
+.l57:
 	move.l	d0,-24(a6)
 	move.l	-24(a6),d0
 	add.l	-16(a6),d0
 	move.w	_D_s426+34,d1
 	ext.l	d1
 	cmp.l	d1,d0
-	blt	.l58
+	blt	.l59
 	move.w	_D_s426+34,d0
 	ext.l	d0
 	move.w	_D_s426+38,d1
@@ -478,27 +483,27 @@ _draw_line:
 	move.l	d7,d0
 	sub.l	-16(a6),d0
 	cmp.l	(sp)+,d0
-	blt	.l57
-.l58:
-	bra	.l45
-.l57:
-	move.l	#0,-12(a6)
-	bra	.l60
+	blt	.l58
 .l59:
+	bra	.l46
+.l58:
+	move.l	#0,-12(a6)
+	bra	.l61
+.l60:
 	move.l	d4,-(sp)
 	jsr	_far_s426
 	add.l	#4,sp
 	cmp.l	d4,d0
-	beq	.l61
+	beq	.l62
 	move.l	d4,-(sp)
 	jsr	_far_s426
 	add.l	#4,sp
 	move.l	d0,-28(a6)
 	cmp.l	d4,d6
-	bne	.l62
+	bne	.l63
 	move.l	d3,d0
-	bra	.l63
-.l62:
+	bra	.l64
+.l63:
 	move.l	d6,d0
 	sub.l	d4,d0
 	move.l	d0,d1
@@ -526,24 +531,24 @@ _draw_line:
 	move.l	d1,d0
 	move.l	d3,d1
 	add.l	d1,d0
-.l63:
+.l64:
 	move.l	d0,d3
 	move.l	-28(a6),d4
-.l61:
+.l62:
 	move.l	d3,-(sp)
 	jsr	_far_s426
 	add.l	#4,sp
 	cmp.l	d3,d0
-	beq	.l64
+	beq	.l65
 	move.l	d3,-(sp)
 	jsr	_far_s426
 	add.l	#4,sp
 	move.l	d0,-32(a6)
 	cmp.l	d3,d5
-	bne	.l65
+	bne	.l66
 	move.l	d4,d0
-	bra	.l66
-.l65:
+	bra	.l67
+.l66:
 	move.l	d5,d0
 	sub.l	d3,d0
 	move.l	d0,d1
@@ -571,22 +576,22 @@ _draw_line:
 	move.l	d1,d0
 	move.l	d4,d1
 	add.l	d1,d0
-.l66:
+.l67:
 	move.l	d0,d4
 	move.l	-32(a6),d3
-.l64:
+.l65:
 	move.l	d4,d7
 	move.l	d6,d4
 	move.l	d7,d6
 	move.l	d3,d7
 	move.l	d5,d3
 	move.l	d7,d5
-.l44:
+.l45:
 	add.l	#1,-12(a6)
-.l60:
+.l61:
 	cmp.l	#2,-12(a6)
-	blt	.l59
-.l43:
+	blt	.l60
+.l44:
 	move.l	d4,-(sp)
 	jsr	_far_s426
 	add.l	#4,sp
@@ -624,7 +629,7 @@ _draw_line:
 	move.l	_app_vdi,-(sp)
 	jsr	_v_pline
 	add.l	#12,sp
-.l45:
+.l46:
 	movem.l	(sp)+,d3-d7
 	unlk	a6
 	rts
@@ -637,12 +642,12 @@ _draw_frame:
 	move.l	12(a6),d3
 	move.l	8(a6),d4
 	cmp.l	#1,d6
-	blt	.l69
+	blt	.l70
 	cmp.l	#1,d5
-	bge	.l68
+	bge	.l69
+.l70:
+	bra	.l68
 .l69:
-	bra	.l67
-.l68:
 	sub.l	#1,d6
 	sub.l	#1,d5
 	move.l	d3,-(sp)
@@ -685,7 +690,7 @@ _draw_frame:
 	move.l	d0,-(sp)
 	jsr	_draw_line
 	add.l	#16,sp
-.l67:
+.l68:
 	movem.l	(sp)+,d3-d6
 	unlk	a6
 	rts
@@ -703,14 +708,14 @@ _draw_oval:
 	jsr	_part_s426
 	add.l	#20,sp
 	tst.l	d0
-	beq	.l72
+	beq	.l73
 	cmp.l	#16000,d4
-	bgt	.l72
+	bgt	.l73
 	cmp.l	#16000,d3
-	ble	.l71
+	ble	.l72
+.l73:
+	bra	.l71
 .l72:
-	bra	.l70
-.l71:
 	move.l	#1,-(sp)
 	jsr	_inside_s426
 	add.l	#4,sp
@@ -747,7 +752,80 @@ _draw_oval:
 	move.l	_app_vdi,-(sp)
 	jsr	_v_ellipse
 	add.l	#20,sp
-.l70:
+.l71:
+	movem.l	(sp)+,d3-d4
+	unlk	a6
+	rts
+00_draw_ring
+_draw_ring:
+	link	a6,#-8
+	movem.l	d3-d4,-(sp)
+	move.l	20(a6),d3
+	move.l	16(a6),d4
+	pea	-8(a6)
+	move.l	d3,-(sp)
+	move.l	d4,-(sp)
+	move.l	12(a6),-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_part_s426
+	add.l	#20,sp
+	tst.l	d0
+	beq	.l76
+	cmp.l	#16000,d4
+	bgt	.l76
+	cmp.l	#16000,d3
+	ble	.l75
+.l76:
+	bra	.l74
+.l75:
+	move.l	#1,-(sp)
+	move.l	_app_vdi,-(sp)
+	jsr	_vswr_mode
+	add.l	#8,sp
+	move.l	_D_s426+12,-(sp)
+	move.l	_app_vdi,-(sp)
+	jsr	_vsl_color
+	add.l	#8,sp
+	move.l	_D_s426+16,-(sp)
+	move.l	_app_vdi,-(sp)
+	jsr	_vsl_width
+	add.l	#8,sp
+	move.l	#3600,-(sp)
+	move.l	#0,-(sp)
+	move.l	d3,d0
+	add.l	#-1,d0
+	move.l	#2,d1
+	jsr	__divsi
+	move.l	d0,-(sp)
+	move.l	d4,d0
+	add.l	#-1,d0
+	move.l	#2,d1
+	jsr	__divsi
+	move.l	d0,-(sp)
+	move.l	d3,d0
+	add.l	#-1,d0
+	move.l	#2,d1
+	jsr	__divsi
+	move.l	d0,-(sp)
+	move.l	12(a6),d0
+	add.l	_D_s426+8,d0
+	move.l	(sp)+,d1
+	add.l	d1,d0
+	move.l	d0,-(sp)
+	move.l	d4,d0
+	add.l	#-1,d0
+	move.l	#2,d1
+	jsr	__divsi
+	move.l	d0,-(sp)
+	move.l	8(a6),d0
+	add.l	_D_s426+4,d0
+	move.l	(sp)+,d1
+	add.l	d1,d0
+	move.l	d0,-(sp)
+	move.l	_app_vdi,-(sp)
+	jsr	_v_ellarc
+	add.l	#28,sp
+.l74:
 	movem.l	(sp)+,d3-d4
 	unlk	a6
 	rts
@@ -757,22 +835,22 @@ _draw_lines:
 	movem.l	d3/a2,-(sp)
 	move.l	12(a6),a2
 	move.l	8(a6),d3
-	bra	.l77
-.l76:
+	bra	.l81
+.l80:
 	move.l	12(a2),-(sp)
 	move.l	8(a2),-(sp)
 	move.l	4(a2),-(sp)
 	move.l	(a2),-(sp)
 	jsr	_draw_line
 	add.l	#16,sp
-.l74:
+.l78:
 	sub.l	#1,d3
 	add.l	#8,a2
-.l77:
+.l81:
 	cmp.l	#1,d3
-	bgt	.l76
-.l73:
-.l75:
+	bgt	.l80
+.l77:
+.l79:
 	movem.l	(sp)+,d3/a2
 	unlk	a6
 	rts
@@ -783,28 +861,28 @@ _draw_shape:
 	move.l	12(a6),a2
 	move.l	8(a6),d4
 	tst.l	_D_s426
-	beq	.l82
+	beq	.l86
 	cmp.l	#3,d4
-	bge	.l81
-.l82:
-	bra	.l80
-.l81:
+	bge	.l85
+.l86:
+	bra	.l84
+.l85:
 	cmp.l	#127,d4
-	ble	.l83
+	ble	.l87
 	move.l	#127,d4
-.l83:
+.l87:
 	move.l	#0,d3
-	bra	.l85
-.l84:
+	bra	.l89
+.l88:
 	move.l	d3,d0
 	and.l	#1,d0
 	tst.l	d0
-	beq	.l86
+	beq	.l90
 	move.l	_D_s426+8,d0
-	bra	.l87
-.l86:
+	bra	.l91
+.l90:
 	move.l	_D_s426+4,d0
-.l87:
+.l91:
 	move.l	d0,-(sp)
 	move.l	d3,d0
 	lsl.l	#2,d0
@@ -824,16 +902,16 @@ _draw_shape:
 	add.l	d0,a0
 	move.l	(sp)+,d0
 	move.w	d0,(a0)
-.l79:
+.l83:
 	add.l	#1,d3
-.l85:
+.l89:
 	move.l	d4,d0
 	lsl.l	#1,d0
 	move.l	d0,-(sp)
 	move.l	d3,d0
 	cmp.l	(sp)+,d0
-	blt	.l84
-.l78:
+	blt	.l88
+.l82:
 	move.l	d4,d0
 	lsl.l	#1,d0
 	lsl.l	#1,d0
@@ -861,7 +939,7 @@ _draw_shape:
 	move.l	_app_vdi,-(sp)
 	jsr	_v_fillarea
 	add.l	#12,sp
-.l80:
+.l84:
 	movem.l	(sp)+,d3-d4/a2
 	unlk	a6
 	rts
@@ -872,13 +950,13 @@ _length_s426:
 	move.l	12(a6),d4
 	move.l	8(a6),a2
 	move.l	#0,d3
-	bra	.l92
-.l91:
+	bra	.l96
+.l95:
 	add.l	#1,d3
-.l89:
-.l92:
+.l93:
+.l96:
 	cmp.l	d4,d3
-	bge	.l93
+	bge	.l97
 	move.l	d3,d0
 	lea	(a2),a0
 	add.l	d0,a0
@@ -886,7 +964,7 @@ _length_s426:
 	ext.w	d0
 	ext.l	d0
 	tst.l	d0
-	beq	.l93
+	beq	.l97
 	move.l	d3,d0
 	lea	(a2),a0
 	add.l	d0,a0
@@ -894,11 +972,11 @@ _length_s426:
 	ext.w	d0
 	ext.l	d0
 	cmp.l	#10,d0
-	bne	.l91
-.l93:
-.l88:
+	bne	.l95
+.l97:
+.l92:
 	move.l	d3,d0
-.l90:
+.l94:
 	movem.l	(sp)+,d3-d4/a2
 	unlk	a6
 	rts
@@ -915,24 +993,24 @@ _draw_textn_width:
 	add.l	#8,sp
 	move.l	d0,d3
 	tst.l	_D_s426+28
-	beq	.l97
+	beq	.l101
 	move.l	d3,d0
 	move.l	_app_tw,d1
 	jsr	__mulsi
-	bra	.l96
-.l97:
+	bra	.l100
+.l101:
 	move.l	#1,-(sp)
 	jsr	__form_font
 	add.l	#4,sp
-	bra	.l99
-.l98:
+	bra	.l103
+.l102:
 	cmp.l	#128,d3
-	ble	.l100
+	ble	.l104
 	move.l	#128,d0
-	bra	.l101
-.l100:
+	bra	.l105
+.l104:
 	move.l	d3,d0
-.l101:
+.l105:
 	move.l	d0,d4
 	move.l	d4,-(sp)
 	move.l	a2,-(sp)
@@ -943,16 +1021,16 @@ _draw_textn_width:
 	add.l	d0,a2
 	move.l	d4,d0
 	sub.l	d0,d3
-.l95:
 .l99:
+.l103:
 	tst.l	d3
-	bgt	.l98
-.l94:
+	bgt	.l102
+.l98:
 	move.l	#0,-(sp)
 	jsr	__form_font
 	add.l	#4,sp
 	move.l	d5,d0
-.l96:
+.l100:
 	movem.l	(sp)+,d3-d5/a2
 	unlk	a6
 	rts
@@ -963,19 +1041,19 @@ _draw_text_width:
 	move.l	8(a6),-(sp)
 	jsr	_draw_textn_width
 	add.l	#8,sp
-.l102:
+.l106:
 	unlk	a6
 	rts
 00_draw_text_height
 _draw_text_height:
 	tst.l	_D_s426+28
-	beq	.l104
+	beq	.l108
 	move.l	_app_th,d0
-	bra	.l105
-.l104:
+	bra	.l109
+.l108:
 	move.l	_app_ch,d0
-.l105:
-.l103:
+.l109:
+.l107:
 	rts
 00_draw_textn
 _draw_textn:
@@ -994,9 +1072,9 @@ _draw_textn:
 	add.l	d1,d0
 	move.l	d0,d7
 	tst.l	_D_s426
-	bne	.l109
-	bra	.l108
-.l109:
+	bne	.l113
+	bra	.l112
+.l113:
 	move.l	_D_s426+4,d0
 	add.l	d0,d5
 	move.l	_D_s426+8,d0
@@ -1006,7 +1084,7 @@ _draw_textn:
 	move.w	_D_s426+34,d1
 	ext.l	d1
 	cmp.l	d1,d0
-	ble	.l111
+	ble	.l115
 	move.w	_D_s426+34,d0
 	ext.l	d0
 	move.w	_D_s426+38,d1
@@ -1015,28 +1093,28 @@ _draw_textn:
 	move.l	d0,-(sp)
 	move.l	d6,d0
 	cmp.l	(sp)+,d0
-	bge	.l111
+	bge	.l115
 	cmp.l	d7,d5
-	blt	.l110
-.l111:
-	bra	.l108
-.l110:
+	blt	.l114
+.l115:
+	bra	.l112
+.l114:
 	move.l	d4,-(sp)
 	move.l	a2,-(sp)
 	jsr	_length_s426
 	add.l	#8,sp
 	move.l	d0,d4
 	tst.l	d4
-	bne	.l112
-	bra	.l108
-.l112:
+	bne	.l116
+	bra	.l112
+.l116:
 	tst.l	_D_s426+28
-	beq	.l113
+	beq	.l117
 	move.l	d5,d0
 	move.w	_D_s426+32,d1
 	ext.l	d1
 	cmp.l	d1,d0
-	bge	.l114
+	bge	.l118
 	move.w	_D_s426+32,d0
 	ext.l	d0
 	sub.l	d5,d0
@@ -1044,9 +1122,9 @@ _draw_textn:
 	jsr	__divsi
 	move.l	d0,d3
 	cmp.l	d4,d3
-	blt	.l115
-	bra	.l108
-.l115:
+	blt	.l119
+	bra	.l112
+.l119:
 	move.l	d3,d0
 	add.l	d0,a2
 	move.l	d3,d0
@@ -1055,7 +1133,7 @@ _draw_textn:
 	move.l	_app_tw,d1
 	jsr	__mulsi
 	add.l	d0,d5
-.l114:
+.l118:
 	move.l	d7,d0
 	sub.l	d5,d0
 	move.l	_app_tw,d1
@@ -1063,15 +1141,15 @@ _draw_textn:
 	add.l	#1,d0
 	move.l	d0,d3
 	cmp.l	d3,d4
-	ble	.l116
+	ble	.l120
 	move.l	d3,d4
-.l116:
-	bra	.l117
-.l113:
+.l120:
+	bra	.l121
+.l117:
 	move.l	#1,-(sp)
 	jsr	__form_font
 	add.l	#4,sp
-.l117:
+.l121:
 	move.l	#2,-(sp)
 	move.l	_app_vdi,-(sp)
 	jsr	_vswr_mode
@@ -1084,18 +1162,18 @@ _draw_textn:
 	move.l	_app_vdi,-(sp)
 	jsr	_vst_effects
 	add.l	#8,sp
-	bra	.l119
-.l118:
+	bra	.l123
+.l122:
 	cmp.l	#128,d4
-	ble	.l120
+	ble	.l124
 	move.l	#128,d0
-	bra	.l121
-.l120:
+	bra	.l125
+.l124:
 	move.l	d4,d0
-.l121:
+.l125:
 	move.l	d0,d3
 	cmp.l	#-16000,d5
-	ble	.l122
+	ble	.l126
 	move.l	d3,-(sp)
 	move.l	a2,-(sp)
 	move.l	d6,-(sp)
@@ -1103,49 +1181,49 @@ _draw_textn:
 	move.l	_app_vdi,-(sp)
 	jsr	_v_gtextn
 	add.l	#20,sp
-.l122:
+.l126:
 	move.l	d3,d0
 	sub.l	d0,d4
 	tst.l	d4
-	ble	.l123
+	ble	.l127
 	tst.l	_D_s426+28
-	beq	.l124
+	beq	.l128
 	move.l	d3,d0
 	move.l	_app_tw,d1
 	jsr	__mulsi
-	bra	.l125
-.l124:
+	bra	.l129
+.l128:
 	move.l	d3,-(sp)
 	move.l	a2,-(sp)
 	jsr	__form_measure
 	add.l	#8,sp
-.l125:
+.l129:
 	add.l	d0,d5
-.l123:
+.l127:
 	move.l	d3,d0
 	add.l	d0,a2
-.l107:
-.l119:
+.l111:
+.l123:
 	tst.l	d4
-	ble	.l126
+	ble	.l130
 	cmp.l	d7,d5
-	blt	.l118
-.l126:
-.l106:
+	blt	.l122
+.l130:
+.l110:
 	tst.l	_D_s426+24
-	beq	.l127
+	beq	.l131
 	move.l	#0,-(sp)
 	move.l	_app_vdi,-(sp)
 	jsr	_vst_effects
 	add.l	#8,sp
-.l127:
+.l131:
 	tst.l	_D_s426+28
-	bne	.l128
+	bne	.l132
 	move.l	#0,-(sp)
 	jsr	__form_font
 	add.l	#4,sp
-.l128:
-.l108:
+.l132:
+.l112:
 	movem.l	(sp)+,d3-d7/a2
 	unlk	a6
 	rts
@@ -1158,7 +1236,7 @@ _draw_text:
 	move.l	8(a6),-(sp)
 	jsr	_draw_textn
 	add.l	#16,sp
-.l129:
+.l133:
 	unlk	a6
 	rts
 20_D_s426

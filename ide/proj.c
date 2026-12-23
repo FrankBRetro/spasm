@@ -37,7 +37,7 @@ const char *prj_load(Proj *p, const char *path) {
         n++; q = l; if (!word(&q, w, sizeof w)) continue;
         if (!strcmp(w, "project")) { if (!word(&q, p->name, sizeof p->name)) e = bad("name expected", n); }
         else if (!strcmp(w, "about")) word(&q, p->about, sizeof p->about);
-        else if (!strcmp(w, "type")) { if (!word(&q, w, sizeof w)) e = bad("type expected", n); else if (!strcmp(w, "asm")) p->type = PT_ASM; else if (!strcmp(w, "c")) p->type = PT_C; else if (!strcmp(w, "mixed")) p->type = PT_MIXED; else e = bad("type is asm, c or mixed", n); }
+        else if (!strcmp(w, "type")) { if (!word(&q, w, sizeof w)) e = bad("type expected", n); else if (!strcmp(w, "asm")) p->type = PT_ASM; else if (!strcmp(w, "c")) p->type = PT_C; else if (!strcmp(w, "mixed")) p->type = PT_MIXED; else if (!strcmp(w, "basic")) p->type = PT_BASIC; else e = bad("type is asm, c, mixed or basic", n); }
         else if (!strcmp(w, "cpu")) { int i; if (!word(&q, w, sizeof w)) *w = 0; for (i = 0; i < CPU_KINDS && strcmp(w, cpu_name[i]); i++) ; if (i == CPU_KINDS) e = bad("cpu is 68000, 68030, 68030+68882 or 68040", n); else p->cpu = (short)i; }
         else if (!strcmp(w, "init")) word(&q, p->init, NAMELEN);
         else if (!strcmp(w, "forms")) number(&q, &p->forms);
@@ -56,7 +56,7 @@ const char *prj_load(Proj *p, const char *path) {
 static void put_str(FILE *f, const char *s) { fputc('"', f); for (; *s; s++) { if (*s == '\n') fputs("\\n", f); else if (*s == '\t') fputs("\\t", f); else { if (*s == '"' || *s == '\\') fputc('\\', f); fputc(*s, f); } } fputc('"', f); }
 static const char *closed(FILE *f) { int e = ferror(f); if (fclose(f) || e) return "The disk is full or write-protected."; return NULL; }
 const char *prj_save(const Proj *p, const char *path) {
-    static const char *const t[] = { "asm", "c", "mixed" }; FILE *f = fopen(path, "w"); int i; if (!f) return "The file can't be written.";
+    static const char *const t[] = { "asm", "c", "mixed", "basic" }; FILE *f = fopen(path, "w"); int i; if (!f) return "The file can't be written.";
     fputs("; SpIDE project\nproject ", f); put_str(f, p->name); fputs("\nabout ", f); put_str(f, p->about); fprintf(f, "\ntype %s\nforms %d\n", t[p->type], p->forms); if (p->kind) fprintf(f, "kind %s\n", kind_name[p->kind]); if (p->multitask) fputs("multitask 1\n", f); if (p->cpu) fprintf(f, "cpu %s\n", cpu_name[p->cpu]); if (*p->init) fprintf(f, "init %s\n", p->init);
     for (i = 0; i < p->nfile; i++) { fputs("file ", f); put_str(f, p->file[i]); fputc('\n', f); }
     for (i = 0; i < p->nmenu; i++) { const Menu *m = &p->menu[i]; if (m->kind == MK_LINE) { fputs(" line\n", f); continue; } fputs(m->kind == MK_TITLE ? "menu " : " item ", f); put_str(f, m->text); if (*m->click) fprintf(f, " click=%s", m->click); fputc('\n', f); }
@@ -116,10 +116,11 @@ void frm_new(Form *f, const char *name, int kind) {
 /* ---- program data ---- */
 static void bytes(FILE *f, const char *lab, const char *s) { int i; fprintf(f, "%s:", lab); for (i = 0; s[i]; i++) fprintf(f, i % 16 ? ",%d" : i ? "\n\tdc.b\t%d" : "\tdc.b\t%d", (unsigned char)s[i]); fputs(i ? ",0\n" : "\tdc.b\t0\n", f); }
 static const char *lab(const char *h, char *b) { if (*h) sprintf(b, "_%s", h); else strcpy(b, "0"); return b; }
+static void routine(FILE *h, const char *s) { if (*s && !in_library(s)) fprintf(h, "/* routine %s */\n", s); }       /* for BASIC */
 const char *prj_generate(const Proj *p, const char *dir, const char *lib, int debug) {
     char path[300], a[40], b[40], c[40]; FILE *s, *h; Form *f; int i, k, n = 0, widgets = 0, docs = 0; const char *e; const char *r;
     sprintf(path, "%sBUILD.RSP", dir); s = fopen(path, "w"); if (!s) return "BUILD.RSP can't be written.";
-    fprintf(s, "-quiet -L%s -I%s%s%s%s -o \"%sBUILD.S\"\n", lib, *dir ? dir : ".", cpu_opt[p->cpu], debug ? " -g" : "", p->type == PT_ASM && !p->forms ? " -nostart" : p->forms && p->kind == PK_ACCESSORY ? " -acc" : "", dir);
+    if (p->forms) fputs("-forms ", s); fprintf(s, "-quiet -L%s -I%s%s%s%s -o \"%sBUILD.S\"\n", lib, *dir ? dir : ".", cpu_opt[p->cpu], debug ? " -g" : "", p->type == PT_ASM && !p->forms ? " -nostart" : p->forms && p->kind == PK_ACCESSORY ? " -acc" : "", dir);
     if (debug) fprintf(s, "\"-dbg=%sBUILD.DBG\"\n", dir);
     for (i = 0; i < p->nfile; i++) if (has_ext(p->file[i], ".C") || has_ext(p->file[i], ".BAS") || has_ext(p->file[i], ".S")) fprintf(s, "\"%s%s\"\n", dir, p->file[i]);
     if (p->forms) fprintf(s, "\"%sFORMS.S\"\n", dir);
@@ -127,11 +128,12 @@ const char *prj_generate(const Proj *p, const char *dir, const char *lib, int de
     if (!p->forms) return NULL;
     f = malloc(sizeof *f); if (!f) return "Not enough memory.";
     sprintf(path, "%sFORMS.S", dir); s = fopen(path, "w"); sprintf(path, "%sFORMS.H", dir); h = fopen(path, "w"); if (!s || !h) { free(f); return "FORMS.S or FORMS.H can't be written."; }
-    fputs("; made by SpIDE from the project's forms: changes here are lost\n\tsection\ttext\n_main:\tjmp\t_app_run\n\tsection\tdata\n\teven\n", s);
+    for (i = 0; i < p->nfile && !has_ext(p->file[i], ".BAS"); i++) ;
+    fprintf(s, "; made by SpIDE from the project's forms: changes here are lost\n\tsection\ttext\n_main:%s\tjmp\t_app_run\n\tsection\tdata\n\teven\n", i < p->nfile ? "\tjsr\t_b_start\n" : "");
     fputs("/* made by SpIDE from the project's forms: changes here are lost */\n#ifndef FORMS_H\n#define FORMS_H\n#include <form.h>\n", h);
     for (i = 0; i < p->nfile; i++) if (has_ext(p->file[i], ".FRM")) {
         sprintf(path, "%s%s", dir, p->file[i]); e = frm_load(f, path); if (e) { static char m[200]; sprintf(m, "%s: %s", p->file[i], e); fclose(s); fclose(h); free(f); return m; }
-        n++; fprintf(h, "extern FORM frm_%s;\n", f->name);
+        n++; fprintf(h, "extern FORM frm_%s;\n", f->name); { const char *r_[8]; r_[0] = f->open; r_[1] = f->close; r_[2] = f->key; r_[3] = f->done; r_[4] = f->draw; r_[5] = f->click; r_[6] = f->load; r_[7] = f->save; for (k = 0; k < 8; k++) routine(h, r_[k]); for (k = 0; k < f->n; k++) { routine(h, f->c[k].click); routine(h, f->c[k].change); routine(h, f->c[k].draw); } }
         fprintf(s, "\teven\n_frm_%s:\n\tdc.l\t.n,.t\n\tdc.w\t%d,%d,%d,%d\n\tdc.l\t%s,%s", f->name, f->kind, f->w, f->h, f->n, f->n ? ".c" : "0", lab(f->open, a)); fprintf(s, ",%s,%s", lab(f->close, a), lab(f->key, b)); fprintf(s, ",%s\n\tdc.w\t%d\n\tdcb.w\t10,0\n\tdcb.l\t5,0\n", lab(f->done, a), f->block); fprintf(s, "\tdc.l\t%s,%s", lab(f->draw, a), lab(f->click, b)); fprintf(s, ",%s,%s,.f\n\tdcb.l\t4,0\n.c:\n", lab(f->load, a), lab(f->save, b)); if (f->kind == FM_DOCUMENT && !docs) { docs = 1; fputs("#include <doc.h>\n", h); }
         for (k = 0; k < f->n; k++) { Ctl *q = &f->c[k]; fprintf(s, "\tdc.w\t%d,%d,%d,%d,%d,%d,%d\n\tdc.l\t.t%d,%s,%s,%s,.n%d,0,_frm_%s\n\tdc.w\t0,0,%d\n\tdcb.l\t4,0\n", q->type, q->x, q->y, q->w, q->h, q->flags, q->max, k, lab(q->click, a), lab(q->change, b), lab(q->draw, c), k, f->name, q->page); if (q->type >= CT_COMBO) widgets = 1; fprintf(h, "extern CONTROL %s_%s;\n", f->name, q->name); }
         bytes(s, ".n", f->name); bytes(s, ".t", f->title); bytes(s, ".f", f->files);
@@ -142,16 +144,19 @@ const char *prj_generate(const Proj *p, const char *dir, const char *lib, int de
     fprintf(s, "\tdc.l\t0\n_app_init:\tdc.l\t%s\n_app_multitask:\tdc.w\t%d\n_app_multidoc:\tdc.w\t%d\n_doc_hook:\tdc.l\t%s\n_alert_hook:\tdc.l\t%s\n_widget_draw:\tdc.l\t%s\n_widget_click:\tdc.l\t%s\n_app_menu:\n", lab(p->init, a), p->multitask, p->kind == PK_DOCUMENTS, docs ? "__doc_event" : "0", p->multitask ? "_alert_window" : "0", widgets ? "__widget_draw" : "0", widgets ? "__widget_click" : "0");
     for (i = 0; i < p->nmenu; i++) { const Menu *m = &p->menu[i]; if (*m->click && !in_library(m->click)) { fprintf(s, "_menu_%s:\n", m->click); fprintf(h, "extern MENUITEM menu_%s;\n", m->click); } fprintf(s, "\tdc.w\t%d\n\tdc.l\tMT%d,%s\n\tdc.w\t0\n", m->kind, i, lab(m->click, a)); }
     fputs("\tdc.w\t3\n\tdc.l\t0,0\n\tdc.w\t0\n", s);
-    fclose(h); free(f); sprintf(path, "%sFORMS.H", dir); h = fopen(path, "a"); if (!h) { fclose(s); return "FORMS.H can't be written."; } fputs("#endif\n", h);
+    for (i = 0; i < p->nmenu; i++) routine(h, p->menu[i].click); routine(h, p->init); fclose(h); free(f); sprintf(path, "%sFORMS.H", dir); h = fopen(path, "a"); if (!h) { fclose(s); return "FORMS.H can't be written."; } fputs("#endif\n", h);
     for (i = 0; i < p->nmenu; i++) { sprintf(a, "MT%d", i); bytes(s, a, p->menu[i].text); }
     { char ab[260]; bytes(s, "_app_name", p->name); if (*p->about) { char t[170]; int j; strcpy(t, p->about); for (j = 0; t[j]; j++) if (t[j] == '\n') t[j] = '|'; else if (t[j] == '[' || t[j] == ']' || t[j] == '|') t[j] = ' '; sprintf(ab, "[0][%s][OK]", t); } else sprintf(ab, "[0][%s][OK]", p->name); bytes(s, "_app_about", ab); }
     e = closed(s); r = closed(h); return e ? e : r ? r : n ? NULL : "The project has no form yet.";
 }
 
 /* ---- handlers in source files ---- */
+static int strnicmp_(const char *a, const char *b, size_t n) { for (; n; n--, a++, b++) if (toupper((unsigned char)*a) != toupper((unsigned char)*b)) return 1; return 0; }
+int lang_of(const char *f) { return has_ext(f, ".C") ? 1 : has_ext(f, ".BAS") ? 2 : 0; }
 int find_in_line(const char *l, const char *name, int c) {      /* is this the line that defines it? */
     int n = (int)strlen(name); const char *p;
     if (!c) { if (*l == '_') l++; return !strncmp(l, name, (size_t)n) && l[n] == ':'; }
+    if (c == 2) { while (*l == ' ' || *l == '\t') l++; if (strnicmp_(l, "PROCEDURE", 9) || (l[9] != ' ' && l[9] != '\t')) return 0; for (l += 9; *l == ' ' || *l == '\t'; l++) ; return !strnicmp_(l, name, (size_t)n) && !isalnum((unsigned char)l[n]) && l[n] != '_'; }
     if (*l == ' ' || *l == '\t' || *l == '#' || *l == '/' || *l == '}') return 0;
     p = strstr(l, name); if (!p || p == l || isalnum((unsigned char)p[-1]) || p[-1] == '_') return 0;
     p += n; while (*p == ' ') p++;
@@ -159,12 +164,13 @@ int find_in_line(const char *l, const char *name, int c) {      /* is this the l
 }
 int find_handler(const char *path, const char *name) {
     FILE *f = fopen(path, "r"); char l[256]; int n = 0, r = 0; if (!f) return 0;
-    while (!r && fgets(l, sizeof l, f)) { n++; if (find_in_line(l, name, has_ext(path, ".C"))) r = n; }
+    while (!r && fgets(l, sizeof l, f)) { n++; if (find_in_line(l, name, lang_of(path))) r = n; }
     fclose(f); return r;
 }
 const char *add_handler(const char *path, const char *name) {
     FILE *f; if (find_handler(path, name)) return NULL;
     f = fopen(path, "a"); if (!f) return "The source file can't be written.";
-    if (has_ext(path, ".C")) fprintf(f, "\nvoid %s(FORM *f, CONTROL *c)\n{\n}\n", name); else fprintf(f, "\n; 4(sp) = the form, 8(sp) = the control\n_%s:\n\trts\n", name);
+    if (has_ext(path, ".BAS")) fprintf(f, "\nPROCEDURE %s\n\nRETURN\n", name);
+    else if (has_ext(path, ".C")) fprintf(f, "\nvoid %s(FORM *f, CONTROL *c)\n{\n}\n", name); else fprintf(f, "\n; 4(sp) = the form, 8(sp) = the control\n_%s:\n\trts\n", name);
     return closed(f);
 }

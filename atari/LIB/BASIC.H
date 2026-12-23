@@ -8,7 +8,7 @@ typedef struct b_block { struct b_block *next; int cap, len; } b_block;
 #define b_blk(s) ((b_block *)(s) - 1)
 #define b_len(s) b_length(s)
 typedef struct { int n, dims, text; int d[4]; void *p; } b_array;
-extern void *b_mark; extern int b_line; extern const char *const b_file;
+extern void *b_mark; extern int b_line; extern const char *const b_file; extern void (*const b_say)(const char *text);        /* b_say: how a program with forms shows an error */
 void b_error(const char *text); void b_end(void); void b_free(void *mark); int b_cond(void *mark, int c);
 void b_set(char **v, char *s); void b_copy(char **v, const char *s); void b_drop(char **v); char *b_ret(void *mark, char *s); char *b_new(const char *c); int b_length(const char *s);
 char *b_cat(const char *a, const char *b); int b_cmp(const char *a, const char *b); char *b_left(const char *s, int n); char *b_right(const char *s, int n); char *b_mid(const char *s, int from, int n); char *b_chr(int c); int b_asc(const char *s);

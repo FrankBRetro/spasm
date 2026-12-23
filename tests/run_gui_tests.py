@@ -67,6 +67,18 @@ class Gui(unittest.TestCase):
         d = self.built('docs', 'DOCS.PRJ', lambda s: s.replace('kind documents', 'kind document')); write(d, 'F.TXT', 'One\r\nTwo')
         self.script(d, 'type abc\nkey ^O\ntype F.TXT\nkey Return\nexpect Save the changes\nclicktext Cancel\nexpect *Untitled\nabsent F.TXT\nkey ^O\ntype F.TXT\nkey Return\nclicktext Discard\nexpect F.TXT\nabsent Untitled\nkey ^O\ntype NONE.TXT\nkey Return\nexpect be opened\nclicktext OK\nexpect Two\ntype !\nclose\nexpect Save the changes\nclicktext Save\n', EMU_MULTI='1')
         with open(os.path.join(d, 'F.TXT'), 'rb') as a: self.assertEqual(a.read(), b'One\r\nTwo!')
+    # the same scripts as for C, with the programs written in BASIC
+    def test_basic_documents(self):
+        d = self.built('basic', 'DOCS.PRJ'); write(d, 'F.TXT', ''.join('Line %d of the file\r\n' % i for i in range(1, 501)))
+        self.script(d, 'expect Untitled\ntype Hello there\nexpect *Untitled\nkey ^O\ntype F.TXT\nkey Return\nexpect F.TXT\nexpect Line 1 of\nkey ShiftHome\nexpect Line 500 of\ntype !\nmenu File|Save as\nkey Esc\ntype N.TXT\nkey Return\nexpect N.TXT\nkey ^U\nexpect Hello there\ntype , too\nexpect Hello there, too\nkey ^Q\nclicktext Discard\n', EMU_MULTI='1')
+        with open(os.path.join(d, 'F.TXT'), 'rb') as a, open(os.path.join(d, 'N.TXT'), 'rb') as b: self.assertEqual(a.read()[:-2] + b'!\r\n', b.read())
+        r = self.build_error(d, 'DOCS.BAS', lambda s: s.replace('PROCEDURE main_save', 'PROCEDURE main_sve')); self.assertIn('there is no PROCEDURE main_save', r)
+    def build_error(self, d, f, change): s = open(os.path.join(d, f)).read(); write(d, f, change(s)); r = run([SPCC, '@BUILD.RSP'], d); write(d, f, s); self.assertNotEqual(r.returncode, 0); return r.stdout.decode('latin-1')
+    def test_basic_form(self):
+        d = self.built('basform', 'DEMO.PRJ'); t = open(os.path.join(d, 'demo.txt')).read().replace('menu Options|Sound', 'menu Options|Sound\nalert 2')
+        for env in {}, {'EMU_MONO': '1'}: self.script(d, t, **env)
+        d = self.built('basform', 'DEMO.PRJ', lambda s: s.replace('forms 1', 'forms 1\nmultitask 1')); write(d, 'script', 'menu Options|Sound\nexpect folded\nclicktext Yes\nexpect the index 4\nclicktext Stop\n'); r = run([EMU, '-max', 500, '-gem', 'script', 'X.PRG'], d, EMU_MULTI='1'); self.assertEqual(r.returncode, 1, r.stdout); self.assertNotIn(b'left open', r.stdout)
+        for bad, line, text in ('PRINT "x"', 6, 'text screen'), ('main_inof.text$="x"', 6, 'no form or object main_inof'), ('main_info=5', 6, 'main_info.text$'), ('DOCSIZE 5,5', 6, 'documents'), ('main_info.text$=5', 6, 'text is needed'): r = self.build_error(d, 'DEMO.BAS', lambda s: s.replace('main_info.text$="Opened"', bad)); self.assertIn('line %d of' % line, r); self.assertIn(text, r)
     def test_accessory(self):                   # opened, closed by the AES, opened again; and as a program
         d = self.built('widgets', 'WIDGET.PRJ', lambda s: re.sub(r'(?m)^(menu| item| line).*\n', '', s).replace('forms 1', 'forms 1\nkind accessory')); s = 'message 40\nexpect Colour:\n'
         for env in {}, {'EMU_MULTI': '1'}: self.script(d, s + 'message 41\nabsent Colour:\n' + s + 'close\n' + s + 'close\nabsent Colour:\n', EMU_ACC='1', **env)
@@ -92,6 +104,7 @@ class Gui(unittest.TestCase):
     def test_forms_mono(self): self.demo(EMU_MONO='1')
     def test_design_build_run(self): self.ide('form.txt')
     def test_mono(self): self.ide('form.txt', EMU_MONO='1')
+    def test_basic_programs(self): f = self.ide('basic.txt'); self.assertEqual(f('HELLO.TXT'), 'Hello\n'); self.assertIn('type basic', f('NOTES.PRJ')); self.assertIn('PROCEDURE main_button1_click\nmain_button1.text$="Pressed"', f('../CLIPBRD/FORM1.BAS').replace('\r', ''))
     def test_document_program(self): f = self.ide('docs.txt'); self.assertEqual(f('HELLO.TXT'), 'Hello'); self.assertIn('kind documents', f('NOTES.PRJ'))
     def test_processors(self):
         for choice, cpu, want in ('Every Atari', '68000', None), ('68030', '68030', 'cpu 68030\n'), ('68030 + 68882', '68030fpu', 'cpu 68030+68882\n'), ('68040', '68040', 'cpu 68040\n'):

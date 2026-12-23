@@ -8,6 +8,7 @@ int _draw_patterned;                            /* patterns are lined up with th
 
 void _draw_begin(int x, int y, const GRECT *clip) { D.on = 1; D.x = x; D.y = y; D.color = 1; D.width = 1; D.pattern = D.style = D.font = 0; D.clip = *clip; vs_clip(V, 1, clip); }
 void _draw_end(void) { D.on = 0; D.font = 0; vst_effects(V, 0); vst_color(V, 1); vsl_width(V, 1); vsl_color(V, 1); vsf_perimeter(V, 1); vswr_mode(V, 1); vs_clip(V, 0, &D.clip); }
+int _draw_active(void) { return D.on; }
 void draw_color(int c) { D.color = c < 0 || c >= app_colours ? 1 : c; }
 void draw_width(int w) { D.width = w < 1 ? 1 : w > 39 ? 39 : w | 1; }          /* the VDI has odd ones only */
 void draw_pattern(int p) { D.pattern = p < 0 ? 0 : p > 8 ? 8 : p; }
@@ -38,6 +39,7 @@ void draw_line(int x0, int y0, int x1, int y1) {
 }
 void draw_frame(int x, int y, int w, int h) { if (w < 1 || h < 1) return; w--; h--; draw_line(x, y, x + w, y); draw_line(x, y + h, x + w, y + h); draw_line(x, y, x, y + h); draw_line(x + w, y, x + w, y + h); }
 void draw_oval(int x, int y, int w, int h) { GRECT r; if (!part(x, y, w, h, &r) || w > FAR || h > FAR) return; inside(1); v_ellipse(V, x + D.x + (w - 1) / 2, y + D.y + (h - 1) / 2, (w - 1) / 2, (h - 1) / 2); }
+void draw_ring(int x, int y, int w, int h) { GRECT r; if (!part(x, y, w, h, &r) || w > FAR || h > FAR) return; vswr_mode(V, 1); vsl_color(V, D.color); vsl_width(V, D.width); v_ellarc(V, x + D.x + (w - 1) / 2, y + D.y + (h - 1) / 2, (w - 1) / 2, (h - 1) / 2, 0, 3600); }
 void draw_lines(int n, const int *p) { for (; n > 1; n--, p += 2) draw_line(p[0], p[1], p[2], p[3]); }
 void draw_shape(int n, const int *p) { short q[256]; int i; if (!D.on || n < 3) return; if (n > 127) n = 127; for (i = 0; i < 2 * n; i++) q[i] = far(p[i] + (i & 1 ? D.y : D.x)); q[2*n] = q[0]; q[2*n+1] = q[1]; inside(1); v_fillarea(V, n + 1, q); }
 

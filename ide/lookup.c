@@ -2,9 +2,12 @@
 #include "ide.h"
 static const char types[] = " auto bool char const enum extern inline int long register restrict short signed static struct typedef union unsigned void volatile _Bool ";
 static const char words[] = " break case continue default do else for goto if return sizeof switch while ";
+static const char bwords[] = " ALERT AND AS ASK BOX CASE CHANGED CIRCLE CLOSE CLS COLOR DATA DEC DECLARE DEFAULT DIM DIV DO DOCERROR DOCSHOW DOCSIZE DOCSTEP DOCUMENT DOWNTO ELLIPSE ELSE END ENDFUNC ENDIF ENDSELECT ERASE EXIT FILESELECT FONT FOR FUNCTION GLOBAL GOSUB GOTO IF INC INPUT INVERT KEYUSED KILL LET LINE LINEWIDTH LOCAL LOCATE LOOP MOD MUL NEXT NOT OPEN OPTION OR PATTERN PAUSE PBOX PCIRCLE PELLIPSE PLOT PRINT PROCEDURE QUIT RANDOMIZE READ REDRAW REPEAT RESTORE RETURN SELECT STEP STYLE SUB ADD SWAP TEXT THEN TO UNTIL USING VAR WEND WHILE XOR ";
+static int upper_list(const char *l, const char *s, int n);
 static int in_list(const char *l, const char *s, int n) { char b[36]; if (n > 32 || n < 1) return 0; b[0] = ' '; memcpy(b + 1, s, n); b[n+1] = ' '; b[n+2] = 0; return strstr(l, b) != NULL; }
+static int upper_list(const char *l, const char *s, int n) { char b[36]; int i; if (n > 32) return 0; for (i = 0; i < n; i++) b[i] = toupper(s[i]); return in_list(l, b, n); }
 static int idch(int c) { return isalnum(c) || c == '_'; }
-int is_source(const char *p) { return has_ext(p, ".C") || has_ext(p, ".H") ? 1 : has_ext(p, ".S") || has_ext(p, ".I") || has_ext(p, ".ASM") ? 2 : 0; }
+int is_source(const char *p) { return has_ext(p, ".C") || has_ext(p, ".H") ? 1 : has_ext(p, ".S") || has_ext(p, ".I") || has_ext(p, ".ASM") ? 2 : has_ext(p, ".BAS") ? 3 : 0; }
 
 /* ---- colours: k[i] is the kind of letter i. st: inside a comment at the start? The result: at the end? ---- */
 int classify(const char *s, int lang, int st, char *k, int max) {
@@ -17,6 +20,15 @@ int classify(const char *s, int lang, int st, char *k, int max) {
             if (c == '"' || c == '\'') { for (j = i + 1; s[j] && s[j] != c; j++) ; if (s[j]) j++; KIND_(j, S_STRING) continue; }
             if (idch(c) || c == '.') { for (j = i + 1; idch(s[j]) || s[j] == '.'; j++) ; if (i && !op && s[j] != ':') { op = 1; KIND_(j, S_WORD) } else if (isdigit(c)) KIND_(j, S_NUMBER) else KIND_(j, S_TEXT) continue; }
             if ((c == '$' || c == '%') && isxdigit(s[i+1])) { for (j = i + 1; isxdigit(s[j]); j++) ; KIND_(j, S_NUMBER) continue; }
+            KIND_(i + 1, S_TEXT)
+        }
+        return 0;
+    }
+    if (lang == 3) {
+        while ((c = s[i]) != 0) {
+            if ((c == '\'' && i == strspn(s, " \t")) || (c == '!' && (!i || s[i-1] == ' ' || s[i-1] == '\t'))) { KIND_(strlen(s), S_COMMENT) return 0; }
+            if (c == '"') { for (j = i + 1; s[j] && s[j] != c; j++) ; if (s[j]) j++; KIND_(j, S_STRING) continue; }
+            if (idch(c)) { for (j = i + 1; idch(s[j]); j++) ; if (j - i == 3 && upper_list(" REM ", s + i, 3)) { KIND_(strlen(s), S_COMMENT) return 0; } { int dot = i && s[i-1] == '.', typed = s[j] && strchr("%&|!$#", s[j]) != NULL; KIND_(j, isdigit(c) ? S_NUMBER : !dot && !typed && upper_list(bwords, s + i, j - i) ? S_WORD : S_TEXT) } continue; }
             KIND_(i + 1, S_TEXT)
         }
         return 0;
@@ -107,6 +119,23 @@ static void scan_s(void) {
     }
 }
 
+/* BASIC: names in any case, without the character for the type */
+static void scan_b(void) {
+    long y; int fn = 0;
+    for (y = 0; y < D->n; y++) {
+        const char *s = D->l[y]; int i = 0, j, first = 1, what = H_USE; char w[NAMELEN + 2];
+        while (s[i]) {
+            if (s[i] == '"') { for (i++; s[i] && s[i] != '"'; i++) ; if (s[i]) i++; continue; } if ((s[i] == '\'' && first) || (s[i] == '!' && i && s[i-1] == ' ')) break;
+            if (!idch(s[i])) { i++; continue; } for (j = i; idch(s[j]); j++) ; { int n = j - i; if (n > NAMELEN) n = NAMELEN; memcpy(w, s + i, n); w[n] = 0; }
+            if (first || what == H_DECL + 100) { if (!stricmp(w, "PROCEDURE") || !stricmp(w, "FUNCTION")) { fn++; if (cur_fn < 0 && y > cur_line && !stricmp(D->path, cur_path)) cur_fn = fn - 1; what = H_DEF; i = j; first = 0; continue; } if (!stricmp(w, "DECLARE")) { what = H_DECL + 100; first = 0; i = j; continue; } if (!stricmp(w, "LOCAL")) what = H_LOCAL; else if (!stricmp(w, "DIM") || !stricmp(w, "GLOBAL") || !stricmp(w, "DOCUMENT")) what = H_DECL; else if (!stricmp(w, "REM")) break; }
+            if (!stricmp(w, want) && !(i && s[i-1] == '.')) found(what == H_USE && first && s[j] == ':' ? H_DEF : what, y, fn);
+            if (what == H_DEF) what = H_LOCAL;          /* the parameters */
+            first = 0; i = j;
+        }
+    }
+    if (cur_fn < 0 && !stricmp(D->path, cur_path)) cur_fn = fn;
+}
+
 /* ---- the files: the asked-from one, the project's, and what they include ---- */
 #define MAXF 60
 static char (*list)[130]; static int nlist; static char base_dir[130];
@@ -121,7 +150,7 @@ static void all_files(void) {
     nlist = 0; strcpy(base_dir, have_prj ? prj_dir : cur_path); if (!have_prj) *(char *)leaf(base_dir) = 0; if (*cur_path) add_file(cur_path);
     if (have_prj) for (i = 0; i < prj.nfile; i++) if (is_source(prj.file[i])) { path_of(p, prj.file[i]); add_file(p); }
     graf_mouse(BUSYBEE, NULL);
-    for (at_file = 0; at_file < nlist; at_file++) { D = doc_of(list[at_file]); own = NULL; if (!D) { D = own = doc_new(); if (!D) break; if (doc_load(D, list[at_file])) { doc_free(own); continue; } } includes(); i = is_source(list[at_file]); if (i == 1 && *want) scan_c(); if (i == 2) scan_s(); if (own) doc_free(own); }
+    for (at_file = 0; at_file < nlist; at_file++) { D = doc_of(list[at_file]); own = NULL; if (!D) { D = own = doc_new(); if (!D) break; if (doc_load(D, list[at_file])) { doc_free(own); continue; } } includes(); i = is_source(list[at_file]); if (i == 1 && *want) scan_c(); if (i == 2) scan_s(); if (i == 3 && *want) scan_b(); if (own) doc_free(own); }
     graf_mouse(ARROW, NULL);
 }
 /* the name at the cursor, or the marked one; how it is written in the other language */
@@ -143,7 +172,7 @@ static int in_forms(int uses) {
         for (k = -1; k < f->n; k++) {
             Ctl *c = &f->c[k < 0 ? 0 : k]; if (k < 0) sprintf(b, "frm_%s", f->name); else sprintf(b, "%s_%s", f->name, c->name);
             if (!strcmp(b, want)) { n++; if (!uses) { free(f); open_object(p, k); return 1; } sprintf(b, "defined  in line %d of \"%s\": the %s", k + 2, p, k < 0 ? "form" : ct_name[c->type]); output(b); }
-            if (uses && (k < 0 ? !strcmp(f->open, want) || !strcmp(f->close, want) || !strcmp(f->key, want) || !strcmp(f->done, want) : !strcmp(c->click, want) || !strcmp(c->change, want) || !strcmp(c->draw, want))) { n++; sprintf(b, "used     in line %d of \"%s\": %s %s", k + 2, p, k < 0 ? "form" : ct_name[c->type], k < 0 ? f->name : c->name); output(b); }
+            if (uses && (k < 0 ? !strcmp(f->open, want) || !strcmp(f->close, want) || !strcmp(f->key, want) || !strcmp(f->done, want) || !strcmp(f->draw, want) || !strcmp(f->click, want) || !strcmp(f->load, want) || !strcmp(f->save, want) : !strcmp(c->click, want) || !strcmp(c->change, want) || !strcmp(c->draw, want))) { n++; sprintf(b, "used     in line %d of \"%s\": %s %s", k + 2, p, k < 0 ? "form" : ct_name[c->type], k < 0 ? f->name : c->name); output(b); }
         }
     }
     if (uses) for (i = 0; i < prj.nmenu; i++) if (prj.menu[i].click[0] && !strcmp(prj.menu[i].click, want)) { char t[42], *q; strcpy(t, prj.menu[i].text); q = strchr(t, '\t'); if (q) *q = 0; n++; sprintf(b, "used     by the menu entry %s", t); output(b); }

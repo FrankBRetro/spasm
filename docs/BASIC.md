@@ -5,7 +5,7 @@ spcc compiles files whose names end in `.BAS`. The language is in the style of G
     bin/spcc -Llib -o GUESS.S examples/basic/GUESS.BAS
     bin/spasm -Ftos -o GUESS.TOS GUESS.S
 
-In SpIDE, add a `.BAS` file to a project without forms. `spcc -c FILE.BAS` prints the C that the program is turned into.
+In SpIDE choose *BASIC* under *Written in* when you make a new project, with any kind of program. `spcc -c FILE.BAS` prints the C that the program is turned into.
 
 ## Variables
 
@@ -52,13 +52,84 @@ All variables belong to the whole program, except parameters and those named in 
 
 Operators, the strongest first: `^`, `-` (sign), `* /`, `DIV \ MOD`, `+ -`, `= <> < <= > >=`, `NOT`, `AND`, `OR XOR EQV IMP`. `/` always gives a number with a fraction, `DIV` a whole one. Numbers can be written `&HFF`, `$FF` or `%1010`.
 
+## Programs with forms
+
+You draw the forms in SpIDE. Double-clicking an object writes the empty `PROCEDURE` that is called when the object is used. The code before the first `PROCEDURE`, if there is any, runs once at the start.
+
+```basic
+PROCEDURE main_button1_click
+  IF main_edit1.text$=""
+    ALERT 1,"Please type a name.",1," OK "
+  ELSE
+    main_label1.text$="Hello, "+main_edit1.text$+"!"
+  ENDIF
+RETURN
+```
+
+| Objects are called FORM_NAME | |
+|---|---|
+| `.text$` | the text |
+| `.value%` | ticked or not, the chosen line (from 0; -1 for none), the number of a slider or spin box |
+| `.line$` | the text of the chosen line |
+| `.enabled!`, `.visible!` | TRUE or FALSE |
+| `.focus`, `.redraw`, `.range low,high,step` | |
+| `ME` | the object the event is about: `ME.text$` |
+
+| Forms | |
+|---|---|
+| `ask.show` | opens the form and carries on |
+| `IF ask.ask` | opens it and waits: the number of the button, 0 for Cancel |
+| `ask.close`, `ask.redraw`, `ask.title$="..."` | |
+
+- `ALERT picture,"text",button,"Yes|No",k%`: picture 0 none, 1 !, 2 ?, 3 stop; `k%` gets the number of the chosen button. Long text is folded.
+- `FILESELECT #"Title","C:\*.TXT","",f$`: `f$` is empty after Cancel.
+- `PRINT` and `INPUT` need the text screen and work only with files here.
+
+### Drawing
+
+These belong in the Draw procedure of a canvas or document. 0,0 is its top left corner; scrolling and other windows are taken care of. To change the picture, change your variables and call `.redraw`, or `REDRAW` in a document.
+
+- `COLOR RED` (`WHITE BLACK RED GREEN BLUE CYAN YELLOW MAGENTA LIGHT_GREY DARK_GREY`), `LINEWIDTH n`, `PATTERN n` (0 solid, 1 to 8 grey), `STYLE n` (1 bold, 2 light, 4 italic, 8 underlined), `FONT 0` or `FONT 1` (fixed width)
+- `PLOT x,y`, `LINE x0,y0,x1,y1`, `BOX x0,y0,x1,y1`, `CIRCLE x,y,r`, `ELLIPSE x,y,rx,ry`; filled: `PBOX PCIRCLE PELLIPSE`
+- `TEXT x,y,a$` (x,y is the top left corner), `INVERT x,y,w,h`; `TEXTWIDTH(a$)`, `TEXTHEIGHT`
+- `AREAX AREAY AREAW AREAH`: the part that is needed now
+- In a Click procedure: `MOUSEX`, `MOUSEY`, `CLICKS`, and `WHILE DRAGGING ... WEND` until the button is let go
+
+### Documents
+
+`DOCUMENT` names the variables of which every open document has its own. Which document is meant is always clear: it is the one the event is about.
+
+```basic
+DOCUMENT line$(),count%
+```
+
+The form's routines are *Open* (a new, empty document: `DIM` the arrays here), *Load* and *Save* (the file is `DOCPATH$`), *Draw*, *Click* and *Key*. The memory is given back when the document is closed.
+
+- `DOCSIZE w,h`: how big the document is, in pixels; `DOCSTEP w,h`: how far an arrow scrolls
+- `CHANGED`: there is something to save
+- `REDRAW x,y,w,h` or just `REDRAW`; `DOCSHOW x,y,w,h` scrolls until that can be seen
+- `KEY$`, `KEYCODE`; `KEYUSED` says that the key was yours. Otherwise the arrows scroll
+- `DOCERROR "why"` in Load and Save
+
+*Several documents* or *Single document* in *New project* makes a complete example.
+
+### Together with C and assembler
+
+```basic
+DECLARE FUNCTION half%(n%)
+DECLARE PROCEDURE beep
+```
+
+The other language sees 32-bit numbers, `double` for fractions, and text as `const char *`. A program can have one BASIC file and as many others as you like.
+
 ## When something goes wrong
 
-A running program stops with a message and the line number for an index outside its array, a division by zero, a missing file and the like. `OPTION CHECK OFF` leaves out the checks of indexes and divisors, which makes loops over arrays faster. Whole numbers that grow beyond their limits are not noticed.
+A running program stops with a message (an alert, if it has forms) and the line number for an index outside its array, a division by zero, a missing file and the like. `OPTION CHECK OFF` leaves out the checks of indexes and divisors, which makes loops over arrays faster. Whole numbers that grow beyond their limits are not noticed.
 
 ## Differences from GFA-BASIC that matter
 
 - `LOCAL` variables can't be seen by the procedures that are called from there.
 - `AND` is stronger than `OR` and `XOR`.
-- There is no `ON ERROR`, `DEFFN`, `FIELD`, `INLINE`, `PEEK` or `POKE`, and no graphics, windows or alerts yet.
+- There is no `ON ERROR`, `DEFFN`, `FIELD`, `INLINE`, `PEEK` or `POKE`. GFA's own window, menu and dialog commands are replaced by the forms above, and there are no drawing commands for programs without forms.
+- `TEXT` counts from the top of the letters, not from their baseline.
 - `+=` and its like, `EXIST()`, `OPTION EXPLICIT`, `OPTION CHECK` and calling a function without `@` are accepted whether or not a GFA version has them.

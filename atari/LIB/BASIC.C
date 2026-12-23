@@ -9,7 +9,7 @@ int b_line, b_next; void *b_mark;               /* the newest temporary text */
 static FILE *b_files[100]; static int b_col[2];
 
 void b_end(void) { int i; for (i = 1; i < 100; i++) if (b_files[i]) { fclose(b_files[i]); b_files[i] = NULL; } fflush(stdout); }
-void b_error(const char *text) { fflush(stdout); printf("\nError in line %d of %s: %s\n", b_line, b_file, text ? text : "?"); b_end(); exit(1); }
+void b_error(const char *text) { char t[300]; if (b_say) { snprintf(t, sizeof t, "Error in line %d of %s: %s", b_line, b_file, text ? text : "?"); b_say(t); b_end(); exit(1); } fflush(stdout); printf("\nError in line %d of %s: %s\n", b_line, b_file, text ? text : "?"); b_end(); exit(1); }
 
 /* ---- text ---- */
 static char *b_make(int n) {                    /* a new temporary one */

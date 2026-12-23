@@ -10,7 +10,7 @@
 enum { CT_BUTTON, CT_CHECK, CT_RADIO, CT_LABEL, CT_EDIT, CT_BOX, CT_LIST, CT_CANVAS, CT_COMBO, CT_SPIN, CT_SLIDER, CT_PROGRESS, CT_TABS, CT_KINDS };
 enum { CF_DEFAULT = 1, CF_CANCEL = 2, CF_DISABLED = 4, CF_HIDDEN = 8, CF_CHECKED = 16, CF_CLOSE = 32 };
 enum { MK_TITLE, MK_ITEM, MK_LINE, MK_END };
-enum { PT_ASM, PT_C, PT_MIXED };
+enum { PT_ASM, PT_C, PT_MIXED, PT_BASIC };
 enum { PK_FORM, PK_DOCUMENT, PK_DOCUMENTS, PK_ACCESSORY, PK_KINDS };       /* what a program with forms is: a document window, one for each document... */
 enum { FM_WINDOW, FM_DIALOG, FM_DOCUMENT };
 enum { CPU_68000, CPU_68030, CPU_68882, CPU_68040, CPU_KINDS };         /* 68882: with a 68030 */
@@ -34,5 +34,6 @@ const char *prj_generate(const Proj *p, const char *dir, const char *lib, int de
 /* appends an empty routine for an event to a source file, if it is not there */
 const char *add_handler(const char *path, const char *name);
 int find_handler(const char *path, const char *name);   /* line number from 1, 0 if none */
-int find_in_line(const char *line, const char *name, int c);
+int lang_of(const char *file);                          /* 1 C, 2 BASIC, 0 assembler */
+int find_in_line(const char *line, const char *name, int lang);
 #endif

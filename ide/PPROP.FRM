@@ -7,7 +7,8 @@ edit about2 120 64 280 16 "" max=30
 label l3 16 88 96 16 "At start:"
 edit init 120 88 248 16 "" max=30
 box kind 16 120 184 112 "Written in"
-radio asm 32 136 160 16 "Assembler"
+radio asm 32 136 96 16 "Assembler"
+radio basic 128 136 72 16 "BASIC"
 radio c 32 160 160 16 "C" checked
 radio mixed 32 184 160 16 "C + assembler"
 box cpu 216 120 184 112 "Runs on"

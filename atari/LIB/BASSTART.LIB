@@ -1,0 +1,5 @@
+spcc1 87
+00_b_start
+_b_start:
+.l1:
+	rts

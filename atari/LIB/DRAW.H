@@ -18,6 +18,7 @@ void draw_line(int x0, int y0, int x1, int y1);
 void draw_frame(int x, int y, int w, int h);    /* the outline */
 void draw_box(int x, int y, int w, int h);      /* filled */
 void draw_oval(int x, int y, int w, int h);     /* filled, inside that box */
+void draw_ring(int x, int y, int w, int h);     /* its outline */
 void draw_lines(int n, const int *xy);          /* from point to point: x, y, x, y... up to 128 of them */
 void draw_shape(int n, const int *xy);          /* the same, closed and filled */
 void draw_invert(int x, int y, int w, int h);   /* black and white exchanged: selections, cursors. Twice: as before */

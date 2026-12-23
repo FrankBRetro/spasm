@@ -1,0 +1,43 @@
+menu File|New project
+type NOTES
+clicktext Several documents
+clicktext BASIC
+shot w1.ppm
+key Return
+fsel C:\P\NOTES.PRJ
+expect DOCUMENT
+key ^T
+expect Untitled
+type Hello
+expect *Untitled
+shot w2.ppm
+key ^S
+fsel C:\P\HELLO.TXT
+expect HELLO.TXT
+key ^N
+expect Untitled
+key ^O
+fsel C:\P\HELLO.TXT
+expect Hello
+absent Untitled
+key ^Q
+expect Done
+menu File|New project
+key Esc
+type FORM1
+clicktext One form
+key Return
+fsel C:\CLIPBRD\FORM1.PRJ
+clicktext Button
+drag 240 160 340 185
+clicktext Button1 2
+expect main_button1_click
+shot w5.ppm
+type main_button1.text$="Pressed"
+key ^T
+clicktext Button1
+expect Pressed
+shot w6.ppm
+key ^Q
+expect Done
+key ^Q

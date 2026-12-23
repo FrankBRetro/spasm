@@ -56,7 +56,7 @@ All targets give the same results: IEEE doubles, rounded to nearest, and `float`
 it is stored. With an FPU a double is returned in fp0 and fp2-fp7 are kept; without one it is returned in d0-d1. On a
 68040, results too small for a normal double need the system's FPU support software, as in any 68040 program.
 
-spcc also compiles BASIC in the style of GFA-BASIC (new, and so far only tested in the simulator): see [docs/BASIC.md](docs/BASIC.md) and `examples/basic`.
+spcc also compiles BASIC in the style of GFA-BASIC, with forms and documents (new, and so far only tested in the simulator): see [docs/BASIC.md](docs/BASIC.md) and `examples/basic`.
 
 ## SpIDE
 

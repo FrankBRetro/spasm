@@ -1,4 +1,4 @@
-spcc1 37703
+spcc1 37892
 10__form_all
 	even
 __form_all:
@@ -7815,6 +7815,51 @@ _accessory_s298:
 	movem.l	(sp)+,d3/a2-a4
 	unlk	a6
 	rts
+00__app_leave
+__app_leave:
+	link	a6,#-8
+	movem.l	a2-a3,-(sp)
+	move.l	__form_all,a3
+	bra	.l798
+.l797:
+	tst.w	38(a2)
+	beq	.l799
+	move.w	38(a2),d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	jsr	_wind_close
+	add.l	#4,sp
+	move.w	38(a2),d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	jsr	_wind_delete
+	add.l	#4,sp
+	move.w	#0,38(a2)
+.l799:
+.l795:
+	add.l	#4,a3
+.l798:
+	move.l	(a3),d0
+	move.l	d0,a2
+	tst.l	d0
+	bne	.l797
+.l794:
+	tst.l	_menu_tree_s298
+	beq	.l800
+	move.l	#0,-(sp)
+	move.l	_menu_tree_s298,-(sp)
+	jsr	_menu_bar
+	add.l	#8,sp
+.l800:
+	tst.l	_app_vdi
+	beq	.l801
+	jsr	_leave_station_s298
+.l801:
+	jsr	_appl_exit
+.l796:
+	movem.l	(sp)+,a2-a3
+	unlk	a6
+	rts
 00_app_run
 _app_run:
 	link	a6,#-32
@@ -7823,10 +7868,10 @@ _app_run:
 	ext.l	d0
 	move.w	d0,_apid_s298
 	tst.w	_apid_s298
-	bge	.l803
+	bge	.l811
 	move.l	#1,d0
-	bra	.l802
-.l803:
+	bra	.l810
+.l811:
 	move.l	#_bh_s298,-(sp)
 	move.l	#_bw_s298,-(sp)
 	pea	-4(a6)
@@ -7845,26 +7890,26 @@ _app_run:
 	jsr	_wind_rect
 	add.l	#12,sp
 	move.l	__form_all,a5
-	bra	.l805
-.l804:
+	bra	.l813
+.l812:
 	move.l	d5,-(sp)
 	jsr	_prepare_s298
 	add.l	#4,sp
-.l795:
+.l803:
 	add.l	#4,a5
-.l805:
+.l813:
 	move.l	(a5),d0
 	move.l	d0,d5
 	tst.l	d0
-	bne	.l804
-.l794:
+	bne	.l812
+.l802:
 	tst.w	__isacc
-	beq	.l806
+	beq	.l814
 	move.l	#0,-(sp)
 	jsr	_aes_info
 	add.l	#4,sp
 	cmp.l	#1024,d0
-	blt	.l807
+	blt	.l815
 	move.l	#S298_5,-(sp)
 	move.l	#S298_5,-(sp)
 	move.l	#0,-(sp)
@@ -7872,16 +7917,16 @@ _app_run:
 	move.l	#9,-(sp)
 	jsr	_shel_write
 	add.l	#20,sp
-.l807:
+.l815:
 	jsr	_accessory_s298
 	tst.l	_app_vdi
-	beq	.l808
+	beq	.l816
 	jsr	_leave_station_s298
-.l808:
+.l816:
 	jsr	_appl_exit
 	move.l	#0,d0
-	bra	.l802
-.l806:
+	bra	.l810
+.l814:
 	jsr	_station_s298
 	move.l	#0,-(sp)
 	move.l	#0,-(sp)
@@ -7891,7 +7936,7 @@ _app_run:
 	jsr	_aes_info
 	add.l	#4,sp
 	cmp.l	#1024,d0
-	blt	.l809
+	blt	.l817
 	move.l	#S298_5,-(sp)
 	move.l	#S298_5,-(sp)
 	move.l	#0,-(sp)
@@ -7899,91 +7944,91 @@ _app_run:
 	move.l	#9,-(sp)
 	jsr	_shel_write
 	add.l	#20,sp
-.l809:
+.l817:
 	jsr	_make_menu_s298
 	tst.l	_app_init
-	beq	.l810
+	beq	.l818
 	move.l	_app_init,d0
 	move.l	d0,a0
 	jsr	(a0)
-	bra	.l811
-.l810:
+	bra	.l819
+.l818:
 	tst.l	_app_forms
-	beq	.l812
+	beq	.l820
 	move.l	_app_forms,-(sp)
 	jsr	_form_show
 	add.l	#4,sp
-.l812:
-.l811:
-	bra	.l814
-.l813:
+.l820:
+.l819:
+	bra	.l822
+.l821:
 	tst.l	_hook_message
-	beq	.l815
+	beq	.l823
 	moveq	#1,d0
-	bra	.l816
-.l815:	moveq	#0,d0
-.l816:
+	bra	.l824
+.l823:	moveq	#0,d0
+.l824:
 	move.l	d0,d3
 	move.l	__form_all,a2
-	bra	.l818
-.l817:
+	bra	.l826
+.l825:
 	tst.w	38(a3)
-	beq	.l819
+	beq	.l827
 	move.l	#1,d3
-.l819:
-.l799:
+.l827:
+.l807:
 	add.l	#4,a2
-.l818:
+.l826:
 	move.l	(a2),d0
 	move.l	d0,a3
 	tst.l	d0
-	bne	.l817
-.l798:
+	bne	.l825
+.l806:
 	tst.l	d3
-	bne	.l820
+	bne	.l828
 	cmp.w	#3,_app_menu
-	bne	.l820
-	bra	.l796
-.l820:
+	bne	.l828
+	bra	.l804
+.l828:
 	move.l	#0,-(sp)
 	jsr	_event_s298
 	add.l	#4,sp
-.l797:
-.l814:
+.l805:
+.l822:
 	tst.l	_quit_s298
-	beq	.l813
-.l796:
+	beq	.l821
+.l804:
 	move.l	__form_all,a4
-	bra	.l822
-.l821:
+	bra	.l830
+.l829:
 	move.l	d4,-(sp)
 	jsr	_form_close
 	add.l	#4,sp
-.l801:
+.l809:
 	add.l	#4,a4
-.l822:
+.l830:
 	move.l	(a4),d0
 	move.l	d0,d4
 	tst.l	d0
-	bne	.l821
-.l800:
+	bne	.l829
+.l808:
 	tst.l	_hook_end
-	beq	.l823
+	beq	.l831
 	move.l	_hook_end,d0
 	move.l	d0,a0
 	jsr	(a0)
-.l823:
+.l831:
 	tst.l	_menu_tree_s298
-	beq	.l824
+	beq	.l832
 	move.l	#0,-(sp)
 	move.l	_menu_tree_s298,-(sp)
 	jsr	_menu_bar
 	add.l	#8,sp
-.l824:
+.l832:
 	jsr	_leave_station_s298
 	jsr	_appl_exit
 	move.l	#0,d0
-.l802:
+.l810:
 	movem.l	(sp)+,d3-d5/a2-a5
 	unlk	a6
 	rts

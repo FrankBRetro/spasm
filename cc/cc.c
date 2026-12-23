@@ -6,7 +6,7 @@
 #include <string.h>
 #include <ctype.h>
 
-bool O_debug, O_showc; static bool quiet; static int nwarn;
+bool O_debug, O_showc; int O_forms; static bool quiet; static int nwarn;
 int g_fileno;
 Chunk *chunks, *ch; static Chunk **tail = &chunks;
 
@@ -150,6 +150,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "-m68030") || !strcmp(a, "-m68020")) g_cpu = 30;
         else if (!strcmp(a, "-m68881") || !strcmp(a, "-m68882")) { if (!g_cpu) g_cpu = 30; g_fpu = true; }
         else if (!strcmp(a, "-m68040")) { g_cpu = 40; g_fpu = true; }
+        else if (!strcmp(a, "-forms")) O_forms = 1;
         else if (!strcmp(a, "-c")) O_showc = true;             /* the C that a BASIC file becomes */
         else if (!strcmp(a, "-mklib")) mk = true;
         else if (!strcmp(a, "-acc")) acc = true;        /* a desk accessory; it runs as a program too */
@@ -161,6 +162,7 @@ int main(int argc, char **argv) {
     if (!nin) { puts("usage: spcc [-o out.s] [-Idir] [-Dname[=value]] [-Llibdir] [-m68030] [-m68882] [-m68040] [-g] [-nostart] file.c ... file.s ...\nC files are compiled; .s files are included in the result, so that C and assembly can use each other's _names."); return 1; }
     if (lib) add_inc(lib);
     if (mk) { const char *q = strrchr(in[0], '.'); int no = 0; for (const char *k = in[0]; k < q; k++) no = no * 31 + *k; return make_lib(lib ? lib : ".", in[0], (no & 1023) + 1); }
+    { int n = 0; for (int i = 0; i < nin; i++) n += has_ext(in[i], ".bas"); if (n > 1) { fprintf(stderr, "error: a program can have only one BASIC file (and as many C and assembler files as you like)\n"); return 1; } if (O_forms && n == 1 && nin == 2) O_forms = 2; }
     for (int i = 0; i < nin; i++) if (!has_ext(in[i], ".s")) compile(in[i], false);
     /* what main needs, what the assembly files mention, then library modules until nothing is missing */
     for (Chunk *c = chunks; c; c = c->next) if (c->root || !startup) mark(c);

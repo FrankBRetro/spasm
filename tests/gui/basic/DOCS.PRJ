@@ -1,0 +1,16 @@
+project "Docs"
+about "Documents"
+type basic
+forms 1
+kind documents
+multitask 1
+file "DOCS.BAS"
+file "MAIN.FRM"
+menu "File"
+ item "New\t^N" click=doc_menu_new
+ item "Open...\t^O" click=doc_menu_open
+ line
+ item "Save\t^S" click=doc_menu_save
+ item "Save as..." click=doc_menu_save_as
+ item "Close\t^U" click=doc_menu_close
+ item "Quit\t^Q" click=app_quit

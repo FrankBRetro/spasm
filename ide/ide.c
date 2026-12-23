@@ -107,17 +107,18 @@ static int copy_start(const char *name, const char *from) {      /* a file to st
 void file_newprj(void) {
     char p[140], n[12], b[16], *t; int type, forms, kind, docs, ok, cpu, multi_; Form *f;
     for (;;) { if (form_modal(&frm_newprj) != &newprj_ok - frm_newprj.ctl + 1) return; strcpy(n, ctl_text(&newprj_name)); if (is_name(n)) break; app_alert(1, "[1][A project's name has up to 8|letters and digits and starts|with a letter.][ OK ]"); }
-    for (t = n; *t; t++) *t = toupper(*t); type = ctl_value(&newprj_asm) ? PT_ASM : ctl_value(&newprj_c) ? PT_C : PT_MIXED; forms = !ctl_value(&newprj_text); kind = ctl_value(&newprj_doc) ? PK_DOCUMENT : ctl_value(&newprj_docs) ? PK_DOCUMENTS : ctl_value(&newprj_acc) ? PK_ACCESSORY : PK_FORM; docs = kind == PK_DOCUMENT || kind == PK_DOCUMENTS;
+    for (t = n; *t; t++) *t = toupper(*t); type = ctl_value(&newprj_basic) ? PT_BASIC : ctl_value(&newprj_asm) ? PT_ASM : ctl_value(&newprj_c) ? PT_C : PT_MIXED; forms = !ctl_value(&newprj_text); kind = ctl_value(&newprj_doc) ? PK_DOCUMENT : ctl_value(&newprj_docs) ? PK_DOCUMENTS : ctl_value(&newprj_acc) ? PK_ACCESSORY : PK_FORM; docs = kind == PK_DOCUMENT || kind == PK_DOCUMENTS;
     multi_ = ctl_value(&newprj_multi); cpu = ctl_value(&newprj_p030) ? CPU_68030 : ctl_value(&newprj_p882) ? CPU_68882 : ctl_value(&newprj_p040) ? CPU_68040 : CPU_68000;
     sprintf(p, "%s%s.PRJ", *prj_dir ? prj_dir : tool_dir, n); if (!pick(p, "Folder of the new project", "*.PRJ") || !close_all()) return;
     if (exists(p) && app_alert(2, "[2][This project exists already.|Replace it?][Replace|Cancel]") == 2) return;
     prj_new(&prj, n, type, forms, kind); prj.cpu = cpu; prj.multitask = multi_; strcpy(prj_path, p); set_dir(); have_prj = 1; ok = 1;
-    if (type != PT_ASM) { sprintf(b, "%s.C", n); prj_add(b); ok &= docs ? copy_start(b, "NEWDOC.TXT") : put_file(b, forms ? "#include \"FORMS.H\"\n" : type == PT_C ? "#include <stdio.h>\n\nint main(void)\n{\n    printf(\"Hello!\\n\");\n    return 0;\n}\n" : "#include <stdio.h>\n\nint twice(int n);              /* in ROUTINES.S */\n\nint main(void)\n{\n    printf(\"Twice 21 is %d.\\n\", twice(21));\n    return 0;\n}\n"); }
-    if (type != PT_C) { if (type == PT_ASM) sprintf(b, "%s.S", n); else strcpy(b, "ROUTINES.S"); prj_add(b); ok &= put_file(b, type == PT_MIXED ? "; int twice(int n)    keep d3-d7/a2-a6, the result is in d0\n\tsection\ttext\n_twice:\n\tmove.l\t4(sp),d0\n\tadd.l\td0,d0\n\trts\n" : forms ? "; the program's routines: d3-d7/a2-a6 must be kept\n\tsection\ttext\n" : "\tsection\ttext\nstart:\n\tpea\thello\n\tmove.w\t#9,-(sp)\t\t; Cconws\n\ttrap\t#1\n\taddq.l\t#6,sp\n\tclr.w\t-(sp)\t\t\t; Pterm0\n\ttrap\t#1\n\n\tsection\tdata\nhello:\tdc.b\t\"Hello!\",13,10,0\n"); }
+    if (type == PT_BASIC) { sprintf(b, "%s.BAS", n); prj_add(b); ok &= docs ? copy_start(b, "NEWDOCB.TXT") : put_file(b, forms ? "' The procedures that the forms call\n" : "PRINT \"Hello!\"\n"); }
+    else if (type != PT_ASM) { sprintf(b, "%s.C", n); prj_add(b); ok &= docs ? copy_start(b, "NEWDOC.TXT") : put_file(b, forms ? "#include \"FORMS.H\"\n" : type == PT_C ? "#include <stdio.h>\n\nint main(void)\n{\n    printf(\"Hello!\\n\");\n    return 0;\n}\n" : "#include <stdio.h>\n\nint twice(int n);              /* in ROUTINES.S */\n\nint main(void)\n{\n    printf(\"Twice 21 is %d.\\n\", twice(21));\n    return 0;\n}\n"); }
+    if (type == PT_ASM || type == PT_MIXED) { if (type == PT_ASM) sprintf(b, "%s.S", n); else strcpy(b, "ROUTINES.S"); prj_add(b); ok &= put_file(b, type == PT_MIXED ? "; int twice(int n)    keep d3-d7/a2-a6, the result is in d0\n\tsection\ttext\n_twice:\n\tmove.l\t4(sp),d0\n\tadd.l\td0,d0\n\trts\n" : forms ? "; the program's routines: d3-d7/a2-a6 must be kept\n\tsection\ttext\n" : "\tsection\ttext\nstart:\n\tpea\thello\n\tmove.w\t#9,-(sp)\t\t; Cconws\n\ttrap\t#1\n\taddq.l\t#6,sp\n\tclr.w\t-(sp)\t\t\t; Pterm0\n\ttrap\t#1\n\n\tsection\tdata\nhello:\tdc.b\t\"Hello!\",13,10,0\n"); }
     if (forms) {
         prj_add("MAIN.FRM"); path_of(p, "MAIN.FRM"); if (!exists(p) && (f = malloc(sizeof(Form))) != NULL) {
             frm_new(f, "main", docs ? FM_DOCUMENT : FM_WINDOW); strcpy(f->title, n);
-            if (docs) strcpy(f->files, "*.TXT"); if (docs && type != PT_ASM) { strcpy(f->open, "main_open"); strcpy(f->close, "main_close"); strcpy(f->key, "main_key"); strcpy(f->draw, "main_draw"); strcpy(f->load, "main_load"); strcpy(f->save, "main_save"); }
+            if (docs) strcpy(f->files, "*.TXT"); if (docs && type != PT_ASM) { strcpy(f->open, "main_open"); if (type != PT_BASIC) strcpy(f->close, "main_close"); strcpy(f->key, "main_key"); strcpy(f->draw, "main_draw"); strcpy(f->load, "main_load"); strcpy(f->save, "main_save"); }
             ok &= !frm_save(f, p); free(f);
         }
     }
@@ -135,13 +136,13 @@ void form_new_(void) {
 /* finds a routine in the project, open windows first, or adds it; then shows it */
 static void handler(const char *name, int show) {
     char p[140]; int i, pass; long k; Win *w; const char *e; if (!have_prj) { app_alert(1, "[1][Code belongs to a project.|Please open one first.][ OK ]"); return; }
-    for (i = 0; i < prj.nfile; i++) if (has_ext(prj.file[i], ".C") || has_ext(prj.file[i], ".S")) {
-        path_of(p, prj.file[i]); w = by_path(p); if (w) { Doc *d = w->d; for (k = 0; k < d->n; k++) if (find_in_line(d->l[k], name, has_ext(p, ".C"))) { if (show) open_file(p, k + 1); return; } } else if ((k = find_handler(p, name)) != 0) { if (show) open_file(p, k); return; }
+    for (i = 0; i < prj.nfile; i++) if (lang_of(prj.file[i]) || has_ext(prj.file[i], ".S")) {
+        path_of(p, prj.file[i]); w = by_path(p); if (w) { Doc *d = w->d; for (k = 0; k < d->n; k++) if (find_in_line(d->l[k], name, lang_of(p))) { if (show) open_file(p, k + 1); return; } } else if ((k = find_handler(p, name)) != 0) { if (show) open_file(p, k); return; }
     }
-    for (pass = 0; pass < 2; pass++) for (i = 0; i < prj.nfile; i++) if (has_ext(prj.file[i], pass == (prj.type == PT_ASM) ? ".C" : ".S")) {
+    for (pass = 0; pass < 4; pass++) for (i = 0; i < prj.nfile; i++) if (has_ext(prj.file[i], pass == 1 ? ".C" : pass == 2 ? ".S" : pass == 3 ? ".BAS" : prj.type == PT_BASIC ? ".BAS" : prj.type == PT_ASM ? ".S" : ".C")) {
         path_of(p, prj.file[i]); w = by_path(p); if (w && !save(w)) return; if ((e = add_handler(p, name)) != NULL) { cannot(leaf(p), e); return; }
         if (w) { long t = w->top; if ((e = doc_load(w->d, p)) != NULL) { cannot(leaf(p), e); return; } w->top = t; }
-        if (!show) { if (w) edit_view(w); return; } k = find_handler(p, name); open_file(p, k + (has_ext(p, ".C") ? 2 : 1)); return;
+        if (!show) { if (w) edit_view(w); return; } k = find_handler(p, name); open_file(p, k + (lang_of(p) == 1 ? 2 : 1)); return;
     }
     app_alert(1, "[1][The project has no source|file for the code. Please add|one.][ OK ]");
 }
@@ -167,8 +168,8 @@ void menu_editor(void) {
     for (men = 0; men < prj.nmenu; men++) if (prj.menu[men].kind == P_ITEM && !in_library(prj.menu[men].click)) handler(prj.menu[men].click, 0);       /* those that do not exist yet */
 }
 void prj_props(void) {
-    char a[160], *q; strcpy(a, prj.about); q = strchr(a, '\n'); if (q) *q++ = 0; ctl_set_text(&pprop_name, prj.name); a[40] = 0; ctl_set_text(&pprop_about, a); ctl_set_text(&pprop_about2, q ? q : ""); ctl_set_text(&pprop_init, prj.init); ctl_set(prj.type == PT_ASM ? &pprop_asm : prj.type == PT_C ? &pprop_c : &pprop_mixed, 1); ctl_set(&pprop_multi, prj.multitask); ctl_set(prj.cpu == CPU_68030 ? &pprop_p030 : prj.cpu == CPU_68882 ? &pprop_p882 : prj.cpu == CPU_68040 ? &pprop_p040 : &pprop_p000, 1);
-    if (form_modal(&frm_pprop) != &pprop_ok - frm_pprop.ctl + 1) return; if (*ctl_text(&pprop_name)) strcpy(prj.name, ctl_text(&pprop_name)); sprintf(prj.about, *ctl_text(&pprop_about2) ? "%s\n%s" : "%s", ctl_text(&pprop_about), ctl_text(&pprop_about2)); strcpy(prj.init, is_name(ctl_text(&pprop_init)) ? ctl_text(&pprop_init) : ""); prj.type = ctl_value(&pprop_asm) ? PT_ASM : ctl_value(&pprop_c) ? PT_C : PT_MIXED; prj.cpu = ctl_value(&pprop_p030) ? CPU_68030 : ctl_value(&pprop_p882) ? CPU_68882 : ctl_value(&pprop_p040) ? CPU_68040 : CPU_68000; prj.multitask = ctl_value(&pprop_multi); prj_dirty = 1; prj_changed();
+    char a[160], *q; strcpy(a, prj.about); q = strchr(a, '\n'); if (q) *q++ = 0; ctl_set_text(&pprop_name, prj.name); a[40] = 0; ctl_set_text(&pprop_about, a); ctl_set_text(&pprop_about2, q ? q : ""); ctl_set_text(&pprop_init, prj.init); ctl_set(prj.type == PT_BASIC ? &pprop_basic : prj.type == PT_ASM ? &pprop_asm : prj.type == PT_C ? &pprop_c : &pprop_mixed, 1); ctl_set(&pprop_multi, prj.multitask); ctl_set(prj.cpu == CPU_68030 ? &pprop_p030 : prj.cpu == CPU_68882 ? &pprop_p882 : prj.cpu == CPU_68040 ? &pprop_p040 : &pprop_p000, 1);
+    if (form_modal(&frm_pprop) != &pprop_ok - frm_pprop.ctl + 1) return; if (*ctl_text(&pprop_name)) strcpy(prj.name, ctl_text(&pprop_name)); sprintf(prj.about, *ctl_text(&pprop_about2) ? "%s\n%s" : "%s", ctl_text(&pprop_about), ctl_text(&pprop_about2)); strcpy(prj.init, is_name(ctl_text(&pprop_init)) ? ctl_text(&pprop_init) : ""); prj.type = ctl_value(&pprop_basic) ? PT_BASIC : ctl_value(&pprop_asm) ? PT_ASM : ctl_value(&pprop_c) ? PT_C : PT_MIXED; prj.cpu = ctl_value(&pprop_p030) ? CPU_68030 : ctl_value(&pprop_p882) ? CPU_68882 : ctl_value(&pprop_p040) ? CPU_68040 : CPU_68000; prj.multitask = ctl_value(&pprop_multi); prj_dirty = 1; prj_changed();
 }
 
 /* ---- building: SPCC.TTP, then SPASM.TTP; in the background if the system can ---- */

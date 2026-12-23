@@ -349,6 +349,7 @@ static void accessory(void) {
         if (m[0] == AP_TERM) return; if (m[0] == AC_OPEN && app_forms[0]) { if (!app_vdi) station(); graf_mouse(ARROW, NULL); if (first && app_init) app_init(); first = 0; form_show(app_forms[0]); }
     }
 }
+void _app_leave(void) { { EACH(f) if (f->win) { wind_close(f->win); wind_delete(f->win); f->win = 0; } } if (menu_tree) menu_bar(menu_tree, 0); if (app_vdi) leave_station(); appl_exit(); }
 int app_run(void) {
     short cw, ch;
     apid = appl_init(); if (apid < 0) return 1;
