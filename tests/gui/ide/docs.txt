@@ -1,0 +1,32 @@
+menu File|New project
+type NOTES
+clicktext Several documents
+shot v1.ppm
+key Return
+fsel C:\P\NOTES.PRJ
+expect f->data
+key ^T
+expect Untitled
+type Hello
+expect *Untitled
+shot v2.ppm
+key ^S
+fsel C:\P\HELLO.TXT
+expect HELLO.TXT
+key ^N
+expect Untitled
+key ^O
+fsel C:\P\HELLO.TXT
+expect Hello
+absent Untitled
+key ^Q
+expect Done
+menu Window|Project
+clicktext MAIN.FRM 2
+expect The document
+shot v3.ppm
+key Return
+expect main_draw
+shot v4.ppm
+key Undo
+key ^Q

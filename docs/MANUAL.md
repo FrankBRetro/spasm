@@ -99,8 +99,13 @@ plain text.
 *File > New project* asks for:
 
 - **Name**: up to 8 letters and digits, starting with a letter.
+- **Kind of program**: what you start with.
+  - *Text program*: writes to the text screen, without GEM.
+  - *One form*: a window with objects, a menu bar, and as many more forms as you add.
+  - *Single document*: a window that scrolls, for one file at a time. Closing it ends the program.
+  - *Several documents*: the same with a window for each file.
+  - *Desk accessory*: a form that is opened from the first menu. The `.ACC` file also runs as a program if it is started like one.
 - **Written in**: assembler, C, or both.
-- **GEM forms**: off for a program that writes to the text screen.
 - **Runs on**: the least the program needs. *Every Atari* is plain 68000 code. The others are faster, but refuse to start
   on a lesser machine, with a message. `float` and `double` work with all four.
 - **Multitasking**: dialogs, alerts and file selectors are ordinary windows, so other programs carry on beside them.
@@ -319,20 +324,72 @@ for (i = 0; i < 1000; i++) { work(i); ctl_set(&main_done, i / 10); if (!app_poll
 
 ### Drawing
 
-A canvas calls its *Draw* routine whenever some of it has to be drawn; SpIDE has already clipped to the visible part. Use the
-VDI with the handle `app_vdi`:
+A canvas or document calls its *Draw* routine whenever some of it has to be drawn. The library has already dealt with other
+windows in front (the rectangle list), clipping, scrolling and the mouse pointer. You only draw; 0,0 is the top left corner:
 
 ```c
 void area_draw(FORM *f, CONTROL *c)
 {
-    GRECT r; ctl_rect(c, &r);
-    vsf_interior(app_vdi, 1); vsf_color(app_vdi, 1);
-    v_ellipse(app_vdi, r.x + r.w / 2, r.y + r.h / 2, r.w / 3, r.h / 3);
+    draw_color(RED); draw_oval(10, 10, 60, 40);
+    draw_color(BLACK); draw_line(0, 0, 80, 60);
+    draw_text(10, 55, "A red egg");
 }
 ```
 
-`app_text` writes in the system's font and `app_text_width` measures it. In the canvas's *Click* routine, `f->mx` and `f->my`
-are the place inside it.
+| | |
+|---|---|
+| `draw_color(c)`, `draw_width(n)`, `draw_pattern(p)` | colours are `WHITE BLACK RED GREEN BLUE CYAN YELLOW MAGENTA` and more; a pattern is `SOLID` or 1 (light) to 8 (dark) |
+| `draw_line(x0, y0, x1, y1)`, `draw_lines(n, xy)` | |
+| `draw_frame(x, y, w, h)`, `draw_box`, `draw_oval` | an outline, a filled box, a filled oval |
+| `draw_shape(n, xy)`, `draw_invert(x, y, w, h)` | a filled shape with n corners; black and white exchanged |
+| `draw_text(x, y, s)`, `draw_textn(x, y, s, n)` | x, y is the top left corner of the text |
+| `draw_font(f)`, `draw_style(s)` | `SYSTEM_FONT` or `FIXED_FONT`; `BOLD`, `LIGHT`, `ITALIC`, `UNDERLINED` |
+| `draw_text_width(s)`, `draw_text_height()` | in the font that is set |
+| `draw_area(&x, &y, &w, &h)` | the part that is needed now. Drawing more does no harm, but takes time |
+
+Every Draw routine starts with black, thin lines, solid areas and the system's font, so nothing is left over from the last one.
+Outside a Draw routine nothing is drawn: change your data, then call `ctl_redraw(c)` or, for a document, `doc_redraw`.
+
+In a *Click* routine `f->x` and `f->y` are the place. `while (form_drag(f)) ...` follows the mouse until the button is let go.
+
+Programs that would rather call the VDI themselves include `<formlow.h>`, which has the handle, `app_vdi`.
+
+### Documents
+
+A form of the kind *Document* is a pattern: every open file gets a window that is copied from it, with scroll bars. New
+project makes a complete example, a small text program. The library does the scrolling, sizing, titles, file selectors and
+the question whether changes are to be saved. Your routines, named in the form's properties, do the rest:
+
+| Routine | |
+|---|---|
+| Open | a new, empty document: set up your data and put it in `f->data` |
+| Load, Save | read or write the file `doc_path(f)`; if that fails, `doc_error(f, "why")` |
+| Draw | as above, for the whole document; 0,0 is its beginning, not the window's |
+| Click, Key | `f->x`, `f->y`; `f->keycode`, which you set to 0 if you have used it. Otherwise arrows and page keys scroll |
+| Close | free `f->data` |
+
+| Call | |
+|---|---|
+| `doc_size(f, w, h)` | how big the document is, in pixels, whenever that changes. The scroll bars follow |
+| `doc_step(f, w, h)` | how far an arrow scrolls |
+| `doc_changed(f)` | there is something to save |
+| `doc_redraw(f, x, y, w, h)`, `form_redraw(f)` | draws a part again, or everything |
+| `doc_show(f, x, y, w, h)` | scrolls until this can be seen, such as a cursor |
+| `doc_new(NULL)`, `doc_open(NULL, path)`, `doc_save(f)`, `doc_close(f)` | for your own code; the menu has them already |
+| `doc_top()`, `doc_next(f)` | the document in front; all of them, one after the other |
+
+![Two documents (simulated)](images/documents.png)
+
+*The program that New project makes, with two documents open (simulated).*
+
+Objects that you draw on a document form become a bar at the top that does not scroll. Every window has its own copy, so in
+their routines use `c`, or `form_control(f, "name")`, and not the name from `FORMS.H`.
+
+### Desk accessories
+
+The first form opens when the accessory is chosen. It has no menu bar, and closing the form does not end it. Under plain TOS
+it can use up to 64 KB with `malloc`, which it sets aside when the computer starts; under a multitasking system there is no
+such limit.
 
 ### Assembler
 

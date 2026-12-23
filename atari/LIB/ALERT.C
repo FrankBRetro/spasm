@@ -1,6 +1,6 @@
 /* An alert in a window of its own: form_alert would stop every program on the screen.
  * Copyright (c) 2026 Francis C Bullen. MIT licence. */
-#include <form.h>
+#include <formlow.h>
 #include <stdlib.h>
 #include <string.h>
 typedef struct { FORM f; CONTROL c[10]; char s[260]; } Alert;

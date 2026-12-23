@@ -18,9 +18,9 @@ enum { ARROW, TEXT_CRSR, BUSYBEE, POINT_HAND, FLAT_HAND, THIN_CROSS, THICK_CROSS
 enum { FMD_START, FMD_GROW, FMD_SHRINK, FMD_FINISH };
 enum { ED_START, ED_INIT, ED_CHAR, ED_END };
 enum { K_RSHIFT = 1, K_LSHIFT = 2, K_CTRL = 4, K_ALT = 8 };
-extern short _global[15], _intin[132], _intout[132], _ptsin[260], _ptsout[24];
-#define aes_version (_global[0])
-#define aes_count (_global[1])       /* how many applications can run: 1 under plain TOS, -1 without limit */
+int aes_info(int n);            /* the AES's global array: 0 version, 1 applications, 2 our number */
+#define aes_version aes_info(0)
+#define aes_count aes_info(1)       /* how many applications can run: 1 under plain TOS, -1 without limit */
 int appl_init(void); int appl_exit(void); int appl_write(int id, int len, const void *msg); int appl_find(const char *name); int appl_getinfo(int what, short *a, short *b, short *c, short *d);
 int evnt_multi(int flags, int clicks, int mask, int state, int m1, GRECT *r1, int m2, GRECT *r2, short *msg, long ms, short *mx, short *my, short *mb, short *ks, short *key, short *br);
 int evnt_timer(long ms); int evnt_button(int clicks, int mask, int state, short *mx, short *my, short *mb, short *ks);
@@ -31,7 +31,7 @@ int graf_handle(short *cw, short *ch, short *bw, short *bh); int graf_mouse(int 
 int scrp_read(char *path); int scrp_write(const char *path); int fsel_exinput(char *path, char *name, short *button, const char *title);
 int wind_create(int kind, const GRECT *r); int wind_open(int w, const GRECT *r); int wind_close(int w); int wind_delete(int w); int wind_get(int w, int what, short *a, short *b, short *c, short *d); int wind_rect(int w, int what, GRECT *r); int wind_set(int w, int what, int a, int b, int c, int d); int wind_str(int w, int what, const char *s); int wind_find(int x, int y); int wind_update(int what); int wind_calc(int type, int kind, const GRECT *in, GRECT *out);
 int rsrc_obfix(OBJECT *t, int ob); int shel_write(int doex, int gr, int cr, const char *cmd, const char *tail); int shel_envrn(char **value, const char *name); int shel_find(char *path);
-int v_opnvwk(short *workin, short *workout); void v_clsvwk(int h); void vs_clip(int h, int on, const GRECT *r); void v_gtext(int h, int x, int y, const char *s); void v_gtextn(int h, int x, int y, const char *s, int n); void vr_recfl(int h, const GRECT *r); void v_pline(int h, int n, const short *pts); void v_ellipse(int h, int x, int y, int rx, int ry);
+int v_opnvwk(short *workin, short *workout); void v_clsvwk(int h); void vs_clip(int h, int on, const GRECT *r); void v_gtext(int h, int x, int y, const char *s); void v_gtextn(int h, int x, int y, const char *s, int n); void vr_recfl(int h, const GRECT *r); void v_pline(int h, int n, const short *pts); void v_fillarea(int h, int n, const short *pts); void vro_scroll(int h, const GRECT *r, int dx, int dy); void v_ellipse(int h, int x, int y, int rx, int ry);
 void vsf_color(int h, int c); void vsf_interior(int h, int i); void vsf_style(int h, int s); void vsf_perimeter(int h, int on); void vsl_color(int h, int c); void vsl_type(int h, int t); void vsl_width(int h, int w); void vst_color(int h, int c); void vst_height(int h, int px, short *cw, short *ch, short *bw, short *bh); int vst_font(int h, int id); int vst_load_fonts(int h); void vst_unload_fonts(int h); int vqt_width(int h, const char *s, int n); void vqt_cell(int h, short *w, short *ch); int vq_gdos(void); void vst_alignment(int h, int hor, int ver); void vst_effects(int h, int e); void vswr_mode(int h, int m);
 int rc_intersect(const GRECT *a, GRECT *b);
 #endif

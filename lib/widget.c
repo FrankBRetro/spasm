@@ -1,6 +1,6 @@
 /* Combo boxes, spin boxes, sliders, progress bars and tabs for forms. Drawn with the VDI, already clipped, with the
  * system's font set. Only in programs that use them. Copyright (c) 2026 Francis C Bullen. MIT licence. */
-#include <form.h>
+#include <formlow.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>

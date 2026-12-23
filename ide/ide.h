@@ -56,6 +56,7 @@
 #undef MK_LINE
 #undef MK_END
 #include "FORMS.H"
+#include <formlow.h>
 
 enum { W_EDIT, W_FORM, W_PROJ, W_OUT };
 typedef struct Win {                            /* a window of ours */

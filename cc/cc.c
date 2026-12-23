@@ -136,7 +136,7 @@ static char **response(int *argc, char **argv) {
 #define NOSRC "\tdbgline\t\"\",0\n"          /* tells the debugger: no source from here on */
 int main(int argc, char **argv) {
     argv = response(&argc, argv);
-    const char *in[64], *o = NULL, *lib = NULL; int nin = 0; bool startup = true, mk = false; const char *dbg = NULL;
+    const char *in[64], *o = NULL, *lib = NULL; int nin = 0; bool startup = true, mk = false, acc = false; const char *dbg = NULL;
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         if (*a != '-') { if (nin < 64) in[nin++] = a; }
@@ -152,6 +152,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "-m68040")) { g_cpu = 40; g_fpu = true; }
         else if (!strcmp(a, "-c")) O_showc = true;             /* the C that a BASIC file becomes */
         else if (!strcmp(a, "-mklib")) mk = true;
+        else if (!strcmp(a, "-acc")) acc = true;        /* a desk accessory; it runs as a program too */
         else if (!strcmp(a, "-quiet")) quiet = true;
         else if (!strcmp(a, "-nostart")) startup = false;
         else { fprintf(stderr, "unknown option <%s>\n", a); return 1; }
@@ -184,7 +185,7 @@ int main(int argc, char **argv) {
         }
     }
     FILE *f = o ? fopen(o, "wb") : stdout; if (!f) { fprintf(stderr, "fatal error: can't write <%s>\n", o); return 1; }
-    fprintf(f, "; made by spcc\n"); if (g_cpu) fprintf(f, "\tmc680%d\n__CPU\tequ\t%d\n", g_cpu, g_cpu); if (g_fpu) fprintf(f, "%s__FPU\tequ\t1\n", g_cpu == 40 ? "" : "\tmc68882\n");
+    fprintf(f, "; made by spcc\n"); if (acc) fprintf(f, "ACC\tequ\t1\n"); if (g_cpu) fprintf(f, "\tmc680%d\n__CPU\tequ\t%d\n", g_cpu, g_cpu); if (g_fpu) fprintf(f, "%s__FPU\tequ\t1\n", g_cpu == 40 ? "" : "\tmc68882\n");
     fprintf(f, "\tsection\ttext\n");
     for (int i = 0; i < nundef; i++) if (!strcmp(undef[i], "__fp_hook")) fprintf(f, "\tsection\tdata\n\teven\n__fp_hook:\tdc.l\t%s\n\tsection\ttext\n", g_usesfp ? "__fp_format" : "0");
     if (dbg) {                                  /* the debugger starts first; the names keep start.s free of it */

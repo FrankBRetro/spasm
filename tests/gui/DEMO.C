@@ -9,7 +9,9 @@ void colour_click(FORM *f, CONTROL *c) { ctl_set_text(&main_info, ctl_value(&mai
 void item_change(FORM *f, CONTROL *c) { char b[40], l[20]; sprintf(b, "Item %ld: %s", ctl_value(c), ctl_line(c, l, 20)); ctl_set_text(&main_info, b); }
 void area_draw(FORM *f, CONTROL *c)
 {
-    GRECT r; ctl_rect(c, &r); vswr_mode(app_vdi, 1); vsf_interior(app_vdi, 1); vsf_color(app_vdi, ctl_value(&main_red) ? 2 : 3); v_ellipse(app_vdi, r.x + r.w / 2, r.y + r.h / 2, r.w / 3, r.h / 3);
+    static const int hat[] = { 20, 14, 30, 2, 40, 14 };
+    draw_color(ctl_value(&main_red) ? RED : GREEN); draw_oval(10, 12, 60, 36);
+    draw_color(BLACK); draw_shape(3, hat); draw_width(3); draw_line(75, 10, 95, 50); draw_text(100, 4, "Hat");
 }
 void area_click(FORM *f, CONTROL *c) { char b[40]; sprintf(b, "At %d,%d", f->mx, f->my); ctl_set_text(&main_info, b); }
 int half(int n);

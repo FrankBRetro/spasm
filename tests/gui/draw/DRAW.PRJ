@@ -1,0 +1,12 @@
+project "Draw"
+about "Draw"
+type c
+forms 1
+kind document
+multitask 1
+file "DRAW.C"
+file "PIC.FRM"
+menu "File"
+ item "New\t^N" click=doc_menu_new
+ item "Redraw\t^R" click=redraw
+ item "Quit\t^Q" click=app_quit

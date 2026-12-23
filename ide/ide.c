@@ -100,17 +100,28 @@ static int prj_add(const char *f) { int i; for (i = 0; i < prj.nfile; i++) if (!
 static void set_dir(void) { strcpy(prj_dir, prj_path); *(char *)leaf(prj_dir) = 0; }
 static void load_project(const char *p) { const char *e; if (!close_all()) return; e = prj_load(&prj, p); if (e) { cannot(leaf(p), e); return; } strcpy(prj_path, p); set_dir(); have_prj = 1; prj_dirty = 0; prj_changed(); menus(); }
 static int put_file(const char *name, const char *text) { char p[140]; FILE *f; path_of(p, name); if (exists(p)) return 1; f = fopen(p, "w"); if (!f) return 0; for (; *text; text++) { if (*text == '\n') fputc('\r', f); fputc(*text, f); } return !fclose(f); }
+static int copy_start(const char *name, const char *from) {      /* a file to start with, from the library's folder */
+    char p[150], l[200]; FILE *i, *o; path_of(p, name); if (exists(p)) return 1; o = fopen(p, "w"); if (!o) return 0; sprintf(p, "%sLIB\\%s", tool_dir, from); i = fopen(p, "r"); fputs(i ? "" : "#include \"FORMS.H\"\n", o);
+    while (i && fgets(l, sizeof l, i)) { int n = strcspn(l, "\r\n"); l[n] = 0; fprintf(o, "%s\r\n", l); } if (i) fclose(i); return !fclose(o);
+}
 void file_newprj(void) {
-    char p[140], n[12], b[16], *t; int type, forms, ok, cpu, multi_; Form *f;
+    char p[140], n[12], b[16], *t; int type, forms, kind, docs, ok, cpu, multi_; Form *f;
     for (;;) { if (form_modal(&frm_newprj) != &newprj_ok - frm_newprj.ctl + 1) return; strcpy(n, ctl_text(&newprj_name)); if (is_name(n)) break; app_alert(1, "[1][A project's name has up to 8|letters and digits and starts|with a letter.][ OK ]"); }
-    for (t = n; *t; t++) *t = toupper(*t); type = ctl_value(&newprj_asm) ? PT_ASM : ctl_value(&newprj_c) ? PT_C : PT_MIXED; forms = ctl_value(&newprj_forms); multi_ = ctl_value(&newprj_multi); cpu = ctl_value(&newprj_p030) ? CPU_68030 : ctl_value(&newprj_p882) ? CPU_68882 : ctl_value(&newprj_p040) ? CPU_68040 : CPU_68000;
+    for (t = n; *t; t++) *t = toupper(*t); type = ctl_value(&newprj_asm) ? PT_ASM : ctl_value(&newprj_c) ? PT_C : PT_MIXED; forms = !ctl_value(&newprj_text); kind = ctl_value(&newprj_doc) ? PK_DOCUMENT : ctl_value(&newprj_docs) ? PK_DOCUMENTS : ctl_value(&newprj_acc) ? PK_ACCESSORY : PK_FORM; docs = kind == PK_DOCUMENT || kind == PK_DOCUMENTS;
+    multi_ = ctl_value(&newprj_multi); cpu = ctl_value(&newprj_p030) ? CPU_68030 : ctl_value(&newprj_p882) ? CPU_68882 : ctl_value(&newprj_p040) ? CPU_68040 : CPU_68000;
     sprintf(p, "%s%s.PRJ", *prj_dir ? prj_dir : tool_dir, n); if (!pick(p, "Folder of the new project", "*.PRJ") || !close_all()) return;
     if (exists(p) && app_alert(2, "[2][This project exists already.|Replace it?][Replace|Cancel]") == 2) return;
-    prj_new(&prj, n, type, forms); prj.cpu = cpu; prj.multitask = multi_; strcpy(prj_path, p); set_dir(); have_prj = 1; ok = 1;
-    if (type != PT_ASM) { sprintf(b, "%s.C", n); prj_add(b); ok &= put_file(b, forms ? "#include \"FORMS.H\"\n" : type == PT_C ? "#include <stdio.h>\n\nint main(void)\n{\n    printf(\"Hello!\\n\");\n    return 0;\n}\n" : "#include <stdio.h>\n\nint twice(int n);              /* in ROUTINES.S */\n\nint main(void)\n{\n    printf(\"Twice 21 is %d.\\n\", twice(21));\n    return 0;\n}\n"); }
+    prj_new(&prj, n, type, forms, kind); prj.cpu = cpu; prj.multitask = multi_; strcpy(prj_path, p); set_dir(); have_prj = 1; ok = 1;
+    if (type != PT_ASM) { sprintf(b, "%s.C", n); prj_add(b); ok &= docs ? copy_start(b, "NEWDOC.TXT") : put_file(b, forms ? "#include \"FORMS.H\"\n" : type == PT_C ? "#include <stdio.h>\n\nint main(void)\n{\n    printf(\"Hello!\\n\");\n    return 0;\n}\n" : "#include <stdio.h>\n\nint twice(int n);              /* in ROUTINES.S */\n\nint main(void)\n{\n    printf(\"Twice 21 is %d.\\n\", twice(21));\n    return 0;\n}\n"); }
     if (type != PT_C) { if (type == PT_ASM) sprintf(b, "%s.S", n); else strcpy(b, "ROUTINES.S"); prj_add(b); ok &= put_file(b, type == PT_MIXED ? "; int twice(int n)    keep d3-d7/a2-a6, the result is in d0\n\tsection\ttext\n_twice:\n\tmove.l\t4(sp),d0\n\tadd.l\td0,d0\n\trts\n" : forms ? "; the program's routines: d3-d7/a2-a6 must be kept\n\tsection\ttext\n" : "\tsection\ttext\nstart:\n\tpea\thello\n\tmove.w\t#9,-(sp)\t\t; Cconws\n\ttrap\t#1\n\taddq.l\t#6,sp\n\tclr.w\t-(sp)\t\t\t; Pterm0\n\ttrap\t#1\n\n\tsection\tdata\nhello:\tdc.b\t\"Hello!\",13,10,0\n"); }
-    if (forms) { prj_add("MAIN.FRM"); path_of(p, "MAIN.FRM"); if (!exists(p) && (f = malloc(sizeof(Form))) != NULL) { frm_new(f, "main", 0); strcpy(f->title, n); ok &= !frm_save(f, p); free(f); } }
-    if (!ok || prj_store()) cannot("the project cannot be written", "The disk is full or write-protected."); prj_changed(); path_of(p, forms ? "MAIN.FRM" : prj.file[0]); open_file(p, 0);
+    if (forms) {
+        prj_add("MAIN.FRM"); path_of(p, "MAIN.FRM"); if (!exists(p) && (f = malloc(sizeof(Form))) != NULL) {
+            frm_new(f, "main", docs ? FM_DOCUMENT : FM_WINDOW); strcpy(f->title, n);
+            if (docs) strcpy(f->files, "*.TXT"); if (docs && type != PT_ASM) { strcpy(f->open, "main_open"); strcpy(f->close, "main_close"); strcpy(f->key, "main_key"); strcpy(f->draw, "main_draw"); strcpy(f->load, "main_load"); strcpy(f->save, "main_save"); }
+            ok &= !frm_save(f, p); free(f);
+        }
+    }
+    if (!ok || prj_store()) cannot("the project cannot be written", "The disk is full or write-protected."); prj_changed(); path_of(p, forms && !docs ? "MAIN.FRM" : prj.file[0]); open_file(p, 0);
 }
 static int in_dir(const char *p) { int n = strlen(prj_dir), i; for (i = 0; i < n; i++) if (toupper(p[i]) != toupper(prj_dir[i])) return 0; return !strchr(p + n, '\\'); }
 void prj_addfile(void) { char p[140]; strcpy(p, prj_dir); if (!pick(p, "Add to the project", "*.*")) return; if (prj_add(in_dir(p) ? leaf(p) : p)) prj_changed(); }
@@ -118,8 +129,8 @@ void prj_remove(void) { Win *w = by_kind(W_PROJ); char b[120]; int i; if (!w || 
 void form_new_(void) {
     char p[140], b[16], *q; Form *f; for (;;) { if (form_modal(&frm_newform) != &newform_ok - frm_newform.ctl + 1) return; if (is_name(ctl_text(&newform_name))) break; app_alert(1, "[1][A name is made of letters,|digits and _ and starts with|a letter.][ OK ]"); }
     strcpy(b, ctl_text(&newform_name)); for (q = b; *q; q++) *q = toupper(*q); strcat(b, ".FRM"); path_of(p, b); if (exists(p)) { app_alert(1, "[1][There is a form of that|name already.][ OK ]"); return; }
-    f = malloc(sizeof(Form)); if (!f) return; frm_new(f, ctl_text(&newform_name), ctl_value(&newform_dialog)); if (frm_save(f, p)) { cannot("the form cannot be written", "The disk is full or write-protected."); free(f); return; } free(f);
-    if (prj_add(b)) { if (!prj.forms) { prj.forms = 1; if (!prj.nmenu) { Proj *t = malloc(sizeof(Proj)); if (t) { prj_new(t, "X", 0, 1); memcpy(prj.menu, t->menu, sizeof prj.menu); prj.nmenu = t->nmenu; free(t); } } } prj_changed(); open_file(p, 0); }
+    f = malloc(sizeof(Form)); if (!f) return; frm_new(f, ctl_text(&newform_name), ctl_value(&newform_document) ? FM_DOCUMENT : ctl_value(&newform_dialog) ? FM_DIALOG : FM_WINDOW); if (frm_save(f, p)) { cannot("the form cannot be written", "The disk is full or write-protected."); free(f); return; } free(f);
+    if (prj_add(b)) { if (!prj.forms) { prj.forms = 1; if (!prj.nmenu) { Proj *t = malloc(sizeof(Proj)); if (t) { prj_new(t, "X", 0, 1, PK_FORM); memcpy(prj.menu, t->menu, sizeof prj.menu); prj.nmenu = t->nmenu; free(t); } } } prj_changed(); open_file(p, 0); }
 }
 /* finds a routine in the project, open windows first, or adds it; then shows it */
 static void handler(const char *name, int show) {
@@ -153,7 +164,7 @@ void menu_editor(void) {
     me = malloc(sizeof prj.menu); if (!me) return; memcpy(me, prj.menu, sizeof prj.menu); men = prj.nmenu; me_show(0);
     for (;;) { if (form_modal(&frm_menued) != &menued_ok - frm_menued.ctl + 1) { free(me); return; } if (!men || me[0].kind == P_TITLE) break; app_alert(1, "[1][The first entry must be a|menu's title.][ OK ]"); }
     memcpy(prj.menu, me, sizeof prj.menu); prj.nmenu = men; free(me); prj_dirty = 1; prj_changed();
-    for (men = 0; men < prj.nmenu; men++) if (prj.menu[men].kind == P_ITEM && prj.menu[men].click[0] && strcmp(prj.menu[men].click, "app_quit")) handler(prj.menu[men].click, 0);       /* those that do not exist yet */
+    for (men = 0; men < prj.nmenu; men++) if (prj.menu[men].kind == P_ITEM && !in_library(prj.menu[men].click)) handler(prj.menu[men].click, 0);       /* those that do not exist yet */
 }
 void prj_props(void) {
     char a[160], *q; strcpy(a, prj.about); q = strchr(a, '\n'); if (q) *q++ = 0; ctl_set_text(&pprop_name, prj.name); a[40] = 0; ctl_set_text(&pprop_about, a); ctl_set_text(&pprop_about2, q ? q : ""); ctl_set_text(&pprop_init, prj.init); ctl_set(prj.type == PT_ASM ? &pprop_asm : prj.type == PT_C ? &pprop_c : &pprop_mixed, 1); ctl_set(&pprop_multi, prj.multitask); ctl_set(prj.cpu == CPU_68030 ? &pprop_p030 : prj.cpu == CPU_68882 ? &pprop_p882 : prj.cpu == CPU_68040 ? &pprop_p040 : &pprop_p000, 1);
@@ -181,13 +192,13 @@ static void timer(void) { long r; if (!stage) return; r = Pwaitpid(pid, 1, NULL)
 static int build(int dbg) {
     const char *e; char p[140]; FILE *f; static char lib[140]; if (!have_prj || stage || !save_everything()) return 0;
     output_clear(); sprintf(lib, "%sLIB", tool_dir); debugging = dbg; e = prj_generate(&prj, prj_dir, lib, dbg); if (e) { char t[200]; sprintf(t, "%.190s", e); output(t); after = 0; return 0; }
-    sprintf(prg, "%s%.8s.%s", prj_dir, leaf(prj_path), prj.forms ? "PRG" : "TOS"); { char *q = strchr((char *)leaf(prg), '.'); strcpy(q, prj.forms ? ".PRG" : ".TOS"); }
+    sprintf(prg, "%s%.8s.%s", prj_dir, leaf(prj_path), "PRG"); { char *q = strchr((char *)leaf(prg), '.'); strcpy(q + 1, prj_ext(&prj)); }
     path_of(p, "ASM.RSP"); f = fopen(p, "w"); if (!f) { cannot("ASM.RSP cannot be written", "The disk is full or write-protected."); return 0; } fprintf(f, "-quiet -align -Ftos -o \"%s\"\n", prg); if (dbg) fprintf(f, "\"-dbg=%sBUILD.DBG\"\n", prj_dir); fprintf(f, "\"%sBUILD.S\"\n", prj_dir); fclose(f);
     stage = 1; menus(); start_tool(); return 1;
 }
 static void run(int dbg) {
     char tail[2], dir[130]; long r; Win *w; (void)dbg; tail[0] = tail[1] = 0; if (!exists(prg)) return; Dgetpath(dir, 0); if (!*dir) strcpy(dir, "\\"); Dsetdrv(toupper(prg[0]) - 'A'); { char d[130]; strcpy(d, prj_dir); if (strlen(d) > 3) d[strlen(d) - 1] = 0; Dsetpath(d[1] == ':' ? d + 2 : d); }
-    if (multi) { if (!shel_write(1, prj.forms ? 1 : 0, 100, prg, tail)) app_alert(1, "[3][The program could not be|started.][ OK ]"); }
+    if (multi) { if (!shel_write(prj.kind == PK_ACCESSORY ? 3 : 1, prj.forms ? 1 : 0, 100, prg, tail)) app_alert(1, "[3][The program could not be|started.][ OK ]"); }
     else {
         struct { Win *w; GRECT r; } o[24]; int n = 0; for (w = wins; w && n < 24; w = w->next) { o[n].w = w; wind_rect(w->h, WF_CURRXYWH, &o[n++].r); wind_close(w->h); wind_delete(w->h); w->h = 0; }
         app_suspend(); if (!prj.forms) { graf_mouse(M_OFF, NULL); Cconws("\033E\033e"); } r = Pexec(0, prg, tail, NULL); if (!prj.forms) { Cconws("\r\nPress a key."); Cnecin(); Cconws("\033f"); graf_mouse(M_ON, NULL); } app_resume();

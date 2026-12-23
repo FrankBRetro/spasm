@@ -30,11 +30,30 @@ Combo boxes, spin boxes, sliders, progress bars and tabs
               it; what you then draw inside belongs to that page (Page
               in its properties; 0 means every page)
   Their event is Change. ctl_value and ctl_set get and set them.
-  Widgets of your own: a Canvas with a Draw and a Click routine. Draw
-  with the VDI handle app_vdi, inside ctl_rect; app_text writes in the
-  system's font and app_text_width measures it. SpIDE clips the drawing
-  to the visible part of the window. The bigger the system's font, the
-  bigger the form: 8 by 16 units are always one letter.
+  Widgets of your own: a Canvas with a Draw and a Click routine. The
+  bigger the system's font, the bigger the form: 8 by 16 units are
+  always one letter.
+
+Drawing (LIB\DRAW.H)
+  A Draw routine only draws: 0,0 is the top left corner, and other
+  windows, clipping, scrolling and the mouse are taken care of.
+    draw_color(RED); draw_oval(10, 10, 60, 40); draw_text(10, 55, "Egg");
+  Elsewhere call ctl_redraw or doc_redraw, and Draw is called.
+
+Documents (LIB\DOC.H)
+  New project, "Single document" or "Several documents", makes a small
+  text program to start from. The form is the pattern for every window;
+  its routines are Open, Load, Save, Draw, Click, Key and Close, and the
+  document's data belongs in f->data.
+    doc_size(f, w, h)   how big it is, in pixels    doc_changed(f)
+    doc_redraw(f, x, y, w, h)     doc_show(f, x, y, w, h)
+    doc_path(f)         doc_error(f, "why")   in Load and Save
+  Objects on the form are a bar at the top. Each window has a copy: use
+  c or form_control(f, "name") in their routines.
+
+Desk accessories
+  The first form opens from the first menu. NAME.ACC belongs in the root
+  of the start drive; it can also be started like a program.
 
 Multitasking
   With "Multitasking" on (Project, Settings; on in new projects) a

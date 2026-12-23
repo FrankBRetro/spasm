@@ -4,6 +4,16 @@ STACK	equ	32768
 	endc
 	section	text
 	xdef	__exit,__basepage
+	ifd	ACC
+	move.l	a0,d0			; started as an accessory: a0 is the base page, there is no stack
+	beq.s	.prog			; and all the memory is ours already
+	move.l	d0,a5
+	lea	__accstack+12288,sp
+	move.l	a5,__basepage
+	move.w	#1,__isacc
+	bra.s	.loaded
+.prog:
+	endc
 	move.l	4(sp),a5		; the base page
 	move.l	$c(a5),d0
 	add.l	$14(a5),d0
@@ -20,6 +30,7 @@ STACK	equ	32768
 	move.w	#$4a,-(sp)
 	trap	#1
 	lea	12(sp),sp
+.loaded:
 	ifd	__CPU
 	pea	__needs(pc)		; the right machine?
 	move.w	#38,-(sp)
@@ -27,6 +38,10 @@ STACK	equ	32768
 	addq.l	#6,sp
 	tst.l	d0
 	beq.s	.good
+	ifd	ACC
+	tst.w	__isacc
+	bne.s	.asleep
+	endc
 	pea	__sorry
 	move.w	#9,-(sp)
 	trap	#1
@@ -37,6 +52,12 @@ STACK	equ	32768
 	move.w	#1,-(sp)
 	move.w	#$4c,-(sp)
 	trap	#1
+	ifd	ACC
+.asleep:	move.l	#__aespb,d1		; an accessory cannot end: it waits for ever
+	move.w	#200,d0
+	trap	#2
+	bra.s	.asleep
+	endc
 .good:
 	ifd	__FPU
 	fmove.l	#$80,fpcr		; results are doubles, as C has them
@@ -130,6 +151,19 @@ __sorry:
 	endc
 	section	data
 __none:	dc.w	0
+	ifd	ACC
+	ifd	__CPU
+	even
+__aespb:	dc.l	.c,.g,.g,.g,.a,.a
+.c:	dc.w	23,0,1,1,0		; evnt_mesag
+.g:	ds.w	16
+.a:	dc.l	.g
+	endc
+	endc
 	section	bss
+__isacc:	ds.w	1
+	ifd	ACC
+__accstack:	ds.b	12288
+	endc
 __basepage:	ds.l	1
 __argv:	ds.l	66

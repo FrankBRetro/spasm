@@ -1,4 +1,4 @@
-spcc1 2974
+spcc1 2977
 10_sign_L550
 _sign_L550:
 
@@ -448,7 +448,7 @@ _icon_s450:
 _alert_window:
 	link	a6,#-64
 	movem.l	d3-d7/a2-a5,-(sp)
-	move.l	#978,-(sp)
+	move.l	#1014,-(sp)
 	move.l	#1,-(sp)
 	jsr	_calloc
 	add.l	#8,sp
@@ -466,7 +466,7 @@ _alert_window:
 	move.l	#259,-(sp)
 	move.l	12(a6),-(sp)
 	move.l	d5,d0
-	add.l	#718,d0
+	add.l	#754,d0
 	move.l	d0,-(sp)
 	jsr	_strncpy
 	add.l	#12,sp
@@ -481,7 +481,7 @@ _alert_window:
 	lea	8(a0),a0
 	move.w	#1,(a0)
 	move.l	d5,d0
-	add.l	#78,d0
+	add.l	#114,d0
 	move.l	d0,a4
 	move.l	d0,-(sp)
 	move.l	d5,a0
@@ -490,7 +490,7 @@ _alert_window:
 	move.l	d0,(a0)
 	move.l	#91,-(sp)
 	move.l	d5,d0
-	add.l	#718,d0
+	add.l	#754,d0
 	move.l	d0,-(sp)
 	jsr	_strchr
 	add.l	#8,sp
@@ -611,7 +611,7 @@ _alert_window:
 	move.l	#48,d7
 .l35:
 	move.l	d5,d0
-	add.l	#78,d0
+	add.l	#114,d0
 	move.l	d0,-(sp)
 	move.l	a4,d0
 	move.l	(sp)+,d1
@@ -739,7 +739,7 @@ _alert_window:
 .l14:
 .l36:
 	move.l	d5,d0
-	add.l	#78,d0
+	add.l	#114,d0
 	move.l	d0,-(sp)
 	move.l	a4,d0
 	move.l	(sp)+,d1
@@ -795,7 +795,7 @@ _alert_window:
 	lsl.l	#6,d0
 	move.l	d0,-(sp)
 	move.l	d5,d0
-	add.l	#78,d0
+	add.l	#114,d0
 	move.l	(sp)+,d1
 	add.l	d1,d0
 	move.l	d0,a0
@@ -810,7 +810,7 @@ _alert_window:
 	lsl.l	#6,d0
 	move.l	d0,-(sp)
 	move.l	d5,d0
-	add.l	#78,d0
+	add.l	#114,d0
 	move.l	(sp)+,d1
 	add.l	d1,d0
 	move.l	d0,a0
@@ -826,7 +826,7 @@ _alert_window:
 	lsl.l	#6,d0
 	move.l	d0,-(sp)
 	move.l	d5,d0
-	add.l	#78,d0
+	add.l	#114,d0
 	move.l	(sp)+,d1
 	add.l	d1,d0
 	move.l	d0,a0
@@ -840,7 +840,7 @@ _alert_window:
 	blt	.l57
 .l20:
 	move.l	d5,d0
-	add.l	#78,d0
+	add.l	#114,d0
 	move.l	d0,-(sp)
 	move.l	a4,d0
 	move.l	(sp)+,d1

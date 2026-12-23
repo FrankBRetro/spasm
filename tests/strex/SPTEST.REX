@@ -52,18 +52,18 @@ call log 'Started in' result            /* not SpIDE's under every AES */
 call check 'SPIDE.1', 'HOME' home, 0
 call check 'SPIDE.1', 'MENU New project', 0
 call check 'SPIDE.1', 'FORMS', 0, 'newprj'
-call check 'SPIDE.1', 'GET newprj.forms', 0, '=1'
+call check 'SPIDE.1', 'GET newprj.form', 0, '=1'
 call check 'SPIDE.1', 'GET newprj.multi', 0, '=1'
 call check 'SPIDE.1', 'SET name TEST', 0
-call shot 'the new project dialog: GEM forms and Multitasking are ticked'
-call check 'SPIDE.1', 'CLICK forms', 0
-call check 'SPIDE.1', 'GET forms', 0, '=0'
+call shot 'the new project dialog: One form and Multitasking are chosen'
+call check 'SPIDE.1', 'CLICK text', 0
+call check 'SPIDE.1', 'GET newprj.form', 0, '=0'
 call check 'SPIDE.1', 'CLICK Assembler', 0
 call check 'SPIDE.1', 'GET newprj.c', 0, '=0'
-call shot 'the same: Assembler, GEM forms not ticked'
+call shot 'the same: Text program, Assembler'
 call check 'SPIDE.1', 'CLICK Assembler', 0
 call check 'SPIDE.1', 'CLICK newprj.c', 0
-call check 'SPIDE.1', 'CLICK forms', 0
+call check 'SPIDE.1', 'CLICK newprj.form', 0
 call check 'SPIDE.1', 'MENU Open', 10   /* the dialog is waiting */
 call check 'SPIDE.1', 'SET name', 0
 call check 'SPIDE.1', 'CLICK Cancel', 0

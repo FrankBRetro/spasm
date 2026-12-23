@@ -11,15 +11,19 @@ enum { CT_BUTTON, CT_CHECK, CT_RADIO, CT_LABEL, CT_EDIT, CT_BOX, CT_LIST, CT_CAN
 enum { CF_DEFAULT = 1, CF_CANCEL = 2, CF_DISABLED = 4, CF_HIDDEN = 8, CF_CHECKED = 16, CF_CLOSE = 32 };
 enum { MK_TITLE, MK_ITEM, MK_LINE, MK_END };
 enum { PT_ASM, PT_C, PT_MIXED };
+enum { PK_FORM, PK_DOCUMENT, PK_DOCUMENTS, PK_ACCESSORY, PK_KINDS };       /* what a program with forms is: a document window, one for each document... */
+enum { FM_WINDOW, FM_DIALOG, FM_DOCUMENT };
 enum { CPU_68000, CPU_68030, CPU_68882, CPU_68040, CPU_KINDS };         /* 68882: with a 68030 */
 typedef struct { short type, x, y, w, h, flags, max, page; char name[NAMELEN], text[80], click[NAMELEN], change[NAMELEN], draw[NAMELEN]; } Ctl;
-typedef struct { char name[NAMELEN], title[64], open[NAMELEN], close[NAMELEN], key[NAMELEN], done[NAMELEN]; short block, kind, w, h, n; Ctl c[MAXCTL]; } Form;
+typedef struct { char name[NAMELEN], title[64], open[NAMELEN], close[NAMELEN], key[NAMELEN], done[NAMELEN], draw[NAMELEN], click[NAMELEN], load[NAMELEN], save[NAMELEN], files[14]; short block, kind, w, h, n; Ctl c[MAXCTL]; } Form;
 typedef struct { short kind; char text[40], click[NAMELEN]; } Menu;
-typedef struct { char name[NAMELEN], about[160], init[NAMELEN]; short type, forms, cpu, multitask; short nfile; char file[MAXFILE][64]; short nmenu; Menu menu[MAXMENU]; } Proj;
+typedef struct { char name[NAMELEN], about[160], init[NAMELEN]; short type, forms, kind, cpu, multitask; short nfile; char file[MAXFILE][64]; short nmenu; Menu menu[MAXMENU]; } Proj;
 extern const char *const ct_name[CT_KINDS];
 const char *prj_load(Proj *p, const char *path);        /* NULL, or what is wrong */
 const char *prj_save(const Proj *p, const char *path);
-void prj_new(Proj *p, const char *name, int type, int forms);
+void prj_new(Proj *p, const char *name, int type, int forms, int kind);
+const char *prj_ext(const Proj *p);                      /* PRG, TOS or ACC */
+int in_library(const char *click);                       /* a routine for a menu that is there already */
 const char *frm_load(Form *f, const char *path);
 const char *frm_save(const Form *f, const char *path);
 void frm_new(Form *f, const char *name, int kind);

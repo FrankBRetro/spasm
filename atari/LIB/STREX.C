@@ -1,5 +1,6 @@
 /* STREX port, see strex.h. The messages are those of STREX's SDK (rexxst.h): AES messages, commands and results in global memory.
  * Copyright (c) 2026 Francis C Bullen. MIT licence. */
+#include <formlow.h>
 #include <strex.h>
 #include <tos.h>
 #include <stdlib.h>
@@ -11,7 +12,7 @@ typedef struct { long magic; short version, flags, client, pad; long rc; char *r
 static char base[10], name[12], why[100]; static STREX_HANDLER own; static Msg *now, *held; static char *answer; static char *given[16]; static void (*todo)(char *arg); static char *todo_arg;
 
 static int rexxd(void) { return appl_find("REXXD   "); }
-static void post(int to, int type, const void *p, const char *s) { short m[8]; memset(m, 0, sizeof m); m[0] = type; m[1] = _global[2]; if (p) { m[3] = (unsigned long)p >> 16; m[4] = (unsigned long)p & 0xffff; } else strncpy((char *)&m[3], s, 10); appl_write(to, 16, m); }
+static void post(int to, int type, const void *p, const char *s) { short m[8]; memset(m, 0, sizeof m); m[0] = type; m[1] = aes_info(2); if (p) { m[3] = (unsigned long)p >> 16; m[4] = (unsigned long)p & 0xffff; } else strncpy((char *)&m[3], s, 10); appl_write(to, 16, m); }
 static void enrol(void) { int r = rexxd(); name[0] = 0; if (r >= 0) post(r, REGISTER, NULL, base); }
 static char *global(const char *s) { long n = strlen(s) + 1; char *p = Mxalloc(n, 0x23); if ((long)p == -32) p = Malloc(n); if ((long)p <= 0) return NULL; return strcpy(p, s); }
 static void reply(Msg *m, long rc, const char *s) {

@@ -1,4 +1,4 @@
-spcc1 15105
+spcc1 15106
 10_why_s1039
 	even
 _why_s1039:
@@ -2246,8 +2246,9 @@ _ask_window_s1039:
 	add.l	d1,d0
 	move.l	d0,-(sp)
 	move.l	#16,-(sp)
-	move.w	__global+4,d0
-	ext.l	d0
+	move.l	#2,-(sp)
+	jsr	_aes_info
+	add.l	#4,sp
 	move.l	d0,-(sp)
 	jsr	_appl_write
 	add.l	#12,sp
@@ -2567,7 +2568,10 @@ _ask_gem_s1039:
 	blt	.l285
 .l280:
 	move.l	#-1,d4
-	cmp.w	#1,__global+2
+	move.l	#1,-(sp)
+	jsr	_aes_info
+	add.l	#4,sp
+	cmp.l	#1,d0
 	beq	.l287
 	move.l	a2,-(sp)
 	jsr	_ask_window_s1039

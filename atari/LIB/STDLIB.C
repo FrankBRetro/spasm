@@ -4,7 +4,7 @@
 #include <tos.h>
 /* first fit from a list sorted by address; memory comes from TOS in 16K pieces */
 typedef struct Head { struct Head *next; size_t size; } Head;       /* size: of the whole block */
-static Head base; static Head *freep;
+static Head base; static Head *freep; int _heap_fixed;      /* accessories under TOS: no more memory than at the start, since it would belong to whichever program runs then */
 void free(void *v) {
     Head *b = (Head *)v - 1, *p;
     if (!v) return;
@@ -23,7 +23,7 @@ void *malloc(size_t n) {
             if (p->size < n + 16) q->next = p->next; else { p->size -= n; p = (Head *)((char *)p + p->size); p->size = n; }
             freep = q; return p + 1;
         }
-        if (p == freep) { size_t k = n > 16384 ? n : 16384; Head *b = Malloc(k); if (!b && k > n) b = Malloc(k = n); if (!b) return NULL; b->size = k; free(b + 1); p = freep; }
+        if (p == freep) { size_t k = n > 16384 ? n : 16384; Head *b = _heap_fixed ? NULL : Malloc(k); if (!b && k > n && !_heap_fixed) b = Malloc(k = n); if (!b) return NULL; b->size = k; free(b + 1); p = freep; }
     }
 }
 void *calloc(size_t n, size_t s) { void *p = malloc(n * s); if (p) memset(p, 0, n * s); return p; }

@@ -53,7 +53,7 @@ static int32_t load(const char *name, const char *cmd, uint32_t *bp) {     /* -3
 }
 static int run(uint32_t bp) {
     uint32_t sv[16], spc = pc, su = usp_, ss = ssp_, sb = basepage; uint16_t sr = get_sr(); bool rr = running; memcpy(sv, R, sizeof sv);
-    depth++; basepage = bp; set_sr(0x2000); R[15] = 0x8000 + 0x400u * (uint32_t)depth; ssp_ = R[15]; set_sr(0); memset(R, 0, sizeof R); R[15] = rd(bp + 4, 4) - 8; wr(R[15] + 4, bp, 4); wr(R[15], 0, 4); pc = bp + 0x100; running = true; retcode = 0;
+    depth++; basepage = bp; set_sr(0x2000); R[15] = 0x8000 + 0x400u * (uint32_t)depth; ssp_ = R[15]; set_sr(0); memset(R, 0, sizeof R); R[15] = rd(bp + 4, 4) - 8; wr(R[15] + 4, bp, 4); wr(R[15], 0, 4); if (depth == 1 && getenv("EMU_ACC")) { R[8] = bp; R[15] = 0x5000; } pc = bp + 0x100; running = true; retcode = 0;
     while (running) { if (steps > maxsteps) { fflush(stdout); fprintf(stderr, "\nstopped: too many instructions (pc program+$%x)\n", pc - bp - 0x100); exit(98); } step(); }
     int rc = retcode; depth--; running = rr; set_sr(0x2000); ssp_ = ss; set_sr(sr); memcpy(R, sv, sizeof sv); usp_ = su; pc = spc; basepage = sb; return rc;
 }

@@ -45,6 +45,10 @@ void design_draw(Win *w, const GRECT *clip) {
     Design *d = w->d; GRECT r, q; int i, n; (void)clip;
     fill(&w->work, 1, 2, 2); vswr_mode(app_vdi, 2); vst_color(app_vdi, 1); vst_effects(app_vdi, 0);
     place(w, -1, &r); fill(&r, 0, 1, 0); frame(&r);
+    if (d->f.kind == FM_DOCUMENT) {             /* the objects are a bar at the top, the rest scrolls */
+        int b = 0; for (i = 0; i < d->f.n; i++) if (d->f.c[i].y + d->f.c[i].h + 8 > b) b = d->f.c[i].y + d->f.c[i].h + 8;
+        q = r; q.y += py(b); q.h -= py(b); if (q.h > app_ch) { frame(&q); q.x += q.w - 2 * app_cw; q.w = 2 * app_cw; frame(&q); text(r.x + app_cw, q.y + app_ch / 2, "The document: drawn by the program", px(d->f.w) / app_cw - 4); }
+    }
     for (i = 0; i < d->f.n; i++) if (back(&d->f.c[i]) && !other_page(&d->f, &d->f.c[i])) { place(w, i, &q); ctl_draw(&d->f.c[i], q); }
     for (i = 0; i < d->f.n; i++) if (!back(&d->f.c[i]) && !other_page(&d->f, &d->f.c[i])) { place(w, i, &q); ctl_draw(&d->f.c[i], q); }
     place(w, d->sel, &q); vsl_type(app_vdi, 3); if (d->sel >= 0) { r = q; r.x -= 4; r.y -= 4; r.w += 8; r.h += 8; frame(&r); } vsl_type(app_vdi, 1); handle(&q);
@@ -110,11 +114,12 @@ static void bars(char *s, int from, int to) { for (; *s; s++) if (*s == from) *s
 static int bad_name(CONTROL *c, int need) { const char *s = ctl_text(c); if (!*s && !need) return 0; if (is_name(s)) return 0; app_alert(1, "[1][A name is made of letters,|digits and _ and starts with|a letter.][OK]"); ctl_focus(c); return 1; }
 static int ok_props(FORM *f) { return form_modal(f); }
 static void form_props(Win *w) {
-    Design *d = w->d; Form *f = &d->f;
-    ctl_set_text(&fprop_name, f->name); ctl_set_text(&fprop_title, f->title); put(&fprop_w, f->w); put(&fprop_h, f->h); ctl_set(f->kind ? &fprop_dialog : &fprop_window, 1); ctl_set_text(&fprop_open, f->open); ctl_set_text(&fprop_close, f->close); ctl_set_text(&fprop_key, f->key); ctl_set_text(&fprop_done, f->done); ctl_set(&fprop_block, f->block);
-    do if (!ok_props(&frm_fprop)) return; while (bad_name(&fprop_name, 1) || bad_name(&fprop_open, 0) || bad_name(&fprop_close, 0) || bad_name(&fprop_key, 0) || bad_name(&fprop_done, 0));
-    before(w); strcpy(f->name, ctl_text(&fprop_name)); strcpy(f->title, ctl_text(&fprop_title)); f->w = snap(num(&fprop_w, 48)); f->h = snap(num(&fprop_h, 32)); f->kind = ctl_value(&fprop_dialog); strcpy(f->open, ctl_text(&fprop_open)); strcpy(f->close, ctl_text(&fprop_close)); strcpy(f->key, ctl_text(&fprop_key)); strcpy(f->done, ctl_text(&fprop_done)); f->block = ctl_value(&fprop_block);
-    { int i; for (i = 0; i < f->n; i++) inside(f, &f->c[i]); } win_title(w); win_sliders(w); win_redraw(w);
+    Design *d = w->d; Form *f = &d->f; int i, doc; CONTROL *k[8]; char *n[8];
+    k[0] = &fprop_open; k[1] = &fprop_close; k[2] = &fprop_key; k[3] = &fprop_done; k[4] = &fprop_draw; k[5] = &fprop_click; k[6] = &fprop_load; k[7] = &fprop_save; n[0] = f->open; n[1] = f->close; n[2] = f->key; n[3] = f->done; n[4] = f->draw; n[5] = f->click; n[6] = f->load; n[7] = f->save;
+    ctl_set_text(&fprop_name, f->name); ctl_set_text(&fprop_title, f->title); put(&fprop_w, f->w); put(&fprop_h, f->h); ctl_set_text(&fprop_files, f->files); ctl_set(f->kind == FM_DOCUMENT ? &fprop_document : f->kind ? &fprop_dialog : &fprop_window, 1); for (i = 0; i < 8; i++) ctl_set_text(k[i], n[i]); ctl_set(&fprop_block, f->block);
+    for (;;) { if (!ok_props(&frm_fprop)) return; if (bad_name(&fprop_name, 1)) continue; for (i = 0; i < 8 && !bad_name(k[i], 0); i++) ; if (i == 8) break; }
+    before(w); strcpy(f->name, ctl_text(&fprop_name)); strcpy(f->title, ctl_text(&fprop_title)); f->w = snap(num(&fprop_w, 48)); f->h = snap(num(&fprop_h, 32)); strcpy(f->files, ctl_text(&fprop_files)); f->files[strcspn(f->files, " ")] = 0; f->kind = ctl_value(&fprop_document) ? FM_DOCUMENT : ctl_value(&fprop_dialog) ? FM_DIALOG : FM_WINDOW; doc = f->kind == FM_DOCUMENT; for (i = 0; i < 8; i++) strcpy(n[i], ctl_text(k[i])); f->block = ctl_value(&fprop_block) && !doc;
+    for (i = 0; i < f->n; i++) inside(f, &f->c[i]); win_title(w); win_sliders(w); win_redraw(w);
 }
 void design_props(Win *w) {
     Design *d = w->d; Ctl *c, n; char t[80]; int ty;
@@ -133,7 +138,7 @@ void design_props(Win *w) {
 void design_code(Win *w) {
     Design *d = w->d; Ctl *c = d->sel < 0 ? NULL : &d->f.c[d->sel]; char *e; const char *what; char b[80];
     if (c && (c->type == P_BOX || c->type == P_PROGRESS)) { design_props(w); return; }
-    if (!c) { e = d->f.open; what = "opened"; } else if (c->type == P_CANVAS) { e = c->draw; what = "draw"; } else if (c->type == P_EDIT || c->type == P_LIST || c->type >= P_COMBO) { e = c->change; what = "change"; } else { e = c->click; what = "click"; }
+    if (!c) { int doc = d->f.kind == FM_DOCUMENT; e = doc ? d->f.draw : d->f.open; what = doc ? "draw" : "opened"; } else if (c->type == P_CANVAS) { e = c->draw; what = "draw"; } else if (c->type == P_EDIT || c->type == P_LIST || c->type >= P_COMBO) { e = c->change; what = "change"; } else { e = c->click; what = "click"; }
     if (!*e) { if (c) sprintf(b, "%s_%s_%s", d->f.name, c->name, what); else sprintf(b, "%s_%s", d->f.name, what); b[NAMELEN-1] = 0; before(w); strcpy(e, b); }
     open_handler(e);
 }

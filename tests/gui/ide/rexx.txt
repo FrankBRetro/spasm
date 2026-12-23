@@ -5,12 +5,12 @@ rexx 0 ERROR
 result No project
 rexx 10 OPEN C:\P\NONE.PRJ
 rexx 0 MENU New project
-rexx 0 GET newprj.forms
+rexx 0 GET newprj.form
 result =1
 rexx 0 GET newprj.multi
 result =1
-ink -2 0 GEM forms
-ink -2 0 Multitasking
+ink -2 0 One form
+ink -2 0 Dialogs in
 rexx 10 BUILD
 rexx 0 CLICK Assembler
 rexx 0 GET newprj.c

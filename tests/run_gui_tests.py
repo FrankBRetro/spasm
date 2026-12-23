@@ -28,7 +28,7 @@ class Gui(unittest.TestCase):
         shutil.copytree(LIB, os.path.join(d, 'LIB'))
         for f in ('SPCC.TTP', 'SPASM.TTP', 'ide/SPIDE.PRG'): shutil.copy(os.path.join(WORK, f), d)
         for f in files: shutil.copy(os.path.join(HERE, 'gui', 'ide', f), p)
-        with open(os.path.join(HERE, 'gui', 'ide', script)) as h: write(d, 'script', re.sub(r'(?m)^at (\d+) (\d+)$', lambda m: 'near %d %s Select' % (int(m[1]) + 10 * tools, m[2]), h.read()).replace('clicktext CHOICE', 'click 352 188' if choice == '68030' else 'clicktext CHOICE').replace('CHOICE', choice))
+        with open(os.path.join(HERE, 'gui', 'ide', script)) as h: write(d, 'script', re.sub(r'(?m)^at (\d+) (\d+)$', lambda m: 'near %d %s Select' % (int(m[1]) + 10 * tools, m[2]), h.read()).replace('clicktext CHOICE', 'click 356 145' if choice == '68030' else 'clicktext CHOICE').replace('CHOICE', choice))
         r = run([EMU, '-max', 60000, '-gem', 'script', 'SPIDE.PRG'], d, **env)
         self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1')); self.assertNotIn(b'left open', r.stdout)
         p = self.where = os.path.normpath(os.path.join(d, folder)); return lambda f: open(os.path.join(p, f), 'rb').read().decode('latin-1').replace('\r\n', '\n')
@@ -45,6 +45,32 @@ class Gui(unittest.TestCase):
             with open(os.path.join(d, f)) as h: text += h.read()
         write(d, 'script', '\n'.join(l for l in text.split('\n') if not l.startswith('shot'))); r = run([EMU, '-max', 4000, '-gem', 'script', 'WIDGET.PRG'], d, **({'EMU_FONT': font} if font else {}), **env)
         self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1')); self.assertNotIn(b'left open', r.stdout)
+    def built(self, folder, prj, change=lambda s: s):
+        d = tempfile.mkdtemp(dir=WORK); shutil.copytree(os.path.join(HERE, 'gui', folder), d, dirs_exist_ok=True)
+        with open(os.path.join(d, prj)) as h: s = change(h.read())
+        write(d, prj, s); project(d, prj, 'X.PRG'); return d
+    def script(self, d, text, **env): write(d, 'script', text); r = run([EMU, '-max', 4000, '-gem', 'script', 'X.PRG'], d, **env); self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1')); self.assertNotIn(b'left open', r.stdout)
+    # documents: scrolling moves what is there and draws the rest; it must look like a new drawing
+    def test_scrolling(self):
+        d = self.built('draw', 'DRAW.PRJ'); steps = ['key Down\nkey Down\nkey Right\nkey Down\nkey Left\nkey ShiftDown\nkey Down\nkey ShiftUp\nkey Up', 'clicktext Go', 'key Up\nkey Right', 'drag 300 49 340 60\nkey Down\nkey Right\ndrag 610 380 560 300\nkey Down\nkey ShiftDown\nkey ShiftRight', 'click 560 80\nkey ShiftLeft', 'drag 560 150 560 200']
+        for env in {}, {'EMU_MONO': '1'}, {'EMU_FONT': '10x20'}, {'EMU_FONT': '8x8'}, {'EMU_FONT': 'prop'}:
+            self.script(d, 'expect Row 0\n' + ''.join('%s\nshot %da.ppm\nkey ^R\nshot %db.ppm\n' % (s, i, i) for i, s in enumerate(steps) if not env.get('EMU_FONT') or i < 3) + 'close\n', EMU_MULTI='1', **env)
+            for i in range(len(steps)):
+                a, b = [open(os.path.join(d, '%d%s.ppm' % (i, c)), 'rb').read() for c in 'ab']; self.assertEqual(a, b, (env, i))
+    def test_documents(self):
+        d = self.built('docs', 'DOCS.PRJ'); write(d, 'F.TXT', ''.join('Line %d of the file\r\n' % i for i in range(1, 501)), 'w')
+        for env in {'EMU_MULTI': '1'}, {'EMU_MULTI': '1', 'EMU_FONT': '10x20'}:
+            self.script(d, 'expect Untitled\ntype Hello there\nexpect *Untitled\nkey ^O\ntype F.TXT\nkey Return\nexpect F.TXT\nexpect Line 1 of\nkey Down\nabsent Line 1 of\nexpect Line 2 of\nkey ShiftHome\nexpect Line 500 of\nkey Home\nexpect Line 1 of\nmenu File|Save as\nkey Esc\ntype N.TXT\nkey Return\nexpect N.TXT\nkey ^U\nexpect Hello there\nkey ^Q\nexpect Save the changes\nclicktext Cancel\nexpect Hello\nkey ^Q\nclicktext Discard\n', **env)
+            with open(os.path.join(d, 'F.TXT'), 'rb') as a, open(os.path.join(d, 'N.TXT'), 'rb') as b: self.assertEqual(a.read(), b.read())
+            os.remove(os.path.join(d, 'N.TXT'))
+    def test_single_document(self):
+        d = self.built('docs', 'DOCS.PRJ', lambda s: s.replace('kind documents', 'kind document')); write(d, 'F.TXT', 'One\r\nTwo')
+        self.script(d, 'type abc\nkey ^O\ntype F.TXT\nkey Return\nexpect Save the changes\nclicktext Cancel\nexpect *Untitled\nabsent F.TXT\nkey ^O\ntype F.TXT\nkey Return\nclicktext Discard\nexpect F.TXT\nabsent Untitled\nkey ^O\ntype NONE.TXT\nkey Return\nexpect be opened\nclicktext OK\nexpect Two\ntype !\nclose\nexpect Save the changes\nclicktext Save\n', EMU_MULTI='1')
+        with open(os.path.join(d, 'F.TXT'), 'rb') as a: self.assertEqual(a.read(), b'One\r\nTwo!')
+    def test_accessory(self):                   # opened, closed by the AES, opened again; and as a program
+        d = self.built('widgets', 'WIDGET.PRJ', lambda s: re.sub(r'(?m)^(menu| item| line).*\n', '', s).replace('forms 1', 'forms 1\nkind accessory')); s = 'message 40\nexpect Colour:\n'
+        for env in {}, {'EMU_MULTI': '1'}: self.script(d, s + 'message 41\nabsent Colour:\n' + s + 'close\n' + s + 'close\nabsent Colour:\n', EMU_ACC='1', **env)
+        self.script(d, 'expect Colour:\nclose\n')
     # EMU_MULTI: whatever would stop other programs (form_alert, a locked screen...) is a failure
     def test_widgets(self):
         for font in None, '8x8', '10x20', 'prop':
@@ -66,6 +92,7 @@ class Gui(unittest.TestCase):
     def test_forms_mono(self): self.demo(EMU_MONO='1')
     def test_design_build_run(self): self.ide('form.txt')
     def test_mono(self): self.ide('form.txt', EMU_MONO='1')
+    def test_document_program(self): f = self.ide('docs.txt'); self.assertEqual(f('HELLO.TXT'), 'Hello'); self.assertIn('kind documents', f('NOTES.PRJ'))
     def test_processors(self):
         for choice, cpu, want in ('Every Atari', '68000', None), ('68030', '68030', 'cpu 68030\n'), ('68030 + 68882', '68030fpu', 'cpu 68030+68882\n'), ('68040', '68040', 'cpu 68040\n'):
             with self.subTest(choice): p = self.ide('cpu.txt', choice=choice, EMU_CPU=cpu)('CPU.PRJ'); self.assertIn(want, p) if want else self.assertNotIn('\ncpu', p)

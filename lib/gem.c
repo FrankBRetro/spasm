@@ -1,7 +1,8 @@
 #include <gem.h>
 #include <string.h>
 int gemtrap(void *pb, int which);
-short _global[15], _intin[132], _intout[132], _ptsin[260], _ptsout[24];
+static short _global[15], _intin[132], _intout[132], _ptsin[260], _ptsout[24];     /* nobody else needs to see them */
+int aes_info(int n) { return _global[n]; }
 static short control[12]; static long addrin[4], addrout[2];
 static void *aespb[6] = { control, _global, _intin, _intout, addrin, addrout }, *vdipb[5] = { control, _intin, _ptsin, _intout, _ptsout };
 #define I _intin
@@ -72,6 +73,9 @@ void v_gtextn(int h, int x, int y, const char *s, int n) { short *p = I; int i; 
 void v_gtext(int h, int x, int y, const char *s) { v_gtextn(h, x, y, s, 128); }
 void vr_recfl(int h, const GRECT *r) { if (r->w <= 0 || r->h <= 0) return; rpts(r); vdi(114, 0, 2, 0, h); }
 void v_pline(int h, int n, const short *p) { int i; for (i = 0; i < 2 * n; i++) _ptsin[i] = p[i]; vdi(6, 0, n, 0, h); }
+void v_fillarea(int h, int n, const short *p) { int i; for (i = 0; i < 2 * n; i++) _ptsin[i] = p[i]; vdi(9, 0, n, 0, h); }
+/* moves a part of the screen */
+void vro_scroll(int h, const GRECT *r, int dx, int dy) { static short screen[10]; I[0] = 3; rpts(r); _ptsin[4] = _ptsin[0] + dx; _ptsin[5] = _ptsin[1] + dy; _ptsin[6] = _ptsin[2] + dx; _ptsin[7] = _ptsin[3] + dy; *(long *)(control + 7) = *(long *)(control + 9) = (long)screen; vdi(109, 0, 4, 1, h); }
 void v_ellipse(int h, int x, int y, int rx, int ry) { _ptsin[0] = x; _ptsin[1] = y; _ptsin[2] = rx; _ptsin[3] = ry; vdi(11, 5, 2, 0, h); }
 void vsf_color(int h, int c) { vdi1(25, h, c); }
 void vsf_interior(int h, int c) { vdi1(23, h, c); }

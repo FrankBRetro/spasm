@@ -1,4 +1,4 @@
-spcc1 11479
+spcc1 11501
 00_rexxd_s778
 _rexxd_s778:
 	move.l	#S778_1,-(sp)
@@ -21,7 +21,11 @@ _post_s778:
 	move.l	12(a6),d0
 	ext.l	d0
 	move.w	d0,-16(a6)
-	move.w	__global+4,-14(a6)
+	move.l	#2,-(sp)
+	jsr	_aes_info
+	add.l	#4,sp
+	ext.l	d0
+	move.w	d0,-14(a6)
 	move.l	a2,d0
 	tst.l	d0
 	beq	.l3
@@ -2131,7 +2135,10 @@ _finish_s778:
 _strex_open:
 	link	a6,#-4
 	move.l	#0,-4(a6)
-	cmp.w	#1,__global+2
+	move.l	#1,-(sp)
+	jsr	_aes_info
+	add.l	#4,sp
+	cmp.l	#1,d0
 	beq	.l268
 	tst.l	_hook_first
 	beq	.l267

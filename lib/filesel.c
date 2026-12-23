@@ -1,6 +1,6 @@
 /* A file selector that is an ordinary window: other programs and the program's own windows carry on.
  * Copyright (c) 2026 Francis C Bullen. MIT licence. */
-#include <form.h>
+#include <formlow.h>
 #include <tos.h>
 #include <stdlib.h>
 #include <string.h>

@@ -104,7 +104,7 @@ static int ask_window(OBJECT *t) {
         if (e & MU_KEYBD) { if (!form_keybd(t, edit, 0, key, &no, &nk)) k = no; else if (nk) objc_edit(t, edit, nk, &idx, ED_CHAR); }
         if (e & MU_BUTTON && !k && wind_find(x, y) == w && (i = objc_find(t, 0, 8, x, y)) > 0 && !form_button(t, i, n, &nx)) k = nx;
     }
-    wind_close(w); wind_delete(w); for (i = 0; i < nkept; i++) appl_write(_global[2], 16, kept[i]); return k & 0x7fff;
+    wind_close(w); wind_delete(w); for (i = 0; i < nkept; i++) appl_write(aes_info(2), 16, kept[i]); return k & 0x7fff;
 }
 static int ask_gem(void) {
     short cw, ch, bw, bh; GRECT r; int i, k; static char tmpl[31]; OBJECT *t = tree;
