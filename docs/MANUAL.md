@@ -104,8 +104,9 @@ plain text.
   - *One form*: a window with objects, a menu bar, and as many more forms as you add.
   - *Single document*: a window that scrolls, for one file at a time. Closing it ends the program.
   - *Several documents*: the same with a window for each file.
+  - *GEM by hand*: a program with its own event loop, without the form library.
   - *Desk accessory*: a form that is opened from the first menu. The `.ACC` file also runs as a program if it is started like one.
-- **Written in**: assembler, C, both, or BASIC, which has [a page of its own](BASIC.md).
+- **Written in**: assembler, C, BASIC, which has [a page of its own](BASIC.md), or *Mixed*: a file in each of them, that call one another.
 - **Runs on**: the least the program needs. *Every Atari* is plain 68000 code. The others are faster, but refuse to start
   on a lesser machine, with a message. `float` and `double` work with all four.
 - **Multitasking**: dialogs, alerts and file selectors are ordinary windows, so other programs carry on beside them.
@@ -390,6 +391,53 @@ their routines use `c`, or `form_control(f, "name")`, and not the name from `FOR
 The first form opens when the accessory is chosen. It has no menu bar, and closing the form does not end it. Under plain TOS
 it can use up to 64 KB with `malloc`, which it sets aside when the computer starts; under a multitasking system there is no
 such limit.
+
+### Common jobs
+
+`EASY.H` works in every program:
+
+| | |
+|---|---|
+| `file_read(path, &size)` | the whole file, to be freed with `free`; `NULL` if it can't be read |
+| `file_write(path, data, size)` | 1 if it worked. The old file is only replaced when the new one is complete |
+| `setting_text(name, otherwise)`, `setting_number` | what was kept in an earlier run, in `NAME.INF` beside the program |
+| `set_setting_text(name, value)`, `set_setting_number` | |
+
+`TEXT.H` has text that grows by itself. It is a `char *`, so the C library's functions take it too:
+
+```c
+Text t = NULL;
+text_set(&t, "Atari"); text_add(&t, " ST");
+text_format(&t, "%s has %d letters", name, text_length(name));
+text_replace(&t, "ST", "Falcon"); text_free(&t);
+```
+
+In programs with forms there are also:
+
+| | |
+|---|---|
+| `app_say(text)`, `app_yes(text)` | a message; a question, 1 for Yes. The text is folded to fit |
+| `app_ask(question, answer, size)` | a line of text |
+| `app_every(ms, routine)` | calls a routine again and again; `app_every(0, NULL)` stops it |
+| `win_tile()`, `win_cascade()`, `form_place(f, x, y, w, h)`, `form_where(f, &r)` | windows |
+
+*Remember its place* in a form's properties opens its window where it was the last time.
+
+### Several languages in one program
+
+A form calls its routines by name, so each of them can be written in C, assembler or BASIC, whichever suits it. If a project has
+files in more than one, a double-click on an object asks where its new routine is to go. To move one, delete it where it is
+and double-click the object again. The same routine in two files is an error.
+
+They all call each other by name: C and assembler as usual, `DECLARE` in BASIC for routines of the others, `EXPORT` for those
+that the others may call. `f->data` belongs to your C or assembler routines; BASIC's `DOCUMENT` variables have a place of their own.
+
+### GEM itself
+
+Nothing is hidden: the library is a layer above GEM, not a wall. `f->win` is the AES's window, and `FORMLOW.H` has `app_vdi`,
+the VDI handle, and hooks for events of windows that you open yourself. In a Draw routine `draw_origin(&x, &y)` says where 0,0
+is on the screen; after that VDI and `draw_` calls can be mixed. `GEM.H` has the usual AES and VDI calls, and for the others
+`aes_call` and `vdi_call`, which take the number of the call and arrays of your own. No global arrays are involved.
 
 ### Assembler
 

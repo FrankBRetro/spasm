@@ -1,0 +1,179 @@
+spcc1 900
+00_b_readfile
+_b_readfile:
+	link	a6,#-192
+	movem.l	a2-a4,-(sp)
+	move.l	8(a6),a2
+	pea	-4(a6)
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l2
+	move.l	a2,d0
+	bra	.l3
+.l2:
+	move.l	#S636_1,d0
+.l3:
+	move.l	d0,-(sp)
+	jsr	_file_read
+	add.l	#8,sp
+	move.l	d0,a3
+	move.l	a3,d0
+	tst.l	d0
+	bne	.l4
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l5
+	move.l	a2,d0
+	bra	.l6
+.l5:
+	move.l	#S636_2,d0
+.l6:
+	move.l	d0,-(sp)
+	move.l	#S636_3,-(sp)
+	pea	-192(a6)
+	jsr	_sprintf
+	add.l	#12,sp
+	pea	-192(a6)
+	jsr	_b_error
+	add.l	#4,sp
+.l4:
+	move.l	-4(a6),-(sp)
+	jsr	_b_space
+	add.l	#4,sp
+	move.l	d0,a4
+	tst.l	-4(a6)
+	beq	.l7
+	move.l	-4(a6),-(sp)
+	move.l	a3,-(sp)
+	move.l	a4,-(sp)
+	jsr	_memcpy
+	add.l	#12,sp
+.l7:
+	move.l	a3,-(sp)
+	jsr	_free
+	add.l	#4,sp
+	move.l	a4,d0
+.l1:
+	movem.l	(sp)+,a2-a4
+	unlk	a6
+	rts
+10S636_1
+S636_1:	dc.b	0
+10S636_2
+S636_2:	dc.b	40,110,111,32,110,97,109,101,41,0
+10S636_3
+S636_3:	dc.b	99,97,110,39,116,32,114,101,97,100,32,116,104,101,32,102
+	dc.b	105,108,101,32,37,46,49,51,48,115,0
+00_b_writefile
+_b_writefile:
+	link	a6,#-180
+	movem.l	a2-a3,-(sp)
+	move.l	12(a6),a3
+	move.l	8(a6),a2
+	move.l	a3,-(sp)
+	jsr	_b_length
+	add.l	#4,sp
+	move.l	d0,-(sp)
+	move.l	a3,d0
+	tst.l	d0
+	beq	.l10
+	move.l	a3,d0
+	bra	.l11
+.l10:
+	move.l	#S636_1,d0
+.l11:
+	move.l	d0,-(sp)
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l12
+	move.l	a2,d0
+	bra	.l13
+.l12:
+	move.l	#S636_1,d0
+.l13:
+	move.l	d0,-(sp)
+	jsr	_file_write
+	add.l	#12,sp
+	tst.l	d0
+	bne	.l9
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l14
+	move.l	a2,d0
+	bra	.l15
+.l14:
+	move.l	#S636_2,d0
+.l15:
+	move.l	d0,-(sp)
+	move.l	#S636_4,-(sp)
+	pea	-180(a6)
+	jsr	_sprintf
+	add.l	#12,sp
+	pea	-180(a6)
+	jsr	_b_error
+	add.l	#4,sp
+.l9:
+.l8:
+	movem.l	(sp)+,a2-a3
+	unlk	a6
+	rts
+10S636_4
+S636_4:	dc.b	99,97,110,39,116,32,119,114,105,116,101,32,116,104,101,32
+	dc.b	102,105,108,101,32,37,46,49,51,48,115,0
+00_b_setting
+_b_setting:
+	link	a6,#-4
+	movem.l	a2,-(sp)
+	move.l	#0,-(sp)
+	tst.l	8(a6)
+	beq	.l17
+	move.l	8(a6),d0
+	bra	.l18
+.l17:
+	move.l	#S636_1,d0
+.l18:
+	move.l	d0,-(sp)
+	jsr	_setting_text
+	add.l	#8,sp
+	move.l	d0,a2
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l19
+	move.l	a2,d0
+	bra	.l20
+.l19:
+	tst.l	12(a6)
+	beq	.l21
+	move.l	12(a6),d0
+	bra	.l22
+.l21:
+	move.l	#S636_1,d0
+.l22:
+.l20:
+	move.l	d0,-(sp)
+	jsr	_b_new
+	add.l	#4,sp
+.l16:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+00_b_setset
+_b_setset:
+	link	a6,#0
+	tst.l	8(a6)
+	beq	.l24
+	tst.l	12(a6)
+	beq	.l25
+	move.l	12(a6),d0
+	bra	.l26
+.l25:
+	move.l	#S636_1,d0
+.l26:
+	move.l	d0,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_set_setting_text
+	add.l	#8,sp
+.l24:
+.l23:
+	unlk	a6
+	rts

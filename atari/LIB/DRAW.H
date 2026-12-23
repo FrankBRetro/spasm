@@ -26,6 +26,8 @@ void draw_text(int x, int y, const char *s);    /* x, y: the top left corner of 
 void draw_textn(int x, int y, const char *s, int n);        /* at most n letters */
 
 void draw_area(int *x, int *y, int *w, int *h);             /* what has to be drawn this time */
+void draw_origin(int *x, int *y);               /* where 0,0 is on the screen: for VDI calls of your own in a Draw routine (formlow.h has app_vdi).
+                                                   The clipping is set; what you change is put right for the next draw_ call */
 /* these work anywhere */
 int draw_text_width(const char *s); int draw_textn_width(const char *s, int n); int draw_text_height(void);        /* in the font that is set */
 int draw_colours(void);                         /* how many the screen has: 2, 4, 16... */

@@ -3,15 +3,16 @@ label l1 16 16 64 16 "Name:"
 edit name 80 16 64 16 "" max=8
 box what 16 56 200 136 "Kind of program"
 radio text 32 72 176 16 "Text program"
-radio form 32 96 176 16 "One form" checked
-radio doc 32 120 176 16 "Single document"
-radio docs 32 144 176 16 "Several documents"
-radio acc 32 168 176 16 "Desk accessory"
+radio form 32 92 176 16 "One form" checked
+radio doc 32 112 176 16 "Single document"
+radio docs 32 132 176 16 "Several documents"
+radio acc 32 152 176 16 "Desk accessory"
+radio gem 32 172 176 16 "GEM by hand"
 box kind 16 208 200 88 "Written in"
 radio asm 32 224 104 16 "Assembler"
 radio basic 136 224 72 16 "BASIC"
 radio c 32 248 176 16 "C" checked
-radio mixed 32 272 176 16 "C + assembler"
+radio mixed 32 272 176 16 "Mixed: all of them"
 box cpu 232 56 192 112 "Runs on"
 radio p000 248 72 168 16 "Every Atari" checked
 radio p030 248 96 168 16 "68030"

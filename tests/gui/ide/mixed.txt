@@ -1,0 +1,39 @@
+menu File|New project
+type MIX
+clicktext Text program
+clicktext Mixed
+key Return
+fsel C:\P\MIX.PRJ
+key ^T
+expect Done
+menu File|New project
+key Esc
+type HAND
+clicktext GEM by hand
+clicktext BASIC
+key Return
+alert 1
+fsel C:\CLIPBRD\HAND.PRJ
+expect GEM by hand
+key ^T
+expect Clicked 0 times
+click 300 200
+expect Clicked 1 times
+shot g.ppm
+close
+expect Done
+menu File|New project
+key Esc
+type ASKS
+clicktext One form
+clicktext Mixed
+key Return
+fsel C:\LIB\ASKS.PRJ
+clicktext Button
+drag 240 160 340 185
+clicktext Button1 2
+alert 3
+shot m.ppm
+expect main_button1_click
+key ^Q
+alert 1

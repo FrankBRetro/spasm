@@ -20,6 +20,7 @@ int b_sgn(int v); int b_sgnd(double v); int b_max(int a, int b); int b_min(int a
 unsigned b_step(void); int b_random(int n); double b_rnd(void); void b_randomize(int seed); int b_timer(void); int b_fre(void); char *b_time(void); char *b_date(void);
 void b_ps(int f, const char *s); void b_pi(int f, int v); void b_pd(int f, double v); void b_nl(int f); void b_tab(int f, int col); void b_at_xy(int x, int y); void b_using(int f, const char *pat, double v);
 void b_ask(int f); char *b_field(int f); char *b_line_in(int f); char *b_inkey(void); int b_inp(int dev); char *b_keys(int n); void b_pause(int n);
+char *b_readfile(const char *path); void b_writefile(const char *path, const char *s); char *b_setting(const char *name, const char *otherwise); void b_setset(const char *name, const char *v);
 void b_open(const char *mode, int n, const char *name); void b_close(int n); int b_eof(int n); int b_lof(int n); int b_exist(const char *name); void b_kill(const char *name);
 extern int b_next; const char *b_read(const char *const *data);
 #endif

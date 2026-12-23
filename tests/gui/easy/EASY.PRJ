@@ -1,0 +1,11 @@
+project "Easy"
+about "Easy"
+type c
+forms 1
+multitask 1
+file "EASY.C"
+file "MAIN.FRM"
+file "OTHER.FRM"
+menu "File"
+ item "Tile" click=win_menu_tile
+ item "Quit\t^Q" click=app_quit

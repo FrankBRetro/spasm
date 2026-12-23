@@ -1318,7 +1318,7 @@ _make_s414:
 	bra	.l132
 .l143:
 .l139:
-	move.l	#114,-(sp)
+	move.l	#120,-(sp)
 	jsr	_malloc
 	add.l	#4,sp
 	move.l	d0,a2
@@ -1334,10 +1334,9 @@ _make_s414:
 	move.l	a0,d0
 	move.l	d0,a1
 	lea	(a2),a0
-	move.w	#27,d1
+	move.w	#29,d1
 .l145:	move.l	(a1)+,(a0)+
 	dbra	d1,.l145
-	move.w	(a1)+,(a0)+
 	move.w	14(a2),d0
 	ext.l	d0
 	lsl.l	#6,d0

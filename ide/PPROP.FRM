@@ -10,7 +10,7 @@ box kind 16 120 184 112 "Written in"
 radio asm 32 136 96 16 "Assembler"
 radio basic 128 136 72 16 "BASIC"
 radio c 32 160 160 16 "C" checked
-radio mixed 32 184 160 16 "C + assembler"
+radio mixed 32 184 160 16 "Mixed"
 box cpu 216 120 184 112 "Runs on"
 radio p000 232 136 160 16 "Every Atari" checked
 radio p030 232 160 160 16 "68030"

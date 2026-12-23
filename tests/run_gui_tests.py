@@ -65,7 +65,7 @@ class Gui(unittest.TestCase):
             os.remove(os.path.join(d, 'N.TXT'))
     def test_single_document(self):
         d = self.built('docs', 'DOCS.PRJ', lambda s: s.replace('kind documents', 'kind document')); write(d, 'F.TXT', 'One\r\nTwo')
-        self.script(d, 'type abc\nkey ^O\ntype F.TXT\nkey Return\nexpect Save the changes\nclicktext Cancel\nexpect *Untitled\nabsent F.TXT\nkey ^O\ntype F.TXT\nkey Return\nclicktext Discard\nexpect F.TXT\nabsent Untitled\nkey ^O\ntype NONE.TXT\nkey Return\nexpect be opened\nclicktext OK\nexpect Two\ntype !\nclose\nexpect Save the changes\nclicktext Save\n', EMU_MULTI='1')
+        self.script(d, 'type abc\nkey ^O\ntype F.TXT\nkey Return\nexpect Save the changes\nclicktext Cancel\nexpect *Untitled\nabsent F.TXT\nkey ^O\ntype F.TXT\nkey Return\nclicktext Discard\nexpect F.TXT\nabsent Untitled\nkey ^O\ntype NONE.TXT\nkey Return\nexpect be read\nclicktext OK\nexpect Two\ntype !\nclose\nexpect Save the changes\nclicktext Save\n', EMU_MULTI='1')
         with open(os.path.join(d, 'F.TXT'), 'rb') as a: self.assertEqual(a.read(), b'One\r\nTwo!')
     # the same scripts as for C, with the programs written in BASIC
     def test_basic_documents(self):
@@ -79,6 +79,15 @@ class Gui(unittest.TestCase):
         for env in {}, {'EMU_MONO': '1'}: self.script(d, t, **env)
         d = self.built('basform', 'DEMO.PRJ', lambda s: s.replace('forms 1', 'forms 1\nmultitask 1')); write(d, 'script', 'menu Options|Sound\nexpect folded\nclicktext Yes\nexpect the index 4\nclicktext Stop\n'); r = run([EMU, '-max', 500, '-gem', 'script', 'X.PRG'], d, EMU_MULTI='1'); self.assertEqual(r.returncode, 1, r.stdout); self.assertNotIn(b'left open', r.stdout)
         for bad, line, text in ('PRINT "x"', 6, 'text screen'), ('main_inof.text$="x"', 6, 'no form or object main_inof'), ('main_info=5', 6, 'main_info.text$'), ('DOCSIZE 5,5', 6, 'documents'), ('main_info.text$=5', 6, 'text is needed'): r = self.build_error(d, 'DEMO.BAS', lambda s: s.replace('main_info.text$="Opened"', bad)); self.assertIn('line %d of' % line, r); self.assertIn(text, r)
+    def test_mixed_languages(self):             # callbacks of one window in BASIC, C and assembler, calling each other
+        d = self.built('mixed', 'DEMO.PRJ'); self.script(d, 'expect Opened\ntype  ST\nexpect Atari ST\nclicktext Big letters\nexpect 42 C is great, 2.5\nclicktext Green\nexpect Green\nclicktext Half\nexpect Half is 50\n', EMU_MULTI='1')
+        r = self.build_error(d, 'PART.C', lambda s: s + 'void half_click(FORM *f, CONTROL *c) { }\n'); self.assertIn('half_click is in "DEMO.BAS" too', r)
+    def test_easy(self):
+        d = self.built('easy', 'EASY.PRJ'); a = 'clicktext Ask\nexpect Which computer?\ntype  ST\nkey Return\nexpect It is Atari ST\nclicktext Yes\nexpect folded\nclicktext No\nabsent folded\nexpect No\nnear 0 3 Ask\nexpect Work area 320 160\n'
+        self.script(d, 'expect Run 1\n' + a + 'clicktext Every\nidle 5\nexpect Tick 3\ndrag 300 110 200 50\nshot a.ppm\nkey ^Q\n', EMU_MULTI='1'); self.script(d, 'expect Run 2\nshot b.ppm\nclicktext Other\nexpect Second\nmenu File|Tile\nexpect Run 2\nkey ^Q\n', EMU_MULTI='1')
+        with open(os.path.join(d, 'EASY.INF'), 'rb') as f: self.assertEqual(f.read()[:8], b'runs=2\r\n')
+        d = self.built('easybas', 'EASY.PRJ'); self.script(d, 'expect Run 1\n' + a + 'clicktext OK\nclicktext Every\nidle 5\nexpect Tick 3\nkey ^Q\n', EMU_MULTI='1'); self.script(d, 'expect Run 2\nkey ^Q\n', EMU_MULTI='1')
+    def test_ide_mixed(self): f = self.ide('mixed.txt'); self.assertIn('twice', f('MORE.BAS')); self.assertIn('kind gem', f('../CLIPBRD/HAND.PRJ')); self.assertIn('PROCEDURE main_button1_click', f('../LIB/MORE.BAS')); self.assertIn('const char *greeting(const char *name, int n);', f('EXPORTS.H'))
     def test_accessory(self):                   # opened, closed by the AES, opened again; and as a program
         d = self.built('widgets', 'WIDGET.PRJ', lambda s: re.sub(r'(?m)^(menu| item| line).*\n', '', s).replace('forms 1', 'forms 1\nkind accessory')); s = 'message 40\nexpect Colour:\n'
         for env in {}, {'EMU_MULTI': '1'}: self.script(d, s + 'message 41\nabsent Colour:\n' + s + 'close\n' + s + 'close\nabsent Colour:\n', EMU_ACC='1', **env)

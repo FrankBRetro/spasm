@@ -48,6 +48,11 @@ PRINT EXIST("T.TXT")
 KILL "T.TXT"
 PRINT EXIST("T.TXT")
 ''', '24\nhello, there|\n1,2.5|\nend|\ntherehello3.5\n-1\n0\n')
+    def test_whole_files_and_settings(self): self.run_bas('a$="one"+CHR$(0)+"two"\nWRITEFILE "W.TXT",a$\nb$=READFILE$("W.TXT")\nPRINT LEN(b$);a$=b$\nWRITEFILE "W.TXT",""\nPRINT LEN(READFILE$("W.TXT"));SETTING$("x","none");SETTING$("x");"|"\nSETTING "x","some"\nPRINT SETTING$("x","none")\nKILL "W.TXT"\nKILL "T.INF"\n', '7-1\n0none|\nsome\n'); self.stops('PRINT 1\na$=READFILE$("NO.TXT")\n', 2, "can't read the file NO.TXT", '1\n')
+    def test_export(self):
+        with open(os.path.join(TMP, 'E.C'), 'w') as f: f.write('#include <stdio.h>\nint Triple(int n); const char *hi(const char *s, double x); int main(void) { printf("%d ", Triple(5)); printf("%s|%s\\n", hi("C", 1.5), hi(0, 2)); return 0; }\n')
+        self.compile('EXPORT FUNCTION Triple%(n%)\nRETURN n%*3\nENDFUNC\nEXPORT FUNCTION hi$(s$,x#)\nRETURN "Hi "+s$+STR$(x#)\nENDFUNC\n'); r = sh(SPCC, '-quiet', '-L' + LIB, *FLAGS, '-o', 't.s', 'E.C', 'T.BAS'); self.assertEqual(r.stderr, ''); a = sh(SPASM, '-quiet', '-nosym', '-Ftos', '-o', 't.prg', 't.s'); self.assertEqual(a.returncode, 0, a.stderr); self.assertEqual(sh(EMU, 't.prg').stdout.replace('\r', ''), '15 Hi C1.5|Hi 2\n')
+        self.bad('EXPORT FUNCTION f(n%)\nRETURN 1\nENDFUNC\n', 1, 'needs its type'); self.bad('EXPORT PROCEDURE f(n)\nRETURN\n', 1, 'need their types')
     def test_memory_comes_back(self): self.run_bas('''FOR i%=1 TO 3000
   a$=a$+"x"
   IF LEN(a$+"y")>50

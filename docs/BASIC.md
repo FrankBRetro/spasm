@@ -41,6 +41,8 @@ All variables belong to the whole program, except parameters and those named in 
 - Screen and keyboard: `PRINT` (`;` joins, `,` goes to the next column, `'` is a space), `PRINT AT(x,y);`, `TAB(n)`, `PRINT USING "###.##",x`, `CLS`, `LOCATE x,y`, `INPUT "Name";a$`, `LINE INPUT a$`, `PAUSE n` (fiftieths of a second)
 - Files: `OPEN "I",#1,"NAME"` (also `"O"`, `"A"`, `"U"`), `CLOSE #1`, `PRINT #1`, `INPUT #1`, `LINE INPUT #1`, `KILL`
 - Data: `DATA`, `READ`, `RESTORE label`
+- Whole files: `WRITEFILE "NAME",a$`; the function `READFILE$("NAME")` gives the text back
+- Settings, kept beside the program: `SETTING "name",a$`; the function `SETTING$("name","otherwise")`
 - Others: `RANDOMIZE`, `END`, `QUIT n`, `ERROR "text"`
 - Comments: `' ...`, `REM ...`, and `! ...` after a statement, with a space before the `!`
 
@@ -82,6 +84,9 @@ RETURN
 | `ask.close`, `ask.redraw`, `ask.title$="..."` | |
 
 - `ALERT picture,"text",button,"Yes|No",k%`: picture 0 none, 1 !, 2 ?, 3 stop; `k%` gets the number of the chosen button. Long text is folded.
+- `SAY "text"` shows a message, `IF YES("Really?")` asks a question, `a$=ASKTEXT$("Your name?","suggestion")` asks for a line of text (empty after Cancel).
+- `EVERY 1000,tick` calls the procedure `tick` about once a second; `EVERY 0` stops it.
+- `TILE` and `CASCADE` arrange the windows.
 - `FILESELECT #"Title","C:\*.TXT","",f$`: `f$` is empty after Cancel.
 - `PRINT` and `INPUT` need the text screen and work only with files here.
 
@@ -120,7 +125,17 @@ DECLARE FUNCTION half%(n%)
 DECLARE PROCEDURE beep
 ```
 
-The other language sees 32-bit numbers, `double` for fractions, and text as `const char *`. A program can have one BASIC file and as many others as you like.
+`EXPORT` offers a routine of the BASIC file to the others. Its types have to be written out:
+
+```basic
+EXPORT FUNCTION greeting$(name$,n%)
+  RETURN "Hello "+name$+STR$(n%)
+ENDFUNC
+```
+
+C finds it in `EXPORTS.H` (which `FORMS.H` includes), assembler as `_greeting`. The callbacks of a form can each be written in any of the languages; see the manual.
+
+The other language sees 32-bit numbers, `double` for fractions, and text as `const char *`. Text that BASIC returns is good for the next three calls of the same function: copy it if you keep it. A program can have one BASIC file and as many others as you like.
 
 ## When something goes wrong
 

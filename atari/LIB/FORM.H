@@ -27,6 +27,8 @@ typedef struct FORM {
     void *data;                                 /* the program's own */
     long x, y;                                  /* in a Click routine: where, in the document or canvas */
     struct DOC *doc;
+    void *basic;                                /* the DOCUMENT variables of a BASIC program */
+    short remember;                             /* its window opens where it was the last time */
 } FORM;
 enum { FK_WINDOW, FK_DIALOG, FK_DOCUMENT };
 typedef struct MENUITEM { short kind; char *text; HANDLER click; short ob; } MENUITEM;     /* 0 title, 1 item, 2 line, 3 end */
@@ -46,10 +48,17 @@ int form_add(FORM *f); void form_drop(FORM *f); /* forms made while the program 
 void form_close(FORM *f);
 void form_redraw(FORM *f);
 void form_title(FORM *f, const char *title);
+void form_where(FORM *f, GRECT *r); void form_place(FORM *f, int x, int y, int w, int h);        /* the whole window, on the screen; only documents change their size */
+void win_tile(void); void win_cascade(void);    /* all windows but dialogs. For the menu: click=win_menu_tile, win_menu_cascade, win_menu_next */
+void win_menu_tile(FORM *f, CONTROL *c); void win_menu_cascade(FORM *f, CONTROL *c); void win_menu_next(FORM *f, CONTROL *c);
 int form_drag(FORM *f);                         /* in a Click routine: while (form_drag(f)) ... waits until the mouse has moved,
                                                    to f->x, f->y; 0 when the button is let go */
 CONTROL *form_control(FORM *f, const char *name);
 int app_alert(int button, const char *icon_text_buttons);       /* like form_alert; with the multitasking setting in a window */
+void app_say(const char *text);                 /* a message: the text is folded to fit */
+int app_yes(const char *text);                  /* a question: 1 for Yes */
+int app_ask(const char *question, char *answer, int size);      /* a line of text; answer: in the suggestion, out what was typed. 0: Cancel */
+void app_every(long ms, HANDLER routine);       /* calls routine(NULL, NULL) again and again, about so many thousandths of a second apart; 0, NULL stops it */
 /* file selectors. path: where to start, perhaps with a name; mask: "*.TXT" */
 int file_pick(char *path, const char *title, const char *mask);        /* waits; 1 and the choice in path (128 letters) */
 int file_ask(const char *path, const char *title, const char *mask, void (*done)(const char *path));     /* a window beside the

@@ -61,6 +61,18 @@ BASIC
   TEXT... in a Draw procedure. DOCUMENT a$,n% names the variables that
   each open document has for itself. docs/BASIC.md has all of it.
 
+Common jobs
+  EASY.H: file_read, file_write, setting_text, set_setting_text...
+  TEXT.H: Text t = NULL; text_set(&t, "Atari"); text_add(&t, " ST");
+  FORM.H: app_say, app_yes, app_ask, app_every, win_tile, win_cascade
+  GEM.H and FORMLOW.H: the AES and VDI themselves, whenever you want.
+
+Several languages
+  Each routine of a form can be in C, assembler or BASIC. A double-click
+  on an object asks for the language if the project has more than one.
+  BASIC: DECLARE names routines of the others, EXPORT offers its own;
+  C finds those in EXPORTS.H.
+
 Desk accessories
   The first form opens from the first menu. NAME.ACC belongs in the root
   of the start drive; it can also be started like a program.

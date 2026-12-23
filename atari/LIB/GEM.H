@@ -1,6 +1,7 @@
 /* AES and VDI for spcc. Copyright (c) 2026 Francis C Bullen. MIT licence. */
 #ifndef GEM_H
 #define GEM_H
+#include <stddef.h>
 typedef struct { short x, y, w, h; } GRECT;
 typedef struct { short ob_next, ob_head, ob_tail; unsigned short ob_type, ob_flags, ob_state; long ob_spec; short ob_x, ob_y, ob_width, ob_height; } OBJECT;
 typedef struct { char *te_ptext, *te_ptmplt, *te_pvalid; short te_font, te_fontid, te_just, te_color, te_fontsize, te_thickness, te_txtlen, te_tmplen; } TEDINFO;
@@ -33,5 +34,8 @@ int wind_create(int kind, const GRECT *r); int wind_open(int w, const GRECT *r);
 int rsrc_obfix(OBJECT *t, int ob); int shel_write(int doex, int gr, int cr, const char *cmd, const char *tail); int shel_envrn(char **value, const char *name); int shel_find(char *path);
 int v_opnvwk(short *workin, short *workout); void v_clsvwk(int h); void vs_clip(int h, int on, const GRECT *r); void v_gtext(int h, int x, int y, const char *s); void v_gtextn(int h, int x, int y, const char *s, int n); void vr_recfl(int h, const GRECT *r); void v_pline(int h, int n, const short *pts); void v_fillarea(int h, int n, const short *pts); void vro_scroll(int h, const GRECT *r, int dx, int dy); void v_ellipse(int h, int x, int y, int rx, int ry);
 void v_ellarc(int h, int x, int y, int rx, int ry, int from, int to); void vsf_color(int h, int c); void vsf_interior(int h, int i); void vsf_style(int h, int s); void vsf_perimeter(int h, int on); void vsl_color(int h, int c); void vsl_type(int h, int t); void vsl_width(int h, int w); void vst_color(int h, int c); void vst_height(int h, int px, short *cw, short *ch, short *bw, short *bh); int vst_font(int h, int id); int vst_load_fonts(int h); void vst_unload_fonts(int h); int vqt_width(int h, const char *s, int n); void vqt_cell(int h, short *w, short *ch); int vq_gdos(void); void vst_alignment(int h, int hor, int ver); void vst_effects(int h, int e); void vswr_mode(int h, int m);
+/* any other call, by its number. NULL where there is nothing to give or get; the counts are of words, addresses and points */
+int aes_call(int op, const short *in, int nin, void *const *addr, int naddr, short *out, int nout);          /* returns the first result */
+int vdi_call(int h, int op, int sub, const short *pts, int npts, const short *in, int nin, short *ptsout, int nptsout, short *out, int nout);        /* returns the handle */
 int rc_intersect(const GRECT *a, GRECT *b);
 #endif

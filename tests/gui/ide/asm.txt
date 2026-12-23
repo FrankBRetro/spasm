@@ -25,7 +25,7 @@ expect Done
 menu File|New project
 key Esc
 type MIX
-clicktext C + assembler
+clicktext Mixed
 key Return
 fsel C:\P\MIX.PRJ
 key ^B

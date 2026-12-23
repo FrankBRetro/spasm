@@ -37,8 +37,11 @@ void cwarn(const char *fmt, ...) { va_list ap; nwarn++; va_start(ap, fmt); say("
 static Chunk *hash[1024];
 static unsigned hs(const char *s, int n) { unsigned h = 0; for (int i = 0; i < n; i++) h = h * 31 + (unsigned char)s[i]; return h & 1023; }
 
-static bool in_lib;
-Chunk *new_chunk(const char *lab, int sect, bool root) { Chunk *c = calloc(1, sizeof *c); if (!c) exit(1); c->lab = lab; c->sect = sect; c->root = root; c->file = g_fileno; c->lib = in_lib; *tail = c; tail = &c->next; if (lab) { unsigned h = hs(lab, (int)strlen(lab)); c->hnext = hash[h]; hash[h] = c; } return ch = c; }
+static bool in_lib; static const char *srcs[64];
+static Chunk *find(const char *s, int n);
+Chunk *new_chunk(const char *lab, int sect, bool root) {
+    if (lab && !in_lib && !sect && g_fileno < 64) { Chunk *o = find(lab, (int)strlen(lab)); if (o && !o->lib && !o->sect && o->file != g_fileno) { bool p = parsing; parsing = false; tk.file = srcs[g_fileno]; die("%s is in \"%s\" too: a routine can only be written once", lab[0] == '_' ? lab + 1 : lab, srcs[o->file]); parsing = p; } }
+    Chunk *c = calloc(1, sizeof *c); if (!c) exit(1); c->lab = lab; c->sect = sect; c->root = root; c->file = g_fileno; c->lib = in_lib; *tail = c; tail = &c->next; if (lab) { unsigned h = hs(lab, (int)strlen(lab)); c->hnext = hash[h]; hash[h] = c; } return ch = c; }
 void out(const char *fmt, ...) {
     va_list ap; char b[700]; va_start(ap, fmt); int n = vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
     if (ch->n + (size_t)n + 1 > ch->cap) { ch->cap = (ch->n + (size_t)n + 1) * 2 + 64; ch->text = realloc(ch->text, ch->cap); if (!ch->text) { fputs("fatal error: out of memory\n", stderr); exit(1); } }
@@ -93,7 +96,7 @@ static char *slurp(const char *name, size_t *n) {
 }
 static const char *defs[32]; static int ndefs;
 static void compile(const char *name, bool lib) {
-    g_fileno++; strl = NULL; nstr = 0; pp_reset(); pp_define("__SPCC__=1"); pp_define("__atarist__=1"); pp_define("__m68k__=1"); if (g_cpu) pp_define("__mc68020__=1"); if (g_cpu == 30) pp_define("__mc68030__=1"); if (g_cpu == 40) pp_define("__mc68040__=1"); if (g_fpu) pp_define("__HAVE_FPU__=1"); if (g_fpu && g_cpu != 40) pp_define("__HAVE_68881__=1"); for (int i = 0; i < ndefs; i++) pp_define(defs[i]);
+    g_fileno++; if (!lib && g_fileno < 64) srcs[g_fileno] = name; strl = NULL; nstr = 0; pp_reset(); pp_define("__SPCC__=1"); pp_define("__atarist__=1"); pp_define("__m68k__=1"); if (g_cpu) pp_define("__mc68020__=1"); if (g_cpu == 30) pp_define("__mc68030__=1"); if (g_cpu == 40) pp_define("__mc68040__=1"); if (g_fpu) pp_define("__HAVE_FPU__=1"); if (g_fpu && g_cpu != 40) pp_define("__HAVE_68881__=1"); for (int i = 0; i < ndefs; i++) pp_define(defs[i]);
     bool g = O_debug; if (lib) O_debug = false;          /* no source lines for the library */
     in_lib = lib; compile_file(name, lib); in_lib = false; cfree_all(); O_debug = g;
 }
@@ -169,11 +172,11 @@ int main(int argc, char **argv) {
     for (int i = 0; i < nin; i++) if (has_ext(in[i], ".s")) { size_t n; char *b = slurp(in[i], &n); if (!b) { fprintf(stderr, "fatal error: can't open <%s>\n", in[i]); return 1; } scan(b, n); free(b); }
     if (dbg && g_fpu) g_usesfp = true;          /* the debugger shows fp0-fp7 */
     if (g_usesfp) scan("__fp_format", 11);       /* printf needs it only then */
-    char *asmmod[32]; int nasm = 0;
+    char *asmmod[48]; int nasm = 0;
     if (lib) {
         char p[300]; size_t n; snprintf(p, sizeof p, "%s/index.txt", lib); char *ix = slurp(p, &n); if (!ix) { fprintf(stderr, "fatal error: can't open <%s>\n", p); return 1; }
-        struct { char *file, *syms; bool done; } mod[32]; int nm = 0;
-        for (char *l = strtok(ix, "\r\n"); l; l = strtok(NULL, "\r\n")) { char *c = strchr(l, ':'); if (c && nm < 32) { *c = 0; mod[nm].file = l; mod[nm].syms = c + 1; mod[nm++].done = false; } }
+        struct { char *file, *syms; bool done; } mod[48]; int nm = 0;
+        for (char *l = strtok(ix, "\r\n"); l; l = strtok(NULL, "\r\n")) { char *c = strchr(l, ':'); if (c && nm < 48) { *c = 0; mod[nm].file = l; mod[nm].syms = c + 1; mod[nm++].done = false; } }
         for (bool again = true; again; ) {
             again = false;
             for (int i = 0; i < nm; i++) if (!mod[i].done) {
@@ -190,6 +193,7 @@ int main(int argc, char **argv) {
     fprintf(f, "; made by spcc\n"); if (acc) fprintf(f, "ACC\tequ\t1\n"); if (g_cpu) fprintf(f, "\tmc680%d\n__CPU\tequ\t%d\n", g_cpu, g_cpu); if (g_fpu) fprintf(f, "%s__FPU\tequ\t1\n", g_cpu == 40 ? "" : "\tmc68882\n");
     fprintf(f, "\tsection\ttext\n");
     for (int i = 0; i < nundef; i++) if (!strcmp(undef[i], "__fp_hook")) fprintf(f, "\tsection\tdata\n\teven\n__fp_hook:\tdc.l\t%s\n\tsection\ttext\n", g_usesfp ? "__fp_format" : "0");
+    for (int i = 0; i < nundef; i++) if (!strcmp(undef[i], "__prog_name")) { const char *n = in[0], *q; for (q = n; *q; q++) if (*q == '/' || *q == '\\' || *q == ':') n = q + 1; fprintf(f, "\tsection\tdata\n__prog_name:\tdc.b\t\""); for (int k = 0; n[k] && n[k] != '.' && k < 8; k++) fputc(toupper((unsigned char)n[k]), f); fprintf(f, "\",0\n\teven\n\tsection\ttext\n"); }
     if (dbg) {                                  /* the debugger starts first; the names keep start.s free of it */
         fprintf(f, "DEBUG\tequ\t1\nDBGSTART\tequ\t_dbg_start\n__text0:%s\n\tsection\tdata\n_dbg_file:\tdc.b\t", startup ? "" : "\tjsr\tDBGSTART");
         for (const char *q = dbg; *q; q++) fprintf(f, "%d,", (unsigned char)*q);

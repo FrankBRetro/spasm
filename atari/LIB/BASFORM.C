@@ -6,18 +6,8 @@
 #include <tos.h>
 FORM *b_form; CONTROL *b_ctl;
 
-static void alert_text(char *o, const char *s, int max) {      /* lines of at most 30 letters; the program's own | stay */
-    int col = 0, rows = 1, n; char *e = o + max;
-    while (*s && o < e - 32) {
-        if (*s == '|') { if (rows++ == 5) break; *o++ = '|'; col = 0; s++; continue; } if (*s == ' ' && !col) { s++; continue; }
-        for (n = 0; s[n] && s[n] != ' ' && s[n] != '|' && n < 30; n++) ;
-        if (col && col + n > 30) { if (rows++ == 5) break; if (o[-1] == ' ') o--; *o++ = '|'; col = 0; }
-        while (n--) { *o++ = *s == '[' ? '(' : *s == ']' ? ')' : *s; s++; col++; } if (*s == ' ') { *o++ = ' '; col++; s++; }
-    }
-    *o = 0;
-}
-void b_form_say(const char *text) { char b[330]; strcpy(b, "[3]["); alert_text(b + 4, text, 260); strcat(b, "][ Stop ]"); graf_mouse(M_ON, NULL); if (_draw_active()) { _draw_end(); form_alert(1, b); } else app_alert(1, b); _app_leave(); }
-int b_alert(int icon, const char *text, int button, const char *buttons) { char b[400]; sprintf(b, "[%d][", icon < 0 || icon > 3 ? 1 : icon); alert_text(b + 4, text ? text : " ", 260); if (!b[4]) strcpy(b + 4, " "); strcat(b, "]["); strncat(b, b_length(buttons) ? buttons : " OK ", 60); strcat(b, "]"); return app_alert(button < 1 ? 1 : button, b); }
+void b_form_say(const char *text) { char b[330]; strcpy(b, "[3]["); _alert_fold(b + 4, text, 260); strcat(b, "][ Stop ]"); graf_mouse(M_ON, NULL); if (_draw_active()) { _draw_end(); form_alert(1, b); } else app_alert(1, b); _app_leave(); }
+int b_alert(int icon, const char *text, int button, const char *buttons) { char b[400]; sprintf(b, "[%d][", icon < 0 || icon > 3 ? 1 : icon); _alert_fold(b + 4, text ? text : " ", 260); if (!b[4]) strcpy(b + 4, " "); strcat(b, "]["); strncat(b, b_length(buttons) ? buttons : " OK ", 60); strcat(b, "]"); return app_alert(button < 1 ? 1 : button, b); }
 void b_fileselect(const char *title, const char *path, const char *name, char **to) {
     char p[140], m[20]; const char *q = path ? strrchr(path, '\\') : NULL; if (path && !q) { q = strrchr(path, ':'); } q = q ? q + 1 : path ? path : "";
     strncpy(m, *q ? q : "*.*", 19); m[19] = 0; if (path && q > path) { int n = q - path; if (n > 120) n = 120; memcpy(p, path, n); p[n] = 0; } else { p[0] = 'A' + Dgetdrv(); p[1] = ':'; Dgetpath(p + 2, 0); if (p[strlen(p)-1] != '\\') strcat(p, "\\"); }
@@ -43,3 +33,6 @@ void b_keyused(void) { if (b_form) b_form->keycode = 0; }
 int b_dragging(void) { return b_form && form_drag(b_form) ? -1 : 0; }
 int b_textwidth(const char *s) { return s ? draw_text_width(s) : 0; }
 void b_redraw(void) { if (b_form) form_redraw(b_form); }
+void b_say_(const char *s) { app_say(s ? s : ""); }
+int b_yes(const char *s) { return -app_yes(s ? s : ""); }
+char *b_asktext(const char *q, const char *s) { char b[42]; b[0] = 0; if (s) strncat(b, s, 40); return app_ask(q ? q : "", b, sizeof b) ? b_new(b) : NULL; }

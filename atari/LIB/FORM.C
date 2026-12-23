@@ -141,6 +141,7 @@ int form_show(FORM *f) {
     if (f->doc) kind |= FULLER | SIZER | UPARROW | DNARROW | VSLIDE | LFARROW | RTARROW | HSLIDE;
     r.w = f->tree->ob_width; r.h = f->doc ? sy(f->h) : f->tree->ob_height; r.x = desk.x + (desk.w - r.w) / 2 + nforms * 2 * app_cw; r.y = desk.y + (desk.h - r.h) / 2 + nforms * app_ch;
     wind_calc(WC_BORDER, kind, &r, &o); if (o.y < desk.y) o.y = desk.y; if (o.x < desk.x) o.x = desk.x; if (f->doc) { if (o.x + o.w > desk.x + desk.w) o.x = desk.x; if (o.w > desk.w) o.w = desk.w; if (o.y + o.h > desk.y + desk.h) o.y = desk.y; if (o.h > desk.h) o.h = desk.h; } if (f->kind != FK_DIALOG) nforms = (nforms + 1) % 5;
+    if (f->remember && place_hook) place_hook(f, &o, 1);
     f->win = wind_create(kind, f->doc ? &desk : &o); if (f->win < 0) { f->win = 0; app_alert(1, "[3][There are no more windows.|Please close one that you|do not need.][OK]"); return 0; }
     wind_str(f->win, WF_NAME, f->title); f->iconified = 0; f->result = 0; { EACH(g) if (g->win && g != f && g->tree) cursor(g, 0); }
     if (f->edit) f->idx = strlen(((TEDINFO *)f->tree[f->edit].ob_spec)->te_ptext);
@@ -148,7 +149,7 @@ int form_show(FORM *f) {
 }
 void form_close(FORM *f) {
     int w = f->win; if (!w) return;
-    if (is_top(f)) cursor(f, 0);
+    if (is_top(f)) cursor(f, 0); if (f->remember && place_hook) { GRECT r; place_hook(f, &r, 0); }
     f->win = 0; wind_close(w); wind_delete(w); if (modal == f) modal = NULL;
     if (!f->modal && f->done && !quit) f->done(f, NULL);
 }
@@ -280,7 +281,7 @@ static void keypress(FORM *f, int key, int ks) {
     c = &f->ctl[f->owner[f->edit]]; if (c->change && (a >= 32 || a == 8 || a == 27 || a == 127)) c->change(f, c);
 }
 static FORM *by_window(int w) { EACH(f) if (f->win == w && w) return f; return NULL; }
-static void message(short *m) {
+void _form_message(short *m) {
     FORM *f = by_window(m[3]); GRECT r; r.x = m[4]; r.y = m[5]; r.w = m[6]; r.h = m[7];
     if (_isacc && m[0] == AP_TERM) { quit = 2; return; }
     if (_isacc && m[0] == AC_OPEN) { if (app_forms[0]) form_show(app_forms[0]); return; }
@@ -314,7 +315,7 @@ static int event(int poll) {
     short m[8], x, y, b, ks, key, n; int e = evnt_multi(MU_MESAG | MU_BUTTON | MU_KEYBD | (hook_ms || poll ? MU_TIMER : 0), 2, 1, 1, 0, NULL, 0, NULL, m, poll ? 0 : hook_ms, &x, &y, &b, &ks, &key, &n);
     if (e & MU_TIMER && hook_timer && !poll) hook_timer();
     if (e & MU_MESAG && hook_first && hook_first(m)) e &= ~MU_MESAG;
-    if (e & MU_MESAG && !(hook_message && m[0] != MN_SELECTED && !by_window(m[3]) && (!modal || m[0] == WM_REDRAW || m[0] == WM_MOVED || m[0] == AP_TERM) && hook_message(m))) message(m);
+    if (e & MU_MESAG && !(hook_message && m[0] != MN_SELECTED && !by_window(m[3]) && (!modal || m[0] == WM_REDRAW || m[0] == WM_MOVED || m[0] == AP_TERM) && hook_message(m))) _form_message(m);
     if (e & MU_KEYBD && !quit) app_key(key, ks);
     if (e & MU_BUTTON && !quit) { int w = wind_find(x, y); FORM *f = by_window(w); if (!f && w && !modal && hook_button) { hook_button(w, x, y, n, ks); return e; } if (f && !f->iconified && (!modal || f == modal)) click(f, x, y, n); }
     return e & ~MU_TIMER;

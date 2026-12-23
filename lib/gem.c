@@ -97,6 +97,8 @@ void vst_unload_fonts(int h) { vdi1(120, h, 0); }
 int vqt_width(int h, const char *s, int n) { short *p = I; int i, x0, x1; if (n > 128) n = 128; for (i = 0; i < n && *s; i++) *p++ = (unsigned char)*s++; if (!i) return 0; vdi(116, 0, 0, i, h); x0 = _ptsout[0]; x1 = _ptsout[2]; return x1 > x0 ? x1 - x0 : x0 - x1; }
 /* the size of a letter's cell in the font that is set */
 void vqt_cell(int h, short *w, short *ch) { vdi(38, 0, 0, 0, h); if (w) *w = _ptsout[2]; if (ch) *ch = _ptsout[3]; }
+int aes_call(int op, const short *in, int nin, void *const *addr, int naddr, short *out, int nout) { int i, r; if (nin > 128) nin = 128; if (naddr > 4) naddr = 4; for (i = 0; i < nin; i++) I[i] = in[i]; for (i = 0; i < naddr; i++) A(i, addr[i]); r = aes(op, nin, nout < 1 ? 1 : nout, naddr); for (i = 0; out && i < nout; i++) out[i] = O[i]; return r; }
+int vdi_call(int h, int op, int sub, const short *pts, int npts, const short *in, int nin, short *ptsout, int nptsout, short *out, int nout) { int i; if (npts > 129) npts = 129; if (nin > 132) nin = 132; for (i = 0; i < 2 * npts; i++) _ptsin[i] = pts[i]; for (i = 0; i < nin; i++) I[i] = in[i]; vdi(op, sub, npts, nin, h); for (i = 0; ptsout && i < 2 * nptsout && i < 24; i++) ptsout[i] = _ptsout[i]; for (i = 0; out && i < nout; i++) out[i] = O[i]; return control[6]; }
 int rc_intersect(const GRECT *a, GRECT *b) {
     int x = a->x > b->x ? a->x : b->x, y = a->y > b->y ? a->y : b->y, r = a->x + a->w < b->x + b->w ? a->x + a->w : b->x + b->w, d = a->y + a->h < b->y + b->h ? a->y + a->h : b->y + b->h;
     b->x = x; b->y = y; b->w = r - x; b->h = d - y; return b->w > 0 && b->h > 0;

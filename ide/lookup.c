@@ -2,7 +2,7 @@
 #include "ide.h"
 static const char types[] = " auto bool char const enum extern inline int long register restrict short signed static struct typedef union unsigned void volatile _Bool ";
 static const char words[] = " break case continue default do else for goto if return sizeof switch while ";
-static const char bwords[] = " ALERT AND AS ASK BOX CASE CHANGED CIRCLE CLOSE CLS COLOR DATA DEC DECLARE DEFAULT DIM DIV DO DOCERROR DOCSHOW DOCSIZE DOCSTEP DOCUMENT DOWNTO ELLIPSE ELSE END ENDFUNC ENDIF ENDSELECT ERASE EXIT FILESELECT FONT FOR FUNCTION GLOBAL GOSUB GOTO IF INC INPUT INVERT KEYUSED KILL LET LINE LINEWIDTH LOCAL LOCATE LOOP MOD MUL NEXT NOT OPEN OPTION OR PATTERN PAUSE PBOX PCIRCLE PELLIPSE PLOT PRINT PROCEDURE QUIT RANDOMIZE READ REDRAW REPEAT RESTORE RETURN SELECT STEP STYLE SUB ADD SWAP TEXT THEN TO UNTIL USING VAR WEND WHILE XOR ";
+static const char bwords[] = " ALERT AND AS ASK BOX CASCADE CASE CHANGED CIRCLE CLOSE CLS COLOR DATA DEC DECLARE DEFAULT DIM DIV DO DOCERROR DOCSHOW DOCSIZE DOCSTEP DOCUMENT DOWNTO ELLIPSE ELSE END ENDFUNC ENDIF ENDSELECT ERASE EVERY EXIT EXPORT FILESELECT FONT FOR FUNCTION GLOBAL GOSUB GOTO IF INC INPUT INVERT KEYUSED KILL LET LINE LINEWIDTH LOCAL LOCATE LOOP MOD MUL NEXT NOT OPEN OPTION OR PATTERN PAUSE PBOX PCIRCLE PELLIPSE PLOT PRINT PROCEDURE QUIT RANDOMIZE READ REDRAW REPEAT RESTORE RETURN SAY SELECT SETTING STEP STYLE SUB ADD SWAP TEXT THEN TILE TO UNTIL USING VAR WEND WHILE WRITEFILE XOR ";
 static int upper_list(const char *l, const char *s, int n);
 static int in_list(const char *l, const char *s, int n) { char b[36]; if (n > 32 || n < 1) return 0; b[0] = ' '; memcpy(b + 1, s, n); b[n+1] = ' '; b[n+2] = 0; return strstr(l, b) != NULL; }
 static int upper_list(const char *l, const char *s, int n) { char b[36]; int i; if (n > 32) return 0; for (i = 0; i < n; i++) b[i] = toupper(s[i]); return in_list(l, b, n); }
@@ -127,7 +127,7 @@ static void scan_b(void) {
         while (s[i]) {
             if (s[i] == '"') { for (i++; s[i] && s[i] != '"'; i++) ; if (s[i]) i++; continue; } if ((s[i] == '\'' && first) || (s[i] == '!' && i && s[i-1] == ' ')) break;
             if (!idch(s[i])) { i++; continue; } for (j = i; idch(s[j]); j++) ; { int n = j - i; if (n > NAMELEN) n = NAMELEN; memcpy(w, s + i, n); w[n] = 0; }
-            if (first || what == H_DECL + 100) { if (!stricmp(w, "PROCEDURE") || !stricmp(w, "FUNCTION")) { fn++; if (cur_fn < 0 && y > cur_line && !stricmp(D->path, cur_path)) cur_fn = fn - 1; what = H_DEF; i = j; first = 0; continue; } if (!stricmp(w, "DECLARE")) { what = H_DECL + 100; first = 0; i = j; continue; } if (!stricmp(w, "LOCAL")) what = H_LOCAL; else if (!stricmp(w, "DIM") || !stricmp(w, "GLOBAL") || !stricmp(w, "DOCUMENT")) what = H_DECL; else if (!stricmp(w, "REM")) break; }
+            if (first || what == H_DECL + 100) { if (!stricmp(w, "PROCEDURE") || !stricmp(w, "FUNCTION")) { fn++; if (cur_fn < 0 && y > cur_line && !stricmp(D->path, cur_path)) cur_fn = fn - 1; what = H_DEF; i = j; first = 0; continue; } if (!stricmp(w, "EXPORT")) { i = j; continue; } if (!stricmp(w, "DECLARE")) { what = H_DECL + 100; first = 0; i = j; continue; } if (!stricmp(w, "LOCAL")) what = H_LOCAL; else if (!stricmp(w, "DIM") || !stricmp(w, "GLOBAL") || !stricmp(w, "DOCUMENT")) what = H_DECL; else if (!stricmp(w, "REM")) break; }
             if (!stricmp(w, want) && !(i && s[i-1] == '.')) found(what == H_USE && first && s[j] == ':' ? H_DEF : what, y, fn);
             if (what == H_DEF) what = H_LOCAL;          /* the parameters */
             first = 0; i = j;

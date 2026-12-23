@@ -1,0 +1,56 @@
+/* GEM by hand: the program has its own event loop. Nothing here needs the form library. */
+#include <gem.h>
+#include <stdio.h>
+
+static int vdi, win, clicks;
+
+static void draw(const GRECT *work)
+{
+    char b[40];
+    vswr_mode(vdi, 1); vsf_interior(vdi, 0); vr_recfl(vdi, work);
+    sprintf(b, "Clicked %d times", clicks);
+    v_gtext(vdi, work->x + 16, work->y + 32, b);
+}
+
+/* the rectangle list: only what other windows leave visible is drawn */
+static void redraw(const GRECT *area)
+{
+    GRECT r, work;
+    wind_update(BEG_UPDATE); graf_mouse(M_OFF, NULL);
+    wind_rect(win, WF_WORKXYWH, &work);
+    wind_rect(win, WF_FIRSTXYWH, &r);
+    while (r.w && r.h) {
+        if (rc_intersect(area, &r)) { vs_clip(vdi, 1, &r); draw(&work); }
+        wind_rect(win, WF_NEXTXYWH, &r);
+    }
+    vs_clip(vdi, 0, &r);
+    graf_mouse(M_ON, NULL); wind_update(END_UPDATE);
+}
+
+int main(void)
+{
+    short in[11], out[57], msg[8], x, y, b, ks, key, n; int i, e, done = 0; GRECT r;
+    if (appl_init() < 0) return 1;
+    for (i = 0; i < 10; i++) in[i] = 1;
+    in[10] = 2; vdi = v_opnvwk(in, out);
+    wind_rect(0, WF_WORKXYWH, &r);
+    r.x += r.w / 4; r.y += r.h / 4; r.w /= 2; r.h /= 2;
+    win = wind_create(NAME | CLOSER | MOVER, &r);
+    wind_str(win, WF_NAME, " GEM by hand "); wind_open(win, &r);
+    graf_mouse(ARROW, NULL);
+    while (!done) {
+        e = evnt_multi(MU_MESAG | MU_BUTTON, 1, 1, 1, 0, NULL, 0, NULL, msg, 0, &x, &y, &b, &ks, &key, &n);
+        if (e & MU_MESAG) {
+            r.x = msg[4]; r.y = msg[5]; r.w = msg[6]; r.h = msg[7];
+            switch (msg[0]) {
+            case WM_REDRAW: redraw(&r); break;
+            case WM_TOPPED: wind_set(win, WF_TOP, win, 0, 0, 0); break;
+            case WM_MOVED: wind_set(win, WF_CURRXYWH, r.x, r.y, r.w, r.h); break;
+            case WM_CLOSED: case AP_TERM: done = 1; break;
+            }
+        }
+        if (e & MU_BUTTON && wind_find(x, y) == win) { clicks++; wind_rect(win, WF_WORKXYWH, &r); redraw(&r); }
+    }
+    wind_close(win); wind_delete(win); v_clsvwk(vdi); appl_exit();
+    return 0;
+}

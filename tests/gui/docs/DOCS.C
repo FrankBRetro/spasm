@@ -1,5 +1,6 @@
 #include "FORMS.H"
-#include <stdio.h>
+#include <easy.h>
+#include <text.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -33,24 +34,19 @@ void main_open(FORM *f, CONTROL *c)             /* a new, empty document */
 
 void main_load(FORM *f, CONTROL *c)
 {
-    Data *d = f->data; FILE *h = fopen(doc_path(f), "r"); char b[200]; char *p;
-    if (!h) { doc_error(f, "The file can't be opened."); return; }
-    while (fgets(b, sizeof b, h)) {
-        int n = strlen(b);
-        p = realloc(d->text, d->size + n + 1);
-        if (!p) { doc_error(f, "The file is too big for the memory."); break; }
-        d->text = p; strcpy(p + d->size, b); d->size += n;
-    }
-    fclose(h);
+    Data *d = f->data; long n; char *new_text = file_read(doc_path(f), &n), *p, *q;
+    if (!new_text) { doc_error(f, "The file can't be read."); return; }
+    for (p = q = new_text; *p; p++) if (*p != '\r') *q++ = *p;       /* lines end with \n here */
+    *q = 0; free(d->text); d->text = new_text; d->size = q - new_text;
     measure(f);
 }
 
 void main_save(FORM *f, CONTROL *c)
 {
-    Data *d = f->data; FILE *h = fopen(doc_path(f), "w");
-    if (!h) { doc_error(f, "The file can't be written."); return; }
-    fputs(d->text, h);
-    if (fclose(h)) doc_error(f, "The disk is full.");
+    Data *d = f->data; Text t = NULL;
+    text_set(&t, d->text); text_replace(&t, "\n", "\r\n");
+    if (!file_write(doc_path(f), text_c(t), text_length(t))) doc_error(f, "The file can't be written.");
+    text_free(&t);
 }
 
 void main_draw(FORM *f, CONTROL *c)             /* 0,0 is the top left of the document */

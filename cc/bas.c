@@ -17,7 +17,7 @@
 #include <ctype.h>
 
 typedef struct Var { const char *name; char ty; bool arr, ref, set, used, param, doc; int line; struct Var *next; } Var;
-typedef struct Proc { const char *name, *ext; /* its name in C or assembler, if it is written there */ char ty; bool fn, used, ret; int line; Var *par; int npar; struct Proc *next; } Proc;
+typedef struct Proc { const char *name, *ext; /* its name in C or assembler, if it is written there */ char ty; bool fn, used, ret; const char *exp; /* its name for C */ int line; Var *par; int npar; struct Proc *next; } Proc;
 typedef struct { char *s; size_t n, cap; } Buf;
 typedef struct { char *c; char ty; } Ex;        /* C text and type: i int, d double, s text */
 typedef struct { int k, line, id; const char *var; char ty; bool def; } Block;
@@ -108,7 +108,7 @@ static void forms(const char *file) {
 static bool object(char **c, char *k) {
     sp(); int n = 0; while (isalnum((unsigned char)p[n]) || p[n] == '_') n++; if (!O_forms || !n || p[n] != '.') return false;
     if (n == 2 && toupper((unsigned char)p[0]) == 'M' && toupper((unsigned char)p[1]) == 'E') { *c = "b_c(b_ctl)"; *k = 'c'; p += 3; return true; }
-    const char *l = low(p, n); for (Obj *o_ = objs; o_; o_ = o_->next) if (o_->low == l && o_->k != 'r') { *c = o_->k == 'f' ? fm("b_f(&frm_%s)", o_->c) : fm("b_c(&%s)", o_->c); *k = o_->k; p += n + 1; return true; }
+    const char *l = low(p, n); for (Obj *o_ = objs; o_; o_ = o_->next) if (o_->low == l && o_->k != 'r' && o_->k != 'e') { *c = o_->k == 'f' ? fm("b_f(&frm_%s)", o_->c) : fm("b_c(&%s)", o_->c); *k = o_->k; p += n + 1; return true; }
     return false;
 }
 
@@ -146,7 +146,7 @@ static Lv mklv(char *c, char ty, Var *v, bool elem) { Lv l; l.c = c; l.ty = ty; 
 static Lv lvalue(void) {
     char ty; const char *n = name(&ty); if (!n) die("the name of a variable is needed here");
     if (*p == '(') { p++; Var *v = var(n, ty, true); v->set = true; return mklv(element(v), ty, v, true); }
-    if (O_forms) for (Obj *b = objs; b; b = b->next) if (b->low == n && b->k != 'r') die(b->k == 'c' ? "%s is an object of a form: %s.text$ or %s.value%% can be changed" : "%s is a form, not a variable: %s.show opens it, and %s.title$ can be changed", b->c, b->c, b->c);
+    if (O_forms) for (Obj *b = objs; b; b = b->next) if (b->low == n && b->k != 'r' && b->k != 'e') die(b->k == 'c' ? "%s is an object of a form: %s.text$ or %s.value%% can be changed" : "%s is a form, not a variable: %s.show opens it, and %s.title$ can be changed", b->c, b->c, b->c);
     if (builtin(n, ty)) die("%s belongs to the language: choose another name for the variable", shown(n, ty, false));
     Var *v = var(n, ty, false); v->set = true; return mklv(vref(v), ty, v, false);
 }
@@ -189,11 +189,11 @@ static const Fn fns[] = {
     {"hex$","i[i",'t',"b_hex"},{"bin$","i[i",'t',"b_bin"},{"oct$","i[i",'t',"b_oct"},{"mirror$","s",'t',"b_mirror"},{"input$","i",'t',"b_keys"},
     {"sqr","d",'d',"b_sqr"},{"sin","d",'d',"sin"},{"cos","d",'d',"cos"},{"tan","d",'d',"tan"},{"atn","d",'d',"atan"},{"asin","d",'d',"asin"},{"acos","d",'d',"acos"},{"exp","d",'d',"exp"},{"log","d",'d',"b_log"},{"log10","d",'d',"b_log10"},
     {"frac","d",'d',"b_frac"},{"deg","d",'d',"b_deg"},{"rad","d",'d',"b_rad"},{"random","i",'i',"b_random"},{"inp","i",'i',"b_inp"},{"exist","s",'i',"b_exist"},{"even","i",'i',"b_even"},{"odd","i",'i',"b_odd"},
-    {"cint","d",'i',"b_cint"},{"eof","i",'i',"b_eof"},{"lof","i",'i',"b_lof"},
+    {"readfile$","s",'t',"b_readfile"},{"setting$","s[s",'t',"b_setting"},{"cint","d",'i',"b_cint"},{"eof","i",'i',"b_eof"},{"lof","i",'i',"b_lof"},
     {"rnd","",'d',"b_rnd()"},{"pi","",'d',"3.14159265358979323846"},{"true","",'i',"(-1)"},{"false","",'i',"0"},{"timer","",'i',"b_timer()"},{"inkey$","",'t',"b_inkey()"},{"time$","",'t',"b_time()"},{"date$","",'t',"b_date()"},{"fre","",'i',"b_fre()"},{NULL,NULL,0,NULL} };
 static const Fn ffns[] = {
     {"mousex","",'i',"b_mouse(0)"},{"mousey","",'i',"b_mouse(1)"},{"clicks","",'i',"b_clicks()"},{"keycode","",'i',"b_keycode()"},{"key$","",'t',"b_key()"},{"dragging","",'i',"b_dragging()"},{"areax","",'i',"b_area(0)"},{"areay","",'i',"b_area(1)"},{"areaw","",'i',"b_area(2)"},{"areah","",'i',"b_area(3)"},
-    {"textwidth","s",'i',"b_textwidth"},{"textheight","",'i',"draw_text_height()"},{"docpath$","",'t',"b_new(b_form?doc_path(b_form):\"\")"},
+    {"yes","s",'i',"b_yes"},{"asktext$","s[s",'t',"b_asktext"},{"textwidth","s",'i',"b_textwidth"},{"textheight","",'i',"draw_text_height()"},{"docpath$","",'t',"b_new(b_form?doc_path(b_form):\"\")"},
     {"white","",'i',"0"},{"black","",'i',"1"},{"red","",'i',"2"},{"green","",'i',"3"},{"blue","",'i',"4"},{"cyan","",'i',"5"},{"yellow","",'i',"6"},{"magenta","",'i',"7"},{"light_grey","",'i',"8"},{"dark_grey","",'i',"9"},{NULL,NULL,0,NULL} };
 static const Fn *fnfind(const char *n, char suffix) { char b[64]; snprintf(b, sizeof b, "%s%s", n, suffix == '$' ? "$" : ""); for (const Fn *f = fns; f->n; f++) if (!strcmp(f->n, b)) return f; if (O_forms) for (const Fn *f = ffns; f->n; f++) if (!strcmp(f->n, b)) return f; return NULL; }
 static bool builtin(const char *n, char ty) { const Fn *f = fnfind(n, ty); return f && !*f->arg; }
@@ -258,10 +258,10 @@ static Ex primary(void) {
         if (!strcmp(n, "eof") || !strcmp(n, "lof")) eat('#');
         for (const char *a = b->arg; *a; a++) {
             if (*a == '[') { opt = true; continue; }
-            char *c; if (k && !eat(',')) { sp(); if (!opt) die("%s needs another value", b->n); c = "-1"; } else { Ex e = expr(); c = *a == 's' ? as_str(e) : *a == 'i' ? as_int(e) : as_dbl(e); }
+            char *c; if (k && !eat(',')) { sp(); if (!opt) die("%s needs another value", b->n); c = *a == 's' ? "0" : "-1"; } else { Ex e = expr(); c = *a == 's' ? as_str(e) : *a == 'i' ? as_int(e) : as_dbl(e); }
             r = fm("%s%s%s", r, k++ ? "," : "", c);
         }
-        need(')', "after the values"); if (b->res == 't') temps = true; if (strstr("sqr log log10 eof lof", n)) risky = true;
+        need(')', "after the values"); if (b->res == 't') temps = true; if (strstr("sqr log log10 eof lof readfile", n)) risky = true;
         return ex(b->res == 't' ? 's' : b->res, fm("%s)", r));
     }
     if (*p == '(') {
@@ -387,6 +387,7 @@ static void prototype(Buf *b, const Proc *f) {
     for (Var *v = f->par; v; v = v->next) { add(b, "%s %s%s%s", v->arr ? "b_array" : ctype_(v->ty), v->ref ? "*" : "", cvar(v), v->ty == '$' && !v->ref ? "_p" : ""); if (v->next) put(b, ",", 1); }
     put(b, ")", 1);
 }
+static bool exporting;
 static void start_proc(bool fn, bool ext) {
     char ty = 0; const char *n, *at = (sp(), p); int len = wlen(p);
     if (ext && pass == 2) { while (*p && *p != '\n' && *p != '!') p++; return; }
@@ -396,7 +397,12 @@ static void start_proc(bool fn, bool ext) {
     if (pass == 1) {
         if (proc(n, ty, fn)) die("there are two of %s (the first is in line %d)", shown(n, fn ? ty : '#', false), proc(n, ty, fn)->line);
         if (fn && fnfind(n, ty)) die("%s belongs to the language: choose another name", shown(n, ty, false));
-        Proc *f = cmalloc(sizeof *f); memset(f, 0, sizeof *f); f->name = n; f->ty = ty; f->fn = fn; f->line = tk.line; f->next = procs; procs = f; params(f); if (ext) { f->ext = intern(at, len); if (fn && ty == '$') die("a function in C can't return text to BASIC"); for (Var *v = f->par; v; v = v->next) if (v->arr || (v->ref && v->ty == '$')) die("arrays and VAR text can't be passed to C"); } finish(); return;
+        Proc *f = cmalloc(sizeof *f); memset(f, 0, sizeof *f); f->name = n; f->ty = ty; f->fn = fn; f->line = tk.line; f->next = procs; procs = f;
+        if (exporting) {                        /* SpIDE reads this line too, for EXPORTS.H: so all types must be written */
+            f->exp = intern(at, len); if (fn && p[-1] != '$' && !strchr("%&|!#", p[-1])) die("an exported function needs its type: %s%%, %s$, %s#...", f->exp, f->exp, f->exp);
+            const char *q = p; int in = 0; for (; *q && *q != '\n' && *q != ')'; q++) { if (*q == '(') { in = 1; if (q[1] == ')') break; continue; } if (in && (*q == ' ' || *q == ',')) continue; if (in) { int w = wlen(q); if (w && !strchr("%&|!$#", q[w])) die("the parameters of an exported routine need their types, like n%% or a$"); q += w; } }
+        }
+        params(f); if (exporting) for (Var *v = f->par; v; v = v->next) if (v->arr || v->ref) die("arrays and VAR can't be exported to C"); if (ext) { f->ext = intern(at, len); if (fn && ty == '$') die("a function in C can't return text to BASIC"); for (Var *v = f->par; v; v = v->next) if (v->arr || (v->ref && v->ty == '$')) die("arrays and VAR text can't be passed to C"); } finish(); return;
     }
     leave_main(); Proc *f = proc(n, ty, fn); prototype(&body, f); put(&body, "{", 1); begin(f); while (*p && *p != '\n') p++;
 }
@@ -474,7 +480,7 @@ static void loop_end(void) { put(o, "}", 1); }
 typedef struct { const char *n, *arg, *c; bool doc; } St;       /* arguments: i whole number, s text; the C has a %s for each */
 static const St sts[] = {
     {"COLOR","i","draw_color(%s);",0},{"LINEWIDTH","i","draw_width(%s);",0},{"PATTERN","i","draw_pattern(%s);",0},{"STYLE","i","draw_style(%s);",0},{"FONT","i","draw_font(%s);",0},{"PLOT","ii","b_plot(%s,%s);",0},{"LINE","iiii","draw_line(%s,%s,%s,%s);",0},
-    {"BOX","iiii","b_box(%s,%s,%s,%s,0);",0},{"PBOX","iiii","b_box(%s,%s,%s,%s,1);",0},{"ELLIPSE","iiii","b_ellipse(%s,%s,%s,%s,0);",0},{"PELLIPSE","iiii","b_ellipse(%s,%s,%s,%s,1);",0},{"TEXT","iis","b_text(%s,%s,%s);",0},{"INVERT","iiii","draw_invert(%s,%s,%s,%s);",0},{"KEYUSED","","b_keyused();",0},
+    {"BOX","iiii","b_box(%s,%s,%s,%s,0);",0},{"PBOX","iiii","b_box(%s,%s,%s,%s,1);",0},{"ELLIPSE","iiii","b_ellipse(%s,%s,%s,%s,0);",0},{"PELLIPSE","iiii","b_ellipse(%s,%s,%s,%s,1);",0},{"TEXT","iis","b_text(%s,%s,%s);",0},{"INVERT","iiii","draw_invert(%s,%s,%s,%s);",0},{"KEYUSED","","b_keyused();",0},{"SAY","s","b_say_(%s);",0},{"TILE","","win_tile();",0},{"CASCADE","","win_cascade();",0},
     {"DOCSIZE","ii","if(b_form)doc_size(b_form,%s,%s);",1},{"DOCSTEP","ii","if(b_form)doc_step(b_form,%s,%s);",1},{"DOCSHOW","iiii","if(b_form)doc_show(b_form,%s,%s,%s,%s);",1},{"DOCERROR","s","if(b_form)doc_error(b_form,b_cs(%s));",1},{"CHANGED","","if(b_form)doc_changed(b_form);",1},{NULL,NULL,NULL,0} };
 static bool form_statement(void) {
     char *c, k; sp(); const char *q = p;
@@ -497,6 +503,10 @@ static bool form_statement(void) {
     if (kw("LINE INPUT")) { p = q; return false; }
     if (kw("ALERT")) { char *i = iexpr(), *t, *b, *d; need(',', "after the number of the picture"); t = sexpr(); need(',', "after the text"); d = iexpr(); need(',', "after the number of the button that Return presses"); b = sexpr(); if (eat(',')) { Lv l = lvalue(); add(o, "%s;", store(l, ex('i', fm("b_alert(%s,%s,%s,%s)", i, t, d, b)))); } else add(o, "b_alert(%s,%s,%s,%s);", i, t, d, b); return true; }
     if (kw("FILESELECT")) { char *t = "0", *a, *b; if (eat('#')) { t = sexpr(); need(',', "after the title"); } a = sexpr(); need(',', "after the path"); b = sexpr(); need(',', "after the name"); Lv l = lvalue(); if (l.ty != '$') die("FILESELECT puts text into a variable with $"); add(o, "b_fileselect(%s,%s,%s,&%s);", t, a, b, l.c); return true; }
+    if (kw("EVERY")) {
+        char *ms = iexpr(); if (!eat(',')) { add(o, "app_every(0,0);"); return true; } int n = (sp(), wlen(p)); const char *l = n ? low(p, n) : ""; Proc *f = proc(l, 0, false); if (!f || f->npar) die("EVERY needs the name of a PROCEDURE without parameters"); p += n; f->used = true;
+        Obj *e = objs; while (e && !(e->k == 'e' && e->low == l)) e = e->next; if (!e) { e = cmalloc(sizeof *e); e->low = e->c = l; e->k = 'e'; e->next = objs; objs = e; add(&lits, "static void e_%s(FORM*f,CONTROL*c);", l); } add(o, "app_every(%s,e_%s);", ms, l); return true;
+    }
     if (kw("REDRAW")) { if (at_end()) { put(o, "b_redraw();", 11); return true; } if (!documents) die("REDRAW with a place is for documents; objects have .redraw"); char *a = iexpr(), *b, *w, *h; need(',', "after x"); b = iexpr(); need(',', "after y"); w = iexpr(); need(',', "after the width"); h = iexpr(); add(o, "if(b_form)doc_redraw(b_form,%s,%s,%s,%s);", a, b, w, h); return true; }
     for (int fill = 0; fill < 2; fill++) if (kw(fill ? "PCIRCLE" : "CIRCLE")) { char *x = iexpr(), *y, *r; need(',', "after x"); y = iexpr(); need(',', "after y"); r = iexpr(); int t = hoisted("int"); add(o, "_t%d=%s;b_ellipse(%s,%s,_t%d,_t%d,%d);", t, r, x, y, t, t, fill); return true; }
     for (const St *s = sts; s->n; s++) if (kw(s->n)) {
@@ -520,6 +530,7 @@ static void statement(void) {
         }
     }
     if (kw("DECLARE")) { if (kw("PROCEDURE")) start_proc(false, true); else if (kw("FUNCTION")) start_proc(true, true); else die("DECLARE FUNCTION or DECLARE PROCEDURE"); return; }
+    kw("EXPORT");
     if (kw("PROCEDURE")) { start_proc(false, false); return; }
     if (kw("FUNCTION")) { start_proc(true, false); return; }
     if (kw("DEFINT")) { defs('%'); return; } if (kw("DEFWRD")) { defs('&'); return; } if (kw("DEFBYT")) { defs('|'); return; } if (kw("DEFBIT")) { defs('!'); return; } if (kw("DEFSTR")) { defs('$'); return; } if (kw("DEFFLT")) { defs('#'); return; }
@@ -583,6 +594,8 @@ static void statement(void) {
     if (kw("SWAP")) { Lv a = lvalue(); need(',', "after the first variable"); Lv b = lvalue(); if (a.ty != b.ty) die("SWAP needs two variables of the same type"); a.v->used = b.v->used = true; int t = hoisted(ctype_(a.ty)); add(o, "_t%d=%s;%s=%s;%s=_t%d;", t, a.c, a.c, b.c, b.c, t); return; }
     if (kw("OPEN")) { char *m = sexpr(); need(',', "after the kind of access"); char *c = channel(); need(',', "after the number"); add(o, "b_open(%s,%s,%s);", m, c, sexpr()); return; }
     if (kw("CLOSE")) { if (at_end()) put(o, "b_close(-1);", 12); else add(o, "b_close(%s);", channel()); return; }
+    if (kw("WRITEFILE")) { char *f = sexpr(); need(',', "after the name of the file"); risky = true; add(o, "b_writefile(%s,%s);", f, sexpr()); return; }
+    if (kw("SETTING")) { char *f = sexpr(); need(',', "after the name of the setting"); add(o, "b_setset(%s,%s);", f, sexpr()); return; }
     if (kw("KILL")) { risky = true; add(o, "b_kill(%s);", sexpr()); return; }
     if (kw("CLS")) { add(o, "b_ps(0,%s);", lit("\033E", 2)); return; }
     if (kw("LOCATE")) { char *x = iexpr(); need(',', "after the first number"); add(o, "b_at_xy(%s,%s);", x, iexpr()); return; }
@@ -611,6 +624,7 @@ static void one_line(void) {
     if (kw("REM")) return;
     if (pass == 1) {                            /* only what must be known beforehand */
         if (kw("PROCEDURE")) start_proc(false, false); else if (kw("FUNCTION")) start_proc(true, false); else if (kw("DECLARE")) { if (kw("PROCEDURE")) start_proc(false, true); else if (kw("FUNCTION")) start_proc(true, true); }
+        else if (kw("EXPORT")) { exporting = true; if (kw("PROCEDURE")) start_proc(false, false); else if (kw("FUNCTION")) start_proc(true, false); else die("EXPORT FUNCTION or EXPORT PROCEDURE"); exporting = false; }
         else if (kw("DEFINT")) defs('%'); else if (kw("DEFWRD")) defs('&'); else if (kw("DEFBYT")) defs('|'); else if (kw("DEFBIT")) defs('!'); else if (kw("DEFSTR")) defs('$'); else if (kw("DEFFLT")) defs('#');
         else if (kw("DIM")) do { char ty; const char *n = name(&ty); if (!n || *p != '(') break; Var *v = vfind(globals, n, ty, true); if (!v) vnew(&globals, n, ty, true); int d = 0; bool s = false; for (; *p && *p != '\n'; p++) { if (*p == '"') s = !s; if (s) continue; if (*p == '(') d++; if (*p == ')' && !--d) { p++; break; } } } while (eat(','));
         return;
@@ -646,15 +660,22 @@ char *bas_to_c(const char *src, const char *file, int *above) {
     for (Var *v = globals; v; v = v->next) if (!v->doc) add(&head, "static %s %s;", v->arr ? "b_array" : ctype_(v->ty), cvar(v));
     if (documents) {                            /* what each document has of its own; b_d is the one at work */
         put(&head, "struct b_doc{int b_;", 20); for (Var *v = globals; v; v = v->next) if (v->doc) add(&head, "%s %s;", v->arr ? "b_array" : ctype_(v->ty), cvar(v) + 5);
-        put(&head, "};static struct b_doc b_d0,*b_d=&b_d0;static void b_doc_end(FORM*f,CONTROL*c){struct b_doc*d=f->data;if(!d)return;if(b_d==d)b_d=&b_d0;f->data=0;", strlen("};static struct b_doc b_d0,*b_d=&b_d0;static void b_doc_end(FORM*f,CONTROL*c){struct b_doc*d=f->data;if(!d)return;if(b_d==d)b_d=&b_d0;f->data=0;"));
+        put(&head, "};static struct b_doc b_d0,*b_d=&b_d0;static void b_doc_end(FORM*f,CONTROL*c){struct b_doc*d=f->basic;if(!d)return;if(b_d==d)b_d=&b_d0;f->basic=0;", strlen("};static struct b_doc b_d0,*b_d=&b_d0;static void b_doc_end(FORM*f,CONTROL*c){struct b_doc*d=f->basic;if(!d)return;if(b_d==d)b_d=&b_d0;f->basic=0;"));
         for (Var *v = globals; v; v = v->next) if (v->doc) { if (v->arr) add(&head, "b_erase(&d->%s);", cvar(v) + 5); else if (v->ty == '$') add(&head, "b_drop(&d->%s);", cvar(v) + 5); } put(&head, "free(d);}", 9);
     }
     for (Proc *f = procs; f; f = f->next) { prototype(&head, f); put(&head, ";", 1); }
     if (O_forms > 1) for (Obj *r = objs; r; r = r->next) if (r->k == 'r' && !proc(r->low, 0, false)) { tk.line = last; die("a form or the menu calls %s, but there is no PROCEDURE %s", r->c, r->c); }
+    for (Proc *f = procs; f; f = f->next) if (f->exp) {
+        const char *t = f->ty == '$' && f->fn ? "const char *" : f->fn ? ctype_(f->ty) : "void"; bool txt = f->fn && f->ty == '$'; for (Obj *r = objs; r; r = r->next) if (r->k == 'r' && r->low == f->name) { tk.line = f->line; die("a form calls %s: that works without EXPORT", f->exp); }
+        add(&head, "%s %s(", t, f->exp); int k = 0; for (Var *v = f->par; v; v = v->next) add(&head, "%s%s a%d", k ? "," : "", v->ty == '$' ? "const char *" : ctype_(v->ty), k), k++; add(&head, k ? "){void*m=b_mark;" : "void){void*m=b_mark;");
+        if (txt) put(&head, "static char*s[4];static int i;i=(i+1)&3;b_set(&s[i],", 52); else if (f->fn) add(&head, "%s r=", t); add(&head, "p_%s(", f->name); k = 0; for (Var *v = f->par; v; v = v->next) add(&head, v->ty == '$' ? "%sb_new(b_cs(a%d))" : "%sa%d", k ? "," : "", k), k++;
+        add(&head, txt ? "));b_free(m);return b_cs(s[i]);}" : f->fn ? ");b_free(m);return r;}" : ");b_free(m);}");
+    }
+    for (Obj *r = objs; r; r = r->next) if (r->k == 'e') { Proc *f = proc(r->low, 0, false); add(&head, "static void e_%s(FORM*f,CONTROL*c){p_%s();}", f->name, f->name); }
     for (Obj *r = objs; r; r = r->next) if (r->k == 'r') {       /* what the forms and the menu call */
         Proc *f = proc(r->low, 0, false); if (!f || f->ext) continue; if (f->npar) { tk.line = f->line; die("the form calls %s, so it can't have parameters (ME is the object)", r->c); }
         add(&head, "void %s(FORM*f,CONTROL*c){FORM*of=b_form;CONTROL*oc=b_ctl;%s", r->c, documents ? "struct b_doc*od=b_d;" : ""); put(&head, "if(!f){f=form_top();c=0;}b_form=f;b_ctl=c;", 42);
-        if (documents) { const char *t = "if(f&&f->doc){if(!f->data&&(f->data=calloc(1,sizeof(struct b_doc)))!=0)f->done=b_doc_end;if(f->data)b_d=f->data;}"; put(&head, t, strlen(t)); }
+        if (documents) { const char *t = "if(f&&f->doc){if(!f->basic&&(f->basic=calloc(1,sizeof(struct b_doc)))!=0)f->done=b_doc_end;if(f->basic)b_d=f->basic;}"; put(&head, t, strlen(t)); }
         add(&head, "p_%s();b_form=of;b_ctl=oc;%s}", f->name, documents ? "b_d=od;" : "");
     }
     put(&head, "\n", 1); put(&head, body.s, body.n); free(body.s); free(func.s); free(hoist.s); free(data.s); free(lits.s); parsing = sv;

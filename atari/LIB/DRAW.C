@@ -17,6 +17,7 @@ void draw_font(int f) { D.font = f; }
 int draw_colours(void) { return app_colours; }
 void draw_area(int *x, int *y, int *w, int *h) { *x = D.clip.x - D.x; *y = D.clip.y - D.y; *w = D.clip.w; *h = D.clip.h; }
 
+void draw_origin(int *x, int *y) { *x = D.x; *y = D.y; }
 /* the part of a box that shows, on the screen; 0: nothing */
 static int part(int x, int y, int w, int h, GRECT *r) {
     int e, b; if (!D.on || w <= 0 || h <= 0) return 0; x += D.x; y += D.y; e = x + w; b = y + h;

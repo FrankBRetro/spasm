@@ -1,0 +1,7 @@
+' The BASIC part of a mixed program. EXPORT makes a routine known to C and
+' assembler; DECLARE names one that is written there.
+DECLARE FUNCTION twice%(n%)         ! in ROUTINES.S
+
+EXPORT FUNCTION greeting$(name$,n%)
+  RETURN "Hello "+name$+", twice "+STR$(n%)+" is "+STR$(twice%(n%))+"."
+ENDFUNC
