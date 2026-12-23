@@ -1,0 +1,65 @@
+rexx 0 VERSION
+result =Widgets
+rexx 0 FORMS
+result =main
+rexx 20 NONSENSE
+rexx 0 ERROR
+result not known
+rexx 10 GET nothing
+# a check box on a hidden page, then on the one that is open
+rexx 10 CLICK sound
+rexx 0 SET pages Second
+rexx 0 GET main.info
+result =Page 2
+noink -2 0 Sound
+rexx 0 CLICK sound
+rexx 0 GET sound
+result =1
+ink -2 0 Sound
+rexx 0 SET colour Green
+rexx 0 GET info
+result =Colour 1: Green
+rexx 10 SET colour Purple
+rexx 0 SET kind Vampire
+rexx 0 GET info
+result =Type Vampire.
+rexx 0 SET number 7
+rexx 0 GET info
+result =Number 7
+rexx 0 SET volume 40
+rexx 0 GET done
+result =80
+rexx 0 CONTROLS
+result number spin 7
+result name edit off Jack
+# long work with app_poll: the port answers meanwhile
+rexx 0 CLICK Work
+rexx 0 GET done
+until Worked
+rexx 0 GET info
+result =Worked
+# a dialog beside the window: both answer
+rexx 0 CLICK Ask...
+rexx 0 FORMS
+result ask
+rexx 0 CLICK yes
+rexx 0 GET info
+result =The answer is 2
+# an alert waits, but the port answers
+rexx 0 MENU Alert
+rexx 0 FORMS
+result alert
+rexx 10 CLICK main.ask
+rexx 10 MENU Quit
+rexx 0 CLICK Maybe
+rexx 0 GET info
+result =Button 3
+rexx 0 MENU Open...
+rexx 0 GET file.name
+rexx 0 SET list ONE.TXT
+rexx 0 GET file.name
+result =ONE.TXT
+rexx 0 KEY Return
+rexx 0 GET info
+result =File: C:\FILES\ONE.TXT
+rexx 0 QUIT

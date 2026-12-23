@@ -38,7 +38,9 @@ expect On the first page
 clicktext Second
 expect Page 2
 expect On the second page
+noink -2 0 Sound
 clicktext Sound
+ink -2 0 Sound
 near 10 0 Both
 clicktext None
 shot w3.ppm

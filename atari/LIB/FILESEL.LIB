@@ -1,4 +1,4 @@
-spcc1 6948
+spcc1 7059
 00_fits_s452
 _fits_s452:
 	link	a6,#0
@@ -741,6 +741,33 @@ _on_done_s452:
 	movem.l	(sp)+,a2
 	unlk	a6
 	rts
+10_names_s452
+	even
+_names_s452:
+	dc.l	S452_12+0
+	dc.l	S452_13+0
+	dc.l	S452_14+0
+	dc.l	S452_15+0
+	dc.l	S452_16+0
+	dc.l	S452_17+0
+	dc.l	S452_18+0
+	dc.l	S452_19+0
+10S452_12
+S452_12:	dc.b	102,111,108,100,101,114,0
+10S452_13
+S452_13:	dc.b	108,105,115,116,0
+10S452_14
+S452_14:	dc.b	108,49,0
+10S452_15
+S452_15:	dc.b	110,97,109,101,0
+10S452_16
+S452_16:	dc.b	108,50,0
+10S452_17
+S452_17:	dc.b	109,97,115,107,0
+10S452_18
+S452_18:	dc.b	111,107,0
+10S452_19
+S452_19:	dc.b	99,97,110,99,101,108,0
 00_set_s452
 _set_s452:
 	link	a6,#-4
@@ -766,7 +793,12 @@ _set_s452:
 	ext.l	d0
 	move.w	d0,8(a2)
 	move.l	32(a6),14(a2)
-	move.l	#S452_10,30(a2)
+	move.l	8(a6),d0
+	lsl.l	#2,d0
+	lea	_names_s452,a0
+	add.l	d0,a0
+	move.l	(a0),d0
+	move.l	d0,30(a2)
 .l96:
 	movem.l	(sp)+,a2
 	unlk	a6
@@ -805,7 +837,7 @@ _prepare_s452:
 	move.l	d3,d0
 	lsl.l	#4,d0
 	move.l	d0,d3
-	move.l	#S452_10,_fs_s452
+	move.l	#S452_20,_fs_s452
 	move.l	12(a6),_fs_s452+4
 	move.w	#1,_fs_s452+8
 	move.w	#336,_fs_s452+10
@@ -835,7 +867,7 @@ _prepare_s452:
 	move.l	#1,-(sp)
 	jsr	_set_s452
 	add.l	#28,sp
-	move.l	#S452_12,-(sp)
+	move.l	#S452_21,-(sp)
 	move.l	#16,-(sp)
 	move.l	#48,-(sp)
 	move.l	d3,d0
@@ -857,7 +889,7 @@ _prepare_s452:
 	move.l	#3,-(sp)
 	jsr	_set_s452
 	add.l	#28,sp
-	move.l	#S452_13,-(sp)
+	move.l	#S452_22,-(sp)
 	move.l	#16,-(sp)
 	move.l	#48,-(sp)
 	move.l	d3,d0
@@ -879,7 +911,7 @@ _prepare_s452:
 	move.l	#5,-(sp)
 	jsr	_set_s452
 	add.l	#28,sp
-	move.l	#S452_14,-(sp)
+	move.l	#S452_23,-(sp)
 	move.l	#16,-(sp)
 	move.l	#80,-(sp)
 	move.l	d3,d0
@@ -890,7 +922,7 @@ _prepare_s452:
 	move.l	#6,-(sp)
 	jsr	_set_s452
 	add.l	#28,sp
-	move.l	#S452_15,-(sp)
+	move.l	#S452_24,-(sp)
 	move.l	#16,-(sp)
 	move.l	#80,-(sp)
 	move.l	d3,d0
@@ -996,7 +1028,7 @@ _prepare_s452:
 	jsr	_Dgetdrv
 	add.l	#65,d0
 	move.l	d0,-(sp)
-	move.l	#S452_16,-(sp)
+	move.l	#S452_25,-(sp)
 	move.l	#_dir_s452,-(sp)
 	jsr	_sprintf
 	add.l	#16,sp
@@ -1030,16 +1062,18 @@ _prepare_s452:
 	movem.l	(sp)+,d3/a2-a3
 	unlk	a6
 	rts
-10S452_12
-S452_12:	dc.b	78,97,109,101,58,0
-10S452_13
-S452_13:	dc.b	77,97,115,107,58,0
-10S452_14
-S452_14:	dc.b	79,75,0
-10S452_15
-S452_15:	dc.b	67,97,110,99,101,108,0
-10S452_16
-S452_16:	dc.b	37,99,58,37,115,0
+10S452_20
+S452_20:	dc.b	102,105,108,101,0
+10S452_21
+S452_21:	dc.b	78,97,109,101,58,0
+10S452_22
+S452_22:	dc.b	77,97,115,107,58,0
+10S452_23
+S452_23:	dc.b	79,75,0
+10S452_24
+S452_24:	dc.b	67,97,110,99,101,108,0
+10S452_25
+S452_25:	dc.b	37,99,58,37,115,0
 00_file_ask
 _file_ask:
 	link	a6,#0

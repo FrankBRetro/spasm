@@ -72,6 +72,9 @@ Win *win_open(int kind, const char *name, void *d, const GRECT *r); Win *win_fin
 int cannot(const char *what, const char *why); int ask_save(const char *name);          /* 1 save, 2 do not, 3 cancel */
 const char *leaf(const char *path); void path_of(char *out, const char *file); int pick(char *path, const char *title, const char *mask); void prj_changed(void); void menus(void); void set_text(CONTROL *c, const char *s);
 void open_file(const char *path, long line); void open_handler(const char *name); void output(const char *s); void output_clear(void); int bp_at(const char *path, long line); void bp_move(const char *path, long from, long delta); int bp_toggle(const char *path, long line);
+int ide_busy(void); int ide_build(int dbg); int ide_can_run(void); void ide_run(void); int ide_exists(const char *p); int ide_save(void); void ide_open(const char *p); void win_front(Win *w); void file_quit(void);
+/* rexx.c */
+void rexx_open(void); void rexx_built(int ok); int rexx_cannot(const char *what, const char *why);
 /* edit.c */
 Doc *doc_new(void); void doc_free(Doc *d); const char *doc_load(Doc *d, const char *path); const char *doc_save(Doc *d); void doc_add(Doc *d, const char *s);
 void edit_draw(Win *w, const GRECT *clip); void edit_key(Win *w, int key, int ks); void edit_click(Win *w, int x, int y, int clicks, int ks); void edit_goto(Win *w, long line); void edit_view(Win *w); long edit_height(Win *w);

@@ -1,0 +1,64 @@
+rexx 0 VERSION
+result =SpIDE
+rexx 10 BUILD
+rexx 0 ERROR
+result No project
+rexx 10 OPEN C:\P\NONE.PRJ
+rexx 0 MENU New project
+rexx 0 GET newprj.forms
+result =1
+rexx 0 GET newprj.multi
+result =1
+ink -2 0 GEM forms
+ink -2 0 Multitasking
+rexx 10 BUILD
+rexx 0 CLICK Assembler
+rexx 0 GET newprj.c
+result =0
+rexx 0 CLICK newprj.c
+rexx 0 SET name REX
+rexx 0 CLICK OK
+rexx 0 GET file.folder
+rexx 0 CLICK file.ok
+rexx 0 PROJECT
+result REX.PRJ
+rexx 0 WINDOWS
+result MAIN.FRM
+rexx 0 OPEN C:\REX.C
+rexx 0 TEXT
+result FORMS.H
+rexx 0 GOTO 1
+rexx 0 KEY Return
+rexx 0 KEY Up
+rexx 0 TYPE int x = 
+rexx 0 LINE 1
+result =int x = 
+rexx 0 CURSOR
+result =1 9
+rexx 10 BUILD
+rexx 0 STATUS
+result =FAILED
+rexx 0 OUTPUT
+result Stopped
+rexx 0 GOTO 1
+rexx 0 KEY Undo
+rexx 0 GOTO 1
+rexx 0 MENU Select all
+rexx 0 KEY Delete
+rexx 0 TYPE #include "FORMS.H"
+rexx 0 BUILD
+rexx 0 STATUS
+result =DONE
+rexx 0 OUTPUT
+result Done.
+rexx 0 BUILD NOWAIT
+rexx 0 STATUS
+result ING
+rexx 10 BUILD
+rexxuntil DONE|STATUS
+rexx 0 RUN
+rexx 0 TYPE  
+rexx 0 QUIT
+rexx 0 FORMS
+result alert
+rexx 0 CLICK Discard

@@ -1,0 +1,2212 @@
+spcc1 11479
+00_rexxd_s778
+_rexxd_s778:
+	move.l	#S778_1,-(sp)
+	jsr	_appl_find
+	add.l	#4,sp
+.l1:
+	rts
+10S778_1
+S778_1:	dc.b	82,69,88,88,68,32,32,32,0
+00_post_s778
+_post_s778:
+	link	a6,#-16
+	movem.l	a2,-(sp)
+	move.l	16(a6),a2
+	move.l	#16,-(sp)
+	move.l	#0,-(sp)
+	pea	-16(a6)
+	jsr	_memset
+	add.l	#12,sp
+	move.l	12(a6),d0
+	ext.l	d0
+	move.w	d0,-16(a6)
+	move.w	__global+4,-14(a6)
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l3
+	move.l	a2,d0
+	clr.w	d0
+	swap	d0
+	ext.l	d0
+	move.w	d0,-10(a6)
+	move.l	a2,d0
+	and.l	#65535,d0
+	ext.l	d0
+	move.w	d0,-8(a6)
+	bra	.l4
+.l3:
+	move.l	#10,-(sp)
+	move.l	20(a6),-(sp)
+	pea	-10(a6)
+	jsr	_strncpy
+	add.l	#12,sp
+.l4:
+	pea	-16(a6)
+	move.l	#16,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_appl_write
+	add.l	#12,sp
+.l2:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+00_enrol_s778
+_enrol_s778:
+	link	a6,#-4
+	movem.l	d3,-(sp)
+	jsr	_rexxd_s778
+	move.l	d0,d3
+	move.b	#0,_name_s778
+	tst.l	d3
+	blt	.l6
+	move.l	#_base_s778,-(sp)
+	move.l	#0,-(sp)
+	move.l	#21081,-(sp)
+	move.l	d3,-(sp)
+	jsr	_post_s778
+	add.l	#16,sp
+.l6:
+.l5:
+	movem.l	(sp)+,d3
+	unlk	a6
+	rts
+00_global_s778
+_global_s778:
+	link	a6,#-8
+	movem.l	d3/a2,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_strlen
+	add.l	#4,sp
+	add.l	#1,d0
+	move.l	d0,d3
+	move.l	#35,-(sp)
+	move.l	d3,-(sp)
+	jsr	_Mxalloc
+	add.l	#8,sp
+	move.l	d0,a2
+	cmp.l	#-32,a2
+	bne	.l8
+	move.l	d3,-(sp)
+	jsr	_Malloc
+	add.l	#4,sp
+	move.l	d0,a2
+.l8:
+	move.l	a2,d0
+	tst.l	d0
+	bgt	.l9
+	move.l	#0,d0
+	bra	.l7
+.l9:
+	move.l	8(a6),-(sp)
+	move.l	a2,-(sp)
+	jsr	_strcpy
+	add.l	#8,sp
+.l7:
+	movem.l	(sp)+,d3/a2
+	unlk	a6
+	rts
+00_reply_s778
+_reply_s778:
+	link	a6,#-4
+	movem.l	d3/a2-a3,-(sp)
+	move.l	16(a6),a3
+	move.l	8(a6),a2
+	move.l	12(a6),12(a2)
+	move.l	#0,16(a2)
+	move.l	#0,20(a2)
+	tst.l	12(a6)
+	bne	.l13
+	move.l	a3,d0
+	tst.l	d0
+	beq	.l13
+	move.w	6(a2),d0
+	ext.l	d0
+	and.l	#1,d0
+	tst.l	d0
+	beq	.l13
+	move.l	#0,d3
+	bra	.l15
+.l14:
+.l11:
+	add.l	#1,d3
+.l15:
+	cmp.l	#16,d3
+	bge	.l16
+	move.l	d3,d0
+	lsl.l	#2,d0
+	lea	_given_s778,a0
+	add.l	d0,a0
+	move.l	(a0),d0
+	tst.l	d0
+	bne	.l14
+.l16:
+.l10:
+	cmp.l	#16,d3
+	bge	.l17
+	move.l	a3,-(sp)
+	jsr	_global_s778
+	add.l	#4,sp
+	move.l	d0,-(sp)
+	move.l	d3,d0
+	lsl.l	#2,d0
+	lea	_given_s778,a0
+	add.l	d0,a0
+	move.l	(sp)+,d0
+	move.l	d0,(a0)
+	tst.l	d0
+	beq	.l17
+	move.l	d3,d0
+	lsl.l	#2,d0
+	lea	_given_s778,a0
+	add.l	d0,a0
+	move.l	(a0),d0
+	move.l	d0,16(a2)
+	move.l	a3,-(sp)
+	jsr	_strlen
+	add.l	#4,sp
+	move.l	d0,20(a2)
+.l17:
+.l13:
+	move.l	#0,-(sp)
+	move.l	a2,-(sp)
+	move.l	#21087,-(sp)
+	move.w	8(a2),d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	jsr	_post_s778
+	add.l	#16,sp
+.l12:
+	movem.l	(sp)+,d3/a2-a3
+	unlk	a6
+	rts
+00_strex_name
+_strex_name:
+	move.l	#_name_s778,d0
+.l18:
+	rts
+00_strex_result
+_strex_result:
+	link	a6,#0
+	move.l	_answer_s778,-(sp)
+	jsr	_free
+	add.l	#4,sp
+	move.l	8(a6),-(sp)
+	jsr	_strdup
+	add.l	#4,sp
+	move.l	d0,_answer_s778
+.l19:
+	unlk	a6
+	rts
+00_strex_fail
+_strex_fail:
+	link	a6,#0
+	move.l	#99,-(sp)
+	move.l	8(a6),-(sp)
+	move.l	#_why_s778,-(sp)
+	jsr	_strncpy
+	add.l	#12,sp
+	move.l	#10,d0
+.l20:
+	unlk	a6
+	rts
+00_strex_later
+_strex_later:
+	link	a6,#0
+	move.l	_todo_arg_s778,-(sp)
+	jsr	_free
+	add.l	#4,sp
+	move.l	8(a6),_todo_s778
+	move.l	12(a6),-(sp)
+	jsr	_strdup
+	add.l	#4,sp
+	move.l	d0,_todo_arg_s778
+.l21:
+	unlk	a6
+	rts
+00_strex_hold
+_strex_hold:
+	tst.l	_held_s778
+	beq	.l23
+	move.l	#0,d0
+	bra	.l22
+.l23:
+	move.l	_now_s778,d0
+	move.l	d0,_held_s778
+.l22:
+	rts
+00_strex_answer
+_strex_answer:
+	link	a6,#0
+	movem.l	a2,-(sp)
+	move.l	8(a6),a2
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l26
+	cmp.l	_held_s778,a2
+	beq	.l25
+.l26:
+	bra	.l24
+.l25:
+	move.l	#0,_held_s778
+	move.l	16(a6),-(sp)
+	move.l	12(a6),-(sp)
+	move.l	a2,-(sp)
+	jsr	_reply_s778
+	add.l	#12,sp
+.l24:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+10_kinds_s778
+	even
+_kinds_s778:
+	dc.l	S778_2+0
+	dc.l	S778_3+0
+	dc.l	S778_4+0
+	dc.l	S778_5+0
+	dc.l	S778_6+0
+	dc.l	S778_7+0
+	dc.l	S778_8+0
+	dc.l	S778_9+0
+	dc.l	S778_10+0
+	dc.l	S778_11+0
+	dc.l	S778_12+0
+	dc.l	S778_13+0
+	dc.l	S778_14+0
+10S778_2
+S778_2:	dc.b	98,117,116,116,111,110,0
+10S778_3
+S778_3:	dc.b	99,104,101,99,107,0
+10S778_4
+S778_4:	dc.b	114,97,100,105,111,0
+10S778_5
+S778_5:	dc.b	108,97,98,101,108,0
+10S778_6
+S778_6:	dc.b	101,100,105,116,0
+10S778_7
+S778_7:	dc.b	98,111,120,0
+10S778_8
+S778_8:	dc.b	108,105,115,116,0
+10S778_9
+S778_9:	dc.b	99,97,110,118,97,115,0
+10S778_10
+S778_10:	dc.b	99,111,109,98,111,0
+10S778_11
+S778_11:	dc.b	115,112,105,110,0
+10S778_12
+S778_12:	dc.b	115,108,105,100,101,114,0
+10S778_13
+S778_13:	dc.b	112,114,111,103,114,101,115,115,0
+10S778_14
+S778_14:	dc.b	116,97,98,115,0
+00_front_s778
+_front_s778:
+	link	a6,#-8
+	movem.l	a2-a3,-(sp)
+	jsr	_form_top
+	move.l	d0,a3
+	move.l	a3,d0
+	tst.l	d0
+	beq	.l30
+	move.l	a3,d0
+	bra	.l29
+.l30:
+	move.l	#0,-(sp)
+	jsr	_form_next
+	add.l	#4,sp
+	move.l	d0,a2
+	bra	.l32
+.l31:
+	tst.w	38(a2)
+	beq	.l33
+	move.l	a2,d0
+	bra	.l29
+.l33:
+.l28:
+	move.l	a2,-(sp)
+	jsr	_form_next
+	add.l	#4,sp
+	move.l	d0,a2
+.l32:
+	move.l	a2,d0
+	tst.l	d0
+	bne	.l31
+.l27:
+	move.l	#0,d0
+.l29:
+	movem.l	(sp)+,a2-a3
+	unlk	a6
+	rts
+00_form_of_s778
+_form_of_s778:
+	link	a6,#-4
+	movem.l	a2-a3,-(sp)
+	move.l	8(a6),a3
+	move.l	#0,-(sp)
+	jsr	_form_next
+	add.l	#4,sp
+	move.l	d0,a2
+	bra	.l38
+.l37:
+	tst.w	38(a2)
+	beq	.l39
+	move.l	a3,-(sp)
+	move.l	(a2),-(sp)
+	jsr	_stricmp
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l39
+	move.l	a2,d0
+	bra	.l36
+.l39:
+.l35:
+	move.l	a2,-(sp)
+	jsr	_form_next
+	add.l	#4,sp
+	move.l	d0,a2
+.l38:
+	move.l	a2,d0
+	tst.l	d0
+	bne	.l37
+.l34:
+	move.l	#0,d0
+.l36:
+	movem.l	(sp)+,a2-a3
+	unlk	a6
+	rts
+00_in_form_s778
+_in_form_s778:
+	link	a6,#-12
+	movem.l	d3-d4/a2-a4,-(sp)
+	move.l	12(a6),a4
+	move.l	8(a6),a3
+	move.l	a3,d0
+	tst.l	d0
+	beq	.l48
+	tst.b	(a4)
+	bne	.l47
+.l48:
+	move.l	#0,d0
+	bra	.l46
+.l47:
+	move.l	#0,d3
+	bra	.l50
+.l49:
+	move.l	a4,-(sp)
+	move.l	d3,d0
+	lsl.l	#6,d0
+	move.l	16(a3),a0
+	add.l	d0,a0
+	lea	30(a0),a0
+	move.l	(a0),d0
+	move.l	d0,-(sp)
+	jsr	_stricmp
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l51
+	move.l	d3,d0
+	lsl.l	#6,d0
+	move.l	16(a3),d1
+	add.l	d1,d0
+	bra	.l46
+.l51:
+.l41:
+	add.l	#1,d3
+.l50:
+	move.l	d3,d0
+	move.w	14(a3),d1
+	ext.l	d1
+	cmp.l	d1,d0
+	blt	.l49
+.l40:
+	move.l	#0,d4
+	bra	.l53
+.l52:
+	move.l	#0,d3
+	bra	.l55
+.l54:
+	move.l	d3,d0
+	lsl.l	#6,d0
+	move.l	16(a3),d1
+	add.l	d1,d0
+	move.l	d0,a2
+	tst.l	d4
+	bne	.l57
+	moveq	#1,d0
+	bra	.l58
+.l57:	moveq	#0,d0
+.l58:
+	move.l	d0,-(sp)
+	cmp.w	#2,(a2)
+	bgt	.l59
+	moveq	#1,d0
+	bra	.l60
+.l59:	moveq	#0,d0
+.l60:
+	cmp.l	(sp)+,d0
+	bne	.l56
+	cmp.w	#4,(a2)
+	beq	.l56
+	move.l	a4,-(sp)
+	move.l	14(a2),-(sp)
+	jsr	_stricmp
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l56
+	move.l	a2,d0
+	bra	.l46
+.l56:
+.l45:
+	add.l	#1,d3
+.l55:
+	move.l	d3,d0
+	move.w	14(a3),d1
+	ext.l	d1
+	cmp.l	d1,d0
+	blt	.l54
+.l44:
+.l43:
+	add.l	#1,d4
+.l53:
+	cmp.l	#2,d4
+	blt	.l52
+.l42:
+	move.l	#0,d0
+.l46:
+	movem.l	(sp)+,d3-d4/a2-a4
+	unlk	a6
+	rts
+00_find_s778
+_find_s778:
+	link	a6,#-8
+	movem.l	a2-a4,-(sp)
+	move.l	8(a6),a4
+	move.l	a4,-(sp)
+	jsr	_front_s778
+	move.l	d0,-(sp)
+	jsr	_in_form_s778
+	add.l	#8,sp
+	move.l	d0,a2
+	move.l	a2,d0
+	tst.l	d0
+	bne	.l63
+	move.l	#46,-(sp)
+	move.l	a4,-(sp)
+	jsr	_strchr
+	add.l	#8,sp
+	move.l	d0,a3
+	tst.l	d0
+	bne	.l62
+.l63:
+	move.l	a2,d0
+	bra	.l61
+.l62:
+	move.b	#0,(a3)
+	pea	1(a3)
+	move.l	a4,-(sp)
+	jsr	_form_of_s778
+	add.l	#4,sp
+	move.l	d0,-(sp)
+	jsr	_in_form_s778
+	add.l	#8,sp
+	move.l	d0,a2
+	move.b	#46,(a3)
+	move.l	a2,d0
+.l61:
+	movem.l	(sp)+,a2-a4
+	unlk	a6
+	rts
+00_usable_s778
+_usable_s778:
+	link	a6,#-4
+	movem.l	a2-a3,-(sp)
+	move.l	8(a6),a2
+	jsr	_form_waiting
+	move.l	d0,a3
+	move.l	a2,d0
+	tst.l	d0
+	bne	.l65
+	move.l	#S778_15,-(sp)
+	jsr	_strex_fail
+	add.l	#4,sp
+	bra	.l66
+.l65:
+	move.l	a3,d0
+	tst.l	d0
+	beq	.l67
+	cmp.l	38(a2),a3
+	beq	.l67
+	move.l	#S778_16,-(sp)
+	jsr	_strex_fail
+	add.l	#4,sp
+	bra	.l68
+.l67:
+	move.l	a2,-(sp)
+	jsr	_ctl_usable
+	add.l	#4,sp
+	tst.l	d0
+	bne	.l69
+	move.l	#S778_17,-(sp)
+	jsr	_strex_fail
+	add.l	#4,sp
+	bra	.l70
+.l69:
+	move.l	#1,d0
+	bra	.l64
+.l70:
+.l68:
+.l66:
+	move.l	#0,d0
+.l64:
+	movem.l	(sp)+,a2-a3
+	unlk	a6
+	rts
+10S778_15
+S778_15:	dc.b	84,104,101,114,101,32,105,115,32,110,111,32,115,117,99,104
+	dc.b	32,99,111,110,116,114,111,108,32,105,110,32,97,110,32,111
+	dc.b	112,101,110,32,102,111,114,109,46,0
+10S778_16
+S778_16:	dc.b	65,110,111,116,104,101,114,32,100,105,97,108,111,103,32,105
+	dc.b	115,32,119,97,105,116,105,110,103,32,102,111,114,32,97,110
+	dc.b	32,97,110,115,119,101,114,46,0
+10S778_17
+S778_17:	dc.b	84,104,101,32,99,111,110,116,114,111,108,32,105,115,32,100
+	dc.b	105,115,97,98,108,101,100,44,32,104,105,100,100,101,110,32
+	dc.b	111,114,32,111,110,32,97,110,111,116,104,101,114,32,112,97
+	dc.b	103,101,46,0
+00_do_click_s778
+_do_click_s778:
+	link	a6,#0
+	move.l	_target_s778,-(sp)
+	jsr	_ctl_press
+	add.l	#4,sp
+.l71:
+	unlk	a6
+	rts
+00_do_set_s778
+_do_set_s778:
+	link	a6,#-8
+	movem.l	d3/a2,-(sp)
+	move.l	_target_s778,a2
+	move.l	34(a2),d3
+	move.w	(a2),d0
+	ext.l	d0
+	cmp.l	#8,d0
+	beq	.l76
+	cmp.l	#2,d0
+	beq	.l75
+	cmp.l	#1,d0
+	beq	.l74
+	cmp.l	#4,d0
+	beq	.l73
+	bra	.l77
+.l73:
+	move.l	8(a6),-(sp)
+	move.l	a2,-(sp)
+	jsr	_ctl_set_text
+	add.l	#8,sp
+	tst.l	22(a2)
+	beq	.l79
+	move.l	a2,-(sp)
+	move.l	38(a2),-(sp)
+	move.l	22(a2),d0
+	move.l	d0,a0
+	jsr	(a0)
+	add.l	#8,sp
+.l79:
+	bra	.l78
+.l74:
+.l75:
+	move.l	_number_s778,d0
+	cmp.l	d3,d0
+	beq	.l80
+	move.l	_number_s778,-(sp)
+	move.l	a2,-(sp)
+	jsr	_ctl_set
+	add.l	#8,sp
+	tst.l	18(a2)
+	beq	.l81
+	move.l	a2,-(sp)
+	move.l	38(a2),-(sp)
+	move.l	18(a2),d0
+	move.l	d0,a0
+	jsr	(a0)
+	add.l	#8,sp
+.l81:
+.l80:
+	bra	.l78
+.l76:
+	tst.l	_number_s778
+	bge	.l82
+	move.l	8(a6),-(sp)
+	move.l	a2,-(sp)
+	jsr	_ctl_set_edit
+	add.l	#8,sp
+	move.l	#-1,34(a2)
+	tst.l	22(a2)
+	beq	.l83
+	move.l	a2,-(sp)
+	move.l	38(a2),-(sp)
+	move.l	22(a2),d0
+	move.l	d0,a0
+	jsr	(a0)
+	add.l	#8,sp
+.l83:
+	bra	.l78
+.l82:
+.l77:
+	move.l	_number_s778,-(sp)
+	move.l	a2,-(sp)
+	jsr	_ctl_set
+	add.l	#8,sp
+	move.l	34(a2),d0
+	cmp.l	d3,d0
+	bne	.l85
+	cmp.w	#6,(a2)
+	bne	.l84
+.l85:
+	tst.l	22(a2)
+	beq	.l84
+	move.l	a2,-(sp)
+	move.l	38(a2),-(sp)
+	move.l	22(a2),d0
+	move.l	d0,a0
+	jsr	(a0)
+	add.l	#8,sp
+.l84:
+.l72:
+.l78:
+	movem.l	(sp)+,d3/a2
+	unlk	a6
+	rts
+00_is_number_s778
+_is_number_s778:
+	link	a6,#0
+	movem.l	a2,-(sp)
+	move.l	8(a6),a2
+	cmp.b	#45,(a2)
+	bne	.l89
+	add.l	#1,a2
+.l89:
+	tst.b	(a2)
+	bne	.l90
+	move.l	#0,d0
+	bra	.l88
+.l90:
+	bra	.l92
+.l91:
+	add.l	#1,a2
+.l87:
+.l92:
+	move.b	(a2),d0
+	ext.w	d0
+	ext.l	d0
+	add.l	#1,d0
+	lea	__ctab,a0
+	add.l	d0,a0
+	moveq	#0,d0
+	move.b	(a0),d0
+	and.l	#4,d0
+	tst.l	d0
+	bne	.l91
+.l86:
+	tst.b	(a2)
+	bne	.l93
+	moveq	#1,d0
+	bra	.l94
+.l93:	moveq	#0,d0
+.l94:
+.l88:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+00_line_of_s778
+_line_of_s778:
+	link	a6,#-20
+	movem.l	d3-d5/a2-a4,-(sp)
+	move.l	12(a6),a4
+	move.l	8(a6),a0
+	lea	14(a0),a0
+	move.l	(a0),d0
+	move.l	d0,a2
+	move.l	a4,-(sp)
+	jsr	_strlen
+	add.l	#4,sp
+	move.l	d0,d4
+	move.l	#0,d5
+	bra	.l99
+.l98:
+	move.l	a2,a3
+	move.l	#S778_18,-(sp)
+	move.l	a2,-(sp)
+	jsr	_strcspn
+	add.l	#8,sp
+	move.l	d0,d3
+	tst.l	d3
+	beq	.l100
+	cmp.b	#7,(a3)
+	beq	.l101
+	cmp.b	#32,(a3)
+	bne	.l100
+.l101:
+	add.l	#1,a3
+	sub.l	#1,d3
+.l100:
+	cmp.l	d4,d3
+	bne	.l102
+	move.l	d4,-(sp)
+	move.l	a4,-(sp)
+	move.l	a3,-(sp)
+	jsr	_strncmp
+	add.l	#12,sp
+	tst.l	d0
+	bne	.l102
+	move.l	d5,d0
+	bra	.l97
+.l102:
+	move.l	#10,-(sp)
+	move.l	a2,-(sp)
+	jsr	_strchr
+	add.l	#8,sp
+	move.l	d0,a2
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l103
+	add.l	#1,a2
+.l103:
+.l96:
+	add.l	#1,d5
+.l99:
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l104
+	tst.b	(a2)
+	bne	.l98
+.l104:
+.l95:
+	move.l	#-1,d0
+.l97:
+	movem.l	(sp)+,d3-d5/a2-a4
+	unlk	a6
+	rts
+10S778_18
+S778_18:	dc.b	10,0
+00_set_s778
+_set_s778:
+	link	a6,#-8
+	movem.l	a2-a4,-(sp)
+	move.l	8(a6),a4
+	move.l	#S778_19,-(sp)
+	move.l	a4,-(sp)
+	jsr	_strcspn
+	add.l	#8,sp
+	move.l	a4,d1
+	add.l	d1,d0
+	move.l	d0,a3
+	tst.b	(a3)
+	beq	.l106
+	move.b	#0,(a3)+
+.l106:
+	move.l	a4,-(sp)
+	jsr	_find_s778
+	add.l	#4,sp
+	move.l	d0,a2
+	move.l	a2,-(sp)
+	jsr	_usable_s778
+	add.l	#4,sp
+	tst.l	d0
+	bne	.l107
+	move.l	#10,d0
+	bra	.l105
+.l107:
+	move.l	a2,_target_s778
+	move.l	a3,-(sp)
+	jsr	_atol
+	add.l	#4,sp
+	move.l	d0,_number_s778
+	cmp.w	#8,(a2)
+	beq	.l109
+	cmp.w	#6,(a2)
+	beq	.l109
+	cmp.w	#12,(a2)
+	bne	.l108
+.l109:
+	move.l	a3,-(sp)
+	move.l	a2,-(sp)
+	jsr	_line_of_s778
+	add.l	#8,sp
+	move.l	d0,_number_s778
+	tst.l	_number_s778
+	bge	.l110
+	cmp.w	#8,(a2)
+	bne	.l111
+	tst.w	12(a2)
+	bne	.l110
+.l111:
+	move.l	#S778_20,-(sp)
+	jsr	_strex_fail
+	add.l	#4,sp
+	bra	.l105
+.l110:
+	bra	.l112
+.l108:
+	tst.w	(a2)
+	beq	.l114
+	cmp.w	#3,(a2)
+	beq	.l114
+	cmp.w	#5,(a2)
+	beq	.l114
+	cmp.w	#7,(a2)
+	beq	.l114
+	cmp.w	#11,(a2)
+	bne	.l113
+.l114:
+	move.l	#S778_21,-(sp)
+	jsr	_strex_fail
+	add.l	#4,sp
+	bra	.l105
+	bra	.l115
+.l113:
+	cmp.w	#4,(a2)
+	beq	.l116
+	move.l	a3,-(sp)
+	jsr	_is_number_s778
+	add.l	#4,sp
+	tst.l	d0
+	bne	.l117
+	move.l	#S778_22,-(sp)
+	jsr	_strex_fail
+	add.l	#4,sp
+	bra	.l105
+.l117:
+	cmp.w	#2,(a2)
+	bgt	.l118
+	tst.l	_number_s778
+	beq	.l119
+	moveq	#1,d0
+	bra	.l120
+.l119:	moveq	#0,d0
+.l120:
+	move.l	d0,_number_s778
+.l118:
+	cmp.w	#2,(a2)
+	bne	.l121
+	tst.l	_number_s778
+	bne	.l121
+	move.l	#S778_23,-(sp)
+	jsr	_strex_fail
+	add.l	#4,sp
+	bra	.l105
+.l121:
+.l116:
+.l115:
+.l112:
+	move.l	a3,-(sp)
+	move.l	#_do_set_s778,-(sp)
+	jsr	_strex_later
+	add.l	#8,sp
+	move.l	#0,d0
+.l105:
+	movem.l	(sp)+,a2-a4
+	unlk	a6
+	rts
+10S778_19
+S778_19:	dc.b	32,0
+10S778_20
+S778_20:	dc.b	84,104,101,114,101,32,105,115,32,110,111,32,115,117,99,104
+	dc.b	32,108,105,110,101,46,0
+10S778_21
+S778_21:	dc.b	84,104,97,116,32,99,111,110,116,114,111,108,32,104,97,115
+	dc.b	32,110,111,116,104,105,110,103,32,116,111,32,115,101,116,46,0
+10S778_22
+S778_22:	dc.b	65,32,110,117,109,98,101,114,32,105,115,32,101,120,112,101
+	dc.b	99,116,101,100,46,0
+10S778_23
+S778_23:	dc.b	83,101,116,32,97,110,111,116,104,101,114,32,111,110,101,32
+	dc.b	111,102,32,116,104,101,32,103,114,111,117,112,32,105,110,115
+	dc.b	116,101,97,100,46,0
+00_state_s778
+_state_s778:
+	link	a6,#-4
+	movem.l	d3/a2-a3,-(sp)
+	move.l	16(a6),d3
+	move.l	12(a6),a2
+	move.l	8(a6),a3
+	move.w	(a3),d0
+	ext.l	d0
+	sub.l	#1,d0
+	cmp.l	#11,d0
+	bhi	.l122
+	add.w	d0,d0
+	move.w	.l132(pc,d0.w),d0
+	jmp	.l132(pc,d0.w)
+.l132:
+	dc.w	.l123-.l132
+	dc.w	.l124-.l132
+	dc.w	.l122-.l132
+	dc.w	.l122-.l132
+	dc.w	.l122-.l132
+	dc.w	.l128-.l132
+	dc.w	.l122-.l132
+	dc.w	.l130-.l132
+	dc.w	.l125-.l132
+	dc.w	.l126-.l132
+	dc.w	.l127-.l132
+	dc.w	.l129-.l132
+.l123:
+.l124:
+.l125:
+.l126:
+.l127:
+	move.l	34(a3),-(sp)
+	move.l	#S778_24,-(sp)
+	move.l	a2,-(sp)
+	jsr	_sprintf
+	add.l	#12,sp
+	bra	.l131
+.l128:
+.l129:
+.l130:
+	move.l	d3,-(sp)
+	move.l	a2,-(sp)
+	move.l	a3,-(sp)
+	jsr	_ctl_line
+	add.l	#12,sp
+	cmp.b	#7,(a2)
+	beq	.l134
+	cmp.b	#32,(a2)
+	bne	.l133
+.l134:
+	move.l	a2,-(sp)
+	jsr	_strlen
+	add.l	#4,sp
+	move.l	d0,-(sp)
+	pea	1(a2)
+	move.l	a2,-(sp)
+	jsr	_memmove
+	add.l	#12,sp
+.l133:
+	bra	.l131
+.l122:
+	cmp.w	#7,(a3)
+	bne	.l135
+	move.l	#S778_25,d0
+	bra	.l136
+.l135:
+	move.l	a3,-(sp)
+	jsr	_ctl_text
+	add.l	#4,sp
+.l136:
+	move.l	d0,-4(a6)
+	move.l	d3,d0
+	add.l	#-1,d0
+	move.l	d0,-(sp)
+	move.l	-4(a6),-(sp)
+	move.l	a2,-(sp)
+	jsr	_strncpy
+	add.l	#12,sp
+	move.l	d3,d0
+	add.l	#-1,d0
+	lea	(a2),a0
+	add.l	d0,a0
+	move.b	#0,(a0)
+.l131:
+	movem.l	(sp)+,d3/a2-a3
+	unlk	a6
+	rts
+10S778_24
+S778_24:	dc.b	37,108,100,0
+10S778_25
+S778_25:	dc.b	0
+10_t_L878
+	even
+_t_L878:
+	dc.l	S778_26+0
+	dc.l	7181
+	dc.l	S778_27+0
+	dc.l	283
+	dc.l	S778_28+0
+	dc.l	3849
+	dc.l	S778_29+0
+	dc.l	24832
+	dc.l	S778_30+0
+	dc.l	25088
+	dc.l	S778_31+0
+	dc.l	3592
+	dc.l	S778_32+0
+	dc.l	21375
+	dc.l	S778_33+0
+	dc.l	18432
+	dc.l	S778_34+0
+	dc.l	20480
+	dc.l	S778_35+0
+	dc.l	19200
+	dc.l	S778_36+0
+	dc.l	19712
+	dc.l	S778_37+0
+	dc.l	18176
+	dc.l	S778_38+0
+	dc.l	14624
+10S778_26
+S778_26:	dc.b	82,101,116,117,114,110,0
+10S778_27
+S778_27:	dc.b	69,115,99,0
+10S778_28
+S778_28:	dc.b	84,97,98,0
+10S778_29
+S778_29:	dc.b	85,110,100,111,0
+10S778_30
+S778_30:	dc.b	72,101,108,112,0
+10S778_31
+S778_31:	dc.b	66,97,99,107,115,112,97,99,101,0
+10S778_32
+S778_32:	dc.b	68,101,108,101,116,101,0
+10S778_33
+S778_33:	dc.b	85,112,0
+10S778_34
+S778_34:	dc.b	68,111,119,110,0
+10S778_35
+S778_35:	dc.b	76,101,102,116,0
+10S778_36
+S778_36:	dc.b	82,105,103,104,116,0
+10S778_37
+S778_37:	dc.b	72,111,109,101,0
+10S778_38
+S778_38:	dc.b	83,112,97,99,101,0
+10_rows_L978
+_rows_L978:
+
+	dc.b	49,50,51,52,53,54,55,56,57,48,45,61,32,113,119,101
+	dc.b	114,116,121,117,105,111,112,91,93,32,32,97,115,100,102,103
+	dc.b	104,106,107,108,59,39,32,32,92,122,120,99,118,98,110,109
+	dc.b	44,46,47
+	dcb.b	1,0
+00_keys_s778
+_keys_s778:
+	link	a6,#-12
+	movem.l	d3-d4/a2-a4,-(sp)
+	move.l	12(a6),a3
+	move.l	8(a6),a2
+	move.l	#0,d4
+	move.l	#0,(a3)
+	move.l	#6,-(sp)
+	move.l	#S778_39,-(sp)
+	move.l	a2,-(sp)
+	jsr	_strncmp
+	add.l	#12,sp
+	tst.l	d0
+	bne	.l140
+	or.l	#2,(a3)
+	add.l	#6,a2
+.l140:
+	cmp.b	#94,(a2)
+	bne	.l141
+	tst.b	1(a2)
+	beq	.l141
+	or.l	#4,(a3)
+	add.l	#1,a2
+.l141:
+	move.l	#0,d3
+	bra	.l143
+.l142:
+	move.l	d3,d0
+	lsl.l	#3,d0
+	lea	_t_L878,a0
+	add.l	d0,a0
+	move.l	(a0),d0
+	move.l	d0,-(sp)
+	move.l	a2,-(sp)
+	jsr	_stricmp
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l144
+	move.l	d3,d0
+	lsl.l	#3,d0
+	lea	_t_L878,a0
+	add.l	d0,a0
+	lea	4(a0),a0
+	move.l	(a0),d0
+	bra	.l139
+.l144:
+.l138:
+	add.l	#1,d3
+.l143:
+	cmp.l	#13,d3
+	blt	.l142
+.l137:
+	tst.b	(a2)
+	beq	.l146
+	tst.b	1(a2)
+	beq	.l145
+.l146:
+	move.l	#0,d0
+	bra	.l139
+.l145:
+	move.b	(a2),d0
+	ext.w	d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	jsr	_tolower
+	add.l	#4,sp
+	move.l	d0,-(sp)
+	move.l	#_rows_L978,-(sp)
+	jsr	_strchr
+	add.l	#8,sp
+	move.l	d0,a4
+	move.l	a4,d0
+	tst.l	d0
+	beq	.l147
+	move.l	a4,d0
+	sub.l	#_rows_L978,d0
+	cmp.l	#13,d0
+	bge	.l148
+	move.l	#2,d0
+	bra	.l149
+.l148:
+	move.l	#3,d0
+.l149:
+	move.l	d0,-(sp)
+	move.l	a4,d0
+	sub.l	#_rows_L978,d0
+	move.l	(sp)+,d1
+	add.l	d1,d0
+	move.l	d0,d4
+.l147:
+	move.l	(a3),d0
+	and.l	#4,d0
+	tst.l	d0
+	beq	.l150
+	move.b	(a2),d0
+	ext.w	d0
+	ext.l	d0
+	and.l	#31,d0
+	bra	.l151
+.l150:
+	move.b	(a2),d0
+	ext.w	d0
+	ext.l	d0
+.l151:
+	move.l	d0,-(sp)
+	move.l	d4,d0
+	lsl.l	#8,d0
+	move.l	(sp)+,d1
+	or.l	d1,d0
+.l139:
+	movem.l	(sp)+,d3-d4/a2-a4
+	unlk	a6
+	rts
+10S778_39
+S778_39:	dc.b	83,104,105,102,116,45,0
+00_ready_s778
+_ready_s778:
+	link	a6,#-4
+	movem.l	a2,-(sp)
+	jsr	_front_s778
+	move.l	d0,a2
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l153
+	jsr	_form_top
+	move.l	d0,-(sp)
+	move.l	a2,d0
+	cmp.l	(sp)+,d0
+	beq	.l153
+	move.l	a2,-(sp)
+	jsr	_form_front
+	add.l	#4,sp
+.l153:
+.l152:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+00_do_key_s778
+_do_key_s778:
+	link	a6,#-8
+	pea	-4(a6)
+	move.l	8(a6),-(sp)
+	jsr	_keys_s778
+	add.l	#8,sp
+	move.l	d0,-8(a6)
+	jsr	_ready_s778
+	move.l	-4(a6),-(sp)
+	move.l	-8(a6),-(sp)
+	jsr	_app_key
+	add.l	#8,sp
+.l154:
+	unlk	a6
+	rts
+00_do_type_s778
+_do_type_s778:
+	link	a6,#0
+	movem.l	a2,-(sp)
+	move.l	8(a6),a2
+	jsr	_ready_s778
+	bra	.l159
+.l158:
+	move.l	#0,-(sp)
+	move.b	(a2),d0
+	ext.w	d0
+	ext.l	d0
+	and.l	#$ff,d0
+	move.l	d0,-(sp)
+	jsr	_app_key
+	add.l	#8,sp
+.l156:
+	add.l	#1,a2
+.l159:
+	tst.b	(a2)
+	bne	.l158
+.l155:
+.l157:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+00_entry_s778
+_entry_s778:
+	link	a6,#-56
+	movem.l	d3/a2-a3,-(sp)
+	move.l	8(a6),a3
+	move.l	a3,-(sp)
+	jsr	_strlen
+	add.l	#4,sp
+	move.l	d0,-8(a6)
+	move.l	#_app_menu,a2
+	bra	.l164
+.l163:
+	cmp.w	#1,(a2)
+	bne	.l165
+	move.l	#S778_40,-(sp)
+	move.l	2(a2),-(sp)
+	jsr	_strcspn
+	add.l	#8,sp
+	move.l	d0,d3
+	cmp.l	#43,d3
+	ble	.l166
+	move.l	#43,d3
+.l166:
+	move.l	d3,-(sp)
+	move.l	2(a2),-(sp)
+	pea	-56(a6)
+	jsr	_memcpy
+	add.l	#12,sp
+	move.l	d3,d0
+	lea	-56(a6),a0
+	add.l	d0,a0
+	move.b	#0,(a0)
+	move.l	a3,-(sp)
+	pea	-56(a6)
+	jsr	_stricmp
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l167
+	move.l	a2,d0
+	bra	.l162
+.l167:
+	cmp.l	#3,d3
+	ble	.l168
+	move.l	#S778_41,-(sp)
+	lea	-56(a6),a0
+	move.l	a0,d0
+	add.l	d3,d0
+	add.l	#-3,d0
+	move.l	d0,-(sp)
+	jsr	_strcmp
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l168
+	move.l	d3,d0
+	add.l	#-3,d0
+	lea	-56(a6),a0
+	add.l	d0,a0
+	move.b	#0,(a0)
+	move.l	a3,-(sp)
+	pea	-56(a6)
+	jsr	_stricmp
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l169
+	move.l	a2,d0
+	bra	.l162
+.l169:
+.l168:
+.l165:
+.l161:
+	add.l	#12,a2
+.l164:
+	cmp.w	#3,(a2)
+	bne	.l163
+.l160:
+	move.l	#0,d0
+.l162:
+	movem.l	(sp)+,d3/a2-a3
+	unlk	a6
+	rts
+10S778_40
+S778_40:	dc.b	9,0
+10S778_41
+S778_41:	dc.b	46,46,46,0
+00_do_menu_s778
+_do_menu_s778:
+	link	a6,#0
+	move.l	#1,-(sp)
+	move.l	_chosen_s778,-(sp)
+	jsr	_menu_run
+	add.l	#8,sp
+.l170:
+	unlk	a6
+	rts
+00_do_quit_s778
+_do_quit_s778:
+	link	a6,#0
+	jsr	_app_quit
+.l171:
+	unlk	a6
+	rts
+00_common_s778
+_common_s778:
+	link	a6,#-624
+	movem.l	d3-d5/a2-a5,-(sp)
+	move.l	12(a6),d4
+	move.l	8(a6),d3
+	move.l	#S778_42,-(sp)
+	move.l	d3,-(sp)
+	jsr	_strcmp
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l179
+	move.l	#_app_name,-(sp)
+	jsr	_strex_result
+	add.l	#4,sp
+	move.l	#0,d0
+	bra	.l178
+.l179:
+	move.l	#S778_43,-(sp)
+	move.l	d3,-(sp)
+	jsr	_strcmp
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l180
+	move.l	#_why_s778,-(sp)
+	jsr	_strex_result
+	add.l	#4,sp
+	move.l	#0,d0
+	bra	.l178
+.l180:
+	move.l	#S778_44,-(sp)
+	move.l	d3,-(sp)
+	jsr	_strcmp
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l181
+	move.l	#S778_25,-(sp)
+	move.l	#_do_quit_s778,-(sp)
+	jsr	_strex_later
+	add.l	#8,sp
+	move.l	#0,d0
+	bra	.l178
+.l181:
+	move.l	#S778_45,-(sp)
+	move.l	d3,-(sp)
+	jsr	_strcmp
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l182
+	move.b	#0,-424(a6)
+	jsr	_front_s778
+	move.l	d0,a5
+	move.l	a5,d0
+	tst.l	d0
+	beq	.l183
+	move.l	(a5),-(sp)
+	pea	-424(a6)
+	jsr	_strcpy
+	add.l	#8,sp
+.l183:
+	move.l	#0,-(sp)
+	jsr	_form_next
+	add.l	#4,sp
+	move.l	d0,a4
+	bra	.l185
+.l184:
+	tst.w	38(a4)
+	beq	.l186
+	cmp.l	a5,a4
+	beq	.l186
+	pea	-424(a6)
+	jsr	_strlen
+	add.l	#4,sp
+	cmp.l	#360,d0
+	bhs	.l186
+	move.l	#S778_18,-(sp)
+	pea	-424(a6)
+	jsr	_strcat
+	add.l	#8,sp
+	move.l	(a4),-(sp)
+	pea	-424(a6)
+	jsr	_strcat
+	add.l	#8,sp
+.l186:
+.l173:
+	move.l	a4,-(sp)
+	jsr	_form_next
+	add.l	#4,sp
+	move.l	d0,a4
+.l185:
+	move.l	a4,d0
+	tst.l	d0
+	bne	.l184
+.l172:
+	pea	-424(a6)
+	jsr	_strex_result
+	add.l	#4,sp
+	move.l	#0,d0
+	bra	.l178
+.l182:
+	move.l	#S778_46,-(sp)
+	move.l	d3,-(sp)
+	jsr	_strcmp
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l187
+	move.l	d4,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	tst.l	d0
+	beq	.l188
+	move.l	d4,-(sp)
+	jsr	_form_of_s778
+	add.l	#4,sp
+	bra	.l189
+.l188:
+	jsr	_front_s778
+.l189:
+	move.l	d0,a5
+	move.l	a5,d0
+	tst.l	d0
+	bne	.l190
+	move.l	#S778_47,-(sp)
+	jsr	_strex_fail
+	add.l	#4,sp
+	bra	.l178
+.l190:
+	move.w	14(a5),d0
+	ext.l	d0
+	muls.w	#130,d0
+	add.l	#1,d0
+	move.l	d0,-(sp)
+	jsr	_malloc
+	add.l	#4,sp
+	move.l	d0,d5
+	tst.l	d5
+	bne	.l191
+	move.l	#S778_48,-(sp)
+	jsr	_strex_fail
+	add.l	#4,sp
+	bra	.l178
+.l191:
+	move.l	d5,a2
+	move.b	#0,(a2)
+	move.l	#0,-24(a6)
+	bra	.l193
+.l192:
+	move.l	-24(a6),d0
+	lsl.l	#6,d0
+	move.l	16(a5),d1
+	add.l	d1,d0
+	move.l	d0,a3
+	move.l	a3,-(sp)
+	jsr	_ctl_usable
+	add.l	#4,sp
+	tst.l	d0
+	beq	.l194
+	move.l	#S778_25,d0
+	bra	.l195
+.l194:
+	move.l	#S778_49,d0
+.l195:
+	move.l	d0,-(sp)
+	move.w	(a3),d0
+	ext.l	d0
+	lsl.l	#2,d0
+	lea	_kinds_s778,a0
+	add.l	d0,a0
+	move.l	(a0),d0
+	move.l	d0,-(sp)
+	move.l	30(a3),a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	tst.l	d0
+	beq	.l196
+	move.l	30(a3),d0
+	bra	.l197
+.l196:
+	move.l	#S778_50,d0
+.l197:
+	move.l	d0,-(sp)
+	tst.l	-24(a6)
+	beq	.l198
+	move.l	#S778_18,d0
+	bra	.l199
+.l198:
+	move.l	#S778_25,d0
+.l199:
+	move.l	d0,-(sp)
+	move.l	#S778_51,-(sp)
+	move.l	a2,-(sp)
+	jsr	_sprintf
+	add.l	#24,sp
+	add.l	d0,a2
+	move.l	#80,-(sp)
+	move.l	a2,-(sp)
+	move.l	a3,-(sp)
+	jsr	_state_s778
+	add.l	#12,sp
+	bra	.l201
+.l200:
+	cmp.b	#10,(a2)
+	bne	.l202
+	move.b	#32,(a2)
+.l202:
+.l177:
+	add.l	#1,a2
+.l201:
+	tst.b	(a2)
+	bne	.l200
+.l176:
+.l175:
+	add.l	#1,-24(a6)
+.l193:
+	move.l	-24(a6),d0
+	move.w	14(a5),d1
+	ext.l	d1
+	cmp.l	d1,d0
+	blt	.l192
+.l174:
+	move.l	d5,-(sp)
+	jsr	_strex_result
+	add.l	#4,sp
+	move.l	d5,-(sp)
+	jsr	_free
+	add.l	#4,sp
+	move.l	#0,d0
+	bra	.l178
+.l187:
+	move.l	#S778_52,-(sp)
+	move.l	d3,-(sp)
+	jsr	_strcmp
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l203
+	move.l	d4,-(sp)
+	jsr	_find_s778
+	add.l	#4,sp
+	move.l	d0,a3
+	move.l	a3,d0
+	tst.l	d0
+	bne	.l204
+	move.l	#S778_15,-(sp)
+	jsr	_strex_fail
+	add.l	#4,sp
+	bra	.l178
+.l204:
+	move.l	#200,-(sp)
+	pea	-624(a6)
+	move.l	a3,-(sp)
+	jsr	_state_s778
+	add.l	#12,sp
+	pea	-624(a6)
+	jsr	_strex_result
+	add.l	#4,sp
+	move.l	#0,d0
+	bra	.l178
+.l203:
+	move.l	#S778_53,-(sp)
+	move.l	d3,-(sp)
+	jsr	_strcmp
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l205
+	move.l	d4,-(sp)
+	jsr	_set_s778
+	add.l	#4,sp
+	bra	.l178
+.l205:
+	move.l	#S778_54,-(sp)
+	move.l	d3,-(sp)
+	jsr	_strcmp
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l206
+	move.l	d4,-(sp)
+	jsr	_find_s778
+	add.l	#4,sp
+	move.l	d0,a3
+	move.l	a3,-(sp)
+	jsr	_usable_s778
+	add.l	#4,sp
+	tst.l	d0
+	bne	.l207
+	move.l	#10,d0
+	bra	.l178
+.l207:
+	move.l	a3,_target_s778
+	move.l	#S778_25,-(sp)
+	move.l	#_do_click_s778,-(sp)
+	jsr	_strex_later
+	add.l	#8,sp
+	move.l	#0,d0
+	bra	.l178
+.l206:
+	move.l	#S778_55,-(sp)
+	move.l	d3,-(sp)
+	jsr	_strcmp
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l208
+	pea	-24(a6)
+	move.l	d4,-(sp)
+	jsr	_keys_s778
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l209
+	move.l	#S778_56,-(sp)
+	jsr	_strex_fail
+	add.l	#4,sp
+	bra	.l178
+.l209:
+	move.l	d4,-(sp)
+	move.l	#_do_key_s778,-(sp)
+	jsr	_strex_later
+	add.l	#8,sp
+	move.l	#0,d0
+	bra	.l178
+.l208:
+	move.l	#S778_57,-(sp)
+	move.l	d3,-(sp)
+	jsr	_strcmp
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l210
+	move.l	d4,-(sp)
+	move.l	#_do_type_s778,-(sp)
+	jsr	_strex_later
+	add.l	#8,sp
+	move.l	#0,d0
+	bra	.l178
+.l210:
+	move.l	#S778_58,-(sp)
+	move.l	d3,-(sp)
+	jsr	_strcmp
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l211
+	move.l	d4,-(sp)
+	jsr	_entry_s778
+	add.l	#4,sp
+	move.l	d0,_chosen_s778
+	tst.l	_chosen_s778
+	bne	.l212
+	move.l	#S778_59,-(sp)
+	jsr	_strex_fail
+	add.l	#4,sp
+	bra	.l178
+.l212:
+	move.l	#0,-(sp)
+	move.l	_chosen_s778,-(sp)
+	jsr	_menu_run
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l213
+	move.l	#S778_60,-(sp)
+	jsr	_strex_fail
+	add.l	#4,sp
+	bra	.l178
+.l213:
+	move.l	#S778_25,-(sp)
+	move.l	#_do_menu_s778,-(sp)
+	jsr	_strex_later
+	add.l	#8,sp
+	move.l	#0,d0
+	bra	.l178
+.l211:
+	move.l	#20,d0
+.l178:
+	movem.l	(sp)+,d3-d5/a2-a5
+	unlk	a6
+	rts
+10S778_42
+S778_42:	dc.b	86,69,82,83,73,79,78,0
+10S778_43
+S778_43:	dc.b	69,82,82,79,82,0
+10S778_44
+S778_44:	dc.b	81,85,73,84,0
+10S778_45
+S778_45:	dc.b	70,79,82,77,83,0
+10S778_46
+S778_46:	dc.b	67,79,78,84,82,79,76,83,0
+10S778_47
+S778_47:	dc.b	84,104,97,116,32,102,111,114,109,32,105,115,32,110,111,116
+	dc.b	32,111,112,101,110,46,0
+10S778_48
+S778_48:	dc.b	84,104,101,114,101,32,105,115,32,110,111,116,32,101,110,111
+	dc.b	117,103,104,32,109,101,109,111,114,121,46,0
+10S778_49
+S778_49:	dc.b	32,111,102,102,0
+10S778_50
+S778_50:	dc.b	45,0
+10S778_51
+S778_51:	dc.b	37,115,37,46,51,49,115,32,37,115,37,115,32,0
+10S778_52
+S778_52:	dc.b	71,69,84,0
+10S778_53
+S778_53:	dc.b	83,69,84,0
+10S778_54
+S778_54:	dc.b	67,76,73,67,75,0
+10S778_55
+S778_55:	dc.b	75,69,89,0
+10S778_56
+S778_56:	dc.b	84,104,101,114,101,32,105,115,32,110,111,32,115,117,99,104
+	dc.b	32,107,101,121,46,0
+10S778_57
+S778_57:	dc.b	84,89,80,69,0
+10S778_58
+S778_58:	dc.b	77,69,78,85,0
+10S778_59
+S778_59:	dc.b	84,104,101,114,101,32,105,115,32,110,111,32,115,117,99,104
+	dc.b	32,109,101,110,117,32,101,110,116,114,121,46,0
+10S778_60
+S778_60:	dc.b	84,104,101,32,109,101,110,117,32,101,110,116,114,121,32,99
+	dc.b	97,110,110,111,116,32,98,101,32,99,104,111,115,101,110,32
+	dc.b	110,111,119,46,0
+00_command_s778
+_command_s778:
+	link	a6,#-24
+	movem.l	d3-d4/a2-a5,-(sp)
+	move.l	8(a6),a4
+	cmp.l	#1381520205,(a4)
+	bne	.l220
+	cmp.w	#1,4(a4)
+	bge	.l219
+.l220:
+	bra	.l218
+.l219:
+	move.l	24(a4),d0
+	add.l	#1,d0
+	move.l	d0,-(sp)
+	jsr	_malloc
+	add.l	#4,sp
+	move.l	d0,a5
+	move.l	a5,d0
+	tst.l	d0
+	bne	.l221
+	move.l	#0,-(sp)
+	move.l	#10,-(sp)
+	move.l	a4,-(sp)
+	jsr	_reply_s778
+	add.l	#12,sp
+	bra	.l218
+.l221:
+	move.l	24(a4),-(sp)
+	pea	28(a4)
+	move.l	a5,-(sp)
+	jsr	_memcpy
+	add.l	#12,sp
+	move.l	24(a4),d0
+	lea	(a5),a0
+	add.l	d0,a0
+	move.b	#0,(a0)
+	move.l	a5,a2
+	bra	.l223
+.l222:
+	move.b	(a2),d0
+	ext.w	d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	jsr	_toupper
+	add.l	#4,sp
+	ext.w	d0
+	ext.l	d0
+	move.b	d0,(a2)
+.l215:
+	add.l	#1,a2
+.l223:
+	tst.b	(a2)
+	beq	.l224
+	cmp.b	#32,(a2)
+	bne	.l222
+.l224:
+.l214:
+	move.l	a2,a3
+	tst.b	(a3)
+	beq	.l225
+	move.b	#0,(a3)+
+.l225:
+	move.l	#S778_57,-(sp)
+	move.l	a5,-(sp)
+	jsr	_strcmp
+	add.l	#8,sp
+	tst.l	d0
+	beq	.l226
+	bra	.l228
+.l227:
+	add.l	#1,a3
+.l217:
+.l228:
+	cmp.b	#32,(a3)
+	beq	.l227
+.l216:
+.l226:
+	move.l	a4,_now_s778
+	tst.l	_own_s778
+	beq	.l229
+	move.l	a3,-(sp)
+	move.l	a5,-(sp)
+	move.l	_own_s778,d0
+	move.l	d0,a0
+	jsr	(a0)
+	add.l	#8,sp
+	bra	.l230
+.l229:
+	move.l	#20,d0
+.l230:
+	move.l	d0,d3
+	cmp.l	#20,d3
+	bne	.l231
+	move.l	a3,-(sp)
+	move.l	a5,-(sp)
+	jsr	_common_s778
+	add.l	#8,sp
+	move.l	d0,d3
+.l231:
+	cmp.l	#20,d3
+	bne	.l232
+	move.l	#S778_61,-(sp)
+	jsr	_strex_fail
+	add.l	#4,sp
+.l232:
+	move.l	#0,_now_s778
+	move.l	a5,-(sp)
+	jsr	_free
+	add.l	#4,sp
+	cmp.l	#-32767,d3
+	beq	.l233
+	move.l	_answer_s778,-(sp)
+	move.l	d3,-(sp)
+	move.l	a4,-(sp)
+	jsr	_reply_s778
+	add.l	#12,sp
+.l233:
+	move.l	_answer_s778,-(sp)
+	jsr	_free
+	add.l	#4,sp
+	move.l	#0,_answer_s778
+	tst.l	_todo_s778
+	beq	.l234
+	move.l	_todo_s778,-20(a6)
+	move.l	_todo_arg_s778,d4
+	move.l	#0,_todo_s778
+	move.l	#0,_todo_arg_s778
+	tst.l	d4
+	beq	.l235
+	move.l	d4,d0
+	bra	.l236
+.l235:
+	move.l	#S778_25,d0
+.l236:
+	move.l	d0,-(sp)
+	move.l	-20(a6),d0
+	move.l	d0,a0
+	jsr	(a0)
+	add.l	#4,sp
+	move.l	d4,-(sp)
+	jsr	_free
+	add.l	#4,sp
+.l234:
+.l218:
+	movem.l	(sp)+,d3-d4/a2-a5
+	unlk	a6
+	rts
+10S778_61
+S778_61:	dc.b	84,104,101,32,99,111,109,109,97,110,100,32,105,115,32,110
+	dc.b	111,116,32,107,110,111,119,110,46,0
+00_message_s778
+_message_s778:
+	link	a6,#-8
+	movem.l	d3/a2-a3,-(sp)
+	move.l	8(a6),a3
+	move.w	8(a3),d0
+	ext.l	d0
+	and.l	#$ffff,d0
+	move.l	d0,-(sp)
+	move.w	6(a3),d0
+	ext.l	d0
+	and.l	#$ffff,d0
+	swap	d0
+	clr.w	d0
+	move.l	(sp)+,d1
+	or.l	d1,d0
+	move.l	d0,a2
+	move.w	(a3),d0
+	ext.l	d0
+	sub.l	#21080,d0
+	cmp.l	#8,d0
+	bhi	.l237
+	add.w	d0,d0
+	move.w	.l247(pc,d0.w),d0
+	jmp	.l247(pc,d0.w)
+.l247:
+	dc.w	.l238-.l247
+	dc.w	.l237-.l247
+	dc.w	.l239-.l247
+	dc.w	.l237-.l247
+	dc.w	.l237-.l247
+	dc.w	.l245-.l247
+	dc.w	.l240-.l247
+	dc.w	.l244-.l247
+	dc.w	.l241-.l247
+.l238:
+	jsr	_enrol_s778
+	move.l	#1,d0
+	bra	.l246
+.l239:
+	tst.w	6(a3)
+	ble	.l248
+	cmp.w	#100,6(a3)
+	bge	.l248
+	move.l	#8,-(sp)
+	move.l	#_base_s778,-(sp)
+	pea	8(a3)
+	jsr	_strncmp
+	add.l	#12,sp
+	tst.l	d0
+	bne	.l248
+	move.w	6(a3),d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	move.l	#_base_s778,-(sp)
+	move.l	#S778_62,-(sp)
+	move.l	#_name_s778,-(sp)
+	jsr	_sprintf
+	add.l	#16,sp
+.l248:
+	move.l	#1,d0
+	bra	.l246
+.l240:
+	move.l	a2,-(sp)
+	jsr	_command_s778
+	add.l	#4,sp
+	move.l	#1,d0
+	bra	.l246
+.l241:
+	move.l	#0,d3
+	bra	.l250
+.l249:
+	move.l	d3,d0
+	lsl.l	#2,d0
+	lea	_given_s778,a0
+	add.l	d0,a0
+	move.l	(a0),d0
+	cmp.l	a2,d0
+	bne	.l251
+	move.l	a2,-(sp)
+	jsr	_Mfree
+	add.l	#4,sp
+	move.l	d3,d0
+	lsl.l	#2,d0
+	lea	_given_s778,a0
+	add.l	d0,a0
+	move.l	#0,(a0)
+	bra	.l242
+.l251:
+.l243:
+	add.l	#1,d3
+.l250:
+	cmp.l	#16,d3
+	blt	.l249
+.l242:
+	move.l	#1,d0
+	bra	.l246
+.l244:
+.l245:
+	move.l	#1,d0
+	bra	.l246
+.l237:
+	move.l	#0,d0
+.l246:
+	movem.l	(sp)+,d3/a2-a3
+	unlk	a6
+	rts
+10S778_62
+S778_62:	dc.b	37,115,46,37,100,0
+00_finish_s778
+_finish_s778:
+	link	a6,#-30
+	movem.l	d3-d4,-(sp)
+	tst.l	_held_s778
+	beq	.l257
+	move.l	#0,-(sp)
+	move.l	#20,-(sp)
+	move.l	_held_s778,-(sp)
+	jsr	_strex_answer
+	add.l	#12,sp
+.l257:
+	tst.b	_name_s778
+	beq	.l258
+	jsr	_rexxd_s778
+	move.l	d0,-4(a6)
+	tst.l	d0
+	blt	.l258
+	move.l	#_name_s778,-(sp)
+	move.l	#0,-(sp)
+	move.l	#21083,-(sp)
+	move.l	-4(a6),-(sp)
+	jsr	_post_s778
+	add.l	#16,sp
+.l258:
+	move.l	#0,d4
+	bra	.l260
+.l259:
+	move.l	#0,d3
+	bra	.l262
+.l261:
+.l255:
+	add.l	#1,d3
+.l262:
+	cmp.l	#16,d3
+	bge	.l263
+	move.l	d3,d0
+	lsl.l	#2,d0
+	lea	_given_s778,a0
+	add.l	d0,a0
+	move.l	(a0),d0
+	tst.l	d0
+	beq	.l261
+.l263:
+.l254:
+	cmp.l	#16,d3
+	bne	.l264
+	bra	.l256
+.l264:
+	pea	-30(a6)
+	pea	-30(a6)
+	pea	-30(a6)
+	pea	-30(a6)
+	pea	-30(a6)
+	pea	-30(a6)
+	move.l	#100,-(sp)
+	pea	-28(a6)
+	move.l	#0,-(sp)
+	move.l	#0,-(sp)
+	move.l	#0,-(sp)
+	move.l	#0,-(sp)
+	move.l	#0,-(sp)
+	move.l	#0,-(sp)
+	move.l	#0,-(sp)
+	move.l	#48,-(sp)
+	jsr	_evnt_multi
+	add.l	#64,sp
+	and.l	#16,d0
+	tst.l	d0
+	beq	.l265
+	cmp.w	#21088,-28(a6)
+	bne	.l265
+	pea	-28(a6)
+	jsr	_message_s778
+	add.l	#4,sp
+.l265:
+.l253:
+	add.l	#1,d4
+.l260:
+	cmp.l	#10,d4
+	blt	.l259
+.l252:
+.l256:
+	movem.l	(sp)+,d3-d4
+	unlk	a6
+	rts
+00_strex_open
+_strex_open:
+	link	a6,#-4
+	move.l	#0,-4(a6)
+	cmp.w	#1,__global+2
+	beq	.l268
+	tst.l	_hook_first
+	beq	.l267
+.l268:
+	move.l	#0,d0
+	bra	.l266
+.l267:
+	move.l	#S778_63,-(sp)
+	pea	-4(a6)
+	jsr	_shel_envrn
+	add.l	#8,sp
+	tst.l	-4(a6)
+	beq	.l269
+	move.l	#S778_64,-(sp)
+	move.l	-4(a6),-(sp)
+	jsr	_stricmp
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l269
+	move.l	#0,d0
+	bra	.l266
+.l269:
+	move.l	#8,-(sp)
+	move.l	8(a6),-(sp)
+	move.l	#_base_s778,-(sp)
+	jsr	_strncpy
+	add.l	#12,sp
+	move.l	12(a6),_own_s778
+	move.l	#_message_s778,_hook_first
+	move.l	#_finish_s778,_hook_end
+	jsr	_enrol_s778
+	move.l	#1,d0
+.l266:
+	unlk	a6
+	rts
+10S778_63
+S778_63:	dc.b	83,84,82,69,88,61,0
+10S778_64
+S778_64:	dc.b	79,70,70,0
+20_chosen_s778
+	even
+_chosen_s778:	ds.b	4
+20_number_s778
+	even
+_number_s778:	ds.b	4
+20_target_s778
+	even
+_target_s778:	ds.b	4
+20_todo_arg_s778
+	even
+_todo_arg_s778:	ds.b	4
+20_todo_s778
+	even
+_todo_s778:	ds.b	4
+20_given_s778
+	even
+_given_s778:	ds.b	64
+20_answer_s778
+	even
+_answer_s778:	ds.b	4
+20_held_s778
+	even
+_held_s778:	ds.b	4
+20_now_s778
+	even
+_now_s778:	ds.b	4
+20_own_s778
+	even
+_own_s778:	ds.b	4
+20_why_s778
+	even
+_why_s778:	ds.b	100
+20_name_s778
+	even
+_name_s778:	ds.b	12
+20_base_s778
+	even
+_base_s778:	ds.b	10

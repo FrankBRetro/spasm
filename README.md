@@ -69,17 +69,28 @@ ordinary windows, waiting or not, and `app_poll` keeps a program alive during lo
 combo boxes, spin boxes, sliders, progress bars and tabs (`lib/widget.c`). All are drawn by the VDI and AES, inside the
 window's visible rectangles, never straight to the screen. Sizes follow the system's font, proportional ones included.
 
+SpIDE has a STREX port, `SPIDE.1`, for REXX scripts: they can open, build and run projects and work the dialogs. Any program made
+with it can have one too (`lib/strex.h`), which makes it testable by script.
+
 The look follows the style guides in the Atari Compendium and tos.hyp. Where they differ (closing a window), SpIDE uses
 Control-U to close and Control-W for the next window, as most later programs do.
 
 ## What has been tested, and where
 
+`tests/strex/SPTEST.REX` tests SpIDE and the widget demo on a real AES: `scripts/install-spide.command` puts it on a Hatari
+drive, then run it there with STREX's `RX.PRG`. `tests/strex/bridge.py RX` runs the same script on the simulated Atari, with
+the interpreter from STREX's host build.
+
 The tests run on a 68000 interpreter with simulated GEMDOS and GEM (`tests/emu`), with several system fonts and
 a mode that fails any program that stops the others with an alert, a dialog or the file selector, including the assembler and compiler
 rebuilding themselves there, bit for bit, and the compiler's tests run for all four processors. The simulated FPU
-calculates with doubles, so a real 68882's own functions have not been measured. **Not yet tried on Hatari or on a real Atari.** Try these first there:
-windowed dialogs, file selector and alerts under MultiTOS, system fonts other than 8 x 16 and 8 x 8, redrawing and window handling with a real AES, building in the background under MiNT, the debugger's exception
-handling (above all with memory protection and on a 68030 or 68040), programs with the FPU, and the 4-colour screen.
+calculates with doubles, so a real 68882's own functions have not been measured.
 
-A small program with one form takes about 85 million instructions to build: some two minutes on an 8 MHz ST
-(estimated), much less on anything faster. It needs about 1.5 MB.
+On 23 December 2026 `SPTEST.REX` passed all its 79 checks under MultiTOS (MiNT 1.0, a patched MINTNP.PRG) with TOS 2.06 in
+Hatari, a 14 MB STE at 32 MHz in monochrome: windowed dialogs, alerts and file selectors, two programs beside each other, the
+editor, and a build in the background, during which SpIDE answered within half a second. **Not yet tried there or on a real
+Atari:** the debugger's exception handling (above all with memory protection and on a 68030 or 68040), system fonts other than
+8 x 16, the 4-colour screen, 4 MB or less with MultiTOS, and programs with the FPU.
+
+The widget demo in `tests/gui/widgets` takes about 250 million instructions to build, four fifths of them in the assembler:
+two minutes on that 32 MHz machine, so some eight minutes on an 8 MHz ST (estimated). It needs about 1.5 MB.

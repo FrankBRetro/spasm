@@ -87,7 +87,7 @@ static void scan(const char *t, size_t n) {
 static void mark(Chunk *c) { if (c->live) return; c->live = true; scan(c->text, c->n); }
 
 static char *slurp(const char *name, size_t *n) {
-    FILE *f = fopen(name, "rb"); if (!f) return NULL;
+    FILE *f = open_file(name); if (!f) return NULL;
     size_t cap = 8192, k; char *b = malloc(cap + 1); *n = 0; while (b && (k = fread(b + *n, 1, cap - *n, f)) > 0) { *n += k; if (*n == cap) b = realloc(b, (cap *= 2) + 1); }
     fclose(f); if (b) b[*n] = 0; return b;
 }
@@ -99,7 +99,7 @@ static void compile(const char *name, bool lib) {
 }
 /* The library's C modules ready compiled: NAME.lib next to NAME.c, made by spcc -mklib. Its first line has the size of
  * the source, so that one that is out of date is not used. Then for each chunk: \1 section root label, text. */
-static long size_of_file(const char *n) { FILE *f = fopen(n, "rb"); long r; if (!f) return -1; fseek(f, 0, SEEK_END); r = ftell(f); fclose(f); return r; }
+static long size_of_file(const char *n) { FILE *f = open_file(n); long r; if (!f) return -1; fseek(f, 0, SEEK_END); r = ftell(f); fclose(f); return r; }
 static void lib_name(const char *dir, const char *file, char *src, char *pre) { sprintf(src, "%.200s/%.60s", dir, file); strcpy(pre, src); strcpy(strrchr(pre, '.'), ".lib"); }
 static bool load_lib(const char *dir, const char *file) {
     char src[300], pre[300]; size_t n; if (g_fpu && !strcmp(file, "math.c")) return false;          /* that one is made for the FPU */

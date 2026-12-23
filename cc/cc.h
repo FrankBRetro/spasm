@@ -2,6 +2,7 @@
  * Copyright (c) 2026 Francis C Bullen. MIT licence, see LICENSE. */
 #ifndef CC_H
 #define CC_H
+#include <stdio.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -30,7 +31,7 @@ void next(void);
 extern int prev_line; extern const char *prev_file; extern bool parsing;
 bool peek_is(int p);            /* the token after the current one */
 void pp_open(const char *file, bool lib);
-void pp_reset(void);
+void pp_reset(void); FILE *open_file(const char *name);
 void pp_define(const char *def);
 void add_inc(const char *dir);
 const char *intern(const char *s, int n);

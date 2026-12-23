@@ -12,7 +12,7 @@ const char *leaf(const char *p) { const char *q = p; for (; *p; p++) if (*p == '
 void path_of(char *o, const char *file) { if (strchr(file, ':') || *file == '\\') strcpy(o, file); else { strcpy(o, prj_dir); strcat(o, file); } }
 /* an alert has lines of at most 30 letters or so: the reason is folded */
 int cannot(const char *what, const char *why) {
-    static char b[260]; char t[160], *p = b; int col = 0, i, n; sprintf(t, "Cannot go on: %.60s. %.80s", what, why); strcpy(b, "[3]["); p += 4;
+    static char b[260]; char t[160], *p = b; if (rexx_cannot(what, why)) return 1; int col = 0, i, n; sprintf(t, "Cannot go on: %.60s. %.80s", what, why); strcpy(b, "[3]["); p += 4;
     for (i = 0; t[i]; i += n) { for (n = 0; t[i+n] && t[i+n] != ' '; n++) ; if (col && col + n >= 30) { *p++ = '|'; col = 0; } else if (col) { *p++ = ' '; col++; } if (n > 30) { memcpy(p, t + i, 27); strcpy(p + 27, "..."); p += 30; } else { memcpy(p, t + i, n); p += n; } col += n; while (t[i+n] == ' ') n++; }
     strcpy(p, "][ OK ]"); return app_alert(1, b);
 }
@@ -169,7 +169,7 @@ static long launch(const char *tool, const char *rsp) {        /* output goes to
     graf_mouse(BUSYBEE, NULL); r = Pexec(mint ? 100 : 0, p, t, NULL); if (mint) graf_mouse(ARROW, NULL);
     if (logh > 0) { Fforce(1, sav1); Fclose(sav1); if (mint) { Fforce(2, sav2); Fclose(sav2); } Fclose(logh); } return r;
 }
-static void finish(int ok) { stage = 0; hook_ms = 0; graf_mouse(ARROW, NULL); menus(); output(ok ? "Done." : "Stopped. Double-click a line above to see the place."); if (ok && after) { int d = after == 2; after = 0; run(d); } else after = 0; }
+static void finish(int ok) { stage = 0; hook_ms = 0; graf_mouse(ARROW, NULL); menus(); output(ok ? "Done." : "Stopped. Double-click a line above to see the place."); rexx_built(ok); if (ok && after) { int d = after == 2; after = 0; run(d); } else after = 0; }
 static void next_stage(long r) {                /* the tool of this stage has ended */
     show_log(); if (r) { if (r < 0) output(r == -33 ? "SPCC.TTP or SPASM.TTP is missing. They belong in SPIDE's folder." : r == -39 ? "There is not enough memory for the tool." : "The tool could not be run."); finish(0); return; }
     if (stage == 1) { stage = 2; start_tool(); return; }
@@ -177,7 +177,7 @@ static void next_stage(long r) {                /* the tool of this stage has en
     finish(1);
 }
 static void start_tool(void) { long r; output(stage == 1 ? "Compiling..." : "Assembling..."); r = launch(stage == 1 ? "SPCC.TTP" : "SPASM.TTP", stage == 1 ? "BUILD.RSP" : "ASM.RSP"); if (mint && r > 0) { pid = r; hook_ms = 100; } else { graf_mouse(ARROW, NULL); next_stage(r); } }
-static void timer(void) { long r; if (!stage) return; r = Pwaitpid(pid, 1, NULL); if (!r) return; hook_ms = 0; next_stage(r < 0 ? r : (r >> 8) & 255); }
+static void timer(void) { long r; if (!stage) return; r = Pwaitpid(pid, 1, NULL); if (!r) return; hook_ms = 0; next_stage(r < 0 ? r : (r & 0xffff) != 0); }       /* old MiNTs have the exit code in the low byte, others in the next */
 static int build(int dbg) {
     const char *e; char p[140]; FILE *f; static char lib[140]; if (!have_prj || stage || !save_everything()) return 0;
     output_clear(); sprintf(lib, "%sLIB", tool_dir); debugging = dbg; e = prj_generate(&prj, prj_dir, lib, dbg); if (e) { char t[200]; sprintf(t, "%.190s", e); output(t); after = 0; return 0; }
@@ -195,6 +195,15 @@ static void run(int dbg) {
     }
     Dsetdrv(toupper(tool_dir[0]) - 'A'); Dsetpath(dir);
 }
+/* for rexx.c */
+int ide_busy(void) { return stage; }
+int ide_build(int dbg) { after = 0; return build(dbg); }
+int ide_can_run(void) { return multi && !stage && *prg && exists(prg); }
+void ide_run(void) { run(0); }
+int ide_exists(const char *p) { return exists(p); }
+int ide_save(void) { int r = save_everything(); prj_changed(); return r; }
+void ide_open(const char *p) { if (has_ext(p, ".PRJ")) load_project(p); else open_file(p, 0); }
+void win_front(Win *w) { to_top(w); }
 void build_only(void) { after = 0; build(0); }
 void build_run(void) { if (stage) return; after = 1; if (!build(0)) after = 0; }
 void build_debug(void) { if (stage) return; if (!nbps && app_alert(1, "[1][No breakpoint is set: the|program will only stop if it|crashes.][ OK |Cancel]") == 2) return; after = 2; if (!build(1)) after = 0; }
@@ -269,5 +278,5 @@ static int key(int h, int k, int ks) {
 }
 void ide_init(void) {
     int n; long d; wind_rect(0, WF_WORKXYWH, &desk); mint = Pgetpid() > 0; multi = aes_count != 1; d = Dgetdrv(); tool_dir[0] = 'A' + d; tool_dir[1] = ':'; Dgetpath(tool_dir + 2, 0); n = strlen(tool_dir); if (tool_dir[n-1] != '\\') strcat(tool_dir, "\\");
-    hook_message = message; hook_button = button; hook_key = key; hook_timer = timer; menus(); coloured = app_colours >= 4; menu_enable(&menu_colours_toggle, coloured); menu_check(&menu_colours_toggle, coloured);
+    hook_message = message; hook_button = button; hook_key = key; hook_timer = timer; menus(); coloured = app_colours >= 4; menu_enable(&menu_colours_toggle, coloured); menu_check(&menu_colours_toggle, coloured); rexx_open();
 }

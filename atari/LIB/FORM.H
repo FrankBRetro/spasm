@@ -57,6 +57,10 @@ void ctl_hide(CONTROL *c, int hide);
 void ctl_focus(CONTROL *c);
 void ctl_redraw(CONTROL *c);
 char *ctl_line(CONTROL *c, char *buf, int size);        /* the chosen line of a list */
+/* for driving a program from outside, as strex.c does */
+void app_key(int key, int ks);                  /* as if it had been pressed */
+FORM *form_waiting(void); FORM *form_top(void); FORM *form_next(FORM *f); void form_front(FORM *f);        /* the modal one; the one in front; all, from NULL */
+int ctl_usable(CONTROL *c); void ctl_press(CONTROL *c); int menu_run(MENUITEM *m, int go);          /* go 0: only whether it could be chosen */
 /* for canvases: text in the system's font, at most w pixels wide; top left at x, y */
 void app_text(int x, int y, const char *s, int w); int app_text_width(const char *s, int n);
 void ctl_rect(CONTROL *c, GRECT *r);            /* where a canvas is on the screen */
@@ -64,6 +68,7 @@ void menu_enable(MENUITEM *m, int on);
 void menu_check(MENUITEM *m, int on);
 /* for programs that also have windows of their own: return 1 if the event was yours */
 extern int (*hook_message)(short *msg); extern int (*hook_button)(int win, int x, int y, int clicks, int ks); extern int (*hook_key)(int win, int key, int ks); extern void (*hook_timer)(void); extern long hook_ms;
+extern int (*hook_first)(short *msg); extern void (*hook_end)(void);    /* sees every message, before anything else and during dialogs; at the program's end */
 extern void (*app_init)(void);                  /* the project's init= routine: called instead of opening the first form */
 extern int app_tw, app_th;                      /* the size of a letter in app_vdi's own font, which has a fixed width */
 extern int app_3d;

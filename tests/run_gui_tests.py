@@ -51,6 +51,9 @@ class Gui(unittest.TestCase):
             with self.subTest(font): self.widgets(['widget.txt', 'alertw.txt'], font=font, EMU_MULTI='1')
     def test_widgets_mono(self): self.widgets(['widget.txt', 'alertw.txt'], EMU_MONO='1', EMU_MULTI='1')
     def test_widgets_single_tasking(self): self.widgets(['widget.txt'])
+    # STREX: a script drives the program through its port, dialogs included
+    def test_strex_widgets(self): self.widgets(['rexx.txt'], EMU_MULTI='1', EMU_REXX='1')
+    def test_strex_ide(self): self.ide('rexx.txt', folder='.', EMU_MULTI='1', EMU_MINT='1', EMU_REXX='1')
     def test_debugger_window(self): self.widgets(['debug.txt'], debug=True, EMU_MULTI='1')
     def test_ide_multitasking(self):
         for font in None, '10x20', 'prop':

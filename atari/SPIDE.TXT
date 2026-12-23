@@ -84,5 +84,22 @@ The debugger (in the program itself; only in debug builds)
   Under a multitasking AES the debugger is a window, and the other
   programs carry on while yours stands still.
 
+REXX scripts (STREX)
+  Under MultiTOS and the like, with STREX's REXXD running, scripts can
+  drive SpIDE through its port, SPIDE.1:
+    address 'SPIDE.1'
+    'OPEN C:\MYPROG\MYPROG.PRJ'
+    'BUILD'                     waits; RC is 10 if there were errors
+    if rc > 0 then 'OUTPUT'     RESULT: the output window
+    else 'RUN'
+  Also: PROJECT, SAVE, STATUS, WINDOWS, TEXT, LINE n, GOTO n, CURSOR,
+  BREAK n, HOME folder, BUILD DEBUG, BUILD NOWAIT, QUIT; and what every program with
+  a port knows: FORMS, CONTROLS, GET, SET, CLICK, KEY, TYPE, MENU, ERROR.
+  Your own program gets a port with  #include <strex.h>  and
+    strex_open("MYPROG", NULL);      in the first form's Open routine;
+  see LIB\STREX.H. Then a script can test it, dialogs included.
+  TEST\SPTEST.REX tests SpIDE itself and the widget demo that way:
+  RX C:\APPS\SPIDE\TEST\SPTEST.REX
+
 Routines for forms: see LIB\FORM.H. The calls of GEM and TOS: LIB\GEM.H
 and LIB\TOS.H.

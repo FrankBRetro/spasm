@@ -9,7 +9,7 @@ stdlib.c: _malloc _free _calloc _realloc _atoi _atol _strtol _strtoul _strtoull 
 ctype.c: __ctab _toupper _tolower
 gem.s: _gemtrap _vq_gdos
 gem.c: _appl_init _appl_exit _appl_write _appl_find _appl_getinfo _evnt_multi _evnt_timer _evnt_button _menu_bar _menu_icheck _menu_ienable _menu_tnormal _menu_text _menu_register _objc_draw _objc_find _objc_offset _objc_edit _objc_change _form_do _form_dial _form_alert _form_center _form_keybd _form_button _graf_handle _graf_mouse _graf_mkstate _graf_rubberbox _graf_dragbox _scrp_read _scrp_write _fsel_exinput _wind_create _wind_open _wind_close _wind_delete _wind_get _wind_rect _wind_set _wind_str _wind_find _wind_update _wind_calc _rsrc_obfix _shel_write _shel_envrn _shel_find _v_opnvwk _v_clsvwk _vs_clip _v_gtext _v_gtextn _vr_recfl _v_pline _v_ellipse _vsf_color _vsf_interior _vsf_style _vsf_perimeter _vsl_color _vsl_type _vsl_width _vst_color _vst_height _vst_alignment _vst_font _vst_load_fonts _vst_unload_fonts _vqt_width _vqt_cell _vst_effects _vswr_mode _rc_intersect __global __intin __intout __ptsin __ptsout
-form.c: _app_run _app_quit _app_suspend _app_resume _form_show _form_modal _form_close _form_redraw _form_title _form_control _app_alert _ctl_text _ctl_set_text _ctl_value _ctl_set _ctl_enable _ctl_hide _ctl_focus _ctl_redraw _ctl_line _ctl_rect _menu_enable _menu_check _hook_message _hook_button _hook_key _hook_timer _hook_ms _app_colours _app_tw _app_th _app_3d _app_text _app_text_width _app_poll _form_add _form_drop _ctl_set_edit _ctl_range _app_vdi _app_cw _app_ch
+form.c: _hook_first _hook_end _app_key _form_waiting _form_top _form_next _form_front _ctl_usable _ctl_press _menu_run _app_run _app_quit _app_suspend _app_resume _form_show _form_modal _form_close _form_redraw _form_title _form_control _app_alert _ctl_text _ctl_set_text _ctl_value _ctl_set _ctl_enable _ctl_hide _ctl_focus _ctl_redraw _ctl_line _ctl_rect _menu_enable _menu_check _hook_message _hook_button _hook_key _hook_timer _hook_ms _app_colours _app_tw _app_th _app_3d _app_text _app_text_width _app_poll _form_add _form_drop _ctl_set_edit _ctl_range _app_vdi _app_cw _app_ch
 dbg.s: _dbg_start _dbg_done _dbg_text _dbg_pc _dbg_regs _dbg_sr _dbg_fp
 dbg.c: _dbg_setup _dbg_stop
 fp.c: __fp_add __fp_sub __fp_mul __fp_div __fp_cmpl __fp_cmpg __fp_ull2d __fp_ll2d __fp_ul2d __fp_l2d __fp_d2ll __fp_d2ull __fp_d2l __fp_s2d __fp_d2s
@@ -19,3 +19,4 @@ math.c: _atof _strtod _fabs _sqrt _floor _ceil _trunc _round _fmod _modf _frexp 
 widget.c: __widget_draw __widget_click
 alert.c: _alert_window
 filesel.c: _file_pick _file_ask
+strex.c: _strex_open _strex_name _strex_result _strex_fail _strex_later _strex_hold _strex_answer

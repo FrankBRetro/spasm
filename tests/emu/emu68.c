@@ -26,6 +26,7 @@ char *gstr(uint32_t a) { static char b[4][1024]; static int k; char *p = b[k++ &
 /* C:\DIR\NAME.EXT to a host path, any case */
 static char *host(const char *g) {
     static char o[1200]; char t[1024]; int n = 0; if (*g == '/') { snprintf(o, sizeof o, "%s", g); return o; }   /* a host path, from the tests */
+    if (strchr(g, '/')) return strcpy(o, "./no/such/file");       /* GEMDOS has no / in a path */
     if (isalpha((unsigned char)g[0]) && g[1] == ':') g += 2; while (*g == '\\') g++;
     for (; *g && n < 1000; g++) t[n++] = *g == '\\' ? '/' : *g;
     t[n] = 0; strcpy(o, "./"); char *p = strtok(t, "/");
@@ -33,6 +34,7 @@ static char *host(const char *g) {
     return o;
 }
 static uint32_t alloc_(uint32_t n) { uint32_t a = (brk_ + 15) & ~15u; if (a + n > memsize - 0x10000) return 0; brk_ = a + n; return a; }
+uint32_t emu_alloc(uint32_t n) { return alloc_(n); }
 static struct { uint32_t a, n; } blk[4000]; static int nblk;
 static uint32_t Malloc(int32_t n) {
     if (n == -1) return memsize - 0x10000 - brk_;
@@ -103,7 +105,7 @@ static void gemdos(void) {
     case 0x56: { char t[1200]; strcpy(t, host(gstr(stk(4, 4)))); r = rename(t, host(gstr(stk(8, 4)))) ? (uint32_t)-33 : 0; break; }
     case 0x57: r = 0; break;
     case 0x10b: r = mint ? 5 : (uint32_t)-32; break;
-    case 0x13a: if (!mint) r = (uint32_t)-32; else if (async_code < 0) r = 0; else { r = 6u << 16 | (uint32_t)(async_code & 255) << 8; async_code = -1; } break;
+    case 0x13a: if (!mint) r = (uint32_t)-32; else if (async_code < 0) r = 0; else { r = 6u << 16 | (uint32_t)(async_code & 255);       /* as MiNT 1.0 does, */ async_code = -1; } break;
     default: r = (uint32_t)-32;         /* no MiNT calls: programs must cope */
     }
     R[0] = r;

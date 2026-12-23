@@ -39,12 +39,13 @@ static void on_ok(FORM *f, CONTROL *c) {
 static void on_twice(FORM *f, CONTROL *c) { if (ctl_value(c) >= 0) on_ok(f, c); }
 static void on_key(FORM *f, CONTROL *c) { (void)c; remasked = 0; if ((f->keycode & 255) == 13 && strcmp(last, ctl_text(&ct[C_MASK]))) { strcpy(last, ctl_text(&ct[C_MASK])); fill(); remasked = 1; } }
 static void on_done(FORM *f, CONTROL *c) { void (*t)(const char *) = tell; (void)c; tell = NULL; if (t) t(f->result ? chosen : NULL); }
-static void set(int i, int type, int x, int y, int w, int h, char *text) { CONTROL *c = &ct[i]; c->type = type; c->x = x; c->y = y; c->w = w; c->h = h; c->text = text; c->name = ""; }
+static const char *const names[] = { "folder", "list", "l1", "name", "l2", "mask", "ok", "cancel" };
+static void set(int i, int type, int x, int y, int w, int h, char *text) { CONTROL *c = &ct[i]; c->type = type; c->x = x; c->y = y; c->w = w; c->h = h; c->text = text; c->name = names[i]; }
 static int prepare(const char *path, const char *title, const char *mask) {
     char *p; char name[16]; if (fs.win) return 0;
     if (!ready) {
         GRECT d; int h; wind_rect(0, WF_WORKXYWH, &d); h = d.h / app_ch - 10; if (h > 11) h = 11; if (h < 4) h = 4; h *= 16;       /* as many lines as the screen has room for */
-        fs.name = ""; fs.title = (char *)title; fs.kind = FK_DIALOG; fs.w = 336; fs.h = h + 128; fs.n = 8; fs.ctl = ct; fs.done = on_done; fs.key = on_key;
+        fs.name = "file"; fs.title = (char *)title; fs.kind = FK_DIALOG; fs.w = 336; fs.h = h + 128; fs.n = 8; fs.ctl = ct; fs.done = on_done; fs.key = on_key;
         set(C_DIR, CT_LABEL, 16, 8, 304, 16, ""); set(C_LIST, CT_LIST, 16, 32, 304, h, ""); set(C_L1, CT_LABEL, 16, h + 48, 48, 16, "Name:"); set(C_NAME, CT_EDIT, 64, h + 48, 96, 16, ""); set(C_L2, CT_LABEL, 176, h + 48, 48, 16, "Mask:"); set(C_MASK, CT_EDIT, 224, h + 48, 96, 16, "*.*"); set(C_OK, CT_BUTTON, 72, h + 88, 80, 16, "OK"); set(C_CANCEL, CT_BUTTON, 184, h + 88, 80, 16, "Cancel");
         ct[C_LIST].change = on_list; ct[C_LIST].click = on_twice; ct[C_OK].click = on_ok; ct[C_OK].flags = CF_DEFAULT; ct[C_CANCEL].flags = CF_CANCEL; if (!form_add(&fs)) return 0; ready = 1;
     }

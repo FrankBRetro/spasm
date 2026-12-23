@@ -1,4 +1,4 @@
-spcc1 2938
+spcc1 2974
 10_sign_L550
 _sign_L550:
 
@@ -452,44 +452,44 @@ _alert_window:
 	move.l	#1,-(sp)
 	jsr	_calloc
 	add.l	#8,sp
-	move.l	d0,d4
+	move.l	d0,d5
 	move.l	#16,d7
 	move.l	#0,-28(a6)
-	move.l	#0,d6
+	move.l	#0,d4
 	move.l	#0,-36(a6)
-	move.l	#0,d5
-	tst.l	d4
+	move.l	#0,d6
+	tst.l	d5
 	bne	.l23
 	move.l	8(a6),d0
 	bra	.l22
 .l23:
 	move.l	#259,-(sp)
 	move.l	12(a6),-(sp)
-	move.l	d4,d0
+	move.l	d5,d0
 	add.l	#718,d0
 	move.l	d0,-(sp)
 	jsr	_strncpy
 	add.l	#12,sp
-	move.l	d4,a0
+	move.l	d5,a0
 	move.l	#S450_1,d0
 	move.l	d0,(a0)
-	move.l	d4,a0
+	move.l	d5,a0
 	lea	4(a0),a0
 	move.l	#_app_name,d0
 	move.l	d0,(a0)
-	move.l	d4,a0
+	move.l	d5,a0
 	lea	8(a0),a0
 	move.w	#1,(a0)
-	move.l	d4,d0
+	move.l	d5,d0
 	add.l	#78,d0
 	move.l	d0,a4
 	move.l	d0,-(sp)
-	move.l	d4,a0
+	move.l	d5,a0
 	lea	16(a0),a0
 	move.l	(sp)+,d0
 	move.l	d0,(a0)
 	move.l	#91,-(sp)
-	move.l	d4,d0
+	move.l	d5,d0
 	add.l	#718,d0
 	move.l	d0,-(sp)
 	jsr	_strchr
@@ -498,7 +498,7 @@ _alert_window:
 	move.l	a2,d0
 	tst.l	d0
 	bne	.l24
-	move.l	d4,-(sp)
+	move.l	d5,-(sp)
 	jsr	_free
 	add.l	#4,sp
 	move.l	8(a6),d0
@@ -517,7 +517,7 @@ _alert_window:
 	move.l	a2,d0
 	tst.l	d0
 	bne	.l25
-	move.l	d4,-(sp)
+	move.l	d5,-(sp)
 	jsr	_free
 	add.l	#4,sp
 	move.l	8(a6),d0
@@ -536,7 +536,7 @@ _alert_window:
 	move.w	d0,8(a4)
 	move.w	d0,6(a4)
 	move.l	d3,48(a4)
-	move.l	#S450_1,d0
+	move.l	#S450_2,d0
 	move.l	d0,30(a4)
 	move.l	d0,14(a4)
 	move.l	#_icon_s450,26(a4)
@@ -548,7 +548,7 @@ _alert_window:
 .l27:
 	bra	.l29
 .l28:
-	move.l	#S450_2,-(sp)
+	move.l	#S450_3,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strcspn
 	add.l	#8,sp
@@ -565,7 +565,7 @@ _alert_window:
 	move.b	#0,(a5)+
 	move.w	#3,(a4)
 	move.l	a2,14(a4)
-	move.l	#S450_1,30(a4)
+	move.l	#S450_2,30(a4)
 	move.l	-48(a6),d0
 	ext.l	d0
 	move.w	d0,2(a4)
@@ -610,7 +610,7 @@ _alert_window:
 	bge	.l35
 	move.l	#48,d7
 .l35:
-	move.l	d4,d0
+	move.l	d5,d0
 	add.l	#78,d0
 	move.l	d0,-(sp)
 	move.l	a4,d0
@@ -630,7 +630,7 @@ _alert_window:
 	add.l	#1,a2
 	bra	.l38
 .l37:
-	move.l	#S450_2,-(sp)
+	move.l	#S450_3,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strcspn
 	add.l	#8,sp
@@ -675,7 +675,20 @@ _alert_window:
 .l18:
 	move.w	#0,(a4)
 	move.l	a2,14(a4)
-	move.l	#S450_1,30(a4)
+	tst.l	d4
+	beq	.l46
+	cmp.l	#1,d4
+	bne	.l48
+	move.l	#S450_4,d0
+	bra	.l49
+.l48:
+	move.l	#S450_5,d0
+.l49:
+	bra	.l47
+.l46:
+	move.l	#S450_6,d0
+.l47:
+	move.l	d0,30(a4)
 	move.w	#16,8(a4)
 	move.l	a2,-(sp)
 	jsr	_strlen
@@ -685,38 +698,38 @@ _alert_window:
 	ext.l	d0
 	move.w	d0,6(a4)
 	cmp.w	#64,6(a4)
-	bge	.l46
+	bge	.l50
 	move.w	#64,6(a4)
-.l46:
+.l50:
 	move.w	6(a4),d0
 	ext.l	d0
-	cmp.l	d5,d0
-	ble	.l47
-	move.w	6(a4),d5
-	ext.l	d5
-.l47:
-	move.l	d6,d0
+	cmp.l	d6,d0
+	ble	.l51
+	move.w	6(a4),d6
+	ext.l	d6
+.l51:
+	move.l	d4,d0
 	add.l	#1,d0
 	cmp.l	8(a6),d0
-	bne	.l48
+	bne	.l52
 	move.l	#1,d0
-	bra	.l49
-.l48:
+	bra	.l53
+.l52:
 	move.l	#0,d0
-.l49:
+.l53:
 	or.l	#32,d0
 	ext.l	d0
 	move.w	d0,10(a4)
 	add.l	#64,a4
 	tst.l	-60(a6)
-	bne	.l51
-	add.l	#1,d6
-	move.l	d6,d0
+	bne	.l55
+	add.l	#1,d4
+	move.l	d4,d0
 	cmp.l	#3,d0
-	bne	.l50
-.l51:
+	bne	.l54
+.l55:
 	bra	.l14
-.l50:
+.l54:
 .l15:
 	move.l	a5,a2
 .l38:
@@ -725,7 +738,7 @@ _alert_window:
 	bne	.l37
 .l14:
 .l36:
-	move.l	d4,d0
+	move.l	d5,d0
 	add.l	#78,d0
 	move.l	d0,-(sp)
 	move.l	a4,d0
@@ -734,29 +747,29 @@ _alert_window:
 	move.l	#64,d1
 	jsr	__divsi
 	sub.l	-40(a6),d0
-	move.l	d0,d6
+	move.l	d0,d4
 	move.l	-48(a6),d0
 	add.l	#16,d0
 	add.l	d0,-36(a6)
-	move.l	d5,d0
+	move.l	d6,d0
 	add.l	#16,d0
-	move.l	d6,d1
+	move.l	d4,d1
 	jsr	__mulsi
 	add.l	#16,d0
 	move.l	d0,-(sp)
 	move.l	-36(a6),d0
 	cmp.l	(sp)+,d0
-	bge	.l52
-	move.l	d5,d0
+	bge	.l56
+	move.l	d6,d0
 	add.l	#16,d0
-	move.l	d6,d1
+	move.l	d4,d1
 	jsr	__mulsi
 	add.l	#16,d0
 	move.l	d0,-36(a6)
-.l52:
-	move.l	d5,d0
+.l56:
+	move.l	d6,d0
 	add.l	#16,d0
-	move.l	d6,d1
+	move.l	d4,d1
 	jsr	__mulsi
 	move.l	d0,-(sp)
 	move.l	-36(a6),d0
@@ -767,9 +780,9 @@ _alert_window:
 	jsr	__divsi
 	move.l	d0,-48(a6)
 	move.l	#0,d3
-	bra	.l54
-.l53:
-	move.l	d5,d0
+	bra	.l58
+.l57:
+	move.l	d6,d0
 	add.l	#16,d0
 	move.l	d3,d1
 	jsr	__mulsi
@@ -781,7 +794,7 @@ _alert_window:
 	add.l	d3,d0
 	lsl.l	#6,d0
 	move.l	d0,-(sp)
-	move.l	d4,d0
+	move.l	d5,d0
 	add.l	#78,d0
 	move.l	(sp)+,d1
 	add.l	d1,d0
@@ -789,14 +802,14 @@ _alert_window:
 	lea	2(a0),a0
 	move.l	(sp)+,d0
 	move.w	d0,(a0)
-	move.l	d5,d0
+	move.l	d6,d0
 	ext.l	d0
 	move.l	d0,-(sp)
 	move.l	-40(a6),d0
 	add.l	d3,d0
 	lsl.l	#6,d0
 	move.l	d0,-(sp)
-	move.l	d4,d0
+	move.l	d5,d0
 	add.l	#78,d0
 	move.l	(sp)+,d1
 	add.l	d1,d0
@@ -812,7 +825,7 @@ _alert_window:
 	add.l	d3,d0
 	lsl.l	#6,d0
 	move.l	d0,-(sp)
-	move.l	d4,d0
+	move.l	d5,d0
 	add.l	#78,d0
 	move.l	(sp)+,d1
 	add.l	d1,d0
@@ -822,11 +835,11 @@ _alert_window:
 	move.w	d0,(a0)
 .l21:
 	add.l	#1,d3
-.l54:
-	cmp.l	d6,d3
-	blt	.l53
+.l58:
+	cmp.l	d4,d3
+	blt	.l57
 .l20:
-	move.l	d4,d0
+	move.l	d5,d0
 	add.l	#78,d0
 	move.l	d0,-(sp)
 	move.l	a4,d0
@@ -836,14 +849,14 @@ _alert_window:
 	jsr	__divsi
 	ext.l	d0
 	move.l	d0,-(sp)
-	move.l	d4,a0
+	move.l	d5,a0
 	lea	14(a0),a0
 	move.l	(sp)+,d0
 	move.w	d0,(a0)
 	move.l	-36(a6),d0
 	ext.l	d0
 	move.l	d0,-(sp)
-	move.l	d4,a0
+	move.l	d5,a0
 	lea	10(a0),a0
 	move.l	(sp)+,d0
 	move.w	d0,(a0)
@@ -851,48 +864,56 @@ _alert_window:
 	add.l	#48,d0
 	ext.l	d0
 	move.l	d0,-(sp)
-	move.l	d4,a0
+	move.l	d5,a0
 	lea	12(a0),a0
 	move.l	(sp)+,d0
 	move.w	d0,(a0)
-	move.l	d4,-(sp)
+	move.l	d5,-(sp)
 	jsr	_form_add
 	add.l	#4,sp
 	tst.l	d0
-	bne	.l55
-	move.l	d4,-(sp)
+	bne	.l59
+	move.l	d5,-(sp)
 	jsr	_free
 	add.l	#4,sp
 	move.l	8(a6),d0
 	bra	.l22
-.l55:
-	move.l	d4,-(sp)
+.l59:
+	move.l	d5,-(sp)
 	jsr	_form_modal
 	add.l	#4,sp
 	sub.l	-40(a6),d0
 	move.l	d0,-52(a6)
-	move.l	d4,-(sp)
+	move.l	d5,-(sp)
 	jsr	_form_drop
 	add.l	#4,sp
-	move.l	d4,-(sp)
+	move.l	d5,-(sp)
 	jsr	_free
 	add.l	#4,sp
 	cmp.l	#1,-52(a6)
-	blt	.l58
+	blt	.l62
 	move.l	-52(a6),d0
-	cmp.l	d6,d0
-	ble	.l56
-.l58:
+	cmp.l	d4,d0
+	ble	.l60
+.l62:
 	move.l	8(a6),d0
-	bra	.l57
-.l56:
+	bra	.l61
+.l60:
 	move.l	-52(a6),d0
-.l57:
+.l61:
 .l22:
 	movem.l	(sp)+,d3-d7/a2-a5
 	unlk	a6
 	rts
 10S450_1
-S450_1:	dc.b	0
+S450_1:	dc.b	97,108,101,114,116,0
 10S450_2
-S450_2:	dc.b	124,93,0
+S450_2:	dc.b	0
+10S450_3
+S450_3:	dc.b	124,93,0
+10S450_4
+S450_4:	dc.b	98,50,0
+10S450_5
+S450_5:	dc.b	98,51,0
+10S450_6
+S450_6:	dc.b	98,49,0

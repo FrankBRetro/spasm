@@ -31,15 +31,17 @@ static const struct { const char *s; int k; } kw[] = { {"auto",K_AUTO},{"break",
 static const char *kwname[sizeof kw / sizeof *kw];
 static const char *n_defined, *n_file, *n_line, *n_va;
 
-static char *readfile(const char *name) {
-    char fixed[300]; int k = 0;                 /* the machine's own path separator */
+FILE *open_file(const char *name) {             /* for reading, with the machine's own path separator: GEMDOS knows no / */
+    char fixed[300]; int k = 0;
 #ifdef __atarist__
     for (; name[k] && k < 299; k++) fixed[k] = name[k] == '/' ? '\\' : name[k];
 #else
     for (; name[k] && k < 299; k++) fixed[k] = name[k] == '\\' ? '/' : name[k];
 #endif
-    fixed[k] = 0;
-    FILE *f = fopen(fixed, "rb"); if (!f) return NULL;
+    fixed[k] = 0; return fopen(fixed, "rb");
+}
+static char *readfile(const char *name) {
+    FILE *f = open_file(name); if (!f) return NULL;
     size_t cap = 16384, n = 0, r; char *b = malloc(cap + 2);
     while (b && (r = fread(b + n, 1, cap - n, f)) > 0) { n += r; if (n == cap) b = realloc(b, (cap *= 2) + 2); }
     fclose(f); if (!b) { fputs("out of memory\n", stderr); exit(1); }

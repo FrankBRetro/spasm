@@ -112,7 +112,7 @@ static void odraw(uint32_t t, int o, int depth, int x, int y) {
     if (ty == 20 || ty == 22 || ty == 26 || ty == 27 || ty == 30) { box(fr, pat == 7 ? fc : fc ? fc : 1, pat == 7 ? 8 : pat, 1); if (th) frame(fr, bc, th < 0 ? -th : th); } else if (ty == 25 && th) frame(fr, bc, th < 0 ? -th : th);
     if (*b) { int l = (int)strlen(b), tw = twid(small, b, l); int tx = just == 2 ? r.x + (r.w - tw) / 2 : just == 1 ? r.x + r.w - tw : r.x; text(tx, r.y + (r.h - chei(small)) / 2, b, l, tc, 2, s & 8 ? 2 : 0, small); }
     if (s & 4) text(r.x + 2, r.y + (r.h - fh) / 2, "\10", 1, 1, 2, 0, 0);
-    if (s & 2) for (int i = 0; i < r.h; i++) { px(r.x + i * r.w / r.h, r.y + i, 1, 1); px(r.x + r.w - 1 - i * r.w / r.h, r.y + i, 1, 1); }
+    if (s & 2) for (int i = 0; i < r.h; i++) { px(r.x + i * r.w / r.h, r.y + i, 0, 1); px(r.x + r.w - 1 - i * r.w / r.h, r.y + i, 0, 1); }      /* white, as the real AES does */
     if (s & 1) box(r, 1, 8, 3);
     if (depth > 0) for (int c = of(t, o, HD); c >= 0 && c != o; c = of(t, c, NX)) odraw(t, c, depth - 1, x, y);
 }
@@ -156,10 +156,37 @@ static bool common(void) {
     if (cmd("shot", &a)) { shot(a); held = false; return true; }
     if (cmd("print", &a)) { puts(a); held = false; return true; }
     if (cmd("expect", &a)) { for (int i = ntxt - 1; i >= 0; i--) if (strstr(txt[i].s, a)) { held = false; return true; } stop("text is not on the screen"); }
+    for (int want = 0; want < 2; want++) if (cmd(want ? "ink" : "noink", &a)) {      /* ink DX DY TEXT: is something drawn there, in characters from the text? */
+        int dx, dy, k = 0, on = 0, f = -1; if (sscanf(a, "%d %d %n", &dx, &dy, &k) < 2 || !k) stop("ink DX DY TEXT expected"); for (int i = ntxt - 1; i >= 0 && f < 0; i--) if (strstr(txt[i].s, a + k)) f = i; if (f < 0) stop("text is not on the screen");
+        int x = txt[f].r.x + dx * fw, y = txt[f].r.y + fh / 2 + dy * fh; for (int j = -1; j < 2; j++) for (int i = -1; i < 2; i++) if (x + i >= 0 && x + i < W && y + j >= 0 && y + j < H && scr[y+j][x+i] == 1) on = 1;
+        if (on != want) stop(want ? "nothing is drawn there" : "something is drawn there"); held = false; return true; }
     if (cmd("absent", &a)) { for (int i = ntxt - 1; i >= 0; i--) if (strstr(txt[i].s, a)) stop("text is on the screen"); held = false; return true; }
     return false;
 }
 int depth_apps(void);
+/* ---- STREX ---- with EMU_REXX: REXXD is program 90, a script is 91.   rexx RC COMMAND   result TEXT (=TEXT: exactly)   rexxuntil TEXT|COMMAND */
+static uint32_t rx_msg; static int rx_rc; static bool rx_wait, rx_port; static char rx_res[8000]; static uint64_t rx_s0; static int rx_turn;
+static void rx_send(const char *a) { uint32_t n = (uint32_t)strlen(a); if (!rx_port) stop("the program has no port"); if (!rx_msg) rx_msg = emu_alloc(700); wr(rx_msg, 0x5258534d, 4); wr(rx_msg + 4, 1, 2); wr(rx_msg + 6, 1, 2); wr(rx_msg + 8, 91, 2); wr(rx_msg + 24, n, 4); for (uint32_t i = 0; i <= n; i++) wr(rx_msg + 28 + i, (uint8_t)a[i], 1); rx_wait = true; rx_rc = -1; }
+static void rx_post(int type, int from, int a, int b) { short t[8] = { (short)type, (short)from, 0, (short)a, (short)b, 0, 0, 0 }; memcpy(mq[nmq++].m, t, sizeof t); }
+static void rx_write(int to, uint32_t p) {
+    int type = g16(p) & 0xffff; uint32_t m = rd(p + 6, 4);
+    if (to == 90 && type == 0x5259) { rx_post(0x525a, 90, 1, 0); for (int i = 0; i < 4; i++) mq[nmq-1].m[4+i] = (short)g16(p + 6u + 2u * (unsigned)i); rx_port = true; }
+    if (to == 90 && type == 0x525b) rx_port = false;
+    if (to == 91 && type == 0x525f && m == rx_msg) { uint32_t s = rd(m + 16, 4), n = rd(m + 20, 4); rx_wait = false; rx_rc = (int)rd(m + 12, 4); *rx_res = 0; if (s) { if (n >= sizeof rx_res) n = sizeof rx_res - 1; for (uint32_t i = 0; i < n; i++) rx_res[i] = (char)rd(s + i, 1); rx_res[n] = 0; rx_post(0x5260, 91, (int)(s >> 16), (int)(s & 0xffff)); } }
+}
+static bool rexx(void) {                        /* true if the line was used up */
+    char *a; static int want;
+    if (cmd("rexx", &a)) { int k = 0; if (sscanf(a, "%d %n", &want, &k) < 1 || !k) stop("rexx RC COMMAND expected"); a += k; rx_send(a); rx_post(0x525e, 91, (int)(rx_msg >> 16), (int)(rx_msg & 0xffff)); rx_s0 = steps; memmove(line, "rexx? ", 6); held = true; return true; }
+    if (cmd("rexx?", &a)) { if (rx_wait) { if (steps - rx_s0 > 3000000000u) stop("no answer"); return false; } if (rx_rc != want) { fprintf(stderr, "RC %d, not %d; ", rx_rc, want); stop("wrong return code"); } held = false; return true; }
+    if (cmd("rexxany", &a)) {                   /* for tests/strex/bridge.py: the answer goes to stdout, then the timer has a turn */
+        if (!rx_turn) { rx_send(a); rx_post(0x525e, 91, (int)(rx_msg >> 16), (int)(rx_msg & 0xffff)); rx_turn = 1; return true; } if (rx_wait) return false;
+        if (rx_turn == 1) { printf("\1RC %d %d\n%s", rx_rc, (int)strlen(rx_res), rx_res); fflush(stdout); rx_turn = 2; return false; } rx_turn = 0; held = false; return true; }
+    if (cmd("rexxuntil", &a)) {                 /* asks again and again; the program's timer gets its turn in between */
+        char t[100]; char *b = strchr(a, '|'); if (!b || b - a > 99) stop("rexxuntil TEXT|COMMAND expected"); if (rx_turn == 1 && !rx_wait) { memcpy(t, a, (size_t)(b - a)); t[b-a] = 0; if (strstr(rx_res, t)) { held = false; rx_turn = 0; return true; } rx_turn = 2; return false; }
+        if (rx_wait) return false; if (!rx_turn) rx_s0 = steps; if (steps - rx_s0 > 3000000000u) stop("never happened"); rx_send(b + 1); rx_post(0x525e, 91, (int)(rx_msg >> 16), (int)(rx_msg & 0xffff)); rx_turn = 1; return true; }
+    if (cmd("result", &a)) { if (*a == '=' ? strcmp(rx_res, a + 1) : !strstr(rx_res, a)) { fprintf(stderr, "RESULT is <%s>\n", rx_res); stop("wrong result"); } held = false; return true; }
+    return false;
+}
 static int clicks;
 static bool mouse(void) {                       /* a click or drag: sets mx my mb path */
     char *a; int x, y, x2, y2, n = 1; npath = ipath = 0;
@@ -216,6 +243,7 @@ static int multi(void) {
     for (int spin = 0;; spin++) {
         if (nmq && f & 16) { uint32_t p = ga(0); for (int i = 0; i < 8; i++) wr(p + 2u * (unsigned)i, (uint16_t)mq[0].m[i], 2); memmove(mq, mq + 1, sizeof *mq * (size_t)--nmq); ev |= 16; break; }
         if (idle && f & 32) { idle--; ev |= 32; break; }
+        if (rexx()) continue; if (rx_turn == 2) { rx_turn = 3; if (f & 32) { ev |= 32; break; } continue; } if (rx_wait) { if (f & 32) { ev |= 32; break; } stop("no answer"); }
         if (f & 32 && !ms) { ev |= 32; break; }          /* just looking */
         if (common()) continue;
         if (cmd("menu", &a)) { domenu(a); continue; } if (cmd("close", &a)) { if (!nz_) stop("no window"); held = false; msg(22, z[0], 0, 0, 0, 0); continue; } if (cmd("message", &a)) { msg(atoi(a), nz_ ? z[0] : 0, 0, 0, 0, 0); held = false; continue; }
@@ -237,7 +265,7 @@ static void aes(void) {
     switch (op) {
     case 10: { app++; menu[app] = newdesk[app] = 0; uint32_t g = rd(R[1] + 4, 4); wr(g, 0x0340, 2); wr(g + 2, multi_ ? 0xffff : 1, 2); if (fw != 8 || fh != 16) wr(g, 0x0400, 2); wr(g + 4, (uint32_t)app, 2); r = app; break; }
     case 19: for (int i = 1; i < 24; i++) if (win[i].used && win[i].app == app) { printf("WARNING: window %d left open\n", i); if (win[i].open) { rez(i); win[i].open = false; redraw(win[i].cur); } win[i].used = false; } if (app > 1) { app--; redraw((Rc){ 0, 0, W, H }); if (menu[app]) odraw(menu[app], of(menu[app], 0, HD), 8, 0, 0); } else app = 0; break;
-    case 12: { uint32_t p = t; if (nmq < 200) { for (int i = 0; i < 8; i++) mq[nmq].m[i] = (short)g16(p + 2u * (unsigned)i); nmq++; } break; } case 13: r = -1; break; case 130: if (!w && rd(rd(R[1] + 4, 4), 2) >= 0x400) { so(1, fh == 8 ? 6 : fh == 16 ? 13 : 16); so(2, prop ? 2 : 1); so(3, prop); so(4, 0); r = 1; break; } so(1, 0); so(2, 0); so(3, 0); so(4, 0); r = 1; break;
+    case 12: { uint32_t p = t; if (w >= 90) { rx_write(w, p); break; } if (nmq < 200) { for (int i = 0; i < 8; i++) mq[nmq].m[i] = (short)g16(p + 2u * (unsigned)i); nmq++; } break; } case 13: r = getenv("EMU_REXX") && !strcmp(gstr(t), "REXXD   ") ? 90 : -1; break; case 130: if (!w && rd(rd(R[1] + 4, 4), 2) >= 0x400) { so(1, fh == 8 ? 6 : fh == 16 ? 13 : 16); so(2, prop ? 2 : 1); so(3, prop); so(4, 0); r = 1; break; } so(1, 0); so(2, 0); so(3, 0); so(4, 0); r = 1; break;
     case 24: r = 1; break; case 25: multi(); return; case 21: if (!gi(2)) { endpath(); so(1, mx); so(2, my); so(3, 0); so(4, 0); r = 1; break; } for (;;) { if (common()) continue; if (mouse()) { so(1, mx); so(2, my); so(3, 1); so(4, 0); r = 1; break; } stop("a click is expected"); } break;
     case 30: menu[app] = w ? t : 0; clip = (Rc){ 0, 0, W, H }; box((Rc){ 0, 0, W, BAR }, 0, 0, 1); box((Rc){ 0, BAR - 1, W, 1 }, 1, 8, 1); if (w) odraw(t, of(t, 0, HD), 8, 0, 0); break;
     case 31: os(t, w, ST, gi(1) ? of(t, w, ST) | 4 : of(t, w, ST) & ~4); break; case 32: w &= 0x7fff; os(t, w, ST, gi(1) ? of(t, w, ST) & ~8 : of(t, w, ST) | 8); break; case 33: os(t, w, ST, gi(1) ? of(t, w, ST) & ~1 : of(t, w, ST) | 1); offs(t, w, &x, &y); box((Rc){ x, y, of(t, w, OW), of(t, w, OH) - 1 }, 0, 0, 1); show(t, w); break;
@@ -295,4 +323,4 @@ void gem_trap(void) {
     if (w == 200) { ii = rd(p + 8, 4); io = rd(p + 12, 4); ai = rd(p + 16, 4); ao = rd(p + 20, 4); (void)ao; aes(); } else if (w == 0x73) { ii = rd(p + 4, 4); pi = rd(p + 8, 4); io = rd(p + 12, 4); po = rd(p + 16, 4); vdi(); } else fault(34, " unknown trap #2 function");
 }
 void gem_init(const char *s) { if (s) { sc = fopen(s, "r"); if (!sc) { fprintf(stderr, "can't open script %s\n", s); exit(1); } } mono = getenv("EMU_MONO") != NULL; multi_ = getenv("EMU_MULTI") != NULL; { const char *f = getenv("EMU_FONT"); if (f) { prop = *f == 'p'; if (prop) fw = 10, fh = 20; else sscanf(f, "%dx%d", &fw, &fh); } BAR = fh + 3; } box((Rc){ 0, 0, W, H }, mono ? 1 : 3, 4, 1); }
-void gem_done(void) { if (sc && peek()) stop("the program ended before the script"); }
+void gem_done(void) { for (int i = 0; i < 2 && !rx_wait && sc && held; i++) rexx(); if (sc && peek()) stop("the program ended before the script"); }

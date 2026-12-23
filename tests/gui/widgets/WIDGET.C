@@ -1,9 +1,9 @@
 #include "FORMS.H"
 #include <stdio.h>
 #include <string.h>
-static char b[200];
-static void say(const char *s) { ctl_set_text(&main_info, s); }
-void main_opened(FORM *f, CONTROL *c) { ctl_set(&main_done, 50); }
+#include <strex.h>
+static char b[200]; static void say(const char *s) { ctl_set_text(&main_info, s); }
+void main_opened(FORM *f, CONTROL *c) { ctl_set(&main_done, 50); strex_open("WIDGET", NULL); }
 void colour_change(FORM *f, CONTROL *c) { char t[40]; sprintf(b, "Colour %ld: %s", ctl_value(c), ctl_line(c, t, 40)); say(b); }
 void kind_change(FORM *f, CONTROL *c) { sprintf(b, "Type %s.", ctl_text(c)); say(b); }
 void number_change(FORM *f, CONTROL *c) { sprintf(b, "Number %ld", ctl_value(c)); say(b); }
