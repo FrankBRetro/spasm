@@ -25,7 +25,7 @@ class Gui(unittest.TestCase):
         upper(os.path.join(TOP, 'ide', '*'), os.path.join(WORK, 'ide')); project(os.path.join(WORK, 'ide'), 'SPIDE.PRJ', 'SPIDE.PRG', '-nosym', '-DSTACK=24576', '-tos-flags=7')
     def ide(self, script, files=(), choice='', folder='P', tools=2, code='', mode='', **env):
         d = tempfile.mkdtemp(dir=WORK); p = os.path.join(d, 'P'); os.mkdir(p); os.mkdir(os.path.join(d, 'CLIPBRD'))
-        shutil.copytree(LIB, os.path.join(d, 'LIB'))
+        shutil.copytree(LIB, os.path.join(d, 'LIB')); os.mkdir(os.path.join(d, 'My own projects'))
         for f in ('SPCC.TTP', 'SPASM.TTP', 'ide/SPIDE.PRG'): shutil.copy(os.path.join(WORK, f), d)
         if script == 'image.txt': p = os.path.join(p, 'PIC'); os.mkdir(p)
         for f in files: shutil.copy(os.path.join(HERE, 'gui', 'ide', f), p)
@@ -117,8 +117,27 @@ void main_button1_click(FORM *f, CONTROL *c)
         f = self.ide('image.txt', ('../image/SUN.IMG', '../image/MONO.IMG')); m = f('MAIN.FRM'); self.assertIn('sizable', m); self.assertIn('image image1 16 8 64 48 "SUN.IMG\\nMONO.IMG" tag=7 across=right down=middle click=main_image1_click', m)
     def test_project_folders(self):             # each new project gets one, beside the last
         self.ide('folders.txt', folder='.', EMU_MULTI='1', EMU_MINT='1'); d = os.path.dirname(self.where); self.assertTrue(all(os.path.exists(os.path.join(d, n, n + '.PRJ')) for n in ('ONE', 'TWO')), os.listdir(d)); self.assertFalse(os.path.exists(os.path.join(d, 'ONE', 'TWO')))
+    def test_long_names(self):                  # as under a MiNT with the new AES; D: has 8.3 names
+        d = self.built('docs', 'DOCS.PRJ'); L = {'EMU_MULTI': '1', 'EMU_MINT': '1', 'EMU_LONG': '1'}; write(d, 'My first long file name.txt', 'Hello\r\nthere\r\n'); os.mkdir(os.path.join(d, 'A folder of mine'))
+        self.script(d, 'key ^O\nexpect A folder of mine\nclicktext My first long file name.txt\nshot l0.ppm\nkey Return\nexpect My first long file name.txt\nexpect Hello\ntype X\nkey ^S\nmenu File|Save as\nkey Esc\ntype Another long name.page\nkey Return\nexpect Another long name.page\nmenu File|Save as\nkey Esc\nclicktext ..\nclicktext D:\nkey Esc\ntype My report v1.2.text\nkey Return\nexpect Myreport.tex\nshot l1.ppm\nkey ^Q\n', **L)
+        for n in 'My first long file name.txt', 'Another long name.page', 'Myreport.tex': self.assertEqual(open(os.path.join(d, n)).read(), 'Hello\nthere\nX', n)
+        f = self.ide('long.txt', folder='My own projects', EMU_LONG='1', EMU_MINT='1'); self.assertTrue(self.where.endswith('A long project name')); self.assertTrue(os.path.exists(os.path.join(self.where, 'Alongpro.PRG')), os.listdir(self.where)); self.assertIn('file "Some more code.c"', f('A long project name.PRJ'))
+    def test_command_line(self):                # words from ARGV, a plain command line with quotes, and folders read with and without long names
+        d = tempfile.mkdtemp(dir=WORK); os.makedirs(os.path.join(d, 'DD', 'Some folder')); write(d, 'DD/My first long file name.txt', 'x'); write(d, 'DD/page.html', 'x'); write(d, 'DD/A.TXT', 'x')
+        write(d, 'A.C', '#include <stdio.h>\nint main(int c, char **v) { int i; for (i = 1; i < c; i++) printf("[%s]", v[i]); printf("\\n"); return 0; }\n')
+        write(d, 'B.C', '''#include <tos.h>
+#include <folder.h>
+#include <stdio.h>
+#include <string.h>
+static const char env[] = "ARGV=\\0A.TOS\\0My first file.txt\\0two\\0\\0";
+static void fit(const char *s) { char b[140]; strcpy(b, s); file_name_fit(b); puts(b); }
+int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0, "A.TOS", "\\x0eone \\"t w o\\" xy", 0); n = folder_read("C:\\\\DD\\\\*.*", &v); for (i = 0; i < n; i++) printf("%s;", v[i].name); puts(""); fit("D:\\\\My report v1.2.text"); fit("C:\\\\My report v1.2.text"); fit("D:\\\\A.TXT"); return 0; }
+''')
+        for n in 'A', 'B': must([SPCC, '-quiet', '-L' + LIB, '-o', n + '.S', n + '.C'], d); must([SPASM, '-quiet', '-Ftos', '-o', n + '.TOS', n + '.S'], d)
+        for env, names, last in ({'EMU_LONG': '1'}, 'Some folder;A.TXT;My first long file name.txt;page.html;', 'My report v1.2.text'), ({}, 'A.TXT;', 'Myreport.tex'):
+            r = run([EMU, '-max', 4000, 'B.TOS'], d, **env); self.assertEqual(r.stdout.decode('latin-1').replace('\r', '').split('\n')[:6], ['[My first file.txt][two]', '[one][t w o][xy]', names, 'D:\\Myreport.tex', 'C:\\' + last, 'D:\\A.TXT'])
     def test_window_and_background(self):
-        for lang in 'Kind of program', 'BASIC', 'Assembler', 'Mixed': f = self.ide('back.txt', choice=lang, EMU_KB='2000'); self.assertIn('background 640 368\nicon icon1', f('BACK.FRM')); self.assertIn('kind background', f('BAK.PRJ'))
+        for lang in 'Kind of program', 'BASIC', 'Assembler', 'Mixed': f = self.ide('back.txt', choice=lang, EMU_KB='2100'); self.assertIn('background 640 368\nicon icon1', f('BACK.FRM')); self.assertIn('kind background', f('BAK.PRJ'))
     def test_desktop(self):                     # examples/desktop
         d = self.built('../../examples/desktop', 'DESKTOP.PRJ'); os.mkdir(os.path.join(d, 'CLIPBRD')); os.mkdir(os.path.join(d, 'LIB')); os.mkdir(os.path.join(d, 'P'))
         with open(os.path.join(HERE, 'gui', 'desktop.txt')) as h: self.script(d, h.read())

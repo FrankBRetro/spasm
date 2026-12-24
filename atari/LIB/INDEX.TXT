@@ -1,7 +1,7 @@
 start.s: __exit __basepage __isacc
 ll.s: __llmul __lldiv __lludiv __llmod __llumod __llshl __llshr __llushr __llcmp __llucmp
 rt.s: __udivrem __mulsi __divsi __udivsi __modsi __umodsi
-tos.s: _Cconrs _Ssystem _Fdatime _Pgetpid _Pwaitpid _Fforce _Fdup _Pterm0 _Cconin _Cconout _Crawio _Crawcin _Cnecin _Cconws _Cconis _Dsetdrv _Dgetdrv _Fsetdta _Super _Tgetdate _Tgettime _Fgetdta _Sversion _Dfree _Dcreate _Ddelete _Dsetpath _Fcreate _Fopen _Fclose _Fread _Fwrite _Fdelete _Fseek _Fattrib _Mxalloc _Dgetpath _Malloc _Mfree _Pexec _Fsfirst _Fsnext _Frename _Bconstat _Bconin _Bconout _Setexc _Kbshift _Physbase _Logbase _Getrez _Setscreen _Setpalette _Setcolor _Random _Giaccess _Dosound _Vsync _Supexec _Blitmode
+tos.s: _Cconrs _Ssystem _Fdatime _Pgetpid _Pwaitpid _Fforce _Fdup _Pterm0 _Cconin _Cconout _Crawio _Crawcin _Cnecin _Cconws _Cconis _Dsetdrv _Dgetdrv _Fsetdta _Super _Tgetdate _Tgettime _Fgetdta _Sversion _Dfree _Dcreate _Ddelete _Dsetpath _Fcreate _Fopen _Fclose _Fread _Fwrite _Fdelete _Fseek _Fattrib _Mxalloc _Dgetpath _Malloc _Mfree _Pexec _Fsfirst _Fsnext _Frename _Bconstat _Bconin _Bconout _Setexc _Kbshift _Physbase _Logbase _Getrez _Setscreen _Setpalette _Setcolor _Random _Giaccess _Dosound _Vsync _Supexec _Blitmode _Dopendir _Dreaddir _Dclosedir _Fxattr _Dpathconf
 stdio.c: _fopen _fclose _fread _fwrite _fgetc _fputc _getc _putc _fgets _fputs _puts _putchar _getchar _printf _fprintf _sprintf _snprintf _vsnprintf _vprintf _vfprintf _fseek _ftell _rewind _feof _ferror _fflush _remove _rename _ungetc _exit __stdin __stdout __stderr _perror
 str.s: _strlen _strcpy _strcmp _strncmp _strchr _memcmp _memmove _memcpy _memset
 string.c: _strncpy _strcat _strncat _strrchr _strstr _strspn _strcspn _strdup _strtok _stricmp
@@ -35,10 +35,11 @@ desk.s: __desk_glue
 desk.c: _icon_add _icon_remove _icon_next _icon_find _icon_picked _icon_pick _icon_note _icon_set_note _icon_picture _icons_arrange _desk_fill __icon_object __desk_event __desk_paint
 drag.c: _drop_text _drop_from _drop_keys _drag_start
 table.c: _table_columns _table_add _table_delete _table_clear _table_rows _table_cell _table_set_cell _table_tag _table_color _table_icon _table_picked _table_pick _table_sort _table_view __table_object
-folder.c: _folder_read _file_date _file_time _drive_there _file_copy _file_move _file_delete _file_rename _folder_make _file_is_folder _file_is_program _file_name _files_copy _files_move _files_delete _program_run _files_show _files_refresh _files_up _files_folder _files_path _files_picked _files_view __files_object
+folder.c: _file_date _file_time _file_copy _file_move _file_delete _file_rename _folder_make _file_is_program _files_copy _files_move _files_delete _program_run _files_show _files_refresh _files_up _files_folder _files_path _files_picked _files_view __files_object
 fits.c: __fits
 pictures.c: _pic_disk _pic_folder _pic_program _pic_file _pic_trash _pic_trash_full
 toolbar.c: _toolbar_choice _toolbar_down _toolbar_press _toolbar_enable __toolbar_object
 formnew.c: _form_new
 date.c: _date_today _time_now _date_make _date_split _date_weekday _date_week _date_month_length _date_add_months _date_parse _date_format _date_names __date_name __date_first
 calendar.c: _calendar_shown _calendar_show _calendar_note _calendar_clear _calendar_notes _calendar_at __date_object
+dir.c: _folder_read _file_name _drive_there _file_is_folder _file_name_max _file_name_fit __file_kind

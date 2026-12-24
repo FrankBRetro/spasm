@@ -61,5 +61,8 @@ long Pgetpid(void);
 long Fdatime(void *t, int h, int set);
 long Ssystem(int mode, long a, long b);
 long Cconrs(char *buf);
+/* only MiNT and the like have these; elsewhere they return -32 */
+long Dopendir(const char *path, int mode); long Dreaddir(int size, long handle, char *buf); long Dclosedir(long handle);          /* long names: folder_read is easier */
+long Fxattr(int link, const char *path, void *attributes); long Dpathconf(const char *path, int what);
 typedef struct { char reserved[21]; char d_attrib; unsigned short d_time, d_date; long d_length; char d_fname[14]; } DTA;
 #endif

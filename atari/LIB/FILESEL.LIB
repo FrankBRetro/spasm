@@ -1,310 +1,266 @@
-spcc1 6798
-00_order_s452
-_order_s452:
+spcc1 6703
+00_put_name_s452
+_put_name_s452:
 	link	a6,#0
-	move.l	12(a6),a0
-	move.l	(a0),d0
-	move.l	d0,-(sp)
-	move.l	8(a6),a0
-	move.l	(a0),d0
-	move.l	d0,-(sp)
-	jsr	_strcmp
+	move.l	8(a6),-(sp)
+	move.l	#S452_1,-(sp)
+	move.l	#_whole_s452,-(sp)
+	jsr	_sprintf
+	add.l	#12,sp
+	move.l	8(a6),-(sp)
+	move.l	#24,-(sp)
+	move.l	#S452_2,-(sp)
+	move.l	#_seen_s452,-(sp)
+	jsr	_sprintf
+	add.l	#16,sp
+	move.l	#_seen_s452,-(sp)
+	move.l	#_ct_s452+270,-(sp)
+	jsr	_ctl_set_text
 	add.l	#8,sp
 .l1:
 	unlk	a6
 	rts
+10S452_1
+S452_1:	dc.b	37,46,49,50,54,115,0
+10S452_2
+S452_2:	dc.b	37,46,42,115,0
+00_the_name_s452
+_the_name_s452:
+	link	a6,#-4
+	movem.l	a2,-(sp)
+	move.l	#_ct_s452+270,-(sp)
+	jsr	_ctl_text
+	add.l	#4,sp
+	move.l	d0,a2
+	tst.b	_seen_s452
+	beq	.l3
+	move.l	#_seen_s452,-(sp)
+	move.l	a2,-(sp)
+	jsr	_strcmp
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l3
+	move.l	#_whole_s452,d0
+	bra	.l4
+.l3:
+	move.l	a2,d0
+.l4:
+.l2:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
 00_fill_s452
 _fill_s452:
-	link	a6,#-226
-	movem.l	d3-d7/a2-a5,-(sp)
-	jsr	_Fgetdta
-	move.l	d0,-48(a6)
-	move.l	#0,a3
-	move.l	#0,d4
-	move.l	#0,d5
-	move.l	#2,-206(a6)
+	link	a6,#-212
+	movem.l	d3-d6/a2-a4,-(sp)
+	move.l	#0,-4(a6)
+	move.l	#4,d5
 	move.l	#_ct_s452+450,-(sp)
 	jsr	_ctl_text
 	add.l	#4,sp
-	move.l	d0,-214(a6)
+	move.l	d0,a4
 	move.l	#0,-(sp)
 	move.l	#2,-(sp)
 	jsr	_graf_mouse
 	add.l	#8,sp
 	tst.b	_dir_s452
-	bne	.l11
+	bne	.l12
 	jsr	_Dgetdrv
 	move.l	d0,-(sp)
 	jsr	_Dsetdrv
 	add.l	#4,sp
-	move.l	d0,-218(a6)
+	move.l	d0,d6
 	move.l	#105,-(sp)
 	jsr	_malloc
 	add.l	#4,sp
-	move.l	d0,a5
-	move.l	a5,d0
+	move.l	d0,a3
+	move.l	a3,d0
 	tst.l	d0
-	bne	.l12
-	bra	.l10
-.l12:
-	move.l	a5,a2
-	move.l	#0,d3
-	bra	.l14
+	bne	.l13
+	bra	.l11
 .l13:
-	move.l	-218(a6),d0
+	move.l	a3,a2
+	move.l	#0,d3
+	bra	.l15
+.l14:
+	move.l	d6,d0
 	move.l	d3,d1
 	asr.l	d1,d0
 	and.l	#1,d0
 	tst.l	d0
-	beq	.l15
+	beq	.l16
 	move.l	d3,d0
 	add.l	#65,d0
 	move.l	d0,-(sp)
-	move.l	#S452_1,-(sp)
+	move.l	#S452_3,-(sp)
 	move.l	a2,-(sp)
 	jsr	_sprintf
 	add.l	#12,sp
 	add.l	#4,a2
-.l15:
-.l3:
-	add.l	#1,d3
-.l14:
-	cmp.l	#26,d3
-	blt	.l13
-.l2:
-	cmp.l	a5,a2
-	bls	.l16
-	move.b	#0,-1(a2)
-	bra	.l17
 .l16:
-	move.b	#0,(a2)
+.l6:
+	add.l	#1,d3
+.l15:
+	cmp.l	#26,d3
+	blt	.l14
+.l5:
+	cmp.l	a3,a2
+	bls	.l17
+	move.b	#0,-1(a2)
+	bra	.l18
 .l17:
-	move.l	#S452_2,-(sp)
+	move.b	#0,(a2)
+.l18:
+	move.l	#S452_4,-(sp)
 	move.l	#_ct_s452,-(sp)
 	jsr	_ctl_set_text
 	add.l	#8,sp
-	move.l	a5,-(sp)
+	move.l	a3,-(sp)
 	move.l	#_ct_s452+90,-(sp)
 	jsr	_ctl_set_text
 	add.l	#8,sp
-	move.l	a5,-(sp)
+	move.l	a3,-(sp)
 	jsr	_free
 	add.l	#4,sp
 	move.l	#0,-(sp)
 	move.l	#0,-(sp)
 	jsr	_graf_mouse
 	add.l	#8,sp
-	bra	.l10
-.l11:
-	pea	-44(a6)
-	jsr	_Fsetdta
-	add.l	#4,sp
-	move.l	#_dir_s452,-(sp)
-	pea	-190(a6)
-	jsr	_strcpy
-	add.l	#8,sp
-	move.l	#S452_3,-(sp)
-	pea	-190(a6)
-	jsr	_strcat
-	add.l	#8,sp
-	move.l	#17,-(sp)
-	pea	-190(a6)
-	jsr	_Fsfirst
-	add.l	#8,sp
-	move.l	d0,d7
-	bra	.l19
-.l18:
-	move.b	-23(a6),d0
-	ext.w	d0
-	ext.l	d0
-	and.l	#16,d0
-	move.l	d0,d6
-	move.l	#S452_4,-(sp)
-	pea	-14(a6)
-	jsr	_strcmp
-	add.l	#8,sp
-	tst.l	d0
-	beq	.l21
-	move.l	#S452_5,-(sp)
-	pea	-14(a6)
-	jsr	_strcmp
-	add.l	#8,sp
-	tst.l	d0
-	beq	.l21
-	tst.l	d6
-	bne	.l20
-	pea	-14(a6)
-	move.l	-214(a6),-(sp)
-	jsr	__fits
-	add.l	#8,sp
-	tst.l	d0
-	bne	.l20
-.l21:
-	bra	.l5
-.l20:
-	cmp.l	d5,d4
-	bne	.l22
-	tst.l	d5
-	beq	.l23
-	move.l	d5,d0
-	lsl.l	#1,d0
-	bra	.l24
-.l23:
-	move.l	#64,d0
-.l24:
-	move.l	d0,d5
-	lsl.l	#2,d0
-	move.l	d0,-(sp)
-	move.l	a3,-(sp)
-	jsr	_realloc
-	add.l	#8,sp
-	move.l	d0,a4
+	bra	.l11
+.l12:
+	tst.b	(a4)
+	beq	.l19
 	move.l	a4,d0
-	tst.l	d0
-	bne	.l25
-	bra	.l4
-.l25:
-	move.l	a4,a3
+	bra	.l20
+.l19:
+	move.l	#S452_5,d0
+.l20:
+	move.l	d0,-(sp)
+	move.l	#_dir_s452,-(sp)
+	move.l	#S452_6,-(sp)
+	pea	-192(a6)
+	jsr	_sprintf
+	add.l	#16,sp
+	pea	-192(a6)
+	jsr	_strlen
+	add.l	#4,sp
+	cmp.l	#126,d0
+	bls	.l21
+	move.l	#0,d0
+	bra	.l22
+.l21:
+	pea	-4(a6)
+	pea	-192(a6)
+	jsr	_folder_read
+	add.l	#8,sp
 .l22:
-	pea	-14(a6)
+	move.l	d0,d4
+	tst.l	d4
+	bge	.l23
+	move.l	#0,d4
+.l23:
+	move.l	#0,d3
+	bra	.l25
+.l24:
+	move.l	d3,d0
+	lsl.l	#4,d0
+	move.l	-4(a6),a0
+	add.l	d0,a0
+	move.l	(a0),d0
+	move.l	d0,-(sp)
 	jsr	_strlen
 	add.l	#4,sp
 	add.l	#2,d0
-	move.l	d0,-(sp)
+	add.l	d0,d5
+.l8:
+	add.l	#1,d3
+.l25:
+	cmp.l	d4,d3
+	blt	.l24
+.l7:
+	move.l	d5,-(sp)
 	jsr	_malloc
 	add.l	#4,sp
-	move.l	d0,a2
-	move.l	a2,d0
+	move.l	d0,a3
+	move.l	a3,d0
 	tst.l	d0
-	bne	.l26
-	bra	.l4
-.l26:
-	tst.l	d6
-	beq	.l27
-	move.l	#1,d0
-	bra	.l28
-.l27:
-	move.l	#2,d0
-.l28:
-	ext.w	d0
-	ext.l	d0
-	move.b	d0,(a2)
-	pea	-14(a6)
-	pea	1(a2)
-	jsr	_strcpy
-	add.l	#8,sp
-	move.l	a2,-(sp)
-	jsr	_strlen
-	add.l	#4,sp
-	add.l	#1,d0
-	add.l	d0,-206(a6)
-	move.l	d4,d0
-	add.l	#1,d4
-	lsl.l	#2,d0
-	lea	(a3),a0
-	add.l	d0,a0
-	move.l	a2,d0
-	move.l	d0,(a0)
-.l5:
-	jsr	_Fsnext
-	move.l	d0,d7
-.l19:
-	tst.l	d7
-	bge	.l18
-.l4:
-	move.l	-48(a6),-(sp)
-	jsr	_Fsetdta
-	add.l	#4,sp
-	cmp.l	#1,d4
-	ble	.l29
-	move.l	#_order_s452,-(sp)
-	move.l	#4,-(sp)
-	move.l	d4,-(sp)
+	beq	.l26
+	move.l	#S452_7,-(sp)
 	move.l	a3,-(sp)
-	jsr	_qsort
-	add.l	#16,sp
-.l29:
-	move.l	-206(a6),d0
-	add.l	#4,d0
-	move.l	d0,-(sp)
-	jsr	_malloc
-	add.l	#4,sp
-	move.l	d0,a5
-	move.l	a5,d0
-	tst.l	d0
-	beq	.l30
-	move.l	#S452_6,-(sp)
-	move.l	a5,-(sp)
 	jsr	_strcpy
 	add.l	#8,sp
-	move.l	a5,d0
+	move.l	a3,d0
 	add.l	#3,d0
 	move.l	d0,a2
 	move.l	#0,d3
-	bra	.l32
-.l31:
-	move.b	#10,(a2)+
+	bra	.l28
+.l27:
 	move.l	d3,d0
-	lsl.l	#2,d0
-	lea	(a3),a0
+	lsl.l	#4,d0
+	move.l	-4(a6),a0
+	add.l	d0,a0
+	lea	6(a0),a0
+	move.w	(a0),d0
+	ext.l	d0
+	and.l	#2,d0
+	tst.l	d0
+	bne	.l29
+	move.l	d3,d0
+	lsl.l	#4,d0
+	move.l	-4(a6),a0
 	add.l	d0,a0
 	move.l	(a0),d0
 	move.l	d0,-(sp)
-	move.l	a2,-(sp)
-	jsr	_strcpy
-	add.l	#8,sp
 	move.l	d3,d0
-	lsl.l	#2,d0
-	lea	(a3),a0
+	lsl.l	#4,d0
+	move.l	-4(a6),a0
 	add.l	d0,a0
-	move.l	(a0),d0
-	move.l	d0,a0
-	move.b	(a0),d0
-	ext.w	d0
+	lea	4(a0),a0
+	move.w	(a0),d0
 	ext.l	d0
-	cmp.l	#1,d0
-	bne	.l33
+	tst.l	d0
+	beq	.l30
 	move.l	#7,d0
-	bra	.l34
-.l33:
-	move.l	#32,d0
-.l34:
-	ext.w	d0
-	ext.l	d0
-	move.b	d0,(a2)
-	move.l	a2,-(sp)
-	jsr	_strlen
-	add.l	#4,sp
-	add.l	d0,a2
-.l7:
-	add.l	#1,d3
-.l32:
-	cmp.l	d4,d3
-	blt	.l31
-.l6:
+	bra	.l31
 .l30:
+	move.l	#32,d0
+.l31:
+	move.l	d0,-(sp)
+	move.l	#S452_8,-(sp)
+	move.l	a2,-(sp)
+	jsr	_sprintf
+	add.l	#16,sp
+	add.l	d0,a2
+.l29:
+.l10:
+	add.l	#1,d3
+.l28:
+	cmp.l	d4,d3
+	blt	.l27
+.l9:
+.l26:
 	move.l	#_dir_s452,-(sp)
 	jsr	_strlen
 	add.l	#4,sp
 	move.l	d0,d3
-	cmp.l	#38,d3
-	ble	.l35
+	cmp.l	#43,d3
+	ble	.l32
 	move.l	d3,d0
-	add.l	#-35,d0
-	bra	.l36
-.l35:
+	add.l	#-40,d0
+	bra	.l33
+.l32:
 	move.l	#0,d0
-.l36:
+.l33:
 	move.l	#_dir_s452,d1
 	add.l	d1,d0
 	move.l	d0,-(sp)
-	cmp.l	#38,d3
-	ble	.l37
-	move.l	#S452_7,d0
-	bra	.l38
-.l37:
-	move.l	#S452_8,d0
-.l38:
+	cmp.l	#43,d3
+	ble	.l34
+	move.l	#S452_9,d0
+	bra	.l35
+.l34:
+	move.l	#S452_10,d0
+.l35:
 	move.l	d0,-(sp)
 	move.l	#_shown_s452,-(sp)
 	jsr	_sprintf
@@ -313,71 +269,55 @@ _fill_s452:
 	move.l	#_ct_s452,-(sp)
 	jsr	_ctl_set_text
 	add.l	#8,sp
-	move.l	a5,d0
+	move.l	a3,d0
 	tst.l	d0
-	beq	.l39
-	move.l	a5,-(sp)
+	beq	.l36
+	move.l	a3,-(sp)
 	move.l	#_ct_s452+90,-(sp)
 	jsr	_ctl_set_text
 	add.l	#8,sp
-.l39:
-	move.l	a5,-(sp)
-	jsr	_free
-	add.l	#4,sp
-	bra	.l41
-.l40:
-	sub.l	#1,d4
-	move.l	d4,d0
-	lsl.l	#2,d0
-	lea	(a3),a0
-	add.l	d0,a0
-	move.l	(a0),d0
-	move.l	d0,-(sp)
-	jsr	_free
-	add.l	#4,sp
-.l9:
-.l41:
-	tst.l	d4
-	bne	.l40
-.l8:
+.l36:
 	move.l	a3,-(sp)
+	jsr	_free
+	add.l	#4,sp
+	move.l	-4(a6),-(sp)
 	jsr	_free
 	add.l	#4,sp
 	move.l	#0,-(sp)
 	move.l	#0,-(sp)
 	jsr	_graf_mouse
 	add.l	#8,sp
-.l10:
-	movem.l	(sp)+,d3-d7/a2-a5
+.l11:
+	movem.l	(sp)+,d3-d6/a2-a4
 	unlk	a6
 	rts
-10S452_1
-S452_1:	dc.b	7,37,99,58,10,0
-10S452_2
-S452_2:	dc.b	68,114,105,118,101,115,0
 10S452_3
-S452_3:	dc.b	42,46,42,0
+S452_3:	dc.b	7,37,99,58,10,0
 10S452_4
-S452_4:	dc.b	46,0
+S452_4:	dc.b	68,114,105,118,101,115,0
 10S452_5
-S452_5:	dc.b	46,46,0
+S452_5:	dc.b	42,46,42,0
 10S452_6
-S452_6:	dc.b	7,46,46,0
+S452_6:	dc.b	37,115,37,115,0
 10S452_7
-S452_7:	dc.b	46,46,46,37,115,0
+S452_7:	dc.b	7,46,46,0
 10S452_8
-S452_8:	dc.b	37,115,0
+S452_8:	dc.b	10,37,99,37,115,0
+10S452_9
+S452_9:	dc.b	46,46,46,37,115,0
+10S452_10
+S452_10:	dc.b	37,115,0
 00_enter_s452
 _enter_s452:
 	link	a6,#-4
 	movem.l	a2-a3,-(sp)
 	move.l	8(a6),a3
-	move.l	#S452_5,-(sp)
+	move.l	#S452_11,-(sp)
 	move.l	a3,-(sp)
 	jsr	_strcmp
 	add.l	#8,sp
 	tst.l	d0
-	bne	.l45
+	bne	.l40
 	move.l	#_dir_s452,-(sp)
 	jsr	_strlen
 	add.l	#4,sp
@@ -386,29 +326,29 @@ _enter_s452:
 	add.l	#-1,d0
 	move.l	d0,a2
 	cmp.l	#_dir_s452,a2
-	bls	.l46
+	bls	.l41
 	move.b	#0,(a2)
-	bra	.l48
-.l47:
-	sub.l	#1,a2
-.l43:
-.l48:
-	cmp.l	#_dir_s452,a2
-	bls	.l49
-	cmp.b	#92,(a2)
-	bne	.l47
-.l49:
+	bra	.l43
 .l42:
+	sub.l	#1,a2
+.l38:
+.l43:
+	cmp.l	#_dir_s452,a2
+	bls	.l44
 	cmp.b	#92,(a2)
-	bne	.l50
+	bne	.l42
+.l44:
+.l37:
+	cmp.b	#92,(a2)
+	bne	.l45
 	move.b	#0,1(a2)
-	bra	.l51
-.l50:
-	move.b	#0,_dir_s452
-.l51:
-.l46:
-	bra	.l52
+	bra	.l46
 .l45:
+	move.b	#0,_dir_s452
+.l46:
+.l41:
+	bra	.l47
+.l40:
 	move.l	a3,-(sp)
 	jsr	_strlen
 	add.l	#4,sp
@@ -419,155 +359,158 @@ _enter_s452:
 	move.l	(sp)+,d1
 	add.l	d1,d0
 	cmp.l	#112,d0
-	bhs	.l53
+	bhs	.l48
 	move.l	a3,-(sp)
 	move.l	#_dir_s452,-(sp)
 	jsr	_strcat
 	add.l	#8,sp
-	move.l	#S452_9,-(sp)
+	move.l	#S452_12,-(sp)
 	move.l	#_dir_s452,-(sp)
 	jsr	_strcat
 	add.l	#8,sp
-.l53:
-.l52:
+.l48:
+.l47:
 	jsr	_fill_s452
-.l44:
+.l39:
 	movem.l	(sp)+,a2-a3
 	unlk	a6
 	rts
-10S452_9
-S452_9:	dc.b	92,0
+10S452_11
+S452_11:	dc.b	46,46,0
+10S452_12
+S452_12:	dc.b	92,0
 00_on_list_s452
 _on_list_s452:
-	link	a6,#-40
-	move.l	#40,-(sp)
-	pea	-40(a6)
+	link	a6,#-140
+	move.l	#140,-(sp)
+	pea	-140(a6)
 	move.l	12(a6),-(sp)
 	jsr	_ctl_line
 	add.l	#12,sp
-	cmp.b	#7,-40(a6)
-	bne	.l55
-	pea	-39(a6)
+	cmp.b	#7,-140(a6)
+	bne	.l50
+	pea	-139(a6)
 	jsr	_enter_s452
 	add.l	#4,sp
-	bra	.l56
-.l55:
-	tst.b	-40(a6)
-	beq	.l57
-	pea	-39(a6)
-	move.l	#_ct_s452+270,-(sp)
-	jsr	_ctl_set_text
-	add.l	#8,sp
-.l57:
-.l56:
-.l54:
+	bra	.l51
+.l50:
+	tst.b	-140(a6)
+	beq	.l52
+	pea	-139(a6)
+	jsr	_put_name_s452
+	add.l	#4,sp
+.l52:
+.l51:
+.l49:
 	unlk	a6
 	rts
 00_on_ok_s452
 _on_ok_s452:
-	link	a6,#-76
+	link	a6,#-134
 	movem.l	a2,-(sp)
-	move.l	#_ct_s452+270,-(sp)
-	jsr	_ctl_text
-	add.l	#4,sp
+	jsr	_the_name_s452
 	move.l	d0,a2
 	tst.l	_remasked_s452
-	beq	.l59
+	beq	.l54
 	move.l	#0,_remasked_s452
-	bra	.l58
-.l59:
+	bra	.l53
+.l54:
 	tst.b	(a2)
-	beq	.l61
+	beq	.l56
 	tst.b	_dir_s452
-	bne	.l60
-.l61:
-	bra	.l58
-.l60:
-	move.l	#S452_5,-(sp)
+	bne	.l55
+.l56:
+	bra	.l53
+.l55:
+	move.l	#S452_11,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strcmp
 	add.l	#8,sp
 	tst.l	d0
-	beq	.l63
+	beq	.l58
 	move.l	#92,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strchr
 	add.l	#8,sp
 	tst.l	d0
-	bne	.l63
+	bne	.l58
 	move.l	#42,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strchr
 	add.l	#8,sp
 	tst.l	d0
-	bne	.l63
+	bne	.l58
 	move.l	#63,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strchr
 	add.l	#8,sp
 	tst.l	d0
-	beq	.l62
-.l63:
-	move.l	#S452_10,-(sp)
+	beq	.l57
+.l58:
+	move.l	#S452_13,-(sp)
 	move.l	#_ct_s452+270,-(sp)
 	jsr	_ctl_set_text
 	add.l	#8,sp
-	bra	.l58
-.l62:
+	bra	.l53
+.l57:
+	move.l	a2,-(sp)
+	jsr	_strlen
+	add.l	#4,sp
+	move.l	d0,-(sp)
+	move.l	#_dir_s452,-(sp)
+	jsr	_strlen
+	add.l	#4,sp
+	move.l	(sp)+,d1
+	add.l	d1,d0
+	cmp.l	#126,d0
+	bls	.l59
+	move.l	#S452_14,-(sp)
+	jsr	_app_say
+	add.l	#4,sp
+	bra	.l53
+.l59:
 	move.l	a2,-(sp)
 	move.l	#_dir_s452,-(sp)
-	move.l	#S452_11,-(sp)
+	move.l	#S452_6,-(sp)
 	move.l	#_chosen_s452,-(sp)
 	jsr	_sprintf
 	add.l	#16,sp
-	jsr	_Fgetdta
-	move.l	d0,-52(a6)
-	pea	-48(a6)
-	jsr	_Fsetdta
-	add.l	#4,sp
-	move.l	#17,-(sp)
 	move.l	#_chosen_s452,-(sp)
-	jsr	_Fsfirst
-	add.l	#8,sp
-	move.l	d0,-56(a6)
-	move.l	-52(a6),-(sp)
-	jsr	_Fsetdta
+	jsr	_file_is_folder
 	add.l	#4,sp
-	tst.l	-56(a6)
-	blt	.l64
-	move.b	-27(a6),d0
-	ext.w	d0
-	ext.l	d0
-	and.l	#16,d0
 	tst.l	d0
-	beq	.l64
+	beq	.l60
 	move.l	a2,-(sp)
-	pea	-76(a6)
+	pea	-134(a6)
 	jsr	_strcpy
 	add.l	#8,sp
-	move.l	#S452_10,-(sp)
-	move.l	#_ct_s452+270,-(sp)
-	jsr	_ctl_set_text
-	add.l	#8,sp
-	pea	-76(a6)
+	move.l	#S452_13,-(sp)
+	jsr	_put_name_s452
+	add.l	#4,sp
+	pea	-134(a6)
 	jsr	_enter_s452
 	add.l	#4,sp
-	bra	.l58
-.l64:
+	bra	.l53
+.l60:
+	move.l	#_chosen_s452,-(sp)
+	jsr	_file_name_fit
+	add.l	#4,sp
 	move.l	8(a6),a0
 	lea	54(a0),a0
 	move.w	#1,(a0)
 	move.l	8(a6),-(sp)
 	jsr	_form_close
 	add.l	#4,sp
-.l58:
+.l53:
 	movem.l	(sp)+,a2
 	unlk	a6
 	rts
-10S452_10
-S452_10:	dc.b	0
-10S452_11
-S452_11:	dc.b	37,115,37,115,0
+10S452_13
+S452_13:	dc.b	0
+10S452_14
+S452_14:	dc.b	84,104,101,32,110,97,109,101,32,105,115,32,116,111,111,32
+	dc.b	108,111,110,103,32,102,111,114,32,116,104,105,115,32,102,111
+	dc.b	108,100,101,114,46,0
 00_on_twice_s452
 _on_twice_s452:
 	link	a6,#0
@@ -575,13 +518,13 @@ _on_twice_s452:
 	jsr	_ctl_value
 	add.l	#4,sp
 	tst.l	d0
-	blt	.l66
+	blt	.l62
 	move.l	12(a6),-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_on_ok_s452
 	add.l	#8,sp
-.l66:
-.l65:
+.l62:
+.l61:
 	unlk	a6
 	rts
 00_on_key_s452
@@ -594,7 +537,7 @@ _on_key_s452:
 	ext.l	d0
 	and.l	#255,d0
 	cmp.l	#13,d0
-	bne	.l68
+	bne	.l64
 	move.l	#_ct_s452+450,-(sp)
 	jsr	_ctl_text
 	add.l	#4,sp
@@ -603,20 +546,23 @@ _on_key_s452:
 	jsr	_strcmp
 	add.l	#8,sp
 	tst.l	d0
-	beq	.l68
+	beq	.l64
 	move.l	#_ct_s452+450,-(sp)
 	jsr	_ctl_text
 	add.l	#4,sp
 	move.l	d0,-(sp)
+	move.l	#S452_15,-(sp)
 	move.l	#_last_s452,-(sp)
-	jsr	_strcpy
-	add.l	#8,sp
+	jsr	_sprintf
+	add.l	#12,sp
 	jsr	_fill_s452
 	move.l	#1,_remasked_s452
-.l68:
-.l67:
+.l64:
+.l63:
 	unlk	a6
 	rts
+10S452_15
+S452_15:	dc.b	37,46,49,57,115,0
 00_on_done_s452
 _on_done_s452:
 	link	a6,#-4
@@ -625,55 +571,55 @@ _on_done_s452:
 	move.l	#0,_tell_s452
 	move.l	a2,d0
 	tst.l	d0
-	beq	.l70
+	beq	.l66
 	move.l	8(a6),a0
 	lea	54(a0),a0
 	move.w	(a0),d0
 	ext.l	d0
 	tst.l	d0
-	beq	.l71
+	beq	.l67
 	move.l	#_chosen_s452,d0
-	bra	.l72
-.l71:
+	bra	.l68
+.l67:
 	move.l	#0,d0
-.l72:
+.l68:
 	move.l	d0,-(sp)
 	move.l	a2,d0
 	move.l	d0,a0
 	jsr	(a0)
 	add.l	#4,sp
-.l70:
-.l69:
+.l66:
+.l65:
 	movem.l	(sp)+,a2
 	unlk	a6
 	rts
 10_names_s452
 	even
 _names_s452:
-	dc.l	S452_12+0
-	dc.l	S452_13+0
-	dc.l	S452_14+0
-	dc.l	S452_15+0
 	dc.l	S452_16+0
 	dc.l	S452_17+0
 	dc.l	S452_18+0
 	dc.l	S452_19+0
-10S452_12
-S452_12:	dc.b	102,111,108,100,101,114,0
-10S452_13
-S452_13:	dc.b	108,105,115,116,0
-10S452_14
-S452_14:	dc.b	108,49,0
-10S452_15
-S452_15:	dc.b	110,97,109,101,0
+	dc.l	S452_20+0
+	dc.l	S452_21+0
+	dc.l	S452_22+0
+	dc.l	S452_23+0
 10S452_16
-S452_16:	dc.b	108,50,0
+S452_16:	dc.b	102,111,108,100,101,114,0
 10S452_17
-S452_17:	dc.b	109,97,115,107,0
+S452_17:	dc.b	108,105,115,116,0
 10S452_18
-S452_18:	dc.b	111,107,0
+S452_18:	dc.b	108,49,0
 10S452_19
-S452_19:	dc.b	99,97,110,99,101,108,0
+S452_19:	dc.b	110,97,109,101,0
+10S452_20
+S452_20:	dc.b	108,50,0
+10S452_21
+S452_21:	dc.b	109,97,115,107,0
+10S452_22
+S452_22:	dc.b	111,107,0
+10S452_23
+S452_23:	dc.b	99,97,110,99,101,108,0
 00_set_s452
 _set_s452:
 	link	a6,#-4
@@ -706,48 +652,47 @@ _set_s452:
 	add.l	d0,a0
 	move.l	(a0),d0
 	move.l	d0,30(a2)
-.l73:
+.l69:
 	movem.l	(sp)+,a2
 	unlk	a6
 	rts
 00_prepare_s452
 _prepare_s452:
-	link	a6,#-162
-	movem.l	d3/a2-a3,-(sp)
-	move.l	8(a6),a3
+	link	a6,#-276
+	movem.l	d3/a2,-(sp)
 	tst.w	_fs_s452+38
-	beq	.l75
+	beq	.l71
 	move.l	#0,d0
-	bra	.l74
-.l75:
+	bra	.l70
+.l71:
 	tst.l	_ready_s452
-	bne	.l76
-	pea	-28(a6)
+	bne	.l72
+	pea	-142(a6)
 	move.l	#4,-(sp)
 	move.l	#0,-(sp)
 	jsr	_wind_rect
 	add.l	#12,sp
-	move.w	-22(a6),d0
+	move.w	-136(a6),d0
 	ext.l	d0
 	move.l	_app_ch,d1
 	jsr	__divsi
 	add.l	#-10,d0
 	move.l	d0,d3
 	cmp.l	#11,d3
-	ble	.l77
+	ble	.l73
 	move.l	#11,d3
-.l77:
+.l73:
 	cmp.l	#4,d3
-	bge	.l78
+	bge	.l74
 	move.l	#4,d3
-.l78:
+.l74:
 	move.l	d3,d0
 	lsl.l	#4,d0
 	move.l	d0,d3
-	move.l	#S452_20,_fs_s452
+	move.l	#S452_24,_fs_s452
 	move.l	12(a6),_fs_s452+4
 	move.w	#1,_fs_s452+8
-	move.w	#336,_fs_s452+10
+	move.w	#400,_fs_s452+10
 	move.l	d3,d0
 	add.l	#128,d0
 	ext.l	d0
@@ -756,25 +701,25 @@ _prepare_s452:
 	move.l	#_ct_s452,_fs_s452+16
 	move.l	#_on_done_s452,_fs_s452+32
 	move.l	#_on_key_s452,_fs_s452+28
-	move.l	#S452_10,-(sp)
+	move.l	#S452_13,-(sp)
 	move.l	#16,-(sp)
-	move.l	#304,-(sp)
+	move.l	#368,-(sp)
 	move.l	#8,-(sp)
 	move.l	#16,-(sp)
 	move.l	#3,-(sp)
 	move.l	#0,-(sp)
 	jsr	_set_s452
 	add.l	#28,sp
-	move.l	#S452_10,-(sp)
+	move.l	#S452_13,-(sp)
 	move.l	d3,-(sp)
-	move.l	#304,-(sp)
+	move.l	#368,-(sp)
 	move.l	#32,-(sp)
 	move.l	#16,-(sp)
 	move.l	#6,-(sp)
 	move.l	#1,-(sp)
 	jsr	_set_s452
 	add.l	#28,sp
-	move.l	#S452_21,-(sp)
+	move.l	#S452_25,-(sp)
 	move.l	#16,-(sp)
 	move.l	#48,-(sp)
 	move.l	d3,d0
@@ -785,9 +730,9 @@ _prepare_s452:
 	move.l	#2,-(sp)
 	jsr	_set_s452
 	add.l	#28,sp
-	move.l	#S452_10,-(sp)
+	move.l	#S452_13,-(sp)
 	move.l	#16,-(sp)
-	move.l	#96,-(sp)
+	move.l	#192,-(sp)
 	move.l	d3,d0
 	add.l	#48,d0
 	move.l	d0,-(sp)
@@ -796,46 +741,46 @@ _prepare_s452:
 	move.l	#3,-(sp)
 	jsr	_set_s452
 	add.l	#28,sp
-	move.l	#S452_22,-(sp)
+	move.l	#S452_26,-(sp)
 	move.l	#16,-(sp)
 	move.l	#48,-(sp)
 	move.l	d3,d0
 	add.l	#48,d0
 	move.l	d0,-(sp)
-	move.l	#176,-(sp)
+	move.l	#264,-(sp)
 	move.l	#3,-(sp)
 	move.l	#4,-(sp)
 	jsr	_set_s452
 	add.l	#28,sp
-	move.l	#S452_3,-(sp)
+	move.l	#S452_5,-(sp)
 	move.l	#16,-(sp)
-	move.l	#96,-(sp)
+	move.l	#72,-(sp)
 	move.l	d3,d0
 	add.l	#48,d0
 	move.l	d0,-(sp)
-	move.l	#224,-(sp)
+	move.l	#312,-(sp)
 	move.l	#4,-(sp)
 	move.l	#5,-(sp)
 	jsr	_set_s452
 	add.l	#28,sp
-	move.l	#S452_23,-(sp)
+	move.l	#S452_27,-(sp)
 	move.l	#16,-(sp)
 	move.l	#80,-(sp)
 	move.l	d3,d0
 	add.l	#88,d0
 	move.l	d0,-(sp)
-	move.l	#72,-(sp)
+	move.l	#104,-(sp)
 	move.l	#0,-(sp)
 	move.l	#6,-(sp)
 	jsr	_set_s452
 	add.l	#28,sp
-	move.l	#S452_24,-(sp)
+	move.l	#S452_28,-(sp)
 	move.l	#16,-(sp)
 	move.l	#80,-(sp)
 	move.l	d3,d0
 	add.l	#88,d0
 	move.l	d0,-(sp)
-	move.l	#184,-(sp)
+	move.l	#216,-(sp)
 	move.l	#0,-(sp)
 	move.l	#7,-(sp)
 	jsr	_set_s452
@@ -849,14 +794,14 @@ _prepare_s452:
 	jsr	_form_add
 	add.l	#4,sp
 	tst.l	d0
-	bne	.l79
+	bne	.l75
 	move.l	#0,d0
-	bra	.l74
-.l79:
+	bra	.l70
+.l75:
 	move.l	#1,_ready_s452
-.l76:
+.l72:
 	move.l	#125,-(sp)
-	move.l	a3,-(sp)
+	move.l	8(a6),-(sp)
 	move.l	#_dir_s452,-(sp)
 	jsr	_strncpy
 	add.l	#12,sp
@@ -865,29 +810,24 @@ _prepare_s452:
 	jsr	_strrchr
 	add.l	#8,sp
 	move.l	d0,a2
-	move.b	#0,-20(a6)
+	move.b	#0,-134(a6)
 	move.l	a2,d0
 	tst.l	d0
-	beq	.l80
-	pea	1(a2)
-	jsr	_strlen
-	add.l	#4,sp
-	cmp.l	#13,d0
-	bhs	.l81
+	beq	.l76
 	move.l	#42,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strchr
 	add.l	#8,sp
 	tst.l	d0
-	bne	.l81
+	bne	.l77
 	pea	1(a2)
-	pea	-20(a6)
+	pea	-134(a6)
 	jsr	_strcpy
 	add.l	#8,sp
-.l81:
+.l77:
 	move.b	#0,1(a2)
-	bra	.l82
-.l80:
+	bra	.l78
+.l76:
 	jsr	_Dgetdrv
 	add.l	#65,d0
 	ext.w	d0
@@ -908,46 +848,40 @@ _prepare_s452:
 	ext.w	d0
 	ext.l	d0
 	cmp.l	#92,d0
-	beq	.l83
-	move.l	#S452_9,-(sp)
+	beq	.l79
+	move.l	#S452_12,-(sp)
 	move.l	#_dir_s452,-(sp)
 	jsr	_strcat
 	add.l	#8,sp
-.l83:
-	move.l	a3,-(sp)
-	jsr	_strlen
-	add.l	#4,sp
-	cmp.l	#13,d0
-	bhs	.l84
-	move.l	a3,-(sp)
-	pea	-20(a6)
-	jsr	_strcpy
-	add.l	#8,sp
-.l84:
-.l82:
+.l79:
+	move.l	8(a6),-(sp)
+	move.l	#S452_1,-(sp)
+	pea	-134(a6)
+	jsr	_sprintf
+	add.l	#12,sp
+.l78:
 	cmp.b	#58,_dir_s452+1
-	beq	.l85
+	beq	.l80
 	move.l	#_dir_s452,-(sp)
-	pea	-162(a6)
+	pea	-276(a6)
 	jsr	_strcpy
 	add.l	#8,sp
-	pea	-162(a6)
+	pea	-276(a6)
 	jsr	_Dgetdrv
 	add.l	#65,d0
 	move.l	d0,-(sp)
-	move.l	#S452_25,-(sp)
+	move.l	#S452_29,-(sp)
 	move.l	#_dir_s452,-(sp)
 	jsr	_sprintf
 	add.l	#16,sp
-.l85:
+.l80:
 	move.l	12(a6),-(sp)
 	move.l	#_fs_s452,-(sp)
 	jsr	_form_title
 	add.l	#8,sp
-	pea	-20(a6)
-	move.l	#_ct_s452+270,-(sp)
-	jsr	_ctl_set_text
-	add.l	#8,sp
+	pea	-134(a6)
+	jsr	_put_name_s452
+	add.l	#4,sp
 	move.l	16(a6),-(sp)
 	move.l	#_ct_s452+450,-(sp)
 	jsr	_ctl_set_text
@@ -956,42 +890,43 @@ _prepare_s452:
 	jsr	_ctl_text
 	add.l	#4,sp
 	move.l	d0,-(sp)
+	move.l	#S452_15,-(sp)
 	move.l	#_last_s452,-(sp)
-	jsr	_strcpy
-	add.l	#8,sp
+	jsr	_sprintf
+	add.l	#12,sp
 	move.l	#0,_remasked_s452
 	jsr	_fill_s452
 	move.l	#_ct_s452+270,-(sp)
 	jsr	_ctl_focus
 	add.l	#4,sp
 	move.l	#1,d0
-.l74:
-	movem.l	(sp)+,d3/a2-a3
+.l70:
+	movem.l	(sp)+,d3/a2
 	unlk	a6
 	rts
-10S452_20
-S452_20:	dc.b	102,105,108,101,0
-10S452_21
-S452_21:	dc.b	78,97,109,101,58,0
-10S452_22
-S452_22:	dc.b	77,97,115,107,58,0
-10S452_23
-S452_23:	dc.b	79,75,0
 10S452_24
-S452_24:	dc.b	67,97,110,99,101,108,0
+S452_24:	dc.b	102,105,108,101,0
 10S452_25
-S452_25:	dc.b	37,99,58,37,115,0
+S452_25:	dc.b	78,97,109,101,58,0
+10S452_26
+S452_26:	dc.b	77,97,115,107,58,0
+10S452_27
+S452_27:	dc.b	79,75,0
+10S452_28
+S452_28:	dc.b	67,97,110,99,101,108,0
+10S452_29
+S452_29:	dc.b	37,99,58,37,46,49,50,51,115,0
 00_file_ask
 _file_ask:
 	link	a6,#0
 	tst.w	_fs_s452+38
-	beq	.l87
+	beq	.l82
 	move.l	#_fs_s452,-(sp)
 	jsr	_form_show
 	add.l	#4,sp
 	move.l	#0,d0
-	bra	.l86
-.l87:
+	bra	.l81
+.l82:
 	move.l	#0,_tell_s452
 	move.l	16(a6),-(sp)
 	move.l	12(a6),-(sp)
@@ -999,174 +934,199 @@ _file_ask:
 	jsr	_prepare_s452
 	add.l	#12,sp
 	tst.l	d0
-	bne	.l88
+	bne	.l83
 	move.l	#0,d0
-	bra	.l86
-.l88:
+	bra	.l81
+.l83:
 	move.l	20(a6),_tell_s452
 	move.l	#_fs_s452,-(sp)
 	jsr	_form_show
 	add.l	#4,sp
 	tst.l	d0
-	beq	.l89
+	beq	.l84
 	move.l	#1,d0
-	bra	.l86
-.l89:
+	bra	.l81
+.l84:
 	move.l	#0,_tell_s452
 	move.l	#0,d0
-.l86:
+.l81:
 	unlk	a6
 	rts
 00_file_pick
 _file_pick:
-	link	a6,#-216
+	link	a6,#-518
 	movem.l	a2-a3,-(sp)
-	move.l	8(a6),a3
-	move.w	#0,-212(a6)
+	move.l	8(a6),a2
+	move.w	#0,-514(a6)
 	tst.w	_app_multitask
-	beq	.l91
+	beq	.l86
 	move.l	#1,-(sp)
 	jsr	_aes_info
 	add.l	#4,sp
 	cmp.l	#1,d0
-	beq	.l91
+	beq	.l86
 	move.l	#0,_tell_s452
 	move.l	16(a6),-(sp)
 	move.l	12(a6),-(sp)
-	move.l	a3,-(sp)
+	move.l	a2,-(sp)
 	jsr	_prepare_s452
 	add.l	#12,sp
 	tst.l	d0
-	beq	.l93
+	beq	.l88
 	move.l	#_fs_s452,-(sp)
 	jsr	_form_modal
 	add.l	#4,sp
 	tst.l	d0
-	bne	.l92
-.l93:
+	bne	.l87
+.l88:
 	move.l	#0,d0
-	bra	.l90
-.l92:
+	bra	.l85
+.l87:
 	move.l	#_chosen_s452,-(sp)
-	move.l	a3,-(sp)
+	move.l	a2,-(sp)
 	jsr	_strcpy
 	add.l	#8,sp
 	move.l	#1,d0
-	bra	.l90
-.l91:
-	move.l	a3,-(sp)
-	pea	-140(a6)
+	bra	.l85
+.l86:
+	move.l	a2,-(sp)
+	pea	-256(a6)
 	jsr	_strcpy
 	add.l	#8,sp
 	move.l	#92,-(sp)
-	pea	-140(a6)
+	pea	-256(a6)
 	jsr	_strrchr
 	add.l	#8,sp
-	move.l	d0,a2
-	move.l	a2,d0
+	move.l	d0,a3
+	move.l	a3,d0
 	tst.l	d0
-	beq	.l94
-	pea	1(a2)
-	pea	-210(a6)
+	beq	.l89
+	pea	1(a3)
+	pea	-512(a6)
 	jsr	_strcpy
 	add.l	#8,sp
-	move.b	#0,1(a2)
-	bra	.l95
-.l94:
-	pea	-140(a6)
-	pea	-210(a6)
+	move.b	#0,1(a3)
+	bra	.l90
+.l89:
+	pea	-256(a6)
+	pea	-512(a6)
 	jsr	_strcpy
 	add.l	#8,sp
 	jsr	_Dgetdrv
 	add.l	#65,d0
 	ext.w	d0
 	ext.l	d0
-	move.b	d0,-140(a6)
-	move.b	#58,-139(a6)
+	move.b	d0,-256(a6)
+	move.b	#58,-255(a6)
 	move.l	#0,-(sp)
-	pea	-138(a6)
+	pea	-254(a6)
 	jsr	_Dgetpath
 	add.l	#8,sp
-	pea	-140(a6)
+	pea	-256(a6)
 	jsr	_strlen
 	add.l	#4,sp
 	add.l	#-1,d0
-	lea	-140(a6),a0
+	lea	-256(a6),a0
 	add.l	d0,a0
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
 	cmp.l	#92,d0
-	beq	.l96
-	move.l	#S452_9,-(sp)
-	pea	-140(a6)
+	beq	.l91
+	move.l	#S452_12,-(sp)
+	pea	-256(a6)
 	jsr	_strcat
 	add.l	#8,sp
-.l96:
-.l95:
-	move.b	#0,-198(a6)
+.l91:
+.l90:
+	pea	-512(a6)
+	jsr	_strlen
+	add.l	#4,sp
+	cmp.l	#12,d0
+	bls	.l92
+	move.l	#0,-(sp)
+	jsr	_aes_info
+	add.l	#4,sp
+	cmp.l	#1024,d0
+	blt	.l93
+	move.l	#1,-(sp)
+	jsr	_aes_info
+	add.l	#4,sp
+	cmp.l	#1,d0
+	bne	.l93
+	move.l	a2,-(sp)
+	jsr	_file_name_max
+	add.l	#4,sp
+	cmp.l	#12,d0
+	bgt	.l92
+.l93:
+	move.b	#0,-512(a6)
+.l92:
 	move.l	16(a6),-(sp)
-	pea	-140(a6)
+	pea	-256(a6)
 	jsr	_strcat
 	add.l	#8,sp
 	move.l	#1,-(sp)
 	jsr	_wind_update
 	add.l	#4,sp
 	move.l	12(a6),-(sp)
-	pea	-212(a6)
-	pea	-210(a6)
-	pea	-140(a6)
+	pea	-514(a6)
+	pea	-512(a6)
+	pea	-256(a6)
 	jsr	_fsel_exinput
 	add.l	#16,sp
 	tst.l	d0
-	bne	.l97
-	move.w	#0,-212(a6)
-.l97:
+	bne	.l94
+	move.w	#0,-514(a6)
+.l94:
 	move.l	#0,-(sp)
 	jsr	_wind_update
 	add.l	#4,sp
-	tst.w	-212(a6)
-	beq	.l99
-	tst.b	-210(a6)
-	bne	.l98
-.l99:
+	tst.w	-514(a6)
+	beq	.l96
+	tst.b	-512(a6)
+	bne	.l95
+.l96:
 	move.l	#0,d0
-	bra	.l90
-.l98:
+	bra	.l85
+.l95:
 	move.l	#92,-(sp)
-	pea	-140(a6)
+	pea	-256(a6)
 	jsr	_strrchr
 	add.l	#8,sp
-	move.l	d0,a2
-	move.l	a2,d0
+	move.l	d0,a3
+	move.l	a3,d0
 	tst.l	d0
-	beq	.l100
-	move.b	#0,1(a2)
-.l100:
-	pea	-210(a6)
+	beq	.l97
+	move.b	#0,1(a3)
+.l97:
+	pea	-512(a6)
 	jsr	_strlen
 	add.l	#4,sp
 	move.l	d0,-(sp)
-	pea	-140(a6)
+	pea	-256(a6)
 	jsr	_strlen
 	add.l	#4,sp
 	move.l	(sp)+,d1
 	add.l	d1,d0
 	cmp.l	#126,d0
-	bls	.l101
+	bls	.l98
 	move.l	#0,d0
-	bra	.l90
-.l101:
-	pea	-140(a6)
-	move.l	a3,-(sp)
+	bra	.l85
+.l98:
+	pea	-256(a6)
+	move.l	a2,-(sp)
 	jsr	_strcpy
 	add.l	#8,sp
-	pea	-210(a6)
-	move.l	a3,-(sp)
+	pea	-512(a6)
+	move.l	a2,-(sp)
 	jsr	_strcat
 	add.l	#8,sp
+	move.l	a2,-(sp)
+	jsr	_file_name_fit
+	add.l	#4,sp
 	move.l	#1,d0
-.l90:
+.l85:
 	movem.l	(sp)+,a2-a3
 	unlk	a6
 	rts
@@ -1175,13 +1135,19 @@ _file_pick:
 _remasked_s452:	ds.b	4
 20_last_s452
 	even
-_last_s452:	ds.b	14
+_last_s452:	ds.b	20
 20_ready_s452
 	even
 _ready_s452:	ds.b	4
+20_seen_s452
+	even
+_seen_s452:	ds.b	40
+20_whole_s452
+	even
+_whole_s452:	ds.b	130
 20_chosen_s452
 	even
-_chosen_s452:	ds.b	150
+_chosen_s452:	ds.b	260
 20_tell_s452
 	even
 _tell_s452:	ds.b	4

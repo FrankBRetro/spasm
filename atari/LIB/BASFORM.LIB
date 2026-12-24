@@ -1,4 +1,4 @@
-spcc1 3714
+spcc1 3744
 00_b_form_say
 _b_form_say:
 	link	a6,#-330
@@ -132,7 +132,8 @@ S830_7:	dc.b	93,0
 00_b_fileselect
 _b_fileselect:
 	link	a6,#-168
-	movem.l	d3/a2-a3,-(sp)
+	movem.l	d3/a2-a4,-(sp)
+	move.l	16(a6),a4
 	move.l	12(a6),a2
 	move.l	a2,d0
 	tst.l	d0
@@ -238,13 +239,24 @@ _b_fileselect:
 	add.l	#8,sp
 .l28:
 .l27:
-	tst.l	16(a6)
+	move.l	a4,d0
+	tst.l	d0
 	beq	.l29
-	move.l	#13,-(sp)
-	move.l	16(a6),-(sp)
+	move.l	a4,-(sp)
+	jsr	_strlen
+	add.l	#4,sp
+	move.l	d0,-(sp)
 	pea	-140(a6)
-	jsr	_strncat
-	add.l	#12,sp
+	jsr	_strlen
+	add.l	#4,sp
+	move.l	(sp)+,d1
+	add.l	d1,d0
+	cmp.l	#126,d0
+	bhi	.l29
+	move.l	a4,-(sp)
+	pea	-140(a6)
+	jsr	_strcat
+	add.l	#8,sp
 .l29:
 	pea	-160(a6)
 	tst.l	8(a6)
@@ -274,7 +286,7 @@ _b_fileselect:
 	add.l	#4,sp
 .l33:
 .l15:
-	movem.l	(sp)+,d3/a2-a3
+	movem.l	(sp)+,d3/a2-a4
 	unlk	a6
 	rts
 10S830_8

@@ -1,4 +1,4 @@
-spcc1 47741
+spcc1 47840
 10__form_all
 	even
 __form_all:
@@ -10132,7 +10132,7 @@ _app_run:
 	move.l	#S298_5,-(sp)
 	move.l	#S298_5,-(sp)
 	move.l	#0,-(sp)
-	move.l	#1,-(sp)
+	move.l	#257,-(sp)
 	move.l	#9,-(sp)
 	jsr	_shel_write
 	add.l	#20,sp
@@ -10159,7 +10159,7 @@ _app_run:
 	move.l	#S298_5,-(sp)
 	move.l	#S298_5,-(sp)
 	move.l	#0,-(sp)
-	move.l	#1,-(sp)
+	move.l	#257,-(sp)
 	move.l	#9,-(sp)
 	jsr	_shel_write
 	add.l	#20,sp

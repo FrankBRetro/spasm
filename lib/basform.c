@@ -11,7 +11,7 @@ int b_alert(int icon, const char *text, int button, const char *buttons) { char 
 void b_fileselect(const char *title, const char *path, const char *name, char **to) {
     char p[140], m[20]; const char *q = path ? strrchr(path, '\\') : NULL; if (path && !q) { q = strrchr(path, ':'); } q = q ? q + 1 : path ? path : "";
     strncpy(m, *q ? q : "*.*", 19); m[19] = 0; if (path && q > path) { int n = q - path; if (n > 120) n = 120; memcpy(p, path, n); p[n] = 0; } else { p[0] = 'A' + Dgetdrv(); p[1] = ':'; Dgetpath(p + 2, 0); if (p[strlen(p)-1] != '\\') strcat(p, "\\"); }
-    if (name) strncat(p, name, 13); if (file_pick(p, title ? title : "Choose a file", m)) b_set(to, b_new(p)); else b_drop(to);
+    if (name && strlen(p) + strlen(name) <= 126) strcat(p, name); if (file_pick(p, title ? title : "Choose a file", m)) b_set(to, b_new(p)); else b_drop(to);
 }
 /* every open document has its own copy of the form's objects: the one that the program means is in the document it is working on */
 CONTROL *b_c(CONTROL *c) { if (!c) b_error("ME is only known in the routine of an object"); if (b_form && b_form->doc && c->form && c->form != b_form && !c->form->doc && !strcmp(c->form->name, b_form->name)) return &b_form->ctl[c - c->form->ctl]; return c; }

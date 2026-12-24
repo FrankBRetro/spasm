@@ -6,10 +6,13 @@
 #include <image.h>
 #include <drag.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 typedef struct { void *data; short wb, hl, x, y, color; } BITBLK_;
 typedef struct { long code, parm; } USERBLK_;
-typedef struct ICON { char *caption, *note; const PICTURE *pic, *sel; IMAGE *own, *own_sel; } ICON;
+#define CAPTION 20
+typedef struct ICON { char *caption, *note, shown[CAPTION + 1];         /* shown: a long one is cut */
+    const PICTURE *pic, *sel; IMAGE *own, *own_sel; } ICON;
 typedef struct MORE { CONTROL c; struct MORE *next; } MORE;       /* icons made while the program runs */
 int (*_desk_quick)(void); static MORE *more; static OBJECT *tree; static BITBLK_ *blk; static TEDINFO *ted; static USERBLK_ user; static CONTROL **who; static int dirty, whole, active, shown; static GRECT spoilt;
 static short old_pal[16][3]; static int have_pal, pal_on; static int me = -1;
@@ -28,13 +31,14 @@ static IMAGE *look(CONTROL *c, int picked) {
 static int has_own(CONTROL *c) { ICON *i = I(c); const PICTURE *const *t = c->picture; int v = c->value < 0 ? 0 : c->value, n = 0; if (i->own) return i->own_sel != NULL; if (i->pic) return i->sel != NULL; if (!t) return 0; while (t[n*2]) n++; if (v >= n) v = n ? n - 1 : 0; return n && t[v*2+1] != NULL; }
 /* where it is, below the place that the designer gave it; r: all of it, p: the picture */
 static void spot(CONTROL *c, GRECT *r, GRECT *p) {
-    IMAGE *im = look(c, 0); int w = im ? im->w : 0, h = im ? im->h : 0, t = I(c) && *I(c)->caption ? strlen(I(c)->caption) * 6 + 4 : 0; GRECT b; ctl_rect(c, &b); r->w = w > t ? w : t; r->h = h + (t ? 10 : 0); r->x = b.x + (b.w - r->w) / 2; r->y = b.y; if (r->w < 8) r->w = 8; if (r->h < 8) r->h = 8; p->x = r->x + (r->w - w) / 2; p->y = r->y; p->w = w; p->h = h;
+    IMAGE *im = look(c, 0); int w = im ? im->w : 0, h = im ? im->h : 0, t = I(c) && *I(c)->shown ? strlen(I(c)->shown) * 6 + 4 : 0; GRECT b; ctl_rect(c, &b); r->w = w > t ? w : t; r->h = h + (t ? 10 : 0); r->x = b.x + (b.w - r->w) / 2; r->y = b.y; if (r->w < 8) r->w = 8; if (r->h < 8) r->h = 8; p->x = r->x + (r->w - w) / 2; p->y = r->y; p->w = w; p->h = h;
 }
+static void cut(ICON *i) { sprintf(i->shown, strlen(i->caption) > CAPTION ? "%.17s..." : "%s", i->caption); }
 static void set_text(CONTROL *c, const char *s) {       /* "caption", or "caption\nfile>picked\nfile..." */
-    ICON *i = I(c); int n = strcspn(s, "\n"); char *t; if (!i) return; t = copy(s, n); if (t) { free(i->caption); i->caption = t; } if (!s[n]) return;
+    ICON *i = I(c); int n = strcspn(s, "\n"); char *t; if (!i) return; t = copy(s, n); if (t) { free(i->caption); i->caption = t; cut(i); } if (!s[n]) return;
     image_free(i->own); image_free(i->own_sel); i->own = i->own_sel = NULL; i->pic = i->sel = NULL; c->picture = NULL; s += n + 1; n = strcspn(s, ">\n"); i->own = _picture_file(s, n); if (s[n] == '>') { s += n + 1; i->own_sel = _picture_file(s, strcspn(s, "\n")); }
 }
-static void make(CONTROL *c) { int n = strcspn(c->text, "\n"); ICON *i = calloc(1, sizeof(ICON)); c->data = i; if (i) { i->caption = copy(c->text, n); i->note = copy("", 0); if (!i->caption || !i->note) { free(i); c->data = NULL; } } }
+static void make(CONTROL *c) { int n = strcspn(c->text, "\n"); ICON *i = calloc(1, sizeof(ICON)); c->data = i; if (i) { i->caption = copy(c->text, n); i->note = copy("", 0); if (!i->caption || !i->note) { free(i); c->data = NULL; } else cut(i); } }
 static void unmake(CONTROL *c) { ICON *i = I(c); if (!i) return; free(i->caption); free(i->note); image_free(i->own); image_free(i->own_sel); free(i); c->data = NULL; }
 int icon_picked(CONTROL *c) { return (c->flags & CF_PICKED) != 0; }
 const char *icon_note(CONTROL *c) { return I(c) ? I(c)->note : ""; }
@@ -95,7 +99,7 @@ static int build(FORM *f) {
         if (c->type == CT_IMAGE && (im = _image_of(c)) != NULL) { int top = o; place(c, &r); obj(o, G_IBOX, 0, 0, r.x - d.x + (r.w - im->w) / 2, r.y - d.y + (r.h - im->h) / 2, im->w, im->h); add(0, o); c->ob = o++; if (o) { obj(o, G_BOX, 0, 0x1170, 0, 0, im->w, im->h); add(top, o); o++; } o = layers(im, top, o, 0, 0, &b, 0); }
         if (c->type == CT_ICON && I(c)) {
             int top = o, on = icon_picked(c), own = has_own(c); TEDINFO *e; spot(c, &r, &p); im = look(c, on); obj(o, G_IBOX, 0, 0, r.x - d.x, r.y - d.y, r.w, r.h); add(0, o); c->ob = o++; if (im) { o = layers(im, top, o, p.x - r.x, 0, &b, !own); if (!own && !on && tree[o-1].ob_state & 0x4000) tree[o-1].ob_flags |= OF_HIDETREE; }
-            if (*I(c)->caption) { int w = strlen(I(c)->caption) * 6 + 4; e = &ted[t++]; e->te_ptext = I(c)->caption; e->te_ptmplt = e->te_pvalid = ""; e->te_font = 5; e->te_just = 2; e->te_color = on ? 0x01F1 : 0x01F0 | 0x100; e->te_thickness = 0; e->te_txtlen = strlen(I(c)->caption) + 1; e->te_tmplen = 1; obj(o, G_BOXTEXT, 0, (long)e, (r.w - w) / 2, r.h - 9, w, 9); add(top, o); o++; }
+            if (*I(c)->shown) { int w = strlen(I(c)->shown) * 6 + 4; e = &ted[t++]; e->te_ptext = I(c)->shown; e->te_ptmplt = e->te_pvalid = ""; e->te_font = 5; e->te_just = 2; e->te_color = on ? 0x01F1 : 0x01F0 | 0x100; e->te_thickness = 0; e->te_txtlen = strlen(I(c)->shown) + 1; e->te_tmplen = 1; obj(o, G_BOXTEXT, 0, (long)e, (r.w - w) / 2, r.h - 9, w, 9); add(top, o); o++; }
         }
     }
     tree[o-1].ob_flags |= OF_LASTOB; f->tree = tree; wind_set(0, WF_NEWDESK, (long)tree >> 16, (int)((long)tree & 0xffff), 0, 0); free(ot); free(ob); free(ote); free(ow); return 1;

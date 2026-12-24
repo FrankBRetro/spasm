@@ -1,0 +1,16 @@
+menu File|New project
+type LONG
+key Return
+fsel C:\My own projects\A long project name.PRJ
+expect Canvas
+expect LONG.C
+menu File|New
+type int nothing;
+menu File|Save as
+fsel C:\My own projects\A long project name\Some more code.c
+menu Project|Add file
+fsel C:\My own projects\A long project name\Some more code.c
+key ^B
+until Done.
+shot l2.ppm
+key ^Q

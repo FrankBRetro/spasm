@@ -417,9 +417,9 @@ int app_run(void) {
     short cw, ch;
     apid = appl_init(); if (apid < 0) return 1;
     graf_handle(&cw, &ch, &bw, &bh); app_cw = cw; app_ch = ch; wind_rect(0, WF_WORKXYWH, &desk); { EACH(f) prepare(f); }
-    if (_isacc) { if (aes_version >= 0x400) shel_write(9, 1, 0, "", ""); accessory(); if (app_vdi) leave_station(); appl_exit(); return 0; }
+    if (_isacc) { if (aes_version >= 0x400) shel_write(9, 0x101, 0, "", ""); accessory(); if (app_vdi) leave_station(); appl_exit(); return 0; }
     station();
-    graf_mouse(ARROW, NULL); if (aes_version >= 0x400) shel_write(9, 1, 0, "", "");        /* we understand AP_TERM */
+    graf_mouse(ARROW, NULL); if (aes_version >= 0x400) shel_write(9, 0x101, 0, "", "");        /* we understand AP_TERM (1) and take long file names (0x100). Never on an older AES: it would start "" when we end */
     make_menu(); { EACH(f) if (f->kind == FK_DESKTOP) { form_show(f); break; } } if (app_init) app_init(); else if (app_forms[0] && app_forms[0]->kind != FK_DESKTOP) form_show(app_forms[0]);
     while (!quit) { int open = hook_message != NULL; { EACH(f) if (f->win) open = 1; } if (_desk_form) open = 1; if (!open && app_menu[0].kind == MK_END) break; event(0); }
     { EACH(f) form_close(f); } if (_bury) _bury(); if (hook_end) hook_end(); if (menu_tree) menu_bar(menu_tree, 0);

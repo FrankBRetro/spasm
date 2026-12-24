@@ -77,7 +77,7 @@ void table_view(CONTROL *c, int icons);|Shows the rows as icons or as text.|icon
 +paths=a line for each, with \n between them: what drop_text and files_picked give
 +from=what: a file or a folder with all that is in it
 +to=its new path
-int folder_read(const char *path, FILEINFO **list);|Reads what is in a folder: name, size, date, and whether it is a folder itself.|path="C:\\TEXTS\\*.TXT"|list=gets the entries; free(list) when you are done|=how many, -1 if there is no such folder
+int folder_read(const char *path, FILEINFO **list);|Reads what is in a folder: name, size, date, and whether it is a folder itself.|path="C:\\TEXTS\\*.TXT"|list=gets the entries; free(list) when you are done, their names go too|=how many, -1 if there is no such folder
 char *file_date(const FILEINFO *f, char *buf);|Writes a file's date as 2026-12-24.|=buf
 char *file_time(const FILEINFO *f, char *buf);|Writes a file's time as 09:46.|=buf
 int drive_there(int drive);|Tells whether there is such a drive.|drive=0 for A:, 2 for C:|=1 if there is, 0 if not
@@ -89,6 +89,8 @@ int folder_make(const char *path);|Makes a new folder.|=1 if it worked
 int file_is_program(const char *path);|Tells by the name whether it is a program: .PRG, .APP, .GTP, .TOS, .TTP or .ACC.|=1 if it is
 int file_is_folder(const char *path);|Tells whether it is a folder. "C:\\" is one too.|=1 if it is
 const char *file_name(const char *path);|Finds the last part of a path.|=the name
+int file_name_max(const char *path);|Tells how long a name can be on the drive or in the folder of a path. Ask before you make up a name yourself.|path=a path with a name, or a folder with a \ at the end|=12 for 8.3 names, otherwise more
+void file_name_fit(char *path);|Turns the name in a path into an 8.3 one, if the drive has no others. The file selector does this already.|path=is changed
 int files_copy(const char *paths, const char *folder);|Copies several files. Asks before one is replaced, and says what went wrong.|folder=where to, with a \ at the end|=how many were copied
 int files_move(const char *paths, const char *folder);|Moves several files. Asks before one is replaced, and says what went wrong.|folder=where to, with a \ at the end|=how many were moved
 int files_delete(const char *paths);|Deletes several files, without asking first.|=how many were deleted
@@ -305,7 +307,7 @@ int graf_rubberbox(int x, int y, int minw, int minh, short *w, short *h);|Lets t
 int graf_dragbox(int w, int h, int x, int y, const GRECT *bound, short *ex, short *ey);|Lets the user move a box while the button is held.|w,h=its size|bound=it stays inside|ex,ey=get where it ended|=0 if it failed
 int scrp_read(char *path);|Tells where the clipboard's folder is.|path=gets it: room for 128 letters|=0 if there is none
 int scrp_write(const char *path);|Sets the clipboard's folder.|path=the folder|=0 if it failed
-int fsel_exinput(char *path, char *name, short *button, const char *title);|Shows the system's file selector. file_pick is simpler.|path=in and out: the folder and mask|name=in and out: the name, 12 letters|button=gets 0 for Cancel|title=the text at the top|=0 if it failed
+int fsel_exinput(char *path, char *name, short *button, const char *title);|Shows the system's file selector. file_pick is simpler.|path=in and out: the folder and mask|name=in and out: the name. Both need room for 256 letters|button=gets 0 for Cancel|title=the text at the top|=0 if it failed
 int wind_create(int kind, const GRECT *r);|Makes a window, not shown yet.|kind=what it has: NAME, CLOSER, MOVER, SIZER... added|r=the largest size it can have|=its handle, or below 0
 int wind_open(int w, const GRECT *r);|Shows a window.|r=where, with its borders|=0 if it failed
 int wind_close(int w);|Takes a window off the screen.|=0 if it failed
@@ -414,6 +416,11 @@ long Mfree(void *p);|Gives memory back that Malloc gave.|p=its address|=0, or be
 long Pexec(int mode, const char *name, const char *tail, const char *env);|Starts a program.|mode=0 waits for it, 100 does not (MiNT)|name=its path|tail=its command line: a length, then the text|env=NULL for ours|=what it returned, or below 0
 long Pterm0(void);|Ends the program at once.|=nothing
 long Pwaitpid(int pid, int nohang, void *usage);|Asks after a program that was started (MiNT).|pid=its number, -1 for any|nohang=1 does not wait|usage=NULL|=0 if it still runs
+long Dopendir(const char *path, int mode);|Begins to read a folder, with long names. Only MiNT and the like have it; folder_read works everywhere.|path=the folder|mode=0 long names, 1 names as TOS has them|=a handle; -32 where there is no such call
+long Dreaddir(int size, long handle, char *buf);|Reads the next name of a folder (MiNT).|size=how long buf is|handle=from Dopendir|buf=gets four bytes and then the name|=0; below 0 at the end
+long Dclosedir(long handle);|Ends what Dopendir has begun (MiNT).|handle=from Dopendir|=0, or below 0
+long Fxattr(int link, const char *path, void *attributes);|Tells all about a file (MiNT).|link=0 follows links, 1 does not|path=the file|attributes=gets 52 bytes, an XATTR|=0, or below 0
+long Dpathconf(const char *path, int what);|Asks for limits of a drive (MiNT). file_name_max is simpler.|path=a folder on it|what=3: how long names can be|=the answer, or below 0
 long Pgetpid(void);|Gives our program's number (MiNT).|=the number, below 0 without MiNT
 long Super(void *sp);|Changes to supervisor mode and back.|sp=0 to change, then what came back|=the old stack
 long Supexec(long (*f)(void));|Runs a routine in supervisor mode.|f=long name(void)|=what it returned

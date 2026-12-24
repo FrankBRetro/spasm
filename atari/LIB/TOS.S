@@ -510,3 +510,49 @@ _Cconrs:
 	lea	6(sp),sp
 	movem.l	(sp)+,d2/a2
 	rts
+_Dopendir:
+	movem.l	d2/a2,-(sp)
+	move.w	18(sp),-(sp)
+	move.l	14(sp),-(sp)
+	move.w	#296,-(sp)
+	trap	#1
+	lea	8(sp),sp
+	movem.l	(sp)+,d2/a2
+	rts
+_Dreaddir:
+	movem.l	d2/a2,-(sp)
+	move.l	20(sp),-(sp)
+	move.l	20(sp),-(sp)
+	move.w	22(sp),-(sp)
+	move.w	#297,-(sp)
+	trap	#1
+	lea	12(sp),sp
+	movem.l	(sp)+,d2/a2
+	rts
+_Dclosedir:
+	movem.l	d2/a2,-(sp)
+	move.l	12(sp),-(sp)
+	move.w	#299,-(sp)
+	trap	#1
+	lea	6(sp),sp
+	movem.l	(sp)+,d2/a2
+	rts
+_Fxattr:
+	movem.l	d2/a2,-(sp)
+	move.l	20(sp),-(sp)
+	move.l	20(sp),-(sp)
+	move.w	22(sp),-(sp)
+	move.w	#300,-(sp)
+	trap	#1
+	lea	12(sp),sp
+	movem.l	(sp)+,d2/a2
+	rts
+_Dpathconf:
+	movem.l	d2/a2,-(sp)
+	move.w	18(sp),-(sp)
+	move.l	14(sp),-(sp)
+	move.w	#292,-(sp)
+	trap	#1
+	lea	8(sp),sp
+	movem.l	(sp)+,d2/a2
+	rts

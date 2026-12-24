@@ -36,7 +36,7 @@ static int back(const Ctl *c) { return c->type == P_BOX || PAGED(c->type); }    
 static struct { char path[130]; IMAGE *im; } pics[NPIC]; static int npic;
 static IMAGE *own(const char *n) { static const struct { const char *n; const PICTURE *p; } k[] = { {"disk",&pic_disk},{"folder",&pic_folder},{"program",&pic_program},{"file",&pic_file},{"trash",&pic_trash},{"trash_full",&pic_trash_full} }; int i; for (i = 0; i < 6; i++) if (!strcmp(k[i].n, n)) return _picture(k[i].p); return NULL; }
 static IMAGE *picture(const char *file) {
-    char p[210], n[80]; int i; strcpy(n, file); n[strcspn(n, "\n>/!?:")] = 0; if (n[0] && n[1] == ':') return NULL; if (*n == '*') return own(n + 1); if (!*n) return NULL; path_of(p, n); if (strlen(p) > 128) return NULL; for (i = 0; i < NPIC; i++) if (!stricmp(pics[i].path, p)) return pics[i].im;
+    char p[210], n[80]; int i; strcpy(n, file); n[strcspn(n, "\n>/:")] = 0; { int k = strlen(n); if (k > 1 && (n[k-1] == '!' || n[k-1] == '?')) n[k-1] = 0; } if (n[0] && n[1] == ':') return NULL; if (*n == '*') return own(n + 1); if (!*n) return NULL; path_of(p, n); if (strlen(p) > 128) return NULL; for (i = 0; i < NPIC; i++) if (!stricmp(pics[i].path, p)) return pics[i].im;
     i = npic++ % NPIC; image_free(pics[i].im); strcpy(pics[i].path, p); graf_mouse(BUSYBEE, NULL); pics[i].im = image_load(p); graf_mouse(ARROW, NULL); return pics[i].im;
 }
 static void forget(void) { int i; for (i = 0; i < NPIC; i++) { image_free(pics[i].im); pics[i].im = NULL; pics[i].path[0] = 0; } }           /* the file may have changed */

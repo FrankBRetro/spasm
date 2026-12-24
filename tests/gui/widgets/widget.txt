@@ -71,7 +71,7 @@ expect ONE.TXT
 absent TWO.DOC
 shot w5.ppm
 # the first click brings the window to the front
-near 51 0 Colour:
+near 1 0 Colour:
 near 51 0 Colour:
 clicktext Falcon
 expect Type Falcon.

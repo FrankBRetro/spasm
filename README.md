@@ -96,7 +96,7 @@ editor, and a build in the background, during which SpIDE answered within half a
 Atari:** the debugger's exception handling (above all with memory protection and on a 68030 or 68040), system fonts other than
 8 x 16, the 4-colour screen, 4 MB or less with MultiTOS, and programs with the FPU. Nor the look-up, the list of
 events, the brace styles, About and Preferences as forms, menu entries that open forms, pictures, forms that can be sized, and everything about
-backgrounds, icons, tables, folders, tool bars, dates and tool windows: those are newer than that run.
+backgrounds, icons, tables, folders, tool bars, dates and tool windows, and long file names: those are newer than that run.
 
 The widget demo in `tests/gui/widgets` takes about 250 million instructions to build, four fifths of them in the assembler:
 two minutes on that 32 MHz machine, so some eight minutes on an 8 MHz ST (estimated). It needs about 1.6 MB. `examples/desktop`

@@ -188,7 +188,7 @@ static void routine(FILE *h, const char *s) { if (*s && !in_library(s)) fprintf(
 const char *prj_generate(const Proj *p, const char *dir, const char *lib, int debug) {
     char path[300], a[40], b[40], c[40], opened[MAXMENU]; FILE *s, *h; Form *f; int ex, i, k, n = 0, widgets = 0, docs = 0, places = 0, about = 0, desk = 0; long used = 0; const char *e; const char *r; P = p; memset(opened, 0, sizeof opened);
     sprintf(path, "%sBUILD.RSP", dir); s = fopen(path, "w"); if (!s) return "BUILD.RSP can't be written.";
-    if (p->forms) fputs("-forms ", s); fprintf(s, "-quiet -L%s -I%s%s%s%s -o \"%sBUILD.S\"\n", lib, *dir ? dir : ".", cpu_opt[p->cpu], debug ? " -g" : "", p->type == PT_ASM && !p->forms ? " -nostart" : p->forms && p->kind == PK_ACCESSORY ? " -acc" : "", dir); { for (i = 0, k = 0; p->name[i] && k < 8; i++) if (isalnum((unsigned char)p->name[i])) a[k++] = (char)toupper((unsigned char)p->name[i]); a[k] = 0; if (k) fprintf(s, "-name %s\n", a); }
+    if (p->forms) fputs("-forms ", s); fprintf(s, "-quiet \"-L%s\" \"-I%s\"%s%s%s -o \"%sBUILD.S\"\n", lib, *dir ? dir : ".", cpu_opt[p->cpu], debug ? " -g" : "", p->type == PT_ASM && !p->forms ? " -nostart" : p->forms && p->kind == PK_ACCESSORY ? " -acc" : "", dir); { for (i = 0, k = 0; p->name[i] && k < 8; i++) if (isalnum((unsigned char)p->name[i])) a[k++] = (char)toupper((unsigned char)p->name[i]); a[k] = 0; if (k) fprintf(s, "-name %s\n", a); }
     if (debug) fprintf(s, "\"-dbg=%sBUILD.DBG\"\n", dir);
     for (i = 0; i < p->nfile; i++) if (has_ext(p->file[i], ".C") || has_ext(p->file[i], ".BAS") || has_ext(p->file[i], ".S")) fprintf(s, "\"%s%s\"\n", dir, p->file[i]);
     if (p->forms) fprintf(s, "\"%sFORMS.S\"\n", dir);

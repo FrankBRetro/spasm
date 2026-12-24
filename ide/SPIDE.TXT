@@ -100,6 +100,11 @@ Common jobs
   FORM.H: app_say, app_yes, app_ask, app_every, win_tile, win_cascade
   GEM.H and FORMLOW.H: the AES and VDI themselves, whenever you want.
 
+Long file names
+  Used wherever the system and the drive have them; 8.3 on TOS drives.
+  A path has up to 126 letters. The extension follows the last dot and
+  can be long. file_name_max(path) is 12 where only 8.3 names fit.
+
 Several languages
   Each routine of a form can be in C, assembler or BASIC. A double-click
   on an object asks for the language if the project has more than one.

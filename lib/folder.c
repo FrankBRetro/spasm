@@ -8,21 +8,11 @@
 #include <string.h>
 #include <stdio.h>
 #define ROOM 140
-const char *file_name(const char *p) { const char *q = p; for (; *p; p++) if ((*p == '\\' || *p == ':') && p[1]) q = p + 1; return q; }
-static int by_name(const void *a, const void *b) { const FILEINFO *x = a, *y = b; if (x->folder != y->folder) return y->folder - x->folder; return stricmp(x->name, y->name); }
-int folder_read(const char *path, FILEINFO **list) {
-    DTA d; void *old = Fgetdta(); FILEINFO *v = NULL; int n = 0, cap = 0; long r; char m[ROOM], mask[16]; const char *f = strrchr(path, '\\'); *list = NULL; if (!f || strlen(path) > 126) return -1; strcpy(mask, f[1] && strlen(f + 1) < 14 ? f + 1 : "*.*"); memcpy(m, path, f - path + 1); strcpy(m + (f - path) + 1, "*.*");
-    Fsetdta(&d); r = Fsfirst(m, 0x17); if (r < 0 && r != -33 && r != -49) { Fsetdta(old); return -1; }
-    for (; r >= 0; r = Fsnext()) { int folder = (d.d_attrib & 0x10) != 0; if (d.d_fname[0] == '.' || (!folder && !_fits(mask, d.d_fname))) continue; if (n == cap) { FILEINFO *q = realloc(v, (cap += cap / 2 + 32) * sizeof(FILEINFO)); if (!q) break; v = q; } strcpy(v[n].name, d.d_fname); v[n].folder = folder; v[n].attr = d.d_attrib; v[n].size = d.d_length; v[n].date = d.d_date; v[n].time = d.d_time; n++; }
-    Fsetdta(old); if (n > 1) qsort(v, n, sizeof(FILEINFO), by_name); *list = v; return n;
-}
 char *file_date(const FILEINFO *f, char *b) { if (f->date) sprintf(b, "%d-%02d-%02d", (f->date >> 9 & 127) + 1980, f->date >> 5 & 15, f->date & 31); else *b = 0; return b; }
 char *file_time(const FILEINFO *f, char *b) { if (!f->date && !f->time) { *b = 0; return b; } sprintf(b, "%02d:%02d", f->time >> 11 & 31, f->time >> 5 & 63); return b; }
-int drive_there(int d) { return d >= 0 && d < 32 && Dsetdrv(Dgetdrv()) >> d & 1; }
 
 /* ---- files, and folders with all that is in them ---- */
-int file_is_folder(const char *p) { DTA d; void *old = Fgetdta(); long r; int n = strlen(p); char b[ROOM]; if (!n || n > 126) return 0; strcpy(b, p); if (b[n-1] == '\\') b[--n] = 0; if (n == 2 && b[1] == ':') return drive_there(toupper_(*b) - 'A'); Fsetdta(&d); r = Fsfirst(b, 0x17); Fsetdta(old); return r >= 0 && d.d_attrib & 0x10; }
-static int there(const char *p) { DTA d; void *old = Fgetdta(); long r; Fsetdta(&d); r = Fsfirst(p, 0x17); Fsetdta(old); return r >= 0; }
+#define there(p) (_file_kind(p) != 0)
 int folder_make(const char *p) { return Dcreate(p) >= 0; }
 static int one(const char *from, const char *to) {
     long a = Fopen(from, 0), b, n, size = 32768; char *buf; int ok = 1; short when[2]; if (a < 0) return 0; while ((buf = malloc(size)) == NULL && size > 512) size /= 2; if (!buf) { Fclose(a); return 0; } b = Fcreate(to, 0); if (b < 0) { free(buf); Fclose(a); return 0; }
@@ -45,8 +35,8 @@ static int each(const char *paths, const char *folder, int move) {        /* mov
     for (; *paths; paths += n + (paths[n] != 0)) {
         int ok; n = strcspn(paths, "\n"); if (!n || n > 126) continue; memcpy(a, paths, n); a[n] = 0; if (a[n-1] == '\\' && n > 3) a[n-1] = 0;
         if (move == 2) ok = file_delete(a);
-        else { if (!joined(b, folder, file_name(a))) continue; if (!stricmp(a, b)) continue; if (n <= 3) { sprintf(b, "%.120s", folder); } else if (!all && there(b)) { int r; sprintf(t, "[2][%.12s is there already.|Replace it?][Replace|All|Skip]", file_name(a)); graf_mouse(ARROW, NULL); r = app_alert(1, t); graf_mouse(BUSYBEE, NULL); if (r == 3) continue; if (r == 2) all = 1; } ok = move ? file_move(a, b) : file_copy(a, b); }
-        if (ok) { done++; continue; } sprintf(t, "%.12s could not be %s.", file_name(a), move == 2 ? "deleted" : move ? "moved" : "copied"); graf_mouse(ARROW, NULL); app_say(t); break;
+        else { if (!joined(b, folder, file_name(a))) { sprintf(t, "%.60s: its path would be too long.", file_name(a)); graf_mouse(ARROW, NULL); app_say(t); break; } file_name_fit(b); if (!stricmp(a, b)) continue; if (n <= 3) { sprintf(b, "%.120s", folder); } else if (!all && there(b)) { int r; sprintf(t, "[2][%.28s|is there already. Replace it?][Replace|All|Skip]", file_name(a)); graf_mouse(ARROW, NULL); r = app_alert(1, t); graf_mouse(BUSYBEE, NULL); if (r == 3) continue; if (r == 2) all = 1; } ok = move ? file_move(a, b) : file_copy(a, b); }
+        if (ok) { done++; continue; } sprintf(t, "%.60s could not be %s.", file_name(a), move == 2 ? "deleted" : move ? "moved" : "copied"); graf_mouse(ARROW, NULL); app_say(t); break;
     }
     graf_mouse(ARROW, NULL); return done;
 }
@@ -66,7 +56,7 @@ int program_run(const char *path, const char *tail) {
 }
 
 /* ---- the Files object ---- */
-typedef struct { char dir[ROOM], mask[16]; FILEINFO *v; int n; char *picked; } SHOWN;
+typedef struct { char dir[ROOM], mask[64]; FILEINFO *v; int n; char *picked; } SHOWN;
 #define T(c) ((TABLE *)(c)->data)
 #define S(c) ((SHOWN *)T(c)->more)
 static int order(const ROW *a, const ROW *b, int col, int down) { const FILEINFO *x = (const FILEINFO *)a->tag, *y = (const FILEINFO *)b->tag; int r; if (x->folder != y->folder) return y->folder - x->folder; r = col == 1 ? (x->size < y->size ? -1 : x->size > y->size) : col >= 2 ? (x->date != y->date ? (x->date < y->date ? -1 : 1) : x->time < y->time ? -1 : x->time > y->time) : 0; if (!r) r = stricmp(x->name, y->name); return down ? -r : r; }
@@ -74,8 +64,9 @@ char *files_path(CONTROL *c, int i, char *b) { const FILEINFO *f = (const FILEIN
 static void path_(CONTROL *c, int i, char *b) { files_path(c, i, b); }
 static int open_(CONTROL *c, int i) { const FILEINFO *f = (const FILEINFO *)table_tag(c, i); char b[ROOM]; if (!f || !f->folder) return 0; files_path(c, i, b); if (strlen(b) + strlen(S(c)->mask) > 126) return 1; strcat(b, S(c)->mask); files_show(c, b); if (c->change) c->change(c->form, c); return 1; }
 void files_show(CONTROL *c, const char *path) {
-    TABLE *t = T(c); SHOWN *s; const char *q; int i, n; char b[ROOM], line[80], d[14], m[14]; FILEINFO *v; if (!t || !(s = S(c)) || strlen(path) > 124) return; strcpy(b, path); if (!strchr(b, '*') && b[strlen(b)-1] != '\\' && file_is_folder(b)) strcat(b, "\\"); q = strrchr(b, '\\'); if (!q) return; graf_mouse(BUSYBEE, NULL); n = folder_read(b, &v); graf_mouse(ARROW, NULL); if (n < 0) { if (c->form) app_say("The folder cannot be read."); return; }
-    strcpy(s->mask, q[1] && strlen(q + 1) < 14 ? q + 1 : "*.*"); i = q - b + 1; if (i != strlen(s->dir) || memcmp(s->dir, b, i)) t->first = 0; memcpy(s->dir, b, i); s->dir[i] = 0; i = t->first; table_clear(c); t->first = i; free(s->v); s->v = v; s->n = n;
+    TABLE *t = T(c); SHOWN *s; const char *q; int i, n; char b[ROOM], line[200], d[14], m[14]; FILEINFO *v; if (!t || !(s = S(c)) || strlen(path) > 124) return; strcpy(b, path); if (!strchr(b, '*') && b[strlen(b)-1] != '\\' && file_is_folder(b)) strcat(b, "\\"); q = strrchr(b, '\\'); if (!q) return; graf_mouse(BUSYBEE, NULL); n = folder_read(b, &v); graf_mouse(ARROW, NULL); if (n < 0) { if (c->form) app_say("The folder cannot be read."); return; }
+    strcpy(s->mask, q[1] && strlen(q + 1) < 64 ? q + 1 : "*.*"); i = q - b + 1; if (i != strlen(s->dir) || memcmp(s->dir, b, i)) t->first = 0; memcpy(s->dir, b, i); s->dir[i] = 0; i = t->first; table_clear(c); t->first = i; free(s->v); s->v = v; s->n = n;
+    { int most = 13; for (i = 0; i < n; i++) if ((int)strlen(v[i].name) > most) most = strlen(v[i].name); t->col[0].width = most > 30 ? 30 : most; }          /* the column is as wide as the names, within reason */
     for (i = 0; i < n; i++) { int r; if (v[i].folder) sprintf(line, "\7%s\t\t%s\t%s", v[i].name, file_date(&v[i], d), file_time(&v[i], m)); else sprintf(line, " %s\t%ld\t%s\t%s", v[i].name, v[i].size, file_date(&v[i], d), file_time(&v[i], m)); r = table_add(c, line + (t->icons != 0), v[i].attr & 2 ? 9 : 0, (long)&v[i]); if (r < 0) break; table_icon(c, r, v[i].folder ? &pic_folder : file_is_program(v[i].name) ? &pic_program : &pic_file); }
     if (t->sort >= 0) table_sort(c, t->sort, t->down); ctl_redraw(c);
 }

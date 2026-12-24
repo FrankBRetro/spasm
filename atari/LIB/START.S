@@ -69,7 +69,39 @@ STACK	equ	32768
 	lea	$80(a5),a0		; the command line: length, text
 	moveq	#0,d0
 	move.b	(a0)+,d0
-	cmp.w	#126,d0
+	cmp.w	#127,d0			; 127: the words are in the environment, whole ones, after ARGV=
+	bne.s	.tail
+	move.l	$2c(a5),d2
+	beq.s	.tail
+	move.l	d2,a2
+.env:	tst.b	(a2)
+	beq.s	.tail			; not there
+	lea	__argvn,a1
+	move.l	a2,a3
+.cmp:	tst.b	(a1)
+	beq.s	.found
+	cmpm.b	(a1)+,(a3)+
+	beq.s	.cmp
+.over:	tst.b	(a2)+
+	bne.s	.over
+	bra.s	.env
+.found:	clr.b	(a2)			; for programs that we start it is not there
+.val:	tst.b	(a3)+
+	bne.s	.val
+	lea	__argv,a1
+	moveq	#0,d1
+.arg:	tst.b	(a3)
+	beq.s	.args
+	cmp.w	#64,d1
+	beq.s	.args
+	move.l	a3,(a1)+
+	addq.w	#1,d1
+.end1:	tst.b	(a3)+
+	bne.s	.end1
+	bra.s	.arg
+.args:	tst.w	d1
+	bne	.done
+.tail:	cmp.w	#126,d0
 	bls.s	.len
 	moveq	#126,d0			; (longer ones are marked with 127: we take what is here)
 .len:	clr.b	(a0,d0.w)
@@ -151,6 +183,8 @@ __sorry:
 	endc
 	section	data
 __none:	dc.w	0
+__argvn:	dc.b	"ARGV=",0
+	even
 	ifd	ACC
 	ifd	__CPU
 	even

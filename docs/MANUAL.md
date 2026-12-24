@@ -593,6 +593,24 @@ file_ask("C:\\", "Open", "*.TXT", opened);              /* goes on; calls opened
 
 After a form has closed, `f->result` is 0 for Cancel, or else the number of the button.
 
+### Long file names
+
+Programs made with SpIDE take long names wherever the system has them. The library tells the AES so when the program starts, reads
+folders with long names, and keeps to 8.3 names on TOS drives and under plain TOS. What is left for you:
+
+- A whole path has at most 126 letters: `char path[140]` has room for any of them. If you call `fsel_exinput` yourself, the path and the name need 256
+  letters each.
+- The extension is what follows the last dot of the name, if there is one, and can be longer than three letters. `strrchr(file_name(path), '.')` finds it.
+  Compare without regard to case, with `stricmp`.
+- Before you make up a name, such as `report.txt.bak`, ask `file_name_max(path)`: 12 means 8.3 names only. `file_name_fit(path)` shortens
+  a name if the drive needs it.
+- `folder_read` gives long names; `Fsfirst` never does.
+- In a text program every `argv[i]` is one whole word, also with spaces: in quotation marks, or passed by the ARGV method.
+
+A program with its own event loop (*GEM by hand*) has to tell the AES itself, after `appl_init`:
+`if (aes_version >= 0x400) shel_write(9, 0x0100, 0, "", "");`, or `0x0101` if it also ends when it gets `AP_TERM`. Never without the
+question for the version.
+
 ### Long work
 
 Call `app_poll()` often. It redraws windows and handles events, and returns 0 when the program is to end:

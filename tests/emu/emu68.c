@@ -12,7 +12,7 @@ extern uint32_t *prof;
 #include <dirent.h>
 #include <sys/stat.h>
 
-uint32_t brk_, basepage; static int depth; static FILE *fh[40]; static bool running; static int retcode; static FILE *redir; static bool mint;
+uint32_t brk_, basepage; static int depth; static FILE *fh[40]; static bool running; static int retcode; static FILE *redir; static bool mint, lfn; static DIR *ld; static uint32_t envp;
 #define OUT (redir ? redir : stdout)
 static uint32_t dta;
 void fault(int v, const char *why) {
@@ -49,7 +49,7 @@ static int32_t load(const char *name, const char *cmd, uint32_t *bp) {     /* -3
     int c[4]; for (int i = 0; i < 4; i++) c[i] = fgetc(f); uint32_t o = (uint32_t)c[0] << 24 | (uint32_t)c[1] << 16 | (uint32_t)c[2] << 8 | (uint32_t)c[3];
     if (o && c[3] != EOF) { uint32_t p = base + 0x100; for (;;) { wr(p + o, rd(p + o, 4) + p, 4); int x; while ((x = fgetc(f)) == 1) o += 254; if (x <= 0) break; o += (uint32_t)x; } }
     fclose(f); wr(base, base, 4); wr(base + 4, top, 4); wr(base + 8, base + 0x100, 4); wr(base + 12, t, 4); wr(base + 16, base + 0x100 + t, 4); wr(base + 20, d, 4); wr(base + 24, base + 0x100 + t + d, 4); wr(base + 28, b, 4); wr(base + 32, base + 0x80, 4); wr(base + 0x24, basepage, 4);
-    size_t cl = strlen(cmd); if (cl > 126) cl = 126; mem[base + 0x80] = (uint8_t)cl; memcpy(mem + base + 0x81, cmd, cl); wr(base + 0x2c, 0x700, 4); brk_ = top; *bp = base; return 0;
+    size_t cl = strlen(cmd); if (cl > 126) cl = 126; bool av = envp && !strncmp(gstr(envp), "ARGV=", 5); mem[base + 0x80] = (uint8_t)cl; memcpy(mem + base + 0x81, cmd, cl); if (av) mem[base + 0x80] = 127; wr(base + 0x2c, av ? envp : 0x700, 4); envp = 0; brk_ = top; *bp = base; return 0;
 }
 static int run(uint32_t bp) {
     uint32_t sv[16], spc = pc, su = usp_, ss = ssp_, sb = basepage; uint16_t sr = get_sr(); bool rr = running; memcpy(sv, R, sizeof sv);
@@ -85,7 +85,7 @@ static void gemdos(void) {
     case 2: fputc((int)stk(2, 2) & 255, OUT); break; case 6: { int c = (int)stk(2, 2) & 255; if (c != 255) fputc(c, OUT); break; }
     case 9: fputs(gstr(stk(2, 4)), OUT); break;
     case 10: { uint32_t b = stk(2, 4); int n = 0, c, m = (int)rd(b, 1); fflush(stdout); while ((c = getchar()) != EOF && c != '\n') if (n < m) wr(b + 2 + (uint32_t)n++, (uint32_t)c, 1); wr(b + 1, (uint32_t)n, 1); break; }
-    case 11: r = 0; break; case 0x19: r = 2; break; case 0x0e: r = 4; break; case 0x1a: dta = stk(2, 4); break; case 0x2f: r = dta; break;
+    case 11: r = 0; break; case 0x19: r = 2; break; case 0x0e: r = lfn ? 12 : 4; break; case 0x1a: dta = stk(2, 4); break; case 0x2f: r = dta; break;
     case 0x20: { uint32_t a = stk(2, 4); if (a == 1) { r = fS ? 0xffffffffu : 0; break; } if (fS) { usp_ = R[15]; uint32_t sp = R[15]; R[15] = a ? a : sp; set_sr((uint16_t)(get_sr() & ~0x2000)); R[15] = sp; } else { uint32_t old = ssp_, sp = R[15]; if (a) ssp_ = a; set_sr((uint16_t)(get_sr() | 0x2000)); R[15] = sp; r = old; } break; }
     case 0x2a: r = 0x5d97; break; case 0x2c: r = getenv("EMU_TIME") ? (uint32_t)atoi(getenv("EMU_TIME")) : 0x6000; break; case 0x30: r = 0x1900; break; case 0x47: wr(stk(2, 4), 0, 1); break;
     case 0x3a: r = rmdir(host(gstr(stk(2, 4)))) ? (uint32_t)-36 : 0; break;
@@ -100,12 +100,18 @@ static void gemdos(void) {
     case 0x44: case 0x48: r = f == 0x44 && (int32_t)stk(2, 4) == -1 ? Malloc(-1) : Malloc((int32_t)stk(2, 4)); break;
     case 0x49: { uint32_t a = stk(2, 4); r = (uint32_t)-40; for (int i = 0; i < nblk; i++) if (blk[i].a == a && !(blk[i].n >> 31)) { blk[i].n |= 0x80000000u; r = 0; break; } break; }
     case 0x4a: { uint32_t a = stk(4, 4), n = stk(8, 4); if (a == basepage) brk_ = a + n; break; }
-    case 0x4b: { int m = (int)stk(2, 2); uint32_t a = stk(4, 4), c = stk(8, 4); char cmd[130] = ""; if (m != 4 && c) { int n = (int)rd(c, 1); if (n > 126) n = (int)strlen(gstr(c + 1)); for (int i = 0; i < n; i++) cmd[i] = (char)rd(c + 1 + (uint32_t)i, 1); cmd[n] = 0; } char nm[300]; snprintf(nm, sizeof nm, "%s", m == 4 || m == 6 ? "" : gstr(a)); fflush(stdout); r = (uint32_t)pexec(m == 6 ? 4 : m, nm, cmd, c); break; }
+    case 0x4b: { int m = (int)stk(2, 2); uint32_t a = stk(4, 4), c = stk(8, 4); char cmd[130] = ""; if (m != 4 && c) { int n = (int)rd(c, 1); envp = stk(12, 4); if (n > 126) n = (int)strlen(gstr(c + 1)); for (int i = 0; i < n; i++) cmd[i] = (char)rd(c + 1 + (uint32_t)i, 1); cmd[n] = 0; } char nm[300]; snprintf(nm, sizeof nm, "%s", m == 4 || m == 6 ? "" : gstr(a)); fflush(stdout); r = (uint32_t)pexec(m == 6 ? 4 : m, nm, cmd, c); break; }
     case 0x45: r = stk(2, 2) == 1 ? 30 : 31; break; case 0x46: { int h1 = (int)stk(2, 2), h2 = (int)stk(4, 2); if (h1 == 1) redir = h2 >= 30 ? NULL : fh[h2]; r = 0; break; }
     case 0x4e: { char t[1200]; strcpy(t, host(gstr(stk(2, 4)))); char *q = strrchr(t, '/'); snprintf(spat, sizeof spat, "%.60s", q ? q + 1 : t); if (q) q[1] = 0; strcpy(sdir, t); if (sd) closedir(sd); sd = opendir(sdir); r = sd ? (uint32_t)snext() : (uint32_t)-33; break; }
     case 0x4f: r = (uint32_t)snext(); break;
     case 0x56: { char t[1200]; strcpy(t, host(gstr(stk(4, 4)))); r = rename(t, host(gstr(stk(8, 4)))) ? (uint32_t)-33 : 0; break; }
     case 0x57: r = 0; break;
+    /* long names, with EMU_LONG; without it even a multitasking system has only Fsfirst here. Drive D: has 8.3 names */
+    case 0x124: r = !lfn ? (uint32_t)-32 : stk(6, 2) != 3 ? (uint32_t)-32 : (gstr(stk(2, 4))[0] & 0xdf) == 'D' ? 12 : 255; break;
+    case 0x128: r = (uint32_t)-32; if (lfn) { if (ld) closedir(ld); ld = opendir(host(gstr(stk(2, 4)))); r = ld ? 0x123456 : (uint32_t)-34; } break;
+    case 0x129: { struct dirent *e = ld ? readdir(ld) : NULL; uint32_t b = stk(8, 4); if (!e) { r = (uint32_t)-49; break; } if (strlen(e->d_name) + 5 > stk(2, 2)) { r = (uint32_t)-64; break; } wr(b, 1, 4); for (int i = 0; ; i++) { wr(b + 4 + (uint32_t)i, (uint8_t)e->d_name[i], 1); if (!e->d_name[i]) break; } r = 0; break; }
+    case 0x12b: if (ld) closedir(ld); ld = NULL; r = 0; break;
+    case 0x12c: { struct stat st; uint32_t b = stk(8, 4); r = (uint32_t)-32; if (!lfn) break; r = (uint32_t)-33; if (stat(host(gstr(stk(4, 4))), &st)) break; for (int i = 0; i < 52; i++) wr(b + (uint32_t)i, 0, 1); wr(b, S_ISDIR(st.st_mode) ? 0x41ff : 0x81ff, 2); wr(b + 16, (uint32_t)st.st_size, 4); wr(b + 28, 0x6000, 2); wr(b + 30, 0x5d97, 2); wr(b + 40, S_ISDIR(st.st_mode) ? 0x10 : 0, 2); r = 0; break; }
     case 0x10b: r = mint ? 5 : (uint32_t)-32; break;
     case 0x13a: if (!mint) r = (uint32_t)-32; else if (async_code < 0) r = 0; else { r = 6u << 16 | (uint32_t)(async_code & 255);       /* as MiNT 1.0 does, */ async_code = -1; } break;
     default: r = (uint32_t)-32;         /* no MiNT calls: programs must cope */
@@ -123,7 +129,7 @@ int main(int argc, char **argv) {
     for (; i < argc && argv[i][0] == '-'; i += 2) { if (!strcmp(argv[i], "-max") && i + 1 < argc) maxsteps = strtoull(argv[i+1], NULL, 0) * 1000000; else if (!strcmp(argv[i], "-gem") && i + 1 < argc) script = argv[i+1]; else break; }
     if (i >= argc) { fputs("usage: emu68 [-max millions] [-gem script] program [arguments]\n", stderr); return 1; }
     memsize = 0x400000; { const char *mb = getenv("EMU_KB"); if (mb) memsize = (uint32_t)atoi(mb) * 1024; } mem = calloc(1, memsize); brk_ = 0x10000; ssp_ = 0x8000; dta = 0x780; { const char *c = getenv("EMU_CPU"); if (c) { cpu_model = atoi(c) % 100; has_fpu = cpu_model == 40 || strstr(c, "fpu"); } }      /* EMU_CPU=68030, 68030fpu or 68040; the cookies say so */
-    wr(0x5a0, 0x600, 4); wr(0x600, 0x5f435055, 4); wr(0x604, (uint32_t)cpu_model, 4); wr(0x608, 0x5f465055, 4); wr(0x60c, !has_fpu ? 0 : cpu_model == 40 ? 0x80000 : 0x60000, 4); wr(0x610, 0, 4); mem[0x4f2] = 0; gem_init(script); mint = getenv("EMU_MINT") != NULL;
+    wr(0x5a0, 0x600, 4); wr(0x600, 0x5f435055, 4); wr(0x604, (uint32_t)cpu_model, 4); wr(0x608, 0x5f465055, 4); wr(0x60c, !has_fpu ? 0 : cpu_model == 40 ? 0x80000 : 0x60000, 4); wr(0x610, 0, 4); mem[0x4f2] = 0; gem_init(script); mint = getenv("EMU_MINT") != NULL; lfn = getenv("EMU_LONG") != NULL;
     const char *prog = argv[i++]; char cmd[200] = ""; for (; i < argc; i++) { if (strlen(cmd) + strlen(argv[i]) > 124) break; if (*cmd) strcat(cmd, " "); strcat(cmd, argv[i]); }
     if (getenv("EMU_PROF")) prof = calloc(0x200000, 4);
     int32_t rc = pexec(0, prog, cmd, 0); fflush(stdout); gem_done(); if (rc < 0) { fprintf(stderr, "can't run %s: error %d\n", prog, rc); return 97; } if (prof) { FILE *f = fopen(getenv("EMU_PROF"), "w"); for (uint32_t k = 0; k < 0x200000; k++) if (prof[k]) fprintf(f, "%x %u\n", k * 2, prof[k]); fclose(f); }

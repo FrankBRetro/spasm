@@ -29,7 +29,7 @@ Win *win_find(int h) { Win *w; for (w = wins; w; w = w->next) if (w->h == h) ret
 Win *win_top(void) { short h, d; wind_get(0, WF_TOP, &h, &d, &d, &d); return h > 0 ? win_find(h) : NULL; }
 static int dirty(Win *w) { return w->kind == W_EDIT ? ((Doc *)w->d)->dirty : w->kind == W_FORM ? ((Design *)w->d)->dirty : w->kind == W_PROJ ? prj_dirty : 0; }
 static char *path_in(Win *w) { return w->kind == W_EDIT ? ((Doc *)w->d)->path : w->kind == W_FORM ? ((Design *)w->d)->path : w->kind == W_PROJ ? prj_path : w->name; }
-void win_title(Win *w) { char *p = path_in(w); sprintf(w->name, "%s%s%s ", dirty(w) ? "*" : " ", w->kind == W_PROJ ? "Project " : "", w->kind == W_OUT ? "Output" : *p ? leaf(p) : "UNTITLED"); if (w->h) wind_str(w->h, WF_NAME, w->name); }
+void win_title(Win *w) { char *p = path_in(w); sprintf(w->name, "%s%s%.60s ", dirty(w) ? "*" : " ", w->kind == W_PROJ ? "Project " : "", w->kind == W_OUT ? "Output" : *p ? leaf(p) : "UNTITLED"); if (w->h) wind_str(w->h, WF_NAME, w->name); }
 static void extent(Win *w, long *rows, long *cols) { if (w->kind == W_FORM) { Design *d = w->d; *rows = d->f.h / 16 + 3; if (*rows < 16) *rows = 16; *cols = d->f.w / 8 + 14; } else { *rows = edit_height(w); *cols = 200; } }
 static int slide(long at, long all, long seen) { return all <= seen ? 0 : at * 1000 / (all - seen); }
 static int part(long all, long seen) { return all <= seen ? 1000 : seen * 1000 / all; }
@@ -97,7 +97,7 @@ void prj_changed(void) {                        /* the project window's list */
     d = w->d; while (d->n > 1) free(d->l[--d->n]); d->l[0][0] = 0; for (i = 0; i < prj.nfile; i++) { char *p = strdup(prj.file[i]); if (!p) break; if (!i) { free(d->l[0]); d->l[0] = p; } else { doc_add(d, p); free(p); } }
     if (d->cy >= d->n) d->cy = d->n - 1; win_title(w); measure(w); win_sliders(w); win_redraw(w);
 }
-static int prj_add(const char *f) { int i; for (i = 0; i < prj.nfile; i++) if (!stricmp(prj.file[i], f)) return 1; if (prj.nfile == MAXFILE) { cannot("the file cannot be added", "A project has room for 40 files."); return 0; } strcpy(prj.file[prj.nfile++], f); prj_dirty = 1; return 1; }
+static int prj_add(const char *f) { int i; for (i = 0; i < prj.nfile; i++) if (!stricmp(prj.file[i], f)) return 1; if (prj.nfile == MAXFILE) { cannot("the file cannot be added", "A project has room for 40 files."); return 0; } if (strlen(f) > 63) { cannot("the file cannot be added", "Its name with the folder has more than 63 letters. Copy it into the project's folder."); return 0; } strcpy(prj.file[prj.nfile++], f); prj_dirty = 1; return 1; }
 static void set_dir(void) { strcpy(prj_dir, prj_path); *(char *)leaf(prj_dir) = 0; }
 static void load_project(const char *p) { const char *e; if (!close_all()) return; e = prj_load(&prj, p); if (e) { cannot(leaf(p), e); return; } strcpy(prj_path, p); set_dir(); have_prj = 1; prj_dirty = 0; prj_changed(); menus(); }
 static int put_file(const char *name, const char *text) { char p[140]; FILE *f; path_of(p, name); if (exists(p)) return 1; f = fopen(p, "w"); if (!f) return 0; for (; *text; text++) { if (*text == '\n') fputc('\r', f); fputc(*text, f); } return !fclose(f); }
@@ -118,10 +118,10 @@ void about_edit(void) { char b[70], p[140]; if (!have_prj || !prj.forms || prj.k
 /* a project has a folder with its own name: C:\WORK\HELLO\HELLO.PRJ. The first tells whether a folder is that of a project, and leaves it; the
    second makes it, unless we are in it already */
 static int out_of_own(char *dir, const char *prj) {
-    int n = strlen(dir), k = strcspn(prj, "."), i; if (n < k + 4 || dir[n-1] != '\\' || dir[n-k-2] != '\\') return 0; for (i = 0; i < k; i++) if (toupper(dir[n-k-1+i]) != toupper(prj[i])) return 0; dir[n-k-1] = 0; return 1;
+    int n = strlen(dir), k, i; { const char *z = strrchr(prj, '.'); k = z ? z - prj : strlen(prj); } if (n < k + 4 || dir[n-1] != '\\' || dir[n-k-2] != '\\') return 0; for (i = 0; i < k; i++) if (toupper(dir[n-k-1+i]) != toupper(prj[i])) return 0; dir[n-k-1] = 0; return 1;
 }
 static void into_own(char *p) {
-    char dir[140], file[16]; int k; strcpy(dir, p); *(char *)leaf(dir) = 0; if (strlen(leaf(p)) > 12 || out_of_own(dir, leaf(p))) return; strcpy(file, leaf(p)); k = strcspn(file, "."); if (!k || strlen(dir) + k + 14 > 125) return;
+    char dir[140], file[130], *z; int k; strcpy(dir, p); *(char *)leaf(dir) = 0; if (out_of_own(dir, leaf(p))) return; strcpy(file, leaf(p)); z = strrchr(file, '.'); k = z ? z - file : strlen(file); if (!k || strlen(dir) + 2 * k + 14 > 100) return;
     strcat(dir, file); dir[strlen(dir) - strlen(file) + k] = 0; Dcreate(dir); sprintf(p, "%s\\%s", dir, file);       /* if it cannot be made, writing the project says so */
 }
 void file_newprj(void) {
@@ -150,7 +150,7 @@ void file_newprj(void) {
 static int in_dir(const char *p) { int n = strlen(prj_dir), i; for (i = 0; i < n; i++) if (toupper(p[i]) != toupper(prj_dir[i])) return 0; return !strchr(p + n, '\\'); }
 int pick_image(char *name) { char p[140]; strcpy(p, prj_dir); if (!pick(p, "Choose a picture", "*.IMG") || strlen(p) > 78) return 0; strcpy(name, in_dir(p) ? leaf(p) : p); return 1; }
 void prj_addfile(void) { char p[140]; strcpy(p, prj_dir); if (!pick(p, "Add to the project", "*.*")) return; if (prj_add(in_dir(p) ? leaf(p) : p)) prj_changed(); }
-void prj_remove(void) { Win *w = by_kind(W_PROJ); char b[120]; int i; if (!w || !prj.nfile) return; i = ((Doc *)w->d)->cy; if (i >= prj.nfile) return; sprintf(b, "[2][Take %.12s out of the|project? The file stays on|the disk.][Remove|Cancel]", leaf(prj.file[i])); if (app_alert(2, b) == 2) return; for (; i < prj.nfile - 1; i++) strcpy(prj.file[i], prj.file[i+1]); prj.nfile--; prj_dirty = 1; prj_changed(); }
+void prj_remove(void) { Win *w = by_kind(W_PROJ); char b[120]; int i; if (!w || !prj.nfile) return; i = ((Doc *)w->d)->cy; if (i >= prj.nfile) return; sprintf(b, "[2][Take %.24s|out of the project? The file stays on|the disk.][Remove|Cancel]", leaf(prj.file[i])); if (app_alert(2, b) == 2) return; for (; i < prj.nfile - 1; i++) strcpy(prj.file[i], prj.file[i+1]); prj.nfile--; prj_dirty = 1; prj_changed(); }
 void form_new_(void) {
     char p[140], b[16], *q; Form *f; ctl_set_text(&newform_name, ""); for (;;) { if (form_modal(&frm_newform) != &newform_ok - frm_newform.ctl + 1) return; if (ctl_value(&newform_about)) { about_edit(); return; } if (ctl_value(&newform_prefs) && !*ctl_text(&newform_name)) ctl_set_text(&newform_name, "prefs"); if (is_name(ctl_text(&newform_name))) break; app_alert(1, "[1][A name is made of letters,|digits and _ and starts with|a letter.][ OK ]"); }
     strcpy(b, ctl_text(&newform_name)); for (q = b; *q; q++) *q = toupper(*q); strcat(b, ".FRM"); path_of(p, b); if (exists(p)) { app_alert(1, "[1][There is a form of that|name already.][ OK ]"); return; }
@@ -230,7 +230,7 @@ void prj_props(void) {
 static char prg[140]; static void run(int dbg); static void start_tool(void);
 static void show_log(void) { char p[140], l[200]; FILE *f; path_of(p, "BUILD.LOG"); f = fopen(p, "r"); if (!f) return; while (fgets(l, sizeof l, f)) { l[strcspn(l, "\r\n")] = 0; if (*l) output(l); } fclose(f); Fdelete(p); }
 static long launch(const char *tool, const char *rsp) {        /* output goes to BUILD.LOG */
-    char p[140], t[130]; long r; sprintf(p, "%s%s", tool_dir, tool); sprintf(t + 1, "@%s%s", prj_dir, rsp); t[0] = strlen(t + 1);
+    char p[140], t[130]; long r; sprintf(p, "%s%s", tool_dir, tool); sprintf(t + 1, strchr(prj_dir, ' ') ? "\"@%s%s\"" : "@%s%s", prj_dir, rsp); t[0] = strlen(t + 1);
     { char l[140]; path_of(l, "BUILD.LOG"); logh = Fcreate(l, 0); } if (logh > 0) { sav1 = Fdup(1); Fforce(1, logh); if (mint) { sav2 = Fdup(2); Fforce(2, logh); } }
     graf_mouse(BUSYBEE, NULL); r = Pexec(mint ? 100 : 0, p, t, NULL); if (mint) graf_mouse(ARROW, NULL);
     if (logh > 0) { Fforce(1, sav1); Fclose(sav1); if (mint) { Fforce(2, sav2); Fclose(sav2); } Fclose(logh); } return r;
@@ -247,7 +247,7 @@ static void timer(void) { long r; if (!stage) return; r = Pwaitpid(pid, 1, NULL)
 static int build(int dbg) {
     const char *e; char p[140]; FILE *f; static char lib[140]; if (!have_prj || stage || !save_everything()) return 0;
     output_clear(); { Win *w = out_win(); if (w && w != win_top()) to_top(w); } sprintf(lib, "%sLIB", tool_dir); debugging = dbg; e = prj_generate(&prj, prj_dir, lib, dbg); if (e) { char t[200]; sprintf(t, "%.190s", e); output(t); after = 0; return 0; }
-    sprintf(prg, "%s%.8s.%s", prj_dir, leaf(prj_path), "PRG"); { char *q = strchr((char *)leaf(prg), '.'); strcpy(q + 1, prj_ext(&prj)); }
+    { const char *n = leaf(prj_path), *z = strrchr(n, '.'); int k = 0; strcpy(prg, prj_dir); { char *q = prg + strlen(prg); for (; n < z && k < 8; n++) if (isalnum(*n) || *n == '_' || *n == '-') q[k++] = *n; if (!k) q[k++] = 'P'; sprintf(q + k, ".%s", prj_ext(&prj)); } }          /* the program itself keeps to 8.3: it goes to other people's drives */
     path_of(p, "ASM.RSP"); f = fopen(p, "w"); if (!f) { cannot("ASM.RSP cannot be written", "The disk is full or write-protected."); return 0; } fprintf(f, "-quiet -align -Ftos -o \"%s\"\n", prg); if (dbg) fprintf(f, "\"-dbg=%sBUILD.DBG\"\n", prj_dir); fprintf(f, "\"%sBUILD.S\"\n", prj_dir); fclose(f);
     stage = 1; menus(); start_tool(); return 1;
 }
