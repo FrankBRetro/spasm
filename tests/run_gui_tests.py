@@ -23,15 +23,18 @@ class Gui(unittest.TestCase):
     def setUpClass(cls):
         tool('SPCC.TTP', 'cc'); tool('SPASM.TTP', 'src')
         upper(os.path.join(TOP, 'ide', '*'), os.path.join(WORK, 'ide')); project(os.path.join(WORK, 'ide'), 'SPIDE.PRJ', 'SPIDE.PRG', '-nosym', '-DSTACK=24576', '-tos-flags=7')
-    def ide(self, script, files=(), choice='', folder='P', tools=1, code='', mode='', **env):
+    def ide(self, script, files=(), choice='', folder='P', tools=2, code='', mode='', **env):
         d = tempfile.mkdtemp(dir=WORK); p = os.path.join(d, 'P'); os.mkdir(p); os.mkdir(os.path.join(d, 'CLIPBRD'))
         shutil.copytree(LIB, os.path.join(d, 'LIB'))
         for f in ('SPCC.TTP', 'SPASM.TTP', 'ide/SPIDE.PRG'): shutil.copy(os.path.join(WORK, f), d)
+        if script == 'image.txt': p = os.path.join(p, 'PIC'); os.mkdir(p)
         for f in files: shutil.copy(os.path.join(HERE, 'gui', 'ide', f), p)
         with open(os.path.join(HERE, 'gui', 'ide', script)) as h: write(d, 'script', re.sub(r'(?m)^at (\d+) (\d+)$', lambda m: 'near %d %s Select' % (int(m[1]) + 10 * tools, m[2]), h.read()).replace('clicktext CHOICE', 'click 356 145' if choice == '68030' else 'clicktext CHOICE').replace('CHOICE', choice).replace('CODE', code).replace('clicktext MODE\n', 'clicktext %s\n' % mode if mode else ''))
         r = run([EMU, '-max', 60000, '-gem', 'script', 'SPIDE.PRG'], d, **env)
         self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1')); self.assertNotIn(b'left open', r.stdout)
-        p = self.where = os.path.normpath(os.path.join(d, folder)); return lambda f: open(os.path.join(p, f), 'rb').read().decode('latin-1').replace('\r\n', '\n')
+        p = os.path.normpath(os.path.join(d, folder)); own = [q for q in os.listdir(p) if os.path.exists(os.path.join(p, q, q + '.PRJ'))]          # a new project has made its own folder
+        if own: p = os.path.join(p, own[0])
+        self.where = p; return lambda f: open(os.path.join(p, f), 'rb').read().decode('latin-1').replace('\r\n', '\n')
     def demo(self, **env):
         d = os.path.join(WORK, 'demo'); shutil.rmtree(d, True); shutil.copytree(os.path.join(HERE, 'gui'), d, ignore=shutil.ignore_patterns('ide')); project(d, 'DEMO.PRJ', 'DEMO.PRG')
         r = run([EMU, '-gem', 'demo.txt', 'DEMO.PRG'], d, **env); self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1'))
@@ -112,14 +115,50 @@ void main_button1_click(FORM *f, CONTROL *c)
             d = self.built('image', 'PIC.PRJ'); self.script(d, 'expect Name:\nshot a.ppm\ntype Hello\nclick 180 150\nexpect Hello\nshot b.ppm\ndrag %s\nexpect Corner\nshot c.ppm\nclicktext Middle\nabsent At right\nshot f.ppm\ntype !\nexpect Hello!\nclicktext Middle\nshot g.ppm\nkey ^Q\n' % ('575 332 625 390' if 'EMU_FONT' in env else '525 308 600 380'), EMU_MULTI='1', **env); self.script(d, 'expect Corner\nshot d.ppm\nclicktext Corner\nshot e.ppm\nkey ^Q\n', EMU_MULTI='1', **env)
     def test_pictures_in_the_designer(self):    # an Image from the toolbox, its events and layout, two pictures, in BASIC; and the program
         f = self.ide('image.txt', ('../image/SUN.IMG', '../image/MONO.IMG')); m = f('MAIN.FRM'); self.assertIn('sizable', m); self.assertIn('image image1 16 8 64 48 "SUN.IMG\\nMONO.IMG" tag=7 across=right down=middle click=main_image1_click', m)
+    def test_project_folders(self):             # each new project gets one, beside the last
+        self.ide('folders.txt', folder='.', EMU_MULTI='1', EMU_MINT='1'); d = os.path.dirname(self.where); self.assertTrue(all(os.path.exists(os.path.join(d, n, n + '.PRJ')) for n in ('ONE', 'TWO')), os.listdir(d)); self.assertFalse(os.path.exists(os.path.join(d, 'ONE', 'TWO')))
+    def test_window_and_background(self):
+        for lang in 'Kind of program', 'BASIC', 'Assembler', 'Mixed': f = self.ide('back.txt', choice=lang, EMU_KB='2000'); self.assertIn('background 640 368\nicon icon1', f('BACK.FRM')); self.assertIn('kind background', f('BAK.PRJ'))
+    def test_desktop(self):                     # examples/desktop
+        d = self.built('../../examples/desktop', 'DESKTOP.PRJ'); os.mkdir(os.path.join(d, 'CLIPBRD')); os.mkdir(os.path.join(d, 'LIB')); os.mkdir(os.path.join(d, 'P'))
+        with open(os.path.join(HERE, 'gui', 'desktop.txt')) as h: self.script(d, h.read())
+        self.assertEqual(os.listdir(os.path.join(d, 'OLD')), ['NEW'])
+        for env in {}, {'EMU_MONO': '1'}:       # on its own: a second window, a file copied by dropping it onto an icon on the background, moved icons
+            shutil.rmtree(os.path.join(d, 'OLD')); os.mkdir(os.path.join(d, 'OLD')); write(d, 'A.TXT', 'text'); self.script(d, 'click 44 44 2\nexpect A.TXT\nshot e0.ppm\nclicktext OLD\ndrag 160 196 60 200\nshot e1.ppm\nclick 44 44 2\nshot e2.ppm\ndrag 180 243 96 216\nshot e3.ppm\nkey ^Q\n', EMU_MULTI='1', EMU_MINT='1', **env); self.assertEqual(os.listdir(os.path.join(d, 'OLD')), ['A.TXT'])
+    def test_new_objects_in_the_designer(self):
+        f = self.ide('objects.txt'); m = f('MAIN.FRM'); self.assertIn('table table1 16 80 240 112 "Name:14\\nSize:8>" page=1', m); self.assertIn('toolbar1 0 0 320 24 "New\\nOpen\\n-\\nBold!\\nStyle:Plain;Big" across=stretch', m); self.assertIn('remember tool', f('PENS.FRM')); self.assertIn('background 640 368 draw=back_draw', f('BACK.FRM')); self.assertIn('void back_draw(FORM *f, CONTROL *c)', f('OBS.C'))
+    def test_calculator(self):
+        d = self.built('../../examples/calc', 'CALC.PRJ'); keys = lambda t: ''.join('key %s\n' % {'\r': 'Return'}.get(c, c) for c in t)
+        s = 'expect 0\nshot a0.ppm\n'
+        for t, r in ('789*2\r', '1578'), ('1/3\r', '0.3333333333'), ('2+3*4\r', '20'), ('200+10%\r', '220'), ('1.5-+4\r', '5.5'), ('7/0\r', 'Error'), ('12+30\r', '42'): s += 'type %s\n' % t.replace('\r', '') + 'key Return\nexpect %s\n' % r
+        s += 'clicktext C\nclicktext 7\nclicktext *\nclicktext 6\nshot a1.ppm\nclicktext =\nexpect 42\nkey ^Q\n'
+        for env in {}, {'EMU_FONT': '10x20'}: self.script(d, s, EMU_MULTI='1', **env)
+    def test_clock(self):
+        d = self.built('../../examples/clock', 'CLOCK.PRJ')
+        for env in {}, {'EMU_MONO': '1', 'EMU_TIME': '%d' % (10 << 11 | 9 << 5 | 18)}: self.script(d, 'idle 3\nexpect Wed 23 December\nshot b0.ppm\ndrag 418 318 560 380\nidle 2\nmenu File|Seconds\nidle 2\nshot b1.ppm\nkey ^Q\n', EMU_MULTI='1', **env)
+    def test_calendar(self):                    # the simulated clock says 23 December 2026
+        d = self.built('../../examples/calendar', 'CALENDAR.PRJ')
+        s = ('expect Wednesday 23 December 2026, week 52\nshot c0.ppm\nmenu Entry|New\nexpect What:\ntype Lunch\nclicktext Important\nshot c1.ppm\nkey Return\nexpect Lunch\nclicktext 28 2\nexpect What:\ntype Trip\n'
+             'clicktext Mon 28\nshot c2.ppm\nclicktext 30\nexpect Wed 30 Dec 2026\nkey Return\nexpect Trip\nexpect Wednesday 30\nshot c3.ppm\nkey Right\nkey Right\nexpect Friday 1 January 2027, week 53\nexpect January 2027\nclick 60 60\nmenu File|Today\nexpect Wednesday 23\nmenu Entry|Delete\nabsent Lunch\nexpect Trip\nkey ^Q\n')
+        self.script(d, s, EMU_MULTI='1'); self.assertEqual(open(os.path.join(d, 'CALENDAR.TXT')).read(), '2026-12-30 - Trip\n')
+        self.script(d, 'expect Trip\nshot c4.ppm\nkey ^Q\n', EMU_MONO='1')
+    def test_objects_in_basic(self):
+        d = self.built('basobj', 'O.PRJ'); os.mkdir(os.path.join(d, 'SUB')); self.script(d, 'expect Pear\nclicktext Fig\nexpect Row 1 Fig\nclick 44 44\nexpect Picked Disk\nclick 44 44 2\nexpect Opened Disk\nclicktext Folder\nexpect Button 1\nabsent Pear\nclicktext SUB 2\nexpect Folder C:\\SUB\nshot b0.ppm\nkey ^Q\n', EMU_MULTI='1')
+    def test_objects(self):
+        d = self.built('objects', 'OBJ.PRJ')
+        with open(os.path.join(d, 'objects.txt')) as h: s = h.read()
+        for env in {}, {'EMU_MONO': '1'}: self.script(d, s, EMU_MULTI='1', **env)
+        self.script(d, 'expect Pear\nshot o8.ppm\nclicktext Pear\nclicktext Cherry\nexpect Picked rows 1\nclicktext Icons\nexpect Button number 1\nshot o9.ppm\nkey ^Q\n', EMU_MULTI='1', EMU_FONT='10x20')
+        p = os.path.join(d, 'BACK.FRM'); s = open(p).read(); write(d, 'BACK.FRM', s.replace('fill=11,7', 'fill=11,7 palette=SUN.IMG')); project(d, 'OBJ.PRJ', 'X.PRG'); write(d, 'script', 'expect Pear\nkey ^Q\n'); r = run([EMU, '-max', 4000, '-gem', 'script', 'X.PRG'], d, EMU_MULTI='1'); c = r.stdout.decode('latin-1'); self.assertEqual(c.count('COLOUR 2 ='), 2, c)          # its own colours, and the system's again
+        self.script(d, 'expect Pear\nclicktext Cherry\nclicktext Cherry\nexpect Picked rows 1\nkey ^Q\n')
     def test_menu_entries(self):                # About and Preferences are forms; entries open forms and call routines; look-up in each language
         look = 'type %s\nkey Help\nexpect Shows a message\nkey Return'
         for mode, ext, word, want in ('', 'C', 'app_say', ['app_say(text);', 'f->result is']), ('BASIC', 'BAS', 'SAY', ['SAY a$', "' a$: the text"]), ('Assembler', 'S', 'app_say', ['jsr\t_app_say', '-(sp)\t; text: what to say', '; 4(sp) = f']):
             with self.subTest(mode or 'C'):
                 f = self.ide('menus.txt', mode=mode, code=('type char *text = "Hi";\nkey Return\n' if ext == 'C' else '') + look % word); s = f('MEN.' + ext); p = f('MEN.PRJ')
                 for t in want: self.assertIn(t, s)
-                self.assertIn(' item "Preferences..." open=prefs click=menu_preferences checked\n line\n item "Quit', p); self.assertIn('version "1.0.5"', p); self.assertIn('modal settings done=prefs_done', f('PREFS.FRM')); self.assertIn('prefs.name=Fred', f('../MEN.INF'))
-    def test_ide_mixed(self): f = self.ide('mixed.txt'); self.assertIn('twice', f('MORE.BAS')); self.assertIn('kind gem', f('../CLIPBRD/HAND.PRJ')); self.assertIn('PROCEDURE main_button1_click', f('../LIB/MORE.BAS')); self.assertIn('const char *greeting(const char *name, int n);', f('EXPORTS.H'))
+                self.assertIn(' item "Preferences..." open=prefs click=menu_preferences checked\n line\n item "Quit', p); self.assertIn('version "1.0.5"', p); self.assertIn('modal settings done=prefs_done', f('PREFS.FRM')); self.assertIn('prefs.name=Fred', f('../../MEN.INF'))
+    def test_ide_mixed(self): f = self.ide('mixed.txt'); self.assertIn('twice', f('MORE.BAS')); self.assertIn('kind gem', f('../../CLIPBRD/HAND/HAND.PRJ')); self.assertIn('PROCEDURE main_button1_click', f('../../LIB/ASKS/MORE.BAS')); self.assertIn('const char *greeting(const char *name, int n);', f('EXPORTS.H'))
     def test_accessory(self):                   # opened, closed by the AES, opened again; and as a program
         d = self.built('widgets', 'WIDGET.PRJ', lambda s: re.sub(r'(?m)^(menu| item| line).*\n', '', s).replace('forms 1', 'forms 1\nkind accessory')); s = 'message 40\nexpect Colour:\n'
         for env in {}, {'EMU_MULTI': '1'}: self.script(d, s + 'message 41\nabsent Colour:\n' + s + 'close\n' + s + 'close\nabsent Colour:\n', EMU_ACC='1', **env)
@@ -138,15 +177,15 @@ void main_button1_click(FORM *f, CONTROL *c)
         for font in None, '10x20', 'prop':
             with self.subTest(font): self.widgets_ide(font)
     def widgets_ide(self, font):
-        f = self.ide('multi.txt', folder='.', tools=2 if font else 1, EMU_MULTI='1', EMU_MINT='1', **({'EMU_FONT': font} if font else {})); m = f('MAIN.FRM')
+        f = self.ide('multi.txt', folder='.', EMU_MULTI='1', EMU_MINT='1', **({'EMU_FONT': font} if font else {})); m = f('MAIN.FRM')
         for want in 'tabs tabs1 ', 'combo combo1 ', '"Red\\nGreen" page=2', 'spin spin1 ', '"0 100" page=1 change=main_spin1_change', 'slider slider1 ', 'progress progress1 ': self.assertIn(want, m)
         self.assertIn('multitask 1', f('MUL.PRJ')); self.assertTrue(os.path.exists(os.path.join(self.where, 'MUL.PRG')))
     def test_forms(self): self.demo()
     def test_forms_mono(self): self.demo(EMU_MONO='1')
     def test_design_build_run(self): self.ide('form.txt')
     def test_mono(self): self.ide('form.txt', EMU_MONO='1')
-    def test_basic_programs(self): f = self.ide('basic.txt'); self.assertEqual(f('HELLO.TXT'), 'Hello\n'); self.assertIn('type basic', f('NOTES.PRJ')); self.assertIn('PROCEDURE main_button1_click\n  main_button1.text$="Pressed"', f('../CLIPBRD/FORM1.BAS').replace('\r', ''))
-    def test_document_program(self): f = self.ide('docs.txt'); self.assertEqual(f('HELLO.TXT'), 'Hello'); self.assertIn('kind documents', f('NOTES.PRJ'))
+    def test_basic_programs(self): f = self.ide('basic.txt'); self.assertEqual(f('../HELLO.TXT'), 'Hello\n'); self.assertIn('type basic', f('NOTES.PRJ')); self.assertIn('PROCEDURE main_button1_click\n  main_button1.text$="Pressed"', f('../../CLIPBRD/FORM1/FORM1.BAS').replace('\r', ''))
+    def test_document_program(self): f = self.ide('docs.txt'); self.assertEqual(f('../HELLO.TXT'), 'Hello'); self.assertIn('kind documents', f('NOTES.PRJ'))
     def test_processors(self):
         for choice, cpu, want in ('Every Atari', '68000', None), ('68030', '68030', 'cpu 68030\n'), ('68030 + 68882', '68030fpu', 'cpu 68030+68882\n'), ('68040', '68040', 'cpu 68040\n'):
             with self.subTest(choice): p = self.ide('cpu.txt', choice=choice, EMU_CPU=cpu)('CPU.PRJ'); self.assertIn(want, p) if want else self.assertNotIn('\ncpu', p)
@@ -179,7 +218,7 @@ class LookUp(unittest.TestCase):                # LIB/API.TXT against the header
             if (head == 'BASIC') == basic: p = l.split('|'); yield head, p[0], p[1:], set(n for q in p[2:] + common if q[0] != '=' for n in q.split('=')[0].split(',')), l
     def test_c(self):
         known = {}
-        for h in ('form', 'draw', 'doc', 'easy', 'text', 'image', 'strex', 'gem', 'tos', 'stdio', 'string', 'stdlib', 'ctype', 'math'):
+        for h in ('form', 'draw', 'doc', 'easy', 'text', 'image', 'icon', 'drag', 'table', 'folder', 'toolbar', 'date', 'strex', 'gem', 'tos', 'stdio', 'string', 'stdlib', 'ctype', 'math'):
             t = open(os.path.join(LIB, h + '.h'), encoding='latin-1').read(); t = re.sub(r'/\*.*?\*/', ' ', t, flags=re.S); t = re.sub(r'(?m)^#.*(?:\\\n.*)*$', '', t); t = re.sub(r'\b(typedef\s+)?(struct|enum)\b\s*\w*\s*\{[^}]*\}[^;]*;', '', t)
             for d in t.split(';'):
                 d = ' '.join(d.split()); m = re.match(r'(?!typedef|extern)[\w ]+?[ *]+(\w+)\(', d)

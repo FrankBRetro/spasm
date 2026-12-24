@@ -1,0 +1,11 @@
+project "Clock"
+version "1.0"
+type c
+forms 1
+multitask 1
+file "CLOCK.C"
+file "MAIN.FRM"
+menu "File"
+ item "Seconds\t^S" click=toggle_seconds checked
+ line
+ item "Quit\t^Q" click=app_quit

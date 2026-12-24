@@ -4,10 +4,11 @@ SpIDE - a visual development environment for the Atari
 SPIDE.PRG, SPASM.TTP (assembler), SPCC.TTP (C compiler) and the folder
 LIB belong in one folder. Start SpIDE from there. It needs 80 columns
 (ST medium or high resolution, or better) and about 1.6 MB to build a
-program with forms.
+program with forms, 2 MB with a background.
 
 A first program
   1. Project, File > New project. Give a name, choose assembler, C or both.
+     It gets a folder with its name, where you say.
   2. In the form, click Button in the toolbox, then draw it in the form.
   3. Double-click the button: its routine opens in the editor.
   4. Type   ctl_set_text(&main_button1, "Hello");   press Control-T.
@@ -44,6 +45,27 @@ Pictures and layout
   grows with the window.
   By code: ctl_hide, ctl_move, ctl_size, ctl_set; c is the object that
   the event is about, and c->tag the number you gave it.
+
+Backgrounds, icons, tables and tool bars
+  New project, "Window + background": both are empty. Other projects get
+  a background with New form, "Background". See also the examples
+  DESKTOP, CALENDAR, CLOCK and CALC.
+  Icon      text: Caption|PICTURE.IMG|NEXT.IMG...  A.IMG>B.IMG: B while
+            it is picked. *disk *folder *program *file *trash
+            *trash_full are always there. Click is a double click.
+            icon_add(&desk_drive, "C:", -1, -1) makes another like it.
+  Table     text: the columns, Name:14|Size:8>  (> right, by number).
+            table_add(c, "Pear\t100", BLACK, 0); ctl_redraw(c);
+  Files     a folder. files_show, files_up, files_view, files_picked
+  Toolbar   text: Save|=OPEN.IMG|Bold!|Pen?|Box?|Style:Plain;Big|-
+            ! stays down, ? one of its group, : a menu, - a gap
+  Date      a month; one row high: a field that opens one. ctl_value is
+            the day as a number, ctl_text "2026-12-24". calendar_note
+            writes on a day; LIB\DATE.H. See the example CALENDAR.
+  Pages     tabs without tabs: ctl_set(c, 1) shows the second page
+  Drop      an event of every object: drop_text() has a line for each
+            thing, a file's path. Over: the mouse comes or goes.
+  form_new(&frm_lister) makes another window like that form.
 
 Drawing (LIB\DRAW.H)
   A Draw routine only draws: 0,0 is the top left corner, and other

@@ -33,6 +33,7 @@ static int vdi_order(const unsigned char *b, int bytes, int planes, int w, int h
     long near[2], far[2]; int y, x, step = h / 8 + 1, half = w / 2, m; near[0] = near[1] = far[0] = far[1] = 0; if (w < 8) return 0;
     for (y = step / 2; y < h; y += step) { const unsigned char *l = b + (long)y * bytes * planes; int v = value(l, bytes, planes, 0); for (x = 0; x < half; x++) { int n = value(l, bytes, planes, x + 1), f = value(l, bytes, planes, x + half); near[0] += apart(pal[v], pal[n]); far[0] += apart(pal[v], pal[f]); near[1] += apart(pal[order[v]], pal[order[n]]); far[1] += apart(pal[order[v]], pal[order[f]]); v = n; } }
     for (m = 0; m < 2; m++) near[m] = near[m] * 100 / (far[m] / 10 + 1);
+    if (planes == 4) { for (m = 0; m < 5; m++) if (apart(pal[m], usual[m]) > 60) break; if (m == 5) return 1; }          /* the VDI's own colours, in its order */
     if (pal[0][0] + pal[0][1] + pal[0][2] > 2600 && planes == 4) { if (pal[1][0] + pal[1][1] + pal[1][2] < 200) near[1] = near[1] * 3 / 4; if (pal[15][0] + pal[15][1] + pal[15][2] < 200) near[0] = near[0] * 3 / 4; }          /* flat drawings: colour 1 is black for the VDI, 15 for the ST */
     return near[1] < near[0];
 }
@@ -66,7 +67,7 @@ IMAGE *image_make(const void *file, long size) {
 IMAGE *image_load(const char *path) {
     long f = Fopen(path, 0), n; char *b; IMAGE *im = NULL; if (f < 0) return NULL; n = Fseek(0, f, 2); Fseek(0, f, 0); b = n > 0 ? malloc(n) : NULL; if (b) { if (Fread(f, n, b) == n) im = image_make(b, n); free(b); } Fclose(f); return im;
 }
-void image_free(IMAGE *im) { int i; if (!im) return; for (i = 0; i < im->n; i++) free(im->bits[i]); free(im); }
+void image_free(IMAGE *im) { int i; if (!im) return; for (i = 0; i < im->n; i++) free(im->bits[i]); free(im->mask); free(im->dark); free(im); }
 int image_width(IMAGE *im) { return im ? im->w : 0; }
 int image_height(IMAGE *im) { return im ? im->h : 0; }
 /* on the screen; the clipping is set */
@@ -78,15 +79,42 @@ void _image_put(IMAGE *im, int x, int y) {
 }
 void draw_image(int x, int y, IMAGE *im) { int ox, oy; if (!im || !_draw_active()) return; draw_origin(&ox, &oy); _image_put(im, ox + x, oy + y); }
 
-/* ---- the Image objects of forms ---- the text has a file in each line; the value says which one is shown. Those in the
- * program are unpacked once, also if several windows show them */
+/* ---- pictures of objects ---- those in the program are unpacked once, also if several windows show them. There may be another one
+ * for two colours, and one for low screens */
 typedef struct KEPT { const void *file; IMAGE *im; struct KEPT *next; } KEPT;
 static KEPT *kept;
-static IMAGE *of(const long *file) { KEPT *k; if (!file) return NULL; for (k = kept; k; k = k->next) if (k->file == file) return k->im; k = malloc(sizeof(KEPT)); if (!k) return NULL; graf_mouse(BUSYBEE, NULL); k->file = file; k->im = image_make(file + 1, *file); k->next = kept; kept = k; graf_mouse(ARROW, NULL); return k->im; }
+static int low(void) { GRECT d; wind_rect(0, WF_CURRXYWH, &d); return d.h < 300; }
+IMAGE *_picture(const PICTURE_ *t) { const long *file; KEPT *k; if (!t) return NULL; file = low() && (*t)[2] ? (*t)[2] : app_colours <= 2 && (*t)[1] ? (*t)[1] : (*t)[0]; if (!file) return NULL; for (k = kept; k; k = k->next) if (k->file == file) return k->im; k = malloc(sizeof(KEPT)); if (!k) return NULL; graf_mouse(BUSYBEE, NULL); k->file = file; k->im = image_make(file + 1, *file); k->next = kept; kept = k; graf_mouse(ARROW, NULL); return k->im; }
+/* from the disk: "A.IMG", or "COLOUR.IMG/MONO.IMG/LOW.IMG" */
+IMAGE *_picture_file(const char *s, int len) {
+    const char *v[3]; int n[3], i, use; char p[130]; for (i = 0; i < 3; i++) { v[i] = s; for (n[i] = 0; n[i] < len && s[n[i]] != '/'; n[i]++) ; use = n[i] < len; s += n[i] + use; len -= n[i] + use; } use = low() && n[2] ? 2 : app_colours <= 2 && n[1] ? 1 : 0; if (!n[use] || n[use] > 128) return NULL; memcpy(p, v[use], n[use]); p[n[use]] = 0; return image_load(p);
+}
 static const char *shown(CONTROL *c) { const char *s = c->text; int n = c->value; if (n < 0) return NULL; while (n-- && s) { s = strchr(s, '\n'); if (s) s++; } return s && *s && *s != '\n' ? s : NULL; }
-/* what: 0 draw, 1 the text has been changed, 2 the form goes, 3 the value has been changed */
-void _image_object(CONTROL *c, int what) {
-    GRECT r; IMAGE *im; const char *s = shown(c); char p[130]; int n;
-    if (what == 0) { im = c->picture ? s ? of(((const long *const *)c->picture)[c->value]) : NULL : c->image; if (!im) return; ctl_rect(c, &r); _image_put(im, r.x + (r.w - im->w) / 2, r.y + (r.h - im->h) / 2); return; }
-    if (what == 3 && c->picture) return; image_free(c->image); c->image = NULL; if (what == 2) return; c->picture = NULL; if (s) { n = strcspn(s, "\n"); if (n > 128) return; memcpy(p, s, n); p[n] = 0; c->image = image_load(p); }
+IMAGE *_image_of(CONTROL *c) { return c->picture ? shown(c) ? _picture(((const PICTURE_ *const *)c->picture)[c->value]) : NULL : c->image; }
+/* an Image: its text has a file in each line, its value says which one is shown */
+long _image_object(CONTROL *c, int what, void *p) {
+    GRECT r; IMAGE *im; const char *s; (void)p;
+    switch (what) {
+    case O_DRAW: im = _image_of(c); if (!im) break; ctl_rect(c, &r); _image_put(im, r.x + (r.w - im->w) / 2, r.y + (r.h - im->h) / 2); break;
+    case O_VALUE: if (c->picture) break; /* fall through */
+    case O_TEXT: case O_FREE: image_free(c->image); c->image = NULL; if (what == O_FREE) break; c->picture = NULL; s = shown(c); if (s) c->image = _picture_file(s, strcspn(s, "\n")); break;
+    }
+    return 0;
+}
+
+/* ---- pictures of icons: white that reaches the edge is nothing ---- */
+void _image_outline(IMAGE *im) {
+    int y, x, k, w = im->words, h = im->h, again; unsigned short *out, *full, *m; long all = (long)w * h; if (im->mask) return; m = calloc(all, 2); im->dark = calloc(all, 2); if (!m || !im->dark) { free(m); free(im->dark); im->dark = NULL; return; }
+    out = calloc(all, 2); full = calloc(all, 2); if (!out || !full) { free(out); free(full); memset(m, 0, all * 2); im->mask = (short *)m; return; }
+    for (k = 0; k < im->n; k++) for (x = 0; x < all; x++) full[x] |= im->bits[k][x];
+    do { again = 0;
+        for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+            long i = (long)y * w + x; unsigned v = out[i], was = v, n = ~full[i] & 0xffff; if (!n) continue; if (y == 0 || y == h - 1) v = n; else v |= (out[i-w] | out[i+w]) & n; if (x == 0) v |= n & 0x8000; else if (out[i-1] & 1) v |= n & 0x8000; if (x == w - 1) v |= n & (im->w & 15 ? 0x10000 >> (im->w & 15) : 1); else if (out[i+1] & 0x8000) v |= n & 1;
+            for (;;) { unsigned t = (v | v << 1 | v >> 1) & n; if (t == v) break; v = t; } if (v != was) { out[i] = v; again = 1; }
+        } } while (again);
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { long i = (long)y * w + x; m[i] = ~out[i]; if (x == w - 1 && im->w & 15) m[i] &= 0xffff << (16 - (im->w & 15)); im->dark[i] = m[i] & (y & 1 ? 0x5555 : 0xaaaa); } free(out); free(full); im->mask = (short *)m;
+}
+void _image_icon(IMAGE *im, int x, int y, int dark) {
+    MFDB from, to; short p[8], c[2]; int i; memset(&to, 0, sizeof to); memset(&from, 0, sizeof from); from.fd_w = im->words * 16; from.fd_h = im->h; from.fd_wdwidth = im->words; from.fd_nplanes = 1; p[0] = p[1] = 0; p[2] = im->w - 1; p[3] = im->h - 1; p[4] = x; p[5] = y; p[6] = x + im->w - 1; p[7] = y + im->h - 1; c[1] = 0;
+    for (i = -1; i < im->n + (dark != 0); i++) { from.fd_addr = i < 0 ? im->mask : i == im->n ? im->dark : im->bits[i]; c[0] = i < 0 ? 0 : i == im->n ? 1 : im->pen[i]; if (from.fd_addr) vrt_cpyfm(app_vdi, 2, p, &from, &to, c); }
 }

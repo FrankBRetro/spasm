@@ -5,11 +5,11 @@ key Return
 fsel C:\P\CPU.PRJ
 expect Canvas
 clicktext Button
-drag 240 160 340 185
+drag 320 160 420 185
 clicktext Edit
-click 240 80
+click 320 80
 clicktext Label
-click 240 120
+click 320 120
 clicktext Button1 2
 expect main_button1_click
 type static char b[40]; sprintf(b, "%.10g", sqrt(atof(ctl_text(&main_edit1))) * 1.5);

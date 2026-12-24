@@ -28,7 +28,7 @@ arrows a little differently.*
 
 ## 1. Installing
 
-SpIDE needs 80 columns (ST medium or high resolution, or better) and about 1.6 MB of free memory to build a program with
+SpIDE needs 80 columns (ST medium or high resolution, or better) and about 1.6 MB of free memory (2 MB with a background, 3 MB for `examples/desktop`) to build a program with
 forms.
 
 **On an Atari:** copy the `atari` folder to the hard disk, under any name. These belong together:
@@ -59,7 +59,7 @@ It asks for a name and greets it.
 
 ![New project](images/new-project.png)
 
-Return again accepts the folder. The form designer opens with an empty window.
+Return again accepts the place. SpIDE makes a folder `HELLO` there and keeps everything that belongs to the project in it. The form designer opens with an empty window.
 
 **2. Draw the window.** Click *Edit* in the toolbox, then click in the form: a text field appears. Click *Button*, then
 draw a button below it. Click *Label* and draw a wide label below that; the greeting has to fit in it.
@@ -93,7 +93,7 @@ Type:
 
 ## 3. Projects
 
-A project is a `.PRJ` file and the files it names, normally all in one folder. Both `.PRJ` and `.FRM` (form) files are
+A project is a `.PRJ` file and the files it names, normally all in one folder: a new project gets a folder with its own name. Both `.PRJ` and `.FRM` (form) files are
 plain text.
 
 *File > New project* asks for:
@@ -104,6 +104,8 @@ plain text.
   - *One form*: a window with objects, a menu bar, and as many more forms as you add.
   - *Single document*: a window that scrolls, for one file at a time. Closing it ends the program.
   - *Several documents*: the same with a window for each file.
+  - *Window + background*: an empty window, and an empty background to put icons on or draw on; see
+    [Backgrounds](#backgrounds-icons-and-folders).
   - *GEM by hand*: a program with its own event loop, without the form library.
   - *Desk accessory*: a form that is opened from the first menu. The `.ACC` file also runs as a program if it is started like one.
 - **Written in**: assembler, C, BASIC, which has [a page of its own](BASIC.md), or *Mixed*: a file in each of them, that call one another.
@@ -159,6 +161,20 @@ strcpy(user, setting_text("prefs.name", "nobody"));
 ```
 
 In BASIC that is `VAL(SETTING$("prefs.sound","1"))`. *Keep its contents* in the form's properties does this for any form.
+
+### Examples
+
+The folder `examples` has whole projects to look into and to start from:
+
+| | |
+|---|---|
+| `calc` | a calculator: many buttons with one routine, told apart by their tags, and the keyboard |
+| `clock` | a clock: drawing in a window that can be sized, and `app_every` |
+| `calendar` | a month, notes on days, a dialog, and a file |
+| `desktop` | a background with icons, windows with folders, drag and drop |
+| `basic` | two text programs in BASIC |
+
+![The calculator (simulated)](images/calc.png) ![The clock (simulated)](images/clock.png)
 
 ## 4. The form designer
 
@@ -233,6 +249,15 @@ language, it gets one. If the routine is there in another language, SpIDE offers
 | Spin box, Slider | Change | lowest, highest and step: `0 100 5` | the number |
 | Progress | | the same | the number |
 | Tabs | Change | the pages | the page from 0 |
+| Pages | | the pages' names, for you | the page from 0 |
+| Icon | Click is a double-click; Change: it is picked | the caption, then its pictures | which picture, from 0 |
+| Table | Click is a double-click; Change | its columns: `Name:14\|Size:8>` | the row from 0, or -1 |
+| Files | the same | the folder it starts with | the row from 0, or -1 |
+| Toolbar | Click | its buttons | the button from 0 |
+| Date | Change; Click is a double-click | the first date, `2026-12-24`; nothing is today | the day, as a number |
+
+Every object that can be seen has two more events: *Over*, when the mouse comes or goes (`f->over` is 1 or 0), and *Drop*, when
+something is dropped on it.
 
 The radio buttons inside one box belong together: choosing one turns the others off.
 
@@ -241,6 +266,120 @@ To work on a page of the tabs, click it in the designer. What you draw there bel
 ![The second page of the tabs](images/widgets-page2.png)
 
 *The demo again: the second page, with a ticked check box.*
+
+*Pages* is like tabs without the tabs: only one page shows, and the program chooses which, with `ctl_set`. Put a table on the
+first page and icons on the second, and a button switches between them. Pages may lie on a page of others.
+
+### Tool bars
+
+A *Toolbar* has a line for each button, with `|` between them in its text:
+
+| | |
+|---|---|
+| `Save` | a button |
+| `=SAVE.IMG` | a button with a picture |
+| `Bold!` | stays down until the next click |
+| `Pen?\|Line?\|Box?` | stays down until one of its neighbours is pressed |
+| `Style:Plain;Bold;Italic` | opens a menu |
+| `-` | a gap |
+
+Higher than one row, it is a grid of tools. Its Click routine finds the number of the button in `ctl_value(c)`, counted from 0
+with the gaps, and the entry of a menu with `toolbar_choice(c)`:
+
+```c
+void main_bar_click(FORM *f, CONTROL *c)
+{
+    switch (ctl_value(c))
+    {
+    case 0: save(); break;
+    case 1: bold = toolbar_down(c, 1); break;
+    case 2: style = toolbar_choice(c); break;
+    }
+}
+```
+
+### Tables
+
+The text of a table names its columns: `Name:14|Size:8>|Date:10`. The number is the width in letters; `>` puts the column to
+the right and sorts it by number. A click on a column's head sorts, a second one turns it round. Shift or Control picks several rows.
+
+```c
+table_add(&main_list, "Pear\t100", BLACK, 0);          /* \t: the next column; then the pen, and a number of your own */
+table_add(&main_list, "Apple\t9", RED, 0);
+ctl_redraw(&main_list);
+for (i = table_picked(c, -1); i >= 0; i = table_picked(c, i)) ...
+```
+
+In BASIC, `main_list.text$` sets all rows at once, with `CHR$(9)` between the columns and `CHR$(10)` between the rows. `ME.line$` is
+the chosen row.
+
+### Dates
+
+A *Date* object is a month to click in. Drawn only a row or two high, it is a field that opens a small month when it is clicked.
+The arrow keys move by days and weeks, with Shift by months.
+
+![The calendar example (simulated)](images/calendar.png)
+
+*`examples/calendar`: a small calendar, with a month, notes on its days and a dialog with a date field (simulated).*
+
+A day is a plain number, so tomorrow is `date_today() + 1` and the days between two dates are their difference:
+
+```c
+char b[60];
+long day = ctl_value(&main_date);
+date_format(day, "%A %d %B %y, week %W", b, 60);        /* Thursday 24 December 2026, week 52 */
+calendar_note(&main_date, date_make(2026, 12, 25), "Christmas", RED);
+ctl_redraw(&main_date);
+```
+
+Notes show as text if the days are high enough, otherwise as a small mark. They are not kept: write them to a file, as the example does.
+*Change* also comes when another month is shown, and `calendar_shown(c)` is its first day. In a Drop routine `calendar_at(c)` is the day
+that something was dropped on. In BASIC `ME.text$` is the day as `2026-12-24`, and `ME.value%` its number.
+`date_names` changes the names of months and days, and whether weeks begin on Monday or Sunday.
+
+### Backgrounds, icons and folders
+
+A form of the kind *Background* takes the place of the desktop while your program is in front; under a multitasking system each program
+has its own. It opens by itself when the program starts. Objects on it: icons, images and labels. Its properties add:
+
+- **Fill**: a colour and a pattern, `11,7`. Colours are 0 to 15, patterns 0 (none) to 7 (solid).
+- **Palette**: an `.IMG` file whose colours the screen gets while your program is in front.
+- *Draw*, in its events: draw on it yourself, below the icons. The system calls it, also while other programs run, so it should be
+  short and only draw.
+
+![The desktop example (simulated)](images/desktop.png)
+
+*`examples/desktop`: icons for the drives, and windows that show folders (simulated).*
+
+An **Icon** has its caption in the first line, then its pictures: `Trash|*trash|*trash_full`. Its value says which one
+shows. `A.IMG>B.IMG` shows `B.IMG` while it is picked; without that it gets darker. `COLOUR.IMG/MONO.IMG/LOW.IMG` gives one for black
+and white screens and one for screens with 200 lines. `*disk`, `*folder`, `*program`, `*file`, `*trash` and `*trash_full` are always there.
+
+Draw an icon once, hidden, and make as many like it as you need while the program runs:
+
+```c
+void desk_open(FORM *f, CONTROL *c)
+{
+    int i; char s[4]; CONTROL *d;
+    for (i = 0; i < 26; i++) if (drive_there(i))
+    {
+        sprintf(s, "%c:", 'A' + i);
+        d = icon_add(&desk_drive, s, -1, -1);           /* -1, -1: the next free place */
+        icon_set_note(d, s);                            /* what it stands for */
+    }
+}
+```
+
+Icons, tables and files can be dragged. Whoever has a *Drop* routine gets them: an object, or the window or background. There
+`drop_text()` has a line for each thing, a file's whole path or an icon's note; `f->x`, `f->y` is the place; `drop_from()` is the object it
+comes from. A Files object without a Drop routine copies what is dropped on it. For now this works inside one program, not between two.
+
+The **Files** object shows a folder and opens the folders in it by itself. `files_show(c, "C:\\")`, `files_up(c)` and `files_view(c, 1)`
+(as icons) do the rest. `FOLDER.H` also reads, copies, moves, renames and deletes files and folders, and starts programs.
+Dates, colours and columns of your own: use `folder_read` and a Table.
+
+For several windows of a kind, `form_new(&frm_lister)` makes another one like the form. In its routines use `f`, `c` and
+`form_control(f, "files")`, because `&lister_files` is only the first.
 
 ### Pictures
 
@@ -278,9 +417,11 @@ its place* the size is remembered too. Documents can always be sized; *Across* w
 
 ### Windows and dialogs
 
-A form is a window, a dialog or a document; *Project > New form* asks which, and has an About box and preferences ready made. The form's properties add:
+A form is a window, a dialog, a document or a [background](#backgrounds-icons-and-folders); *Project > New form* asks which, and has a tool window, an About box and preferences ready made. The form's properties add:
 
 - **Modal**: while it is open, the program's other windows do not answer. Without it, it is a window beside the others.
+- **Tool**: a small window with tools beside the others. It answers to the first click without coming to the front, if the system
+  can do that, as MultiTOS can.
 - **Open**, **Close**, **Key**, **Done**: routines for the whole form. *Done* is called after it has closed.
 
 ![A dialog beside its window](images/dialog.png)

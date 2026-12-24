@@ -14,6 +14,11 @@ done
 mkdir -p "$DEST/LIB"
 for f in SPIDE.PRG SPASM.TTP SPCC.TTP SPIDE.TXT LICENSE; do cp "$TOP/atari/$f" "$DEST/$f"; done
 cp "$TOP"/atari/LIB/* "$DEST/LIB/"
+# the examples; those that are there already may have been changed, so they stay
+for e in calc clock calendar desktop; do
+    E="$DEST/$(echo $e | tr a-z A-Z)"
+    [ -d "$E" ] || { mkdir "$E"; cp "$TOP/examples/$e"/* "$E/"; }
+done
 # for testing with STREX, always the newest: RX C:\APPS\SPIDE\TEST\SPTEST.REX
 mkdir -p "$DEST/TEST"
 for f in WIDGET.PRJ WIDGET.C MAIN.FRM ASK.FRM; do cp "$TOP/tests/gui/widgets/$f" "$DEST/TEST/$f"; done

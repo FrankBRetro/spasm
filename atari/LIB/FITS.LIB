@@ -1,0 +1,97 @@
+spcc1 483
+00__fits
+__fits:
+	link	a6,#0
+	movem.l	a2-a3,-(sp)
+	move.l	12(a6),a3
+	move.l	8(a6),a2
+	bra	.l9
+.l8:
+	cmp.b	#42,(a2)
+	bne	.l10
+	bra	.l12
+.l11:
+	add.l	#1,a2
+.l4:
+.l12:
+	cmp.b	#42,(a2)
+	beq	.l11
+.l3:
+	cmp.b	#46,(a2)
+	bne	.l13
+	move.l	#46,-(sp)
+	move.l	a3,-(sp)
+	jsr	_strchr
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l13
+	cmp.b	#42,1(a2)
+	bne	.l14
+	moveq	#1,d0
+	bra	.l15
+.l14:	moveq	#0,d0
+.l15:
+	bra	.l7
+.l13:
+.l16:
+	move.l	a3,-(sp)
+	move.l	a2,-(sp)
+	jsr	__fits
+	add.l	#8,sp
+	tst.l	d0
+	beq	.l18
+	move.l	#1,d0
+	bra	.l7
+.l18:
+	tst.b	(a3)
+	bne	.l19
+	move.l	#0,d0
+	bra	.l7
+.l19:
+.l6:
+	add.l	#1,a3
+	bra	.l16
+.l5:
+.l10:
+	tst.b	(a3)
+	beq	.l21
+	cmp.b	#63,(a2)
+	beq	.l20
+	move.b	(a3),d0
+	ext.w	d0
+	ext.l	d0
+	and.l	#255,d0
+	move.l	d0,-(sp)
+	jsr	_toupper
+	add.l	#4,sp
+	move.l	d0,-(sp)
+	move.b	(a2),d0
+	ext.w	d0
+	ext.l	d0
+	and.l	#255,d0
+	move.l	d0,-(sp)
+	jsr	_toupper
+	add.l	#4,sp
+	cmp.l	(sp)+,d0
+	beq	.l20
+.l21:
+	move.l	#0,d0
+	bra	.l7
+.l20:
+.l2:
+	add.l	#1,a2
+	add.l	#1,a3
+.l9:
+	tst.b	(a2)
+	bne	.l8
+.l1:
+	tst.b	(a3)
+	bne	.l22
+	moveq	#1,d0
+	bra	.l23
+.l22:	moveq	#0,d0
+.l23:
+.l7:
+	movem.l	(sp)+,a2-a3
+	unlk	a6
+	rts

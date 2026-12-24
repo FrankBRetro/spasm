@@ -448,7 +448,7 @@ _icon_s450:
 _alert_window:
 	link	a6,#-64
 	movem.l	d3-d7/a2-a5,-(sp)
-	move.l	#1168,-(sp)
+	move.l	#1306,-(sp)
 	move.l	#1,-(sp)
 	jsr	_calloc
 	add.l	#8,sp
@@ -466,7 +466,7 @@ _alert_window:
 	move.l	#259,-(sp)
 	move.l	12(a6),-(sp)
 	move.l	d5,d0
-	add.l	#908,d0
+	add.l	#1046,d0
 	move.l	d0,-(sp)
 	jsr	_strncpy
 	add.l	#12,sp
@@ -481,7 +481,7 @@ _alert_window:
 	lea	8(a0),a0
 	move.w	#1,(a0)
 	move.l	d5,d0
-	add.l	#128,d0
+	add.l	#146,d0
 	move.l	d0,a4
 	move.l	d0,-(sp)
 	move.l	d5,a0
@@ -490,7 +490,7 @@ _alert_window:
 	move.l	d0,(a0)
 	move.l	#91,-(sp)
 	move.l	d5,d0
-	add.l	#908,d0
+	add.l	#1046,d0
 	move.l	d0,-(sp)
 	jsr	_strchr
 	add.l	#8,sp
@@ -540,7 +540,7 @@ _alert_window:
 	move.l	d0,30(a4)
 	move.l	d0,14(a4)
 	move.l	#_icon_s450,26(a4)
-	add.l	#78,a4
+	add.l	#90,a4
 	move.l	#64,-48(a6)
 	bra	.l27
 .l26:
@@ -588,7 +588,7 @@ _alert_window:
 	move.l	d0,-36(a6)
 .l32:
 	add.l	#16,d7
-	add.l	#78,a4
+	add.l	#90,a4
 	tst.l	-56(a6)
 	bne	.l34
 	add.l	#1,-28(a6)
@@ -611,12 +611,12 @@ _alert_window:
 	move.l	#48,d7
 .l35:
 	move.l	d5,d0
-	add.l	#128,d0
+	add.l	#146,d0
 	move.l	d0,-(sp)
 	move.l	a4,d0
 	move.l	(sp)+,d1
 	sub.l	d1,d0
-	move.l	#78,d1
+	move.l	#90,d1
 	jsr	__divsi
 	move.l	d0,-40(a6)
 	move.l	#91,-(sp)
@@ -720,7 +720,7 @@ _alert_window:
 	or.l	#32,d0
 	ext.l	d0
 	move.w	d0,10(a4)
-	add.l	#78,a4
+	add.l	#90,a4
 	tst.l	-60(a6)
 	bne	.l55
 	add.l	#1,d4
@@ -739,12 +739,12 @@ _alert_window:
 .l14:
 .l36:
 	move.l	d5,d0
-	add.l	#128,d0
+	add.l	#146,d0
 	move.l	d0,-(sp)
 	move.l	a4,d0
 	move.l	(sp)+,d1
 	sub.l	d1,d0
-	move.l	#78,d1
+	move.l	#90,d1
 	jsr	__divsi
 	sub.l	-40(a6),d0
 	move.l	d0,d4
@@ -792,11 +792,11 @@ _alert_window:
 	move.l	d0,-(sp)
 	move.l	-40(a6),d0
 	add.l	d3,d0
-	move.l	#78,d1
+	move.l	#90,d1
 	jsr	__mulsi
 	move.l	d0,-(sp)
 	move.l	d5,d0
-	add.l	#128,d0
+	add.l	#146,d0
 	move.l	(sp)+,d1
 	add.l	d1,d0
 	move.l	d0,a0
@@ -808,11 +808,11 @@ _alert_window:
 	move.l	d0,-(sp)
 	move.l	-40(a6),d0
 	add.l	d3,d0
-	move.l	#78,d1
+	move.l	#90,d1
 	jsr	__mulsi
 	move.l	d0,-(sp)
 	move.l	d5,d0
-	add.l	#128,d0
+	add.l	#146,d0
 	move.l	(sp)+,d1
 	add.l	d1,d0
 	move.l	d0,a0
@@ -825,11 +825,11 @@ _alert_window:
 	move.l	d0,-(sp)
 	move.l	-40(a6),d0
 	add.l	d3,d0
-	move.l	#78,d1
+	move.l	#90,d1
 	jsr	__mulsi
 	move.l	d0,-(sp)
 	move.l	d5,d0
-	add.l	#128,d0
+	add.l	#146,d0
 	move.l	(sp)+,d1
 	add.l	d1,d0
 	move.l	d0,a0
@@ -843,12 +843,12 @@ _alert_window:
 	blt	.l57
 .l20:
 	move.l	d5,d0
-	add.l	#128,d0
+	add.l	#146,d0
 	move.l	d0,-(sp)
 	move.l	a4,d0
 	move.l	(sp)+,d1
 	sub.l	d1,d0
-	move.l	#78,d1
+	move.l	#90,d1
 	jsr	__divsi
 	ext.l	d0
 	move.l	d0,-(sp)

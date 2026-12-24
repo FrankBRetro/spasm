@@ -399,7 +399,7 @@ _in_form_s778:
 .l49:
 	move.l	a4,-(sp)
 	move.l	d3,d0
-	move.l	#78,d1
+	move.l	#90,d1
 	jsr	__mulsi
 	move.l	16(a3),a0
 	add.l	d0,a0
@@ -411,7 +411,7 @@ _in_form_s778:
 	tst.l	d0
 	bne	.l51
 	move.l	d3,d0
-	move.l	#78,d1
+	move.l	#90,d1
 	jsr	__mulsi
 	move.l	16(a3),d1
 	add.l	d1,d0
@@ -433,7 +433,7 @@ _in_form_s778:
 	bra	.l55
 .l54:
 	move.l	d3,d0
-	move.l	#78,d1
+	move.l	#90,d1
 	jsr	__mulsi
 	move.l	16(a3),d1
 	add.l	d1,d0
@@ -1521,7 +1521,7 @@ _common_s778:
 	bra	.l193
 .l192:
 	move.l	-24(a6),d0
-	move.l	#78,d1
+	move.l	#90,d1
 	jsr	__mulsi
 	move.l	16(a5),d1
 	add.l	d1,d0

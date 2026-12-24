@@ -158,7 +158,7 @@ void write_deps(FILE *f) {
     if (O.depend == 2) fputc('\n', f);
 }
 static char *slurp(FILE *f, size_t *n) {
-    size_t cap = 65536, len = 0; char *b = xmalloc(cap + 1);
+    long size = fseek(f, 0, SEEK_END) ? -1 : ftell(f); size_t cap = size > 0 ? (size_t)size + 1 : 65536, len = 0; char *b; if (size >= 0) rewind(f); b = xmalloc(cap + 1);       /* just as much as it needs: memory is short on an Atari */
     for (size_t r; (r = fread(b + len, 1, cap - len, f)) > 0;) { len += r; if (len == cap) b = xrealloc(b, (cap *= 2) + 1); }
     b[len] = 0; *n = len; return b;
 }
@@ -172,11 +172,12 @@ static File *load(const char *name) {
     fclose(h);
     add_dep(path);
     File *f = xmalloc(sizeof *f); f->name = path; f->n = 0; f->line = NULL; f->known = NULL; f->pass = 0;
-    int cap = 0;
+    int cap = 1; for (size_t i = 0; i < len; i++) if (b[i] == '\n' || b[i] == '\r' || !b[i]) cap++;
+    f->line = xmalloc(sizeof(char *) * (size_t)cap);
     for (char *p = b, *e = b + len; p < e;) {
         char *q = p;
         while (q < e && *q != '\n' && *q != '\r' && *q) q++;
-        if (f->n == cap) f->line = xrealloc(f->line, sizeof(char *) * (size_t)(cap = cap ? cap * 2 : 256));
+        if (f->n == cap) f->line = xrealloc(f->line, sizeof(char *) * (size_t)(cap += 256));
         f->line[f->n++] = p;
         if (q < e && *q == '\r' && q[1] == '\n') *q++ = 0;
         if (*q == 26) *q = 0;
@@ -367,7 +368,7 @@ Val star_val(void) {
 }
 static void room(size_t n) {
     need_sect();
-    if (cur->size + n > cur->cap) { cur->cap = (cur->size + n) * 2; cur->buf = xrealloc(cur->buf, cur->cap); }
+    if (cur->size + n > cur->cap) { cur->cap = cur->size + n + (cur->size < 65536 ? cur->size + n : cur->size / 4); cur->buf = xrealloc(cur->buf, cur->cap); }
 }
 void emit8(unsigned v) {
     if (cur && cur->type >= S_BSS) { if (cur->type == S_BSS && (v & 255)) error("data in a BSS section"); cur->size++; return; }

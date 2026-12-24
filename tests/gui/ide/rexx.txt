@@ -24,7 +24,7 @@ rexx 0 PROJECT
 result REX.PRJ
 rexx 0 WINDOWS
 result MAIN.FRM
-rexx 0 OPEN C:\REX.C
+rexx 0 OPEN C:\REX\REX.C
 rexx 0 TEXT
 result FORMS.H
 rexx 0 GOTO 1
@@ -51,7 +51,7 @@ rexx 0 STATUS
 result =DONE
 rexx 0 OUTPUT
 result Done.
-rexx 0 OPEN C:\MAIN.FRM
+rexx 0 OPEN C:\REX\MAIN.FRM
 rexx 0 MENU Events
 rexx 0 SET events.item The menu bar
 shot e1.ppm
@@ -77,7 +77,7 @@ rexxuntil DONE|STATUS
 rexx 0 RUN
 rexx 0 WINDOWS
 result Output
-rexx 0 OPEN C:\REX.C
+rexx 0 OPEN C:\REX\REX.C
 rexx 0 TYPE  
 rexx 0 QUIT
 rexx 0 FORMS

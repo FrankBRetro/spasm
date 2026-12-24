@@ -1334,7 +1334,7 @@ _make_s414:
 	bra	.l132
 .l143:
 .l139:
-	move.l	#128,-(sp)
+	move.l	#146,-(sp)
 	jsr	_malloc
 	add.l	#4,sp
 	move.l	d0,a2
@@ -1350,12 +1350,13 @@ _make_s414:
 	move.l	a0,d0
 	move.l	d0,a1
 	lea	(a2),a0
-	move.w	#31,d1
+	move.w	#35,d1
 .l145:	move.l	(a1)+,(a0)+
 	dbra	d1,.l145
+	move.w	(a1)+,(a0)+
 	move.w	14(a2),d0
 	ext.l	d0
-	muls.w	#78,d0
+	muls.w	#90,d0
 	add.l	#1,d0
 	move.l	d0,-(sp)
 	jsr	_malloc
@@ -1380,7 +1381,7 @@ _make_s414:
 .l146:
 	move.w	14(a2),d0
 	ext.l	d0
-	muls.w	#78,d0
+	muls.w	#90,d0
 	move.l	d0,-(sp)
 	move.l	16(a5),-(sp)
 	move.l	16(a2),-(sp)
@@ -1390,7 +1391,7 @@ _make_s414:
 	bra	.l149
 .l148:
 	move.l	d3,d0
-	move.l	#78,d1
+	move.l	#90,d1
 	jsr	__mulsi
 	move.l	16(a2),a0
 	add.l	d0,a0
@@ -2087,7 +2088,7 @@ _bar_s414:
 	cmp.l	d1,d0
 	bge	.l218
 	move.l	d3,d0
-	move.l	#78,d1
+	move.l	#90,d1
 	jsr	__mulsi
 	move.l	16(a2),a0
 	add.l	d0,a0

@@ -1,4 +1,4 @@
-form fprop "Form properties" dialog 480 344
+form fprop "Form properties" dialog 544 344
 label l1 16 12 56 16 "Name:"
 edit name 80 12 64 16 "" max=8
 label l2 16 32 56 16 "Title:"
@@ -9,14 +9,20 @@ label l4 128 56 64 16 "Height:"
 edit h 192 56 32 16 "" max=4
 label l9 240 56 56 16 "Files:"
 edit files 296 56 96 16 "" max=12
+label m1 408 56 48 16 "Fill:"
+edit fill 456 56 40 16 "" max=5
+label m2 168 12 64 16 "Palette:"
+edit palette 240 12 96 16 "" max=12
 radio window 16 80 80 16 "Window"
 radio dialog 112 80 80 16 "Dialog"
-radio document 208 80 96 16 "Document"
-check sizable 320 80 144 16 "Can be sized"
+radio document 208 80 88 16 "Document"
+radio desktop 304 80 104 16 "Background"
+check sizable 416 80 120 16 "Can be sized"
 check block 16 100 80 16 "Modal"
 check remember 104 100 176 16 "Remember its place"
 check contents 288 100 176 16 "Keep its contents"
-box ev 16 128 448 176 "Routines"
+check tool 472 100 64 16 "Tool"
+box ev 16 128 512 176 "Routines"
 label l5 24 140 64 16 "Open:"
 edit open 96 140 248 16 "" max=31
 label l6 24 160 64 16 "Close:"

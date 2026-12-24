@@ -1,0 +1,50 @@
+expect Pear
+expect Drawn by the program
+drag 345 167 600 60
+clicktext Cherry
+clicktext Cherry
+expect Picked rows 1
+clicktext Banana 2
+expect Row Banana 13
+clicktext Size
+shot o1.ppm
+clicktext Name
+clicktext Icons
+expect Button number 1
+shot o2.ppm
+clicktext Bold
+expect Fat is 1
+clicktext Bold
+expect Fat is 0
+clicktext Fill
+expect Tool is 3
+clicktext Rows
+clicktext Rows
+clicktext Style
+clicktext Big
+expect Type entry 1
+near 7 0 Icons
+expect The second page
+absent Pear
+shot o3.ppm
+clicktext Inner 2
+expect Start Inner 0
+near 7 0 Icons
+expect Pear
+absent The second page
+drag 140 180 60 230
+expect Dropped
+shot o4.ppm
+click 44 44
+expect Sun picked 0
+click 44 44 2
+expect Start Sun 1
+shot o5.ppm
+drag 44 108 600 356
+expect Bin got 3
+shot o6.ppm
+click 44 180
+expect Back once 44
+drag 80 238 300 60
+shot o7.ppm
+key ^Q

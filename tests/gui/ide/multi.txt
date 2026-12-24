@@ -2,7 +2,7 @@ menu File|New project
 type MUL
 key Return
 # the file selector is a window
-expect Folder of the new project
+expect Where to put the project
 expect MUL.PRJ
 key Return
 expect Canvas

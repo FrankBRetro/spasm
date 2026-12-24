@@ -75,6 +75,7 @@ static int32_t snext(void) {
 }
 /* calls a routine and comes back */
 static void subr(uint32_t a) { uint16_t sr = get_sr(); uint32_t sp, back = pc; set_sr((uint16_t)(sr | 0x2000)); sp = R[15]; R[15] -= 4; wr(R[15], 0xfffffe, 4); pc = a; while (pc != 0xfffffe) step(); R[15] = sp; set_sr(sr); pc = back; }
+void emu_call(uint32_t a) { uint32_t sp = R[15], back = pc; R[15] -= 4; wr(R[15], 0xfffffe, 4); pc = a; while (pc != 0xfffffe) step(); R[15] = sp; pc = back; }     /* in user mode, as the AES does it */
 static void endproc(void) { uint32_t v = rd(0x408, 4); if (v) { wr(0x408, 0, 4); subr(v); } }
 static void gemdos(void) {
     int f = (int)stk(0, 2); uint32_t r = 0; int h; FILE *p;
@@ -86,7 +87,8 @@ static void gemdos(void) {
     case 10: { uint32_t b = stk(2, 4); int n = 0, c, m = (int)rd(b, 1); fflush(stdout); while ((c = getchar()) != EOF && c != '\n') if (n < m) wr(b + 2 + (uint32_t)n++, (uint32_t)c, 1); wr(b + 1, (uint32_t)n, 1); break; }
     case 11: r = 0; break; case 0x19: r = 2; break; case 0x0e: r = 4; break; case 0x1a: dta = stk(2, 4); break; case 0x2f: r = dta; break;
     case 0x20: { uint32_t a = stk(2, 4); if (a == 1) { r = fS ? 0xffffffffu : 0; break; } if (fS) { usp_ = R[15]; uint32_t sp = R[15]; R[15] = a ? a : sp; set_sr((uint16_t)(get_sr() & ~0x2000)); R[15] = sp; } else { uint32_t old = ssp_, sp = R[15]; if (a) ssp_ = a; set_sr((uint16_t)(get_sr() | 0x2000)); R[15] = sp; r = old; } break; }
-    case 0x2a: r = 0x5d97; break; case 0x2c: r = 0x6000; break; case 0x30: r = 0x1900; break; case 0x47: wr(stk(2, 4), 0, 1); break;
+    case 0x2a: r = 0x5d97; break; case 0x2c: r = getenv("EMU_TIME") ? (uint32_t)atoi(getenv("EMU_TIME")) : 0x6000; break; case 0x30: r = 0x1900; break; case 0x47: wr(stk(2, 4), 0, 1); break;
+    case 0x3a: r = rmdir(host(gstr(stk(2, 4)))) ? (uint32_t)-36 : 0; break;
     case 0x39: r = mkdir(host(gstr(stk(2, 4))), 0777) ? (uint32_t)-36 : 0; break; case 0x3b: r = 0; break;
     case 0x3c: case 0x3d: { const char *n = gstr(stk(2, 4)); int md = (int)stk(6, 2) & 7; if (!strcasecmp(n, "con:")) { r = (uint32_t)-1; break; } for (h = 6; h < 40 && fh[h]; h++) ; p = h < 40 ? fopen(host(n), f == 0x3c ? "w+b" : md ? "r+b" : "rb") : NULL; struct stat st; if (p && !fstat(fileno(p), &st) && S_ISDIR(st.st_mode)) { fclose(p); p = NULL; } if (!p) r = (uint32_t)(h == 40 ? -35 : -33); else { fh[h] = p; r = (uint32_t)h; } break; }
     case 0x3e: h = (int)stk(2, 2); if (h < 6 || h >= 40 || !fh[h]) r = h < 6 ? 0 : (uint32_t)-37; else { fclose(fh[h]); fh[h] = NULL; } break;

@@ -1,0 +1,15 @@
+project "Calendar"
+version "1.0"
+type c
+forms 1
+multitask 1
+file "CALENDAR.C"
+file "MAIN.FRM"
+file "ENTRY.FRM"
+menu "File"
+ item "Today\t^T" click=go_today
+ line
+ item "Quit\t^Q" click=app_quit
+menu "Entry"
+ item "New...\t^N" click=new_entry
+ item "Delete those of the day" click=delete_entries

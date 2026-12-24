@@ -22,6 +22,12 @@
 #define CT_PROGRESS P_PROGRESS
 #define CT_TABS P_TABS
 #define CT_IMAGE P_IMAGE
+#define CT_ICON P_ICON
+#define CT_TABLE P_TABLE
+#define CT_FILES P_FILES
+#define CT_TOOLBAR P_TOOLBAR
+#define CT_PAGES P_PAGES
+#define CT_DATE P_DATE
 #define CF_DEFAULT P_DEFAULT
 #define CF_CANCEL P_CANCEL
 #define CF_DISABLED P_DISABLED
@@ -47,6 +53,12 @@
 #undef CT_PROGRESS
 #undef CT_TABS
 #undef CT_IMAGE
+#undef CT_ICON
+#undef CT_TABLE
+#undef CT_FILES
+#undef CT_TOOLBAR
+#undef CT_PAGES
+#undef CT_DATE
 #undef CF_DEFAULT
 #undef CF_CANCEL
 #undef CF_DISABLED
@@ -67,7 +79,7 @@ typedef struct Win {                            /* a window of ours */
 /* text in lines: editor, output, project list */
 typedef struct Step { long y; int oldn, newn; char **old; long cy; short cx; struct Step *next; } Step;
 typedef struct Doc { char **l; long n, cap; long cy; short cx; short sel; long ay; short ax; short dirty, readonly, tabs; char path[130]; Step *undo; short typing; char *st; long stn, stcap; } Doc;       /* st: is line n inside a C comment? known for stn lines */
-typedef struct Design { Form f; short dirty, sel, tool; char path[130]; Form *undo; } Design;
+typedef struct Design { Form f; char at[MAXCTL];          /* the page that shows, of tabs and pages */ short dirty, sel, tool; char path[130]; Form *undo; } Design;
 
 extern Win *wins; extern Proj prj; extern int have_prj, prj_dirty; extern char prj_path[130], prj_dir[130], tool_dir[130]; extern GRECT desk;
 /* ide.c */

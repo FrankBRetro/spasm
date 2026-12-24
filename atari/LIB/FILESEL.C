@@ -1,6 +1,7 @@
 /* A file selector that is an ordinary window: other programs and the program's own windows carry on.
  * Copyright (c) 2026 Francis C Bullen. MIT licence. */
 #include <formlow.h>
+int _fits(const char *mask, const char *name);
 #include <tos.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,7 +9,6 @@
 #include <stdio.h>
 static FORM fs; static CONTROL ct[8]; static char dir[130], shown[60]; static void (*tell)(const char *path); static char chosen[150]; static int ready;
 enum { C_DIR, C_LIST, C_L1, C_NAME, C_L2, C_MASK, C_OK, C_CANCEL };
-static int fits(const char *m, const char *s) { for (; *m; m++, s++) { if (*m == '*') { while (*m == '*') m++; if (m[0] == '.' && !strchr(s, '.')) return m[1] == '*'; for (; ; s++) { if (fits(m, s)) return 1; if (!*s) return 0; } } if (!*s || (*m != '?' && toupper(*m) != toupper(*s))) return 0; } return !*s; }
 static int order(const void *a, const void *b) { return strcmp(*(char *const *)a, *(char *const *)b); }
 /* folders first: a letter 1 marks them while they are sorted, the folder sign of the system's font afterwards */
 static void fill(void) {
@@ -17,7 +17,7 @@ static void fill(void) {
     if (!dir[0]) { long drives = Dsetdrv(Dgetdrv()); b = malloc(26 * 4 + 1); if (!b) return; for (p = b, i = 0; i < 26; i++) if (drives >> i & 1) { sprintf(p, "\7%c:\n", 'A' + i); p += 4; } if (p > b) p[-1] = 0; else *p = 0; ctl_set_text(&ct[C_DIR], "Drives"); ctl_set_text(&ct[C_LIST], b); free(b); graf_mouse(ARROW, NULL); return; }
     Fsetdta(&d); strcpy(m, dir); strcat(m, "*.*");
     for (r = Fsfirst(m, 0x11); r >= 0; r = Fsnext()) {
-        int folder = d.d_attrib & 0x10; if (!strcmp(d.d_fname, ".") || !strcmp(d.d_fname, "..") || (!folder && !fits(mask, d.d_fname))) continue;
+        int folder = d.d_attrib & 0x10; if (!strcmp(d.d_fname, ".") || !strcmp(d.d_fname, "..") || (!folder && !_fits(mask, d.d_fname))) continue;
         if (n == cap) { char **q = realloc(v, (cap = cap ? cap * 2 : 64) * sizeof(char *)); if (!q) break; v = q; } p = malloc(strlen(d.d_fname) + 2); if (!p) break; p[0] = folder ? 1 : 2; strcpy(p + 1, d.d_fname); len += strlen(p) + 1; v[n++] = p;
     }
     Fsetdta(old); if (n > 1) qsort(v, n, sizeof(char *), order); b = malloc(len + 4);

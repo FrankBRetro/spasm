@@ -1,0 +1,20 @@
+menu File|New project
+type BAK
+clicktext CHOICE
+clicktext Window + background
+key Return
+fsel C:\P\BAK.PRJ
+expect BACK.FRM
+clicktext Label
+drag 330 80 460 96
+clicktext BACK.FRM
+clicktext BACK.FRM 2
+clicktext Icon
+click 340 120
+clicktext Label
+drag 330 200 460 216
+key ^T
+absent Select
+shot k0.ppm
+key ^Q
+key ^Q

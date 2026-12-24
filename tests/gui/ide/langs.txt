@@ -3,7 +3,7 @@ type LAN
 key Return
 fsel C:\P\LAN.PRJ
 clicktext Button
-click 240 60
+click 320 60
 menu Project|Events
 near 10 0 As it is
 clicktext BASIC

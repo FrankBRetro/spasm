@@ -5,8 +5,8 @@ key Return
 fsel C:\P\PIC.PRJ
 expect Tabs
 clicktext Image
-click 240 60
-fsel C:\P\SUN.IMG
+click 320 60
+fsel C:\P\PIC\SUN.IMG
 shot p1.ppm
 menu Project|Events
 clicktext it is clicked
@@ -45,7 +45,7 @@ key Return
 clicktext Can be sized
 key Return
 key ^T
-expect Done
+absent Select
 shot p4.ppm
 click 200 145
 expect Tag7 at482464

@@ -1,0 +1,6 @@
+project "Things"
+type basic
+forms 1
+file "O.BAS"
+file "BACK.FRM"
+file "MAIN.FRM"

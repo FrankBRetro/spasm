@@ -1,0 +1,14 @@
+/* between table.c and folder.c. Copyright (c) 2026 Francis C Bullen. MIT licence. */
+#ifndef TABLELOW_H
+#define TABLELOW_H
+#include <table.h>
+#include <ctype.h>
+#define toupper_(c) toupper((c) & 255)
+#define MAXCOL 12
+typedef struct { char name[24]; short width, right; } COL;
+typedef struct { char *text; short color, picked; long tag; const PICTURE *picture; } ROW;
+typedef struct TABLE {
+    ROW *row; int n, cap; COL col[MAXCOL]; int ncol, sort, down, icons, first, last; char *result; void *more;
+    int (*order)(const ROW *a, const ROW *b, int column, int down); int (*open)(CONTROL *c, int row); void (*path)(CONTROL *c, int row, char *buf);     /* what a file list does its own way */
+} TABLE;
+#endif

@@ -11,6 +11,7 @@ int form_show(FORM *f);|Opens a form, or brings it to the front if it is open. A
 int form_modal(FORM *f);|Opens a form and waits until it is closed. The program's other windows do not answer meanwhile.|=0 for Cancel, or the number of the button, counting all objects from 1
 int app_poll(void);|Call it often during long work: windows are redrawn and events handled.|=0 if the program is to end
 int form_add(FORM *f);|Makes a form known that the program has built itself.|=0 if there is no memory
+FORM *form_new(FORM *pattern);|Makes another form like one from the designer, for several windows of a kind. It goes when its window is closed. form_show opens it.|pattern=&frm_NAME|=the new form, or NULL if there is no memory
 void form_drop(FORM *f);|Forgets a form that form_add has added, and closes it.
 void form_close(FORM *f);|Closes a form's window. Its contents stay.
 void form_redraw(FORM *f);|Draws the whole form again.
@@ -30,6 +31,104 @@ void win_menu_cascade(FORM *f, CONTROL *c);|win_cascade as the routine of a menu
 void win_menu_next(FORM *f, CONTROL *c);|Brings the next window to the front, as the routine of a menu entry.|f=not used|c=not used
 void app_every(long ms, HANDLER routine);|Calls a routine again and again.|ms=thousandths of a second between the calls; 0 stops it|routine=void name(FORM *f, CONTROL *c), called with NULL, NULL
 void app_key(int key, int ks);|Acts as if a key had been pressed.|key=scan code * 256 + character|ks=the Shift keys: K_LSHIFT, K_CTRL...
+@Icons and background|ICON.H
++c=the icon: &FORM_NAME, or the c of an event's routine
++f=the form: &frm_NAME
++on=1 to pick it, 0 not to
+CONTROL *icon_add(CONTROL *pattern, const char *caption, int x, int y);|Makes another icon like one from the designer, on the background, while the program runs. The pattern may be hidden.|pattern=the icon it is like, with its pictures, routines and tag|caption=the text below it|x,y=the place as in the designer; -1, -1: the next free one|=the new icon, or NULL if there is no memory
+void icon_remove(CONTROL *c);|Takes away an icon that icon_add has made.
+CONTROL *icon_next(FORM *f, CONTROL *c);|Goes through all icons that can be seen: for (c = icon_next(f, NULL); c; c = icon_next(f, c)).|c=the one before, NULL for the first|=the next one, NULL at the end
+CONTROL *icon_find(FORM *f, const char *note);|Looks for an icon by its note.|note=what icon_set_note was given|=the icon, or NULL
+int icon_picked(CONTROL *c);|Tells whether an icon is picked.|=1 if it is, 0 if not
+void icon_pick(CONTROL *c, int on);|Picks an icon, or not. Its Change does not run.
+const char *icon_note(CONTROL *c);|Gives back an icon's note.|="" if there is none
+void icon_set_note(CONTROL *c, const char *note);|Gives an icon a text of your own that nobody sees: what it stands for. Whoever it is dropped on gets it.|note=for example a path; it is copied
+void icon_picture(CONTROL *c, const PICTURE *normal, const PICTURE *picked);|Gives an icon another picture.|normal=&pic_disk, &pic_folder, &pic_program, &pic_file, &pic_trash or &pic_trash_full|picked=the one when it is picked; NULL: the same, darker
+void icons_arrange(FORM *f);|Puts all icons in columns, from the top left.
+void desk_fill(FORM *f, int color, int pattern);|Changes how a background is filled.|color=WHITE, BLACK, RED... from DRAW.H, 0 to 15|pattern=0 (none) to 7 (solid)
+@Drag and drop|DRAG.H
+const char *drop_text(void);|In a Drop routine: what was dropped, a line for each thing. For files it is the whole path, for icons their note.|=lines with \n between them
+CONTROL *drop_from(void);|In a Drop routine: where it comes from.|=the object, or NULL
+int drop_keys(void);|In a Drop routine: the keys that were down, for example K_CTRL to move instead of copy.|=K_RSHIFT, K_LSHIFT, K_CTRL, K_ALT, added
+int drag_start(CONTROL *c, const char *text, const GRECT *box);|In a Click routine: lets the user drag something of your own. Icons, tables and files do it by themselves.|c=the object it comes from|text=what drop_text gives to whoever gets it|box=the outline, on the screen|=1 if somebody took it, 0 if nobody did, -1 if the mouse was not moved
+@Tables|TABLE.H
++c=the table: &FORM_NAME, or the c of an event's routine
++row=which row, from 0
++column=which column, from 0
+void table_columns(CONTROL *c, const char *columns);|Gives a table other columns. The rows go.|columns=a line for each: "Name:14\nSize:8>"; the number is the width, > puts it to the right and sorts by number
+int table_add(CONTROL *c, const char *cells, int color, long tag);|Adds a row. After all of them: ctl_redraw(c).|cells=the texts, with \t between them|color=the pen: BLACK, RED... from DRAW.H|tag=a number of your own, 0 if you need none|=the row, from 0; -1 if there is no memory
+void table_delete(CONTROL *c, int row);|Takes a row away.
+void table_clear(CONTROL *c);|Takes all rows away.
+int table_rows(CONTROL *c);|Tells how many rows there are.|=the number
+char *table_cell(CONTROL *c, int row, int column, char *buf, int size);|Copies the text of a cell.|buf=where to|size=how long buf is|=buf
+void table_set_cell(CONTROL *c, int row, int column, const char *text);|Changes the text of a cell.|text=the new one
+long table_tag(CONTROL *c, int row);|Gives back a row's own number. It stays with the row when the table is sorted.|=the tag from table_add
+void table_color(CONTROL *c, int row, int color);|Changes the pen of a row.|color=BLACK, RED... from DRAW.H
+void table_icon(CONTROL *c, int row, const PICTURE *picture);|Gives a row the picture that table_view(c, 1) shows.|picture=&pic_file, &pic_folder...
+int table_picked(CONTROL *c, int after);|Goes through the picked rows: for (i = table_picked(c, -1); i >= 0; i = table_picked(c, i)).|after=the one before, -1 for the first|=the row, -1 at the end
+void table_pick(CONTROL *c, int row, int on);|Picks a row, or not.|row=-1 for all|on=1 or 0
+void table_sort(CONTROL *c, int column, int down);|Sorts the rows, as a click on a column's head does.|down=1: the largest first
+void table_view(CONTROL *c, int icons);|Shows the rows as icons or as text.|icons=1 or 0
+@Folders and files|FOLDER.H
++c=the Files object: &FORM_NAME, or the c of an event's routine
++f=one entry of the list from folder_read
++buf=where to, at least 12 letters
++path=for example "C:\\TEXTS\\ONE.TXT"
++paths=a line for each, with \n between them: what drop_text and files_picked give
++from=what: a file or a folder with all that is in it
++to=its new path
+int folder_read(const char *path, FILEINFO **list);|Reads what is in a folder: name, size, date, and whether it is a folder itself.|path="C:\\TEXTS\\*.TXT"|list=gets the entries; free(list) when you are done|=how many, -1 if there is no such folder
+char *file_date(const FILEINFO *f, char *buf);|Writes a file's date as 2026-12-24.|=buf
+char *file_time(const FILEINFO *f, char *buf);|Writes a file's time as 09:46.|=buf
+int drive_there(int drive);|Tells whether there is such a drive.|drive=0 for A:, 2 for C:|=1 if there is, 0 if not
+int file_copy(const char *from, const char *to);|Copies a file or a folder. What is there already is replaced.|=1 if it worked
+int file_move(const char *from, const char *to);|Moves a file or a folder, to another drive too.|=1 if it worked
+int file_delete(const char *path);|Deletes a file, or a folder with all that is in it, without asking.|=1 if it worked
+int file_rename(const char *path, const char *name);|Gives a file or folder another name in the same place.|name=the new one, without a path|=1 if it worked
+int folder_make(const char *path);|Makes a new folder.|=1 if it worked
+int file_is_program(const char *path);|Tells by the name whether it is a program: .PRG, .APP, .GTP, .TOS, .TTP or .ACC.|=1 if it is
+int file_is_folder(const char *path);|Tells whether it is a folder. "C:\\" is one too.|=1 if it is
+const char *file_name(const char *path);|Finds the last part of a path.|=the name
+int files_copy(const char *paths, const char *folder);|Copies several files. Asks before one is replaced, and says what went wrong.|folder=where to, with a \ at the end|=how many were copied
+int files_move(const char *paths, const char *folder);|Moves several files. Asks before one is replaced, and says what went wrong.|folder=where to, with a \ at the end|=how many were moved
+int files_delete(const char *paths);|Deletes several files, without asking first.|=how many were deleted
+int program_run(const char *path, const char *tail);|Starts a program: beside this one if the system can, otherwise this one waits for it.|tail=its command line, "" for none|=1 if it worked
+void files_show(CONTROL *c, const char *path);|Shows a folder in a Files object.|path="C:\\" or "C:\\TEXTS\\*.TXT"
+void files_refresh(CONTROL *c);|Reads the folder again.
+void files_up(CONTROL *c);|Goes to the folder that this one is in.
+const char *files_folder(CONTROL *c);|Tells which folder is shown.|=its path with a \ at the end
+char *files_path(CONTROL *c, int row, char *buf);|Tells the whole path of a row.|row=ctl_value(c) in a Click routine|buf=where to: 140 letters|=buf
+const char *files_picked(CONTROL *c);|Tells the paths of all files that are picked.|=a line for each, "" if there are none; good until the next call
+void files_view(CONTROL *c, int icons);|Shows the files as icons or with their sizes and dates.|icons=1 or 0
+@Dates|DATE.H
++c=the Date object: &FORM_NAME, or the c of an event's routine
++day=a day, as date_today and date_make give it: a plain number, one more for each day
++year=all four digits
++month=1 to 12
+long date_today(void);|Tells which day it is.|=the day
+long time_now(void);|Tells what time it is.|=the seconds since midnight
+long date_make(int year, int month, int day);|Makes a day from its parts. Too much is carried on: month 13 is January of the next year.|day=1 to 31; 0 is the last one of the month before|=the day as a number, 0 is 1 January 1970
+void date_split(long day, int *year, int *month, int *mday);|Takes a day apart.|year,month,mday=get the parts; NULL if you do not need one
+int date_weekday(long day);|Tells the day of the week.|=0 for Monday to 6 for Sunday
+int date_week(long day);|Tells the number of the week, as in ISO 8601.|=1 to 53
+int date_month_length(int year, int month);|Tells how many days a month has.|=28 to 31
+long date_add_months(long day, int months);|Goes some months on, or back. 31 January and one month is the last day of February.|months=how many, below 0 to go back|=the day
+long date_parse(const char *text);|Reads a date that somebody has written.|text="2026-12-24", "24.12.2026" or "24/12/2026"|=the day, or DATE_NONE if it is not a date
+char *date_format(long day, const char *how, char *buf, int size);|Writes a day in any way you like, for example "%A %d %B %y".|how=%d day, %D with two digits, %m month, %b Dec, %B December, %y year, %a Thu, %A Thursday, %W week|buf=where to|size=how long buf is|=buf
+void date_names(const char *months, const char *days, int first);|Changes the names of the months and days, for another language.|months="January;February..."|days="Monday;Tuesday..."|first=the day that weeks begin with, 0 is Monday, 6 Sunday
+long calendar_shown(CONTROL *c);|Tells which month a Date object shows.|=the first day of it
+void calendar_show(CONTROL *c, long day);|Shows the month of a day, without choosing the day.
+int calendar_note(CONTROL *c, long day, const char *text, int color);|Writes something on a day. The text shows if there is room, otherwise a mark. After all of them: ctl_redraw(c).|text="" for a mark only|color=BLACK, RED... from DRAW.H|=0 if there is no memory
+void calendar_clear(CONTROL *c, long day);|Takes the notes of a day away.|day=DATE_NONE for all days
+char *calendar_notes(CONTROL *c, long day, char *buf, int size);|Copies the notes of a day, a line for each.|buf=where to|size=how long buf is|=buf
+long calendar_at(CONTROL *c);|In a Click or Drop routine: tells which day is below the mouse.|=the day, or DATE_NONE
+@Tool bars|TOOLBAR.H
++c=the tool bar: &FORM_NAME, or the c of an event's routine
++button=which one, from 0; gaps count too
+int toolbar_choice(CONTROL *c);|In its Click routine: which entry of a button's menu was chosen. ctl_value(c) is the button.|=the entry, from 0; -1 for a plain button
+int toolbar_down(CONTROL *c, int button);|Tells whether a button with ! or ? is pressed.|=1 or 0
+void toolbar_press(CONTROL *c, int button, int down);|Presses a button with ! or ?, or lets it go. Its Click does not run.|down=1 or 0
+void toolbar_enable(CONTROL *c, int button, int on);|Makes a button usable, or grey.|on=1 or 0
 @Messages and questions|FORM.H
 +path=where to start, perhaps with a name
 +title=the text at the top

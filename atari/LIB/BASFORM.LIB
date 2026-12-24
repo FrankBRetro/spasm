@@ -331,9 +331,9 @@ _b_c:
 	move.l	a2,d0
 	move.l	(sp)+,d1
 	sub.l	d1,d0
-	move.l	#78,d1
+	move.l	#90,d1
 	jsr	__divsi
-	move.l	#78,d1
+	move.l	#90,d1
 	jsr	__mulsi
 	move.l	d0,-(sp)
 	move.l	_b_form,a0

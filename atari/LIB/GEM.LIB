@@ -1,4 +1,4 @@
-spcc1 12095
+spcc1 12404
 00_aes_info
 _aes_info:
 	link	a6,#0
@@ -14,10 +14,10 @@ _aes_info:
 10_aespb_s949
 	even
 _aespb_s949:
-	dc.l	_control_s949+0
+	dc.l	_acontrol_s949+0
 	dc.l	__global_s949+0
-	dc.l	__intin_s949+0
-	dc.l	__intout_s949+0
+	dc.l	__aesin_s949+0
+	dc.l	__aesout_s949+0
 	dc.l	_addrin_s949+0
 	dc.l	_addrout_s949+0
 10_vdipb_s949
@@ -33,22 +33,22 @@ _aes_s949:
 	link	a6,#0
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,_control_s949
+	move.w	d0,_acontrol_s949
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,_control_s949+2
+	move.w	d0,_acontrol_s949+2
 	move.l	16(a6),d0
 	ext.l	d0
-	move.w	d0,_control_s949+4
+	move.w	d0,_acontrol_s949+4
 	move.l	20(a6),d0
 	ext.l	d0
-	move.w	d0,_control_s949+6
-	move.w	#0,_control_s949+8
+	move.w	d0,_acontrol_s949+6
+	move.w	#0,_acontrol_s949+8
 	move.l	#200,-(sp)
 	move.l	#_aespb_s949,-(sp)
 	jsr	_gemtrap
 	add.l	#8,sp
-	move.w	__intout_s949,d0
+	move.w	__aesout_s949,d0
 	ext.l	d0
 .l2:
 	unlk	a6
@@ -59,28 +59,28 @@ _out4_s949:
 	tst.l	8(a6)
 	beq	.l4
 	move.l	8(a6),a0
-	move.w	__intout_s949+2,d0
+	move.w	__aesout_s949+2,d0
 	ext.l	d0
 	move.w	d0,(a0)
 .l4:
 	tst.l	12(a6)
 	beq	.l5
 	move.l	12(a6),a0
-	move.w	__intout_s949+4,d0
+	move.w	__aesout_s949+4,d0
 	ext.l	d0
 	move.w	d0,(a0)
 .l5:
 	tst.l	16(a6)
 	beq	.l6
 	move.l	16(a6),a0
-	move.w	__intout_s949+6,d0
+	move.w	__aesout_s949+6,d0
 	ext.l	d0
 	move.w	d0,(a0)
 .l6:
 	tst.l	20(a6)
 	beq	.l7
 	move.l	20(a6),a0
-	move.w	__intout_s949+8,d0
+	move.w	__aesout_s949+8,d0
 	ext.l	d0
 	move.w	d0,(a0)
 .l7:
@@ -95,7 +95,7 @@ _rin_s949:
 	move.l	8(a6),d3
 	move.l	d3,d0
 	lsl.l	#1,d0
-	lea	__intin_s949,a0
+	lea	__aesin_s949,a0
 	add.l	d0,a0
 	move.w	(a2),d0
 	ext.l	d0
@@ -103,7 +103,7 @@ _rin_s949:
 	move.l	d3,d0
 	add.l	#1,d0
 	lsl.l	#1,d0
-	lea	__intin_s949,a0
+	lea	__aesin_s949,a0
 	add.l	d0,a0
 	move.w	2(a2),d0
 	ext.l	d0
@@ -111,7 +111,7 @@ _rin_s949:
 	move.l	d3,d0
 	add.l	#2,d0
 	lsl.l	#1,d0
-	lea	__intin_s949,a0
+	lea	__aesin_s949,a0
 	add.l	d0,a0
 	move.w	4(a2),d0
 	ext.l	d0
@@ -119,7 +119,7 @@ _rin_s949:
 	move.l	d3,d0
 	add.l	#3,d0
 	lsl.l	#1,d0
-	lea	__intin_s949,a0
+	lea	__aesin_s949,a0
 	add.l	d0,a0
 	move.w	6(a2),d0
 	ext.l	d0
@@ -158,10 +158,10 @@ _appl_write:
 	link	a6,#0
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+2
+	move.w	d0,__aesin_s949+2
 	move.l	16(a6),_addrin_s949
 	move.l	#1,-(sp)
 	move.l	#1,-(sp)
@@ -190,7 +190,7 @@ _appl_getinfo:
 	link	a6,#0
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	#0,-(sp)
 	move.l	#5,-(sp)
 	move.l	#1,-(sp)
@@ -203,7 +203,7 @@ _appl_getinfo:
 	move.l	12(a6),-(sp)
 	jsr	_out4_s949
 	add.l	#16,sp
-	move.w	__intout_s949,d0
+	move.w	__aesout_s949,d0
 	ext.l	d0
 .l13:
 	unlk	a6
@@ -213,19 +213,19 @@ _evnt_multi:
 	link	a6,#0
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+2
+	move.w	d0,__aesin_s949+2
 	move.l	16(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+4
+	move.w	d0,__aesin_s949+4
 	move.l	20(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+6
+	move.w	d0,__aesin_s949+6
 	move.l	24(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+8
+	move.w	d0,__aesin_s949+8
 	tst.l	28(a6)
 	beq	.l15
 	move.l	28(a6),-(sp)
@@ -235,7 +235,7 @@ _evnt_multi:
 .l15:
 	move.l	32(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+18
+	move.w	d0,__aesin_s949+18
 	tst.l	36(a6)
 	beq	.l16
 	move.l	36(a6),-(sp)
@@ -245,12 +245,12 @@ _evnt_multi:
 .l16:
 	move.l	44(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+28
+	move.w	d0,__aesin_s949+28
 	move.l	44(a6),d0
 	swap	d0
 	ext.l	d0
 	ext.l	d0
-	move.w	d0,__intin_s949+30
+	move.w	d0,__aesin_s949+30
 	move.l	40(a6),_addrin_s949
 	move.l	#1,-(sp)
 	move.l	#7,-(sp)
@@ -267,18 +267,18 @@ _evnt_multi:
 	tst.l	64(a6)
 	beq	.l17
 	move.l	64(a6),a0
-	move.w	__intout_s949+10,d0
+	move.w	__aesout_s949+10,d0
 	ext.l	d0
 	move.w	d0,(a0)
 .l17:
 	tst.l	68(a6)
 	beq	.l18
 	move.l	68(a6),a0
-	move.w	__intout_s949+12,d0
+	move.w	__aesout_s949+12,d0
 	ext.l	d0
 	move.w	d0,(a0)
 .l18:
-	move.w	__intout_s949,d0
+	move.w	__aesout_s949,d0
 	ext.l	d0
 .l14:
 	unlk	a6
@@ -288,12 +288,12 @@ _evnt_timer:
 	link	a6,#0
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	8(a6),d0
 	swap	d0
 	ext.l	d0
 	ext.l	d0
-	move.w	d0,__intin_s949+2
+	move.w	d0,__aesin_s949+2
 	move.l	#0,-(sp)
 	move.l	#1,-(sp)
 	move.l	#2,-(sp)
@@ -308,13 +308,13 @@ _evnt_button:
 	link	a6,#0
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+2
+	move.w	d0,__aesin_s949+2
 	move.l	16(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+4
+	move.w	d0,__aesin_s949+4
 	move.l	#0,-(sp)
 	move.l	#5,-(sp)
 	move.l	#3,-(sp)
@@ -327,7 +327,7 @@ _evnt_button:
 	move.l	20(a6),-(sp)
 	jsr	_out4_s949
 	add.l	#16,sp
-	move.w	__intout_s949,d0
+	move.w	__aesout_s949,d0
 	ext.l	d0
 .l20:
 	unlk	a6
@@ -337,7 +337,7 @@ _menu_bar:
 	link	a6,#0
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	8(a6),_addrin_s949
 	move.l	#1,-(sp)
 	move.l	#1,-(sp)
@@ -353,10 +353,10 @@ _menu_icheck:
 	link	a6,#0
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	16(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+2
+	move.w	d0,__aesin_s949+2
 	move.l	8(a6),_addrin_s949
 	move.l	#1,-(sp)
 	move.l	#1,-(sp)
@@ -372,10 +372,10 @@ _menu_ienable:
 	link	a6,#0
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	16(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+2
+	move.w	d0,__aesin_s949+2
 	move.l	8(a6),_addrin_s949
 	move.l	#1,-(sp)
 	move.l	#1,-(sp)
@@ -391,10 +391,10 @@ _menu_tnormal:
 	link	a6,#0
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	16(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+2
+	move.w	d0,__aesin_s949+2
 	move.l	8(a6),_addrin_s949
 	move.l	#1,-(sp)
 	move.l	#1,-(sp)
@@ -410,7 +410,7 @@ _menu_text:
 	link	a6,#0
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	8(a6),_addrin_s949
 	move.l	16(a6),_addrin_s949+4
 	move.l	#2,-(sp)
@@ -427,7 +427,7 @@ _menu_register:
 	link	a6,#0
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	12(a6),_addrin_s949
 	move.l	#1,-(sp)
 	move.l	#1,-(sp)
@@ -443,10 +443,10 @@ _objc_draw:
 	link	a6,#0
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	16(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+2
+	move.w	d0,__aesin_s949+2
 	move.l	20(a6),-(sp)
 	move.l	#2,-(sp)
 	jsr	_rin_s949
@@ -466,16 +466,16 @@ _objc_find:
 	link	a6,#0
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	16(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+2
+	move.w	d0,__aesin_s949+2
 	move.l	20(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+4
+	move.w	d0,__aesin_s949+4
 	move.l	24(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+6
+	move.w	d0,__aesin_s949+6
 	move.l	8(a6),_addrin_s949
 	move.l	#1,-(sp)
 	move.l	#1,-(sp)
@@ -491,7 +491,7 @@ _objc_offset:
 	link	a6,#0
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	8(a6),_addrin_s949
 	move.l	#1,-(sp)
 	move.l	#3,-(sp)
@@ -505,7 +505,7 @@ _objc_offset:
 	move.l	16(a6),-(sp)
 	jsr	_out4_s949
 	add.l	#16,sp
-	move.w	__intout_s949,d0
+	move.w	__aesout_s949,d0
 	ext.l	d0
 .l29:
 	unlk	a6
@@ -515,17 +515,17 @@ _objc_edit:
 	link	a6,#0
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	16(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+2
+	move.w	d0,__aesin_s949+2
 	move.l	20(a6),a0
 	move.w	(a0),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+4
+	move.w	d0,__aesin_s949+4
 	move.l	24(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+6
+	move.w	d0,__aesin_s949+6
 	move.l	8(a6),_addrin_s949
 	move.l	#1,-(sp)
 	move.l	#2,-(sp)
@@ -534,10 +534,10 @@ _objc_edit:
 	jsr	_aes_s949
 	add.l	#16,sp
 	move.l	20(a6),a0
-	move.w	__intout_s949+2,d0
+	move.w	__aesout_s949+2,d0
 	ext.l	d0
 	move.w	d0,(a0)
-	move.w	__intout_s949,d0
+	move.w	__aesout_s949,d0
 	ext.l	d0
 .l30:
 	unlk	a6
@@ -547,18 +547,18 @@ _objc_change:
 	link	a6,#0
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
-	move.w	#0,__intin_s949+2
+	move.w	d0,__aesin_s949
+	move.w	#0,__aesin_s949+2
 	move.l	16(a6),-(sp)
 	move.l	#2,-(sp)
 	jsr	_rin_s949
 	add.l	#8,sp
 	move.l	20(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+12
+	move.w	d0,__aesin_s949+12
 	move.l	24(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+14
+	move.w	d0,__aesin_s949+14
 	move.l	8(a6),_addrin_s949
 	move.l	#1,-(sp)
 	move.l	#1,-(sp)
@@ -574,7 +574,7 @@ _form_do:
 	link	a6,#0
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	8(a6),_addrin_s949
 	move.l	#1,-(sp)
 	move.l	#1,-(sp)
@@ -590,7 +590,7 @@ _form_dial:
 	link	a6,#0
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	12(a6),-(sp)
 	move.l	#1,-(sp)
 	jsr	_rin_s949
@@ -613,7 +613,7 @@ _form_alert:
 	link	a6,#0
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	12(a6),_addrin_s949
 	move.l	#1,-(sp)
 	move.l	#1,-(sp)
@@ -642,7 +642,7 @@ _form_center:
 	move.l	a2,-(sp)
 	jsr	_out4_s949
 	add.l	#16,sp
-	move.w	__intout_s949,d0
+	move.w	__aesout_s949,d0
 	ext.l	d0
 .l35:
 	movem.l	(sp)+,a2
@@ -653,13 +653,13 @@ _form_keybd:
 	link	a6,#0
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	20(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+2
+	move.w	d0,__aesin_s949+2
 	move.l	16(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+4
+	move.w	d0,__aesin_s949+4
 	move.l	8(a6),_addrin_s949
 	move.l	#1,-(sp)
 	move.l	#3,-(sp)
@@ -673,7 +673,7 @@ _form_keybd:
 	move.l	24(a6),-(sp)
 	jsr	_out4_s949
 	add.l	#16,sp
-	move.w	__intout_s949,d0
+	move.w	__aesout_s949,d0
 	ext.l	d0
 .l36:
 	unlk	a6
@@ -683,10 +683,10 @@ _form_button:
 	link	a6,#0
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	16(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+2
+	move.w	d0,__aesin_s949+2
 	move.l	8(a6),_addrin_s949
 	move.l	#1,-(sp)
 	move.l	#2,-(sp)
@@ -700,7 +700,7 @@ _form_button:
 	move.l	20(a6),-(sp)
 	jsr	_out4_s949
 	add.l	#16,sp
-	move.w	__intout_s949,d0
+	move.w	__aesout_s949,d0
 	ext.l	d0
 .l37:
 	unlk	a6
@@ -720,7 +720,7 @@ _graf_handle:
 	move.l	8(a6),-(sp)
 	jsr	_out4_s949
 	add.l	#16,sp
-	move.w	__intout_s949,d0
+	move.w	__aesout_s949,d0
 	ext.l	d0
 .l38:
 	unlk	a6
@@ -730,7 +730,7 @@ _graf_mouse:
 	link	a6,#0
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	12(a6),_addrin_s949
 	move.l	#1,-(sp)
 	move.l	#1,-(sp)
@@ -756,7 +756,7 @@ _graf_mkstate:
 	move.l	8(a6),-(sp)
 	jsr	_out4_s949
 	add.l	#16,sp
-	move.w	__intout_s949,d0
+	move.w	__aesout_s949,d0
 	ext.l	d0
 .l40:
 	unlk	a6
@@ -766,16 +766,16 @@ _graf_rubberbox:
 	link	a6,#0
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+2
+	move.w	d0,__aesin_s949+2
 	move.l	16(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+4
+	move.w	d0,__aesin_s949+4
 	move.l	20(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+6
+	move.w	d0,__aesin_s949+6
 	move.l	#0,-(sp)
 	move.l	#3,-(sp)
 	move.l	#4,-(sp)
@@ -788,7 +788,7 @@ _graf_rubberbox:
 	move.l	24(a6),-(sp)
 	jsr	_out4_s949
 	add.l	#16,sp
-	move.w	__intout_s949,d0
+	move.w	__aesout_s949,d0
 	ext.l	d0
 .l41:
 	unlk	a6
@@ -798,16 +798,16 @@ _graf_dragbox:
 	link	a6,#0
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+2
+	move.w	d0,__aesin_s949+2
 	move.l	16(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+4
+	move.w	d0,__aesin_s949+4
 	move.l	20(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+6
+	move.w	d0,__aesin_s949+6
 	move.l	24(a6),-(sp)
 	move.l	#4,-(sp)
 	jsr	_rin_s949
@@ -824,7 +824,7 @@ _graf_dragbox:
 	move.l	28(a6),-(sp)
 	jsr	_out4_s949
 	add.l	#16,sp
-	move.w	__intout_s949,d0
+	move.w	__aesout_s949,d0
 	ext.l	d0
 .l42:
 	unlk	a6
@@ -882,10 +882,10 @@ _fsel_exinput:
 	add.l	#16,sp
 .l47:
 	move.l	16(a6),a0
-	move.w	__intout_s949+2,d0
+	move.w	__aesout_s949+2,d0
 	ext.l	d0
 	move.w	d0,(a0)
-	move.w	__intout_s949,d0
+	move.w	__aesout_s949,d0
 	ext.l	d0
 .l45:
 	unlk	a6
@@ -895,7 +895,7 @@ _wind_create:
 	link	a6,#0
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	12(a6),-(sp)
 	move.l	#1,-(sp)
 	jsr	_rin_s949
@@ -914,7 +914,7 @@ _wind_open:
 	link	a6,#0
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	12(a6),-(sp)
 	move.l	#1,-(sp)
 	jsr	_rin_s949
@@ -933,7 +933,7 @@ _wind_close:
 	link	a6,#0
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	#0,-(sp)
 	move.l	#1,-(sp)
 	move.l	#1,-(sp)
@@ -948,7 +948,7 @@ _wind_delete:
 	link	a6,#0
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	#0,-(sp)
 	move.l	#1,-(sp)
 	move.l	#1,-(sp)
@@ -963,10 +963,10 @@ _wind_get:
 	link	a6,#0
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+2
+	move.w	d0,__aesin_s949+2
 	move.l	#0,-(sp)
 	move.l	#5,-(sp)
 	move.l	#2,-(sp)
@@ -979,7 +979,7 @@ _wind_get:
 	move.l	16(a6),-(sp)
 	jsr	_out4_s949
 	add.l	#16,sp
-	move.w	__intout_s949,d0
+	move.w	__aesout_s949,d0
 	ext.l	d0
 .l52:
 	unlk	a6
@@ -1006,22 +1006,22 @@ _wind_set:
 	link	a6,#0
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+2
+	move.w	d0,__aesin_s949+2
 	move.l	16(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+4
+	move.w	d0,__aesin_s949+4
 	move.l	20(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+6
+	move.w	d0,__aesin_s949+6
 	move.l	24(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+8
+	move.w	d0,__aesin_s949+8
 	move.l	28(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+10
+	move.w	d0,__aesin_s949+10
 	move.l	#0,-(sp)
 	move.l	#1,-(sp)
 	move.l	#6,-(sp)
@@ -1053,10 +1053,10 @@ _wind_find:
 	link	a6,#0
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+2
+	move.w	d0,__aesin_s949+2
 	move.l	#0,-(sp)
 	move.l	#1,-(sp)
 	move.l	#2,-(sp)
@@ -1071,7 +1071,7 @@ _wind_update:
 	link	a6,#0
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	#0,-(sp)
 	move.l	#1,-(sp)
 	move.l	#1,-(sp)
@@ -1088,10 +1088,10 @@ _wind_calc:
 	move.l	20(a6),a2
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+2
+	move.w	d0,__aesin_s949+2
 	move.l	16(a6),-(sp)
 	move.l	#2,-(sp)
 	jsr	_rin_s949
@@ -1108,7 +1108,7 @@ _wind_calc:
 	move.l	a2,-(sp)
 	jsr	_out4_s949
 	add.l	#16,sp
-	move.w	__intout_s949,d0
+	move.w	__aesout_s949,d0
 	ext.l	d0
 .l58:
 	movem.l	(sp)+,a2
@@ -1119,7 +1119,7 @@ _rsrc_obfix:
 	link	a6,#0
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	8(a6),_addrin_s949
 	move.l	#1,-(sp)
 	move.l	#1,-(sp)
@@ -1135,13 +1135,13 @@ _shel_write:
 	link	a6,#0
 	move.l	8(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949
+	move.w	d0,__aesin_s949
 	move.l	12(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+2
+	move.w	d0,__aesin_s949+2
 	move.l	16(a6),d0
 	ext.l	d0
-	move.w	d0,__intin_s949+4
+	move.w	d0,__aesin_s949+4
 	move.l	20(a6),_addrin_s949
 	move.l	24(a6),_addrin_s949+4
 	move.l	#2,-(sp)
@@ -2133,23 +2133,27 @@ _vqt_cell:
 _aes_call:
 	link	a6,#-8
 	movem.l	d3-d6/a2-a4,-(sp)
-	move.l	32(a6),d6
+	move.l	32(a6),d4
 	move.l	28(a6),a2
-	move.l	24(a6),d4
+	move.l	24(a6),d5
 	move.l	20(a6),a3
-	move.l	16(a6),d5
+	move.l	16(a6),d6
 	move.l	12(a6),a4
-	cmp.l	#128,d5
+	cmp.l	#128,d6
 	ble	.l161
-	move.l	#128,d5
+	move.l	#128,d6
 .l161:
-	cmp.l	#4,d4
+	cmp.l	#4,d5
 	ble	.l162
-	move.l	#4,d4
+	move.l	#4,d5
 .l162:
-	move.l	#0,d3
-	bra	.l164
+	cmp.l	#32,d4
+	ble	.l163
+	move.l	#32,d4
 .l163:
+	move.l	#0,d3
+	bra	.l165
+.l164:
 	move.l	d3,d0
 	lsl.l	#1,d0
 	lea	(a4),a0
@@ -2159,19 +2163,19 @@ _aes_call:
 	move.l	d0,-(sp)
 	move.l	d3,d0
 	lsl.l	#1,d0
-	lea	__intin_s949,a0
+	lea	__aesin_s949,a0
 	add.l	d0,a0
 	move.l	(sp)+,d0
 	move.w	d0,(a0)
 .l155:
 	add.l	#1,d3
-.l164:
-	cmp.l	d5,d3
-	blt	.l163
+.l165:
+	cmp.l	d6,d3
+	blt	.l164
 .l154:
 	move.l	#0,d3
-	bra	.l166
-.l165:
+	bra	.l167
+.l166:
 	move.l	d3,d0
 	lsl.l	#2,d0
 	lea	(a3),a0
@@ -2186,30 +2190,30 @@ _aes_call:
 	move.l	d0,(a0)
 .l157:
 	add.l	#1,d3
-.l166:
-	cmp.l	d4,d3
-	blt	.l165
-.l156:
-	move.l	d4,-(sp)
-	cmp.l	#1,d6
-	bge	.l167
-	move.l	#1,d0
-	bra	.l168
 .l167:
-	move.l	d6,d0
-.l168:
-	move.l	d0,-(sp)
+	cmp.l	d5,d3
+	blt	.l166
+.l156:
 	move.l	d5,-(sp)
+	cmp.l	#1,d4
+	bge	.l168
+	move.l	#1,d0
+	bra	.l169
+.l168:
+	move.l	d4,d0
+.l169:
+	move.l	d0,-(sp)
+	move.l	d6,-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_aes_s949
 	add.l	#16,sp
 	move.l	d0,-8(a6)
 	move.l	#0,d3
-	bra	.l170
-.l169:
+	bra	.l171
+.l170:
 	move.l	d3,d0
 	lsl.l	#1,d0
-	lea	__intout_s949,a0
+	lea	__aesout_s949,a0
 	add.l	d0,a0
 	move.w	(a0),d0
 	ext.l	d0
@@ -2222,13 +2226,13 @@ _aes_call:
 	move.w	d0,(a0)
 .l159:
 	add.l	#1,d3
-.l170:
+.l171:
 	move.l	a2,d0
 	tst.l	d0
-	beq	.l171
-	cmp.l	d6,d3
-	blt	.l169
-.l171:
+	beq	.l172
+	cmp.l	d4,d3
+	blt	.l170
+.l172:
 .l158:
 	move.l	-8(a6),d0
 .l160:
@@ -2248,16 +2252,16 @@ _vdi_call:
 	move.l	24(a6),d5
 	move.l	20(a6),a5
 	cmp.l	#129,d5
-	ble	.l181
-	move.l	#129,d5
-.l181:
-	cmp.l	#132,d4
 	ble	.l182
-	move.l	#132,d4
+	move.l	#129,d5
 .l182:
-	move.l	#0,d3
-	bra	.l184
+	cmp.l	#132,d4
+	ble	.l183
+	move.l	#132,d4
 .l183:
+	move.l	#0,d3
+	bra	.l185
+.l184:
 	move.l	d3,d0
 	lsl.l	#1,d0
 	lea	(a5),a0
@@ -2271,19 +2275,19 @@ _vdi_call:
 	add.l	d0,a0
 	move.l	(sp)+,d0
 	move.w	d0,(a0)
-.l173:
+.l174:
 	add.l	#1,d3
-.l184:
+.l185:
 	move.l	d5,d0
 	lsl.l	#1,d0
 	move.l	d0,-(sp)
 	move.l	d3,d0
 	cmp.l	(sp)+,d0
-	blt	.l183
-.l172:
+	blt	.l184
+.l173:
 	move.l	#0,d3
-	bra	.l186
-.l185:
+	bra	.l187
+.l186:
 	move.l	d3,d0
 	lsl.l	#1,d0
 	lea	(a4),a0
@@ -2297,12 +2301,12 @@ _vdi_call:
 	add.l	d0,a0
 	move.l	(sp)+,d0
 	move.w	d0,(a0)
-.l175:
+.l176:
 	add.l	#1,d3
-.l186:
+.l187:
 	cmp.l	d4,d3
-	blt	.l185
-.l174:
+	blt	.l186
+.l175:
 	move.l	8(a6),-(sp)
 	move.l	d4,-(sp)
 	move.l	d5,-(sp)
@@ -2311,8 +2315,8 @@ _vdi_call:
 	jsr	_vdi_s949
 	add.l	#20,sp
 	move.l	#0,d3
-	bra	.l188
-.l187:
+	bra	.l189
+.l188:
 	move.l	d3,d0
 	lsl.l	#1,d0
 	lea	__ptsout_s949,a0
@@ -2326,25 +2330,25 @@ _vdi_call:
 	add.l	d0,a0
 	move.l	(sp)+,d0
 	move.w	d0,(a0)
-.l177:
+.l178:
 	add.l	#1,d3
-.l188:
+.l189:
 	move.l	a3,d0
 	tst.l	d0
-	beq	.l189
+	beq	.l190
 	move.l	d7,d0
 	lsl.l	#1,d0
 	move.l	d0,-(sp)
 	move.l	d3,d0
 	cmp.l	(sp)+,d0
-	bge	.l189
+	bge	.l190
 	cmp.l	#24,d3
-	blt	.l187
-.l189:
-.l176:
-	move.l	#0,d3
-	bra	.l191
+	blt	.l188
 .l190:
+.l177:
+	move.l	#0,d3
+	bra	.l192
+.l191:
 	move.l	d3,d0
 	lsl.l	#1,d0
 	lea	__intout_s949,a0
@@ -2358,19 +2362,19 @@ _vdi_call:
 	add.l	d0,a0
 	move.l	(sp)+,d0
 	move.w	d0,(a0)
-.l179:
+.l180:
 	add.l	#1,d3
-.l191:
+.l192:
 	move.l	a2,d0
 	tst.l	d0
-	beq	.l192
+	beq	.l193
 	cmp.l	d6,d3
-	blt	.l190
-.l192:
-.l178:
+	blt	.l191
+.l193:
+.l179:
 	move.w	_control_s949+12,d0
 	ext.l	d0
-.l180:
+.l181:
 	movem.l	(sp)+,d3-d7/a2-a5
 	unlk	a6
 	rts
@@ -2385,28 +2389,28 @@ _rc_intersect:
 	move.w	(a2),d1
 	ext.l	d1
 	cmp.l	d1,d0
-	ble	.l194
+	ble	.l195
 	move.w	(a3),d0
 	ext.l	d0
-	bra	.l195
-.l194:
+	bra	.l196
+.l195:
 	move.w	(a2),d0
 	ext.l	d0
-.l195:
+.l196:
 	move.l	d0,d4
 	move.w	2(a3),d0
 	ext.l	d0
 	move.w	2(a2),d1
 	ext.l	d1
 	cmp.l	d1,d0
-	ble	.l196
+	ble	.l197
 	move.w	2(a3),d0
 	ext.l	d0
-	bra	.l197
-.l196:
+	bra	.l198
+.l197:
 	move.w	2(a2),d0
 	ext.l	d0
-.l197:
+.l198:
 	move.l	d0,d3
 	move.w	(a2),d0
 	ext.l	d0
@@ -2420,20 +2424,20 @@ _rc_intersect:
 	ext.l	d1
 	add.l	d1,d0
 	cmp.l	(sp)+,d0
-	bge	.l198
+	bge	.l199
 	move.w	(a3),d0
 	ext.l	d0
 	move.w	4(a3),d1
 	ext.l	d1
 	add.l	d1,d0
-	bra	.l199
-.l198:
+	bra	.l200
+.l199:
 	move.w	(a2),d0
 	ext.l	d0
 	move.w	4(a2),d1
 	ext.l	d1
 	add.l	d1,d0
-.l199:
+.l200:
 	move.l	d0,-12(a6)
 	move.w	2(a2),d0
 	ext.l	d0
@@ -2447,20 +2451,20 @@ _rc_intersect:
 	ext.l	d1
 	add.l	d1,d0
 	cmp.l	(sp)+,d0
-	bge	.l200
+	bge	.l201
 	move.w	2(a3),d0
 	ext.l	d0
 	move.w	6(a3),d1
 	ext.l	d1
 	add.l	d1,d0
-	bra	.l201
-.l200:
+	bra	.l202
+.l201:
 	move.w	2(a2),d0
 	ext.l	d0
 	move.w	6(a2),d1
 	ext.l	d1
 	add.l	d1,d0
-.l201:
+.l202:
 	move.l	d0,-16(a6)
 	move.l	d4,d0
 	ext.l	d0
@@ -2477,14 +2481,14 @@ _rc_intersect:
 	ext.l	d0
 	move.w	d0,6(a2)
 	tst.w	4(a2)
-	ble	.l202
+	ble	.l203
 	tst.w	6(a2)
-	ble	.l202
+	ble	.l203
 	moveq	#1,d0
-	bra	.l203
-.l202:	moveq	#0,d0
-.l203:
-.l193:
+	bra	.l204
+.l203:	moveq	#0,d0
+.l204:
+.l194:
 	movem.l	(sp)+,d3-d4/a2-a3
 	unlk	a6
 	rts
@@ -2497,6 +2501,15 @@ _addrin_s949:	ds.b	16
 20_control_s949
 	even
 _control_s949:	ds.b	24
+20_acontrol_s949
+	even
+_acontrol_s949:	ds.b	10
+20__aesout_s949
+	even
+__aesout_s949:	ds.b	68
+20__aesin_s949
+	even
+__aesin_s949:	ds.b	264
 20__ptsout_s949
 	even
 __ptsout_s949:	ds.b	48

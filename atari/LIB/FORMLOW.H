@@ -17,5 +17,16 @@ void _form_font(int on); int _form_measure(const char *s, int n); void _form_pai
 void _form_layout(FORM *f, int ex, int ey); void _form_message(short *m); void _alert_fold(char *out, const char *text, int max); extern int (*place_hook)(FORM *f, GRECT *r, int open);
 enum { DOC_NEW, DOC_OPENED, DOC_DRAW, DOC_CLICK, DOC_KEY, DOC_MESSAGE, DOC_WHERE, DOC_CLOSE, DOC_QUIT };
 extern int (*doc_hook)(int what, FORM *f, void *p);          /* the generator fills it in if the project has documents */
-extern void (*image_hook)(CONTROL *c, int what); struct IMAGE; void _image_put(struct IMAGE *im, int x, int y);      /* on the screen */
+/* objects that are only in programs which use them: one routine for each type from CT_IMAGE on, filled in by the generator */
+enum { O_DRAW, O_TEXT, O_FREE, O_VALUE, O_CLICK, O_KEY, O_MAKE, O_GET, O_DROP };      /* text: p is the new one; make: before the program starts; get: the text, as the result */
+typedef long (*OBJECT_HOOK)(CONTROL *c, int what, void *p); extern OBJECT_HOOK object_hook[];
+struct IMAGE; typedef const void *PICTURE_[3]; void _image_put(struct IMAGE *im, int x, int y);      /* on the screen */
+long _image_object(CONTROL *c, int what, void *p); long _icon_object(CONTROL *c, int what, void *p); long _table_object(CONTROL *c, int what, void *p); long _files_object(CONTROL *c, int what, void *p);
+/* the background: desk.c */
+enum { DESK_SHOW, DESK_CLOSE, DESK_CHANGED, DESK_CLICK, DESK_RECT, DESK_LOOK, DESK_RUN };
+extern int (*desk_hook)(int what, FORM *f, CONTROL *c, void *p); int _fits(const char *mask, const char *name);          /* *.TXT, ?A*.* */
+extern FORM *_desk_form; extern short _click_x, _click_y;
+extern void (*_bury)(void); extern int _form_shift;          /* the Shift keys of the last click */ void _form_windows(int open); CONTROL *_form_at(FORM *f, int x, int y); FORM *_form_window(int w);
+struct IMAGE *_picture(const PICTURE_ *t); struct IMAGE *_picture_file(const char *s, int len); struct IMAGE *_image_of(CONTROL *c); void _image_outline(struct IMAGE *im); void _image_icon(struct IMAGE *im, int x, int y, int dark);
+int _popup(const GRECT *at, char *lines, int chosen); long _toolbar_object(CONTROL *c, int what, void *p); long _date_object(CONTROL *c, int what, void *p); int _desk_event(int what, FORM *f, CONTROL *c, void *p);          /* a menu below a place: the line, or -1 */
 #endif

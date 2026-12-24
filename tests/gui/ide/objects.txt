@@ -1,0 +1,45 @@
+menu File|New project
+type OBS
+key Return
+fsel C:\P\OBS.PRJ
+expect Toolbar
+clicktext Pages
+click 320 120
+clicktext Table
+click 325 130
+expect Name
+clicktext Toolbar
+click 340 60
+clicktext Date
+drag 480 80 560 96
+shot q1.ppm
+key Return
+shot q2.ppm
+key Return
+menu Project|New form
+shot q3.ppm
+type pens
+clicktext Tool window
+key Return
+expect Pen
+shot q4.ppm
+key Return
+expect Palette
+shot q5.ppm
+key Return
+menu Project|New form
+type back
+clicktext Background
+key Return
+clicktext Files
+click 340 120
+alert 1
+menu Project|Events
+shot q6.ppm
+clicktext when it has to be drawn
+expect back_draw
+menu File|Save all
+clicktext PENS.FRM 2
+key ^B
+expect Done
+key ^Q

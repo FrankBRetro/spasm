@@ -68,7 +68,9 @@ spcc also compiles BASIC in the style of GFA-BASIC, with forms and documents (ne
 
 Programs made with it are friendly to MultiTOS and other multitasking systems. Dialogs, alerts and file selectors can be
 ordinary windows, waiting or not, and `app_poll` keeps a program alive during long work. Besides the GEM objects there are
-combo boxes, spin boxes, sliders, progress bars and tabs (`lib/widget.c`). All are drawn by the VDI and AES, inside the
+combo boxes, spin boxes, sliders, progress bars and tabs (`lib/widget.c`), tables, tool bars, dates and pages. A program can have a
+background of its own with icons, and windows that show folders, with drag and drop: *New project*,
+*Window + background*. `examples` has a calculator, a clock, a calendar and a small desktop. All are drawn by the VDI and AES, inside the
 window's visible rectangles, never straight to the screen. Sizes follow the system's font, proportional ones included.
 
 SpIDE has a STREX port, `SPIDE.1`, for REXX scripts: they can open, build and run projects and work the dialogs. Any program made
@@ -93,10 +95,12 @@ Hatari, a 14 MB STE at 32 MHz in monochrome: windowed dialogs, alerts and file s
 editor, and a build in the background, during which SpIDE answered within half a second. **Not yet tried there or on a real
 Atari:** the debugger's exception handling (above all with memory protection and on a 68030 or 68040), system fonts other than
 8 x 16, the 4-colour screen, 4 MB or less with MultiTOS, and programs with the FPU. Nor the look-up, the list of
-events, the brace styles, About and Preferences as forms, menu entries that open forms, pictures, and forms that can be sized: those are newer than that run.
+events, the brace styles, About and Preferences as forms, menu entries that open forms, pictures, forms that can be sized, and everything about
+backgrounds, icons, tables, folders, tool bars, dates and tool windows: those are newer than that run.
 
 The widget demo in `tests/gui/widgets` takes about 250 million instructions to build, four fifths of them in the assembler:
-two minutes on that 32 MHz machine, so some eight minutes on an 8 MHz ST (estimated). It needs about 1.6 MB.
+two minutes on that 32 MHz machine, so some eight minutes on an 8 MHz ST (estimated). It needs about 1.6 MB. `examples/desktop`
+needs 3 MB to build.
 
 ## Licence
 

@@ -1,14 +1,15 @@
 #include <gem.h>
 #include <string.h>
 int gemtrap(void *pb, int which);
-static short _global[15], _intin[132], _intout[132], _ptsin[260], _ptsout[24];     /* nobody else needs to see them */
+static short _global[15], _intin[132], _intout[132], _ptsin[260], _ptsout[24];     /* nobody else needs to see them. The AES has arrays of its own, since it may call us back to draw */
+static short _aesin[132], _aesout[34], acontrol[5];
 int aes_info(int n) { return _global[n]; }
 static short control[12]; static long addrin[4], addrout[2];
-static void *aespb[6] = { control, _global, _intin, _intout, addrin, addrout }, *vdipb[5] = { control, _intin, _ptsin, _intout, _ptsout };
-#define I _intin
-#define O _intout
+static void *aespb[6] = { acontrol, _global, _aesin, _aesout, addrin, addrout }, *vdipb[5] = { control, _intin, _ptsin, _intout, _ptsout };
+#define I _aesin
+#define O _aesout
 #define A(n, p) (addrin[n] = (long)(p))
-static int aes(int op, int ni, int no, int na) { control[0] = op; control[1] = ni; control[2] = no; control[3] = na; control[4] = 0; gemtrap(aespb, 200); return O[0]; }
+static int aes(int op, int ni, int no, int na) { acontrol[0] = op; acontrol[1] = ni; acontrol[2] = no; acontrol[3] = na; acontrol[4] = 0; gemtrap(aespb, 200); return O[0]; }
 static void out4(short *a, short *b, short *c, short *d) { if (a) *a = O[1]; if (b) *b = O[2]; if (c) *c = O[3]; if (d) *d = O[4]; }
 static void rin(int n, const GRECT *r) { I[n] = r->x; I[n+1] = r->y; I[n+2] = r->w; I[n+3] = r->h; }
 int appl_init(void) { memset(_global, 0, sizeof _global); return aes(10, 0, 1, 0); }
@@ -63,6 +64,10 @@ int shel_write(int d, int g, int c, const char *cmd, const char *tail) { I[0] = 
 int shel_find(char *p) { A(0, p); return aes(124, 0, 1, 1); }
 int shel_envrn(char **v, const char *n) { A(0, v); A(1, n); return aes(125, 0, 1, 2); }
 
+#undef I
+#undef O
+#define I _intin
+#define O _intout
 static void vdi(int op, int sub, int np, int ni, int h) { control[0] = op; control[1] = np; control[3] = ni; control[5] = sub; control[6] = h; gemtrap(vdipb, 0x73); }
 static int vdi1(int op, int h, int v) { I[0] = v; vdi(op, 0, 0, 1, h); return O[0]; }
 int v_opnvwk(short *in, short *wo) { int i; short h = graf_handle(0, 0, 0, 0); for (i = 0; i < 11; i++) I[i] = in[i]; vdi(100, 0, 0, 11, h); h = control[6]; for (i = 0; i < 45; i++) wo[i] = O[i]; for (i = 0; i < 12; i++) wo[45+i] = _ptsout[i]; return h; }
@@ -103,7 +108,15 @@ void vst_unload_fonts(int h) { vdi1(120, h, 0); }
 int vqt_width(int h, const char *s, int n) { short *p = I; int i, x0, x1; if (n > 128) n = 128; for (i = 0; i < n && *s; i++) *p++ = (unsigned char)*s++; if (!i) return 0; vdi(116, 0, 0, i, h); x0 = _ptsout[0]; x1 = _ptsout[2]; return x1 > x0 ? x1 - x0 : x0 - x1; }
 /* the size of a letter's cell in the font that is set */
 void vqt_cell(int h, short *w, short *ch) { vdi(38, 0, 0, 0, h); if (w) *w = _ptsout[2]; if (ch) *ch = _ptsout[3]; }
-int aes_call(int op, const short *in, int nin, void *const *addr, int naddr, short *out, int nout) { int i, r; if (nin > 128) nin = 128; if (naddr > 4) naddr = 4; for (i = 0; i < nin; i++) I[i] = in[i]; for (i = 0; i < naddr; i++) A(i, addr[i]); r = aes(op, nin, nout < 1 ? 1 : nout, naddr); for (i = 0; out && i < nout; i++) out[i] = O[i]; return r; }
+#undef I
+#undef O
+#define I _aesin
+#define O _aesout
+int aes_call(int op, const short *in, int nin, void *const *addr, int naddr, short *out, int nout) { int i, r; if (nin > 128) nin = 128; if (naddr > 4) naddr = 4; if (nout > 32) nout = 32; for (i = 0; i < nin; i++) I[i] = in[i]; for (i = 0; i < naddr; i++) A(i, addr[i]); r = aes(op, nin, nout < 1 ? 1 : nout, naddr); for (i = 0; out && i < nout; i++) out[i] = O[i]; return r; }
+#undef I
+#undef O
+#define I _intin
+#define O _intout
 int vdi_call(int h, int op, int sub, const short *pts, int npts, const short *in, int nin, short *ptsout, int nptsout, short *out, int nout) { int i; if (npts > 129) npts = 129; if (nin > 132) nin = 132; for (i = 0; i < 2 * npts; i++) _ptsin[i] = pts[i]; for (i = 0; i < nin; i++) I[i] = in[i]; vdi(op, sub, npts, nin, h); for (i = 0; ptsout && i < 2 * nptsout && i < 24; i++) ptsout[i] = _ptsout[i]; for (i = 0; out && i < nout; i++) out[i] = O[i]; return control[6]; }
 int rc_intersect(const GRECT *a, GRECT *b) {
     int x = a->x > b->x ? a->x : b->x, y = a->y > b->y ? a->y : b->y, r = a->x + a->w < b->x + b->w ? a->x + a->w : b->x + b->w, d = a->y + a->h < b->y + b->h ? a->y + a->h : b->y + b->h;

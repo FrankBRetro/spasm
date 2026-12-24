@@ -1,0 +1,13 @@
+menu File|New project
+type ONE
+key Return
+expect ONE.PRJ
+key Return
+expect Canvas
+menu File|New project
+type TWO
+key Return
+expect TWO.PRJ
+key Return
+expect TWO.C
+key ^Q

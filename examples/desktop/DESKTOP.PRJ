@@ -1,0 +1,12 @@
+; SpIDE project
+project "Desktop"
+version "1.0"
+type c
+forms 1
+multitask 1
+file "DESKTOP.C"
+file "DESK.FRM"
+file "LISTER.FRM"
+file "ABOUT.FRM"
+menu "File"
+ item "Quit\t^Q" click=app_quit

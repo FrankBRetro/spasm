@@ -41,7 +41,7 @@ clicktext when it has been closed
 CODE
 shot m6.ppm
 key ^T
-expect Done
+absent Select
 menu MEN|MEN
 expect MEN 1.0.5
 shot m7.ppm

@@ -1,0 +1,43 @@
+expect Trash
+click 44 44 2
+expect Name
+expect CLIPBRD
+shot d1.ppm
+clicktext Size
+shot d2.ppm
+clicktext Name
+clicktext CLIPBRD 2
+expect C:\CLIPBRD
+clicktext Up
+expect DESK.FRM
+clicktext Icons
+shot d3.ppm
+clicktext Text
+drag 200 160 60 300
+expect CLIPBRD
+shot d4.ppm
+clicktext New folder
+type OLD
+key Return
+expect OLD
+clicktext OLD 2
+expect C:\OLD
+clicktext New folder
+type NEW
+key Return
+expect NEW
+clicktext New folder
+type GONE
+key Return
+clicktext GONE
+clicktext Delete
+key Return
+shot d5.ppm
+absent GONE
+clicktext New folder
+type AWAY
+key Return
+drag 180 164 600 356
+key Return
+absent AWAY
+key ^Q

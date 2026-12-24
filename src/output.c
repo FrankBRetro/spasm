@@ -11,7 +11,7 @@ bool fmt_known(const char *f) { for (size_t i = 0; i < sizeof fmts / sizeof *fmt
 bool fmt_object(const char *f) { for (size_t i = 0; i < sizeof fmts / sizeof *fmts; i++) if (!strcmp(f, fmts[i].n)) return fmts[i].obj; return false; }
 
 static uint8_t *ob; static size_t on, ocap;
-static void oroom(size_t n) { if (on + n > ocap) ob = xrealloc(ob, ocap = (on + n) * 2 + 4096); }
+static void oroom(size_t n) { if (on + n > ocap) ob = xrealloc(ob, ocap = on + n + (on < 65536 ? on : on / 4) + 4096); }
 static void o8(unsigned v) { oroom(1); ob[on++] = (uint8_t)v; }
 static void o16(unsigned v) { o8(v >> 8); o8(v); }
 static void o32(uint32_t v) { o16((unsigned)(v >> 16)); o16((unsigned)v & 0xffff); }

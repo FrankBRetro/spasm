@@ -45,15 +45,15 @@ void _widget_draw(CONTROL *c, const GRECT *clip) {
 
 /* ---- the list of a combo box: like a menu it has the screen for itself while it is down, no longer ---- */
 #define MAXVIS 10
-static int popup(CONTROL *c) {
-    static OBJECT t[MAXVIS + 1]; static char item[MAXVIS][84]; GRECT r, d; short mx, my, mb, ks, key, br, msg[8]; int all = lines(c), vis = all > MAXVIS ? MAXVIS : all, top, i, cur, o, held, away = 0, res = -2, e, again = 1, tick = 0;
-    if (!all) return -1; ctl_rect(c, &r); wind_rect(0, WF_WORKXYWH, &d); for (i = 0; i < all; i++) { char *s = nth(c->text, i); int w = app_text_width(s, strcspn(s, "\n")) + 3 * app_cw; if (w > r.w) r.w = w; } r.y += r.h; r.h = vis * app_ch; if (r.y + r.h > d.y + d.h - 2) { ctl_rect(c, &d); r.y = d.y - r.h - 1; } if (r.y < 0) r.y = 0;
+int _popup(const GRECT *at, char *text, int cur) {
+    static OBJECT t[MAXVIS + 1]; static char item[MAXVIS][84]; GRECT r, d; short mx, my, mb, ks, key, br, msg[8]; int all, vis, top, i, o, held, away = 0, res = -2, e, again = 1, tick = 0;
+    for (all = 0, e = 0; text[e]; ) { all++; e += strcspn(text + e, "\n"); if (text[e]) e++; } if (!all) return -1; vis = all > MAXVIS ? MAXVIS : all; r = *at; wind_rect(0, WF_WORKXYWH, &d); for (i = 0; i < all; i++) { char *s = nth(text, i); int w = app_text_width(s, strcspn(s, "\n")) + 3 * app_cw; if (w > r.w) r.w = w; } r.y += r.h; r.h = vis * app_ch; if (r.y + r.h > d.y + d.h - 2) r.y = at->y - r.h - 1; if (r.y < 0) r.y = 0;
     memset(t, 0, sizeof t); t[0].ob_next = -1; t[0].ob_head = 1; t[0].ob_tail = vis; t[0].ob_type = G_BOX; t[0].ob_state = OS_SHADOWED; t[0].ob_spec = 0xFF1100; t[0].ob_x = r.x; t[0].ob_y = r.y; t[0].ob_width = r.w; t[0].ob_height = r.h;
     for (i = 1; i <= vis; i++) { t[i].ob_next = i == vis ? 0 : i + 1; t[i].ob_head = t[i].ob_tail = -1; t[i].ob_type = G_STRING; t[i].ob_spec = (long)item[i-1]; t[i].ob_y = (i - 1) * app_ch; t[i].ob_width = r.w; t[i].ob_height = app_ch; } t[vis].ob_flags = OF_LASTOB;
-    cur = c->value; top = cur >= vis ? cur - vis + 1 : 0; d = r; d.x -= 2; d.y -= 2; d.w += 6; d.h += 6;
+    top = cur >= vis ? cur - vis + 1 : 0; d = r; d.x -= 2; d.y -= 2; d.w += 6; d.h += 6;
     wind_update(BEG_UPDATE); wind_update(BEG_MCTRL); form_dial(FMD_START, &d); graf_mkstate(&mx, &my, &mb, &ks); held = mb & 1;
     while (res == -2) {
-        if (again) { for (i = 0; i < vis; i++) { char *s = nth(c->text, top + i); int n = strcspn(s, "\n"); if (n > 80) n = 80; item[i][0] = ' '; memcpy(item[i] + 1, s, n); item[i][n+1] = 0; t[i+1].ob_state = top + i == cur ? OS_SELECTED : 0; } graf_mouse(M_OFF, NULL); objc_draw(t, 0, 1, &d); graf_mouse(M_ON, NULL); again = 0; }
+        if (again) { for (i = 0; i < vis; i++) { char *s = nth(text, top + i); int n = strcspn(s, "\n"); if (n > 80) n = 80; item[i][0] = ' '; memcpy(item[i] + 1, s, n); item[i][n+1] = 0; t[i+1].ob_state = top + i == cur ? OS_SELECTED : 0; } graf_mouse(M_OFF, NULL); objc_draw(t, 0, 1, &d); graf_mouse(M_ON, NULL); again = 0; }
         if (held) { evnt_timer(20); graf_mkstate(&mx, &my, &mb, &ks); e = MU_TIMER; if (!(mb & 1)) { held = 0; o = objc_find(t, 0, 1, mx, my); if (o > 0) { res = top + o - 1; break; } if (away) { res = -1; break; } } }
         else e = evnt_multi(MU_KEYBD | MU_BUTTON | MU_TIMER, 1, 1, 1, 0, NULL, 0, NULL, msg, 30, &mx, &my, &mb, &ks, &key, &br);
         if (e & MU_KEYBD) { int k = key >> 8 & 255, a = key & 255; if (k == 0x48 && cur > 0) cur--; else if (k == 0x50 && cur < all - 1) cur++; else if (a == 13) res = cur; else if (a == 27 || k == 0x61) res = -1; if (cur >= 0 && cur < top) top = cur; if (cur >= top + vis) top = cur - vis + 1; again = 1; continue; }
@@ -67,7 +67,7 @@ static void changed(CONTROL *c, long v) { long old = c->value; ctl_set(c, v); if
 void _widget_click(CONTROL *c, int x, int y) {
     GRECT r; short mx = x, my = y, mb, ks; int aw = 2 * app_cw, i, w; char *s; ctl_rect(c, &r);
     switch (c->type) {
-    case CT_COMBO: i = popup(c); if (i >= 0) { long old = c->value; ctl_set(c, i); if ((i != old || c->max) && c->change) c->change(c->form, c); } return;
+    case CT_COMBO: i = _popup(&r, c->text, c->value); if (i >= 0) { long old = c->value; ctl_set(c, i); if ((i != old || c->max) && c->change) c->change(c->form, c); } return;
     case CT_SPIN: {
         int wait = 300, up = x >= r.x + r.w - aw; if (x < r.x + r.w - 2 * aw) return; wind_update(BEG_MCTRL);
         do { changed(c, c->value + (up ? c->step : -c->step)); evnt_timer(wait); wait = 70; graf_mkstate(&mx, &my, &mb, &ks); } while (mb & 1);

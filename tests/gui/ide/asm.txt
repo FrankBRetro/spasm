@@ -4,7 +4,7 @@ clicktext Assembler
 key Return
 fsel C:\P\ASMF.PRJ
 clicktext Button
-click 260 100
+click 340 100
 key ^K
 expect _main_button1_click
 key ^D

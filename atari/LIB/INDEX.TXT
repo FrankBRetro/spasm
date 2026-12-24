@@ -9,14 +9,14 @@ stdlib.c: _malloc _free _calloc _realloc _atoi _atol _strtol _strtoul _strtoull 
 ctype.c: __ctab _toupper _tolower
 gem.s: _gemtrap _vq_gdos
 gem.c: _appl_init _appl_exit _appl_write _appl_find _appl_getinfo _evnt_multi _evnt_timer _evnt_button _menu_bar _menu_icheck _menu_ienable _menu_tnormal _menu_text _menu_register _objc_draw _objc_find _objc_offset _objc_edit _objc_change _form_do _form_dial _form_alert _form_center _form_keybd _form_button _graf_handle _graf_mouse _graf_mkstate _graf_rubberbox _graf_dragbox _scrp_read _scrp_write _fsel_exinput _wind_create _wind_open _wind_close _wind_delete _wind_get _wind_rect _wind_set _wind_str _wind_find _wind_update _wind_calc _rsrc_obfix _shel_write _shel_envrn _shel_find _v_opnvwk _v_clsvwk _vs_clip _v_gtext _v_gtextn _vr_recfl _v_pline _v_ellipse _vsf_color _vsf_interior _vsf_style _vsf_perimeter _vsl_color _vsl_type _vsl_width _vst_color _vst_height _vst_alignment _vst_font _vst_load_fonts _vst_unload_fonts _vqt_width _vqt_cell _vst_effects _vswr_mode _rc_intersect _v_fillarea _vro_scroll _aes_info _v_ellarc _aes_call _vdi_call _vro_cpyfm _vrt_cpyfm _vr_trnfm _vs_color _vq_color
-form.c: _hook_first _hook_end _app_key _form_waiting _form_top _form_next _form_front _ctl_usable _ctl_press _menu_run _app_run _app_quit _app_suspend _app_resume _form_show _form_modal _form_close _form_redraw _form_title _form_control _app_alert _ctl_text _ctl_set_text _ctl_value _ctl_set _ctl_enable _ctl_hide _ctl_focus _ctl_redraw _ctl_line _ctl_rect _menu_enable _menu_check _hook_message _hook_button _hook_key _hook_timer _hook_ms _app_colours _app_tw _app_th _app_3d _app_text _app_text_width _app_poll _form_add _form_drop _ctl_set_edit _ctl_range _app_vdi _app_cw _app_ch _form_drag _ctl_move _ctl_size __form_font __form_measure __form_paint __form_all __app_leave __form_message __form_layout
+form.c: _hook_first _hook_end _app_key _form_waiting _form_top _form_next _form_front _ctl_usable _ctl_press _menu_run _app_run _app_quit _app_suspend _app_resume _form_show _form_modal _form_close _form_redraw _form_title _form_control _app_alert _ctl_text _ctl_set_text _ctl_value _ctl_set _ctl_enable _ctl_hide _ctl_focus _ctl_redraw _ctl_line _ctl_rect _menu_enable _menu_check _hook_message _hook_button _hook_key _hook_timer _hook_ms _app_colours _app_tw _app_th _app_3d _app_text _app_text_width _app_poll _form_add _form_drop _ctl_set_edit _ctl_range _app_vdi _app_cw _app_ch _form_drag _ctl_move _ctl_size __form_at __form_window __form_windows __desk_form __bury __form_shift __form_font __form_measure __form_paint __form_all __app_leave __form_message __form_layout
 dbg.s: _dbg_start _dbg_done _dbg_text _dbg_pc _dbg_regs _dbg_sr _dbg_fp
 dbg.c: _dbg_setup _dbg_stop
 fp.c: __fp_add __fp_sub __fp_mul __fp_div __fp_cmpl __fp_cmpg __fp_ull2d __fp_ll2d __fp_ul2d __fp_l2d __fp_d2ll __fp_d2ull __fp_d2l __fp_s2d __fp_d2s
 fpconv.c: __fp_atod __fp_digits __fp_format
 fpu.s: __ftoi
 math.c: _atof _strtod _fabs _sqrt _floor _ceil _trunc _round _fmod _modf _frexp _ldexp _sin _cos _tan _asin _acos _atan _atan2 _sinh _cosh _tanh _exp _log _log10 _log2 _pow _hypot _isnan _isinf
-widget.c: __widget_draw __widget_click
+widget.c: __popup __widget_draw __widget_click
 alert.c: _alert_window
 filesel.c: _file_pick _file_ask
 strex.c: _strex_open _strex_name _strex_result _strex_fail _strex_later _strex_hold _strex_answer
@@ -30,4 +30,15 @@ easy.c: _file_read _file_write _file_exists _setting_text _setting_number _set_s
 easyform.c: _app_say _app_yes _app_ask _app_every _form_where _form_place _win_tile _win_cascade _win_menu_tile _win_menu_cascade _win_menu_next __alert_fold __place_form
 text.c: _text_set _text_add _text_add_part _text_format _text_add_format _text_insert _text_delete _text_part _text_piece _text_replace _text_upper _text_lower _text_trim _text_free _text_c _text_length _text_find _text_same _text_starts _text_ends
 baseasy.c: _b_readfile _b_writefile _b_setting _b_setset
-image.c: _image_load _image_make _image_free _image_width _image_height _draw_image __image_put __image_object
+image.c: _image_load _image_make _image_free _image_width _image_height _draw_image __image_put __image_object __picture __picture_file __image_of __image_outline __image_icon
+desk.s: __desk_glue
+desk.c: _icon_add _icon_remove _icon_next _icon_find _icon_picked _icon_pick _icon_note _icon_set_note _icon_picture _icons_arrange _desk_fill __icon_object __desk_event __desk_paint
+drag.c: _drop_text _drop_from _drop_keys _drag_start
+table.c: _table_columns _table_add _table_delete _table_clear _table_rows _table_cell _table_set_cell _table_tag _table_color _table_icon _table_picked _table_pick _table_sort _table_view __table_object
+folder.c: _folder_read _file_date _file_time _drive_there _file_copy _file_move _file_delete _file_rename _folder_make _file_is_folder _file_is_program _file_name _files_copy _files_move _files_delete _program_run _files_show _files_refresh _files_up _files_folder _files_path _files_picked _files_view __files_object
+fits.c: __fits
+pictures.c: _pic_disk _pic_folder _pic_program _pic_file _pic_trash _pic_trash_full
+toolbar.c: _toolbar_choice _toolbar_down _toolbar_press _toolbar_enable __toolbar_object
+formnew.c: _form_new
+date.c: _date_today _time_now _date_make _date_split _date_weekday _date_week _date_month_length _date_add_months _date_parse _date_format _date_names __date_name __date_first
+calendar.c: _calendar_shown _calendar_show _calendar_note _calendar_clear _calendar_notes _calendar_at __date_object

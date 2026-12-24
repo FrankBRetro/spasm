@@ -4,11 +4,11 @@ key Return
 fsel C:\P\HELLO.PRJ
 expect Canvas
 clicktext Button
-drag 240 160 340 185
+drag 320 160 420 185
 clicktext Edit
-click 240 80
+click 320 80
 clicktext Label
-click 240 120
+click 320 120
 expect Label1
 key Return
 expect Label properties

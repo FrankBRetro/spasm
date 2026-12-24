@@ -9,9 +9,9 @@
 #include <draw.h>
 struct FORM; struct CONTROL;
 typedef void (*HANDLER)(struct FORM *f, struct CONTROL *c);
-enum { CT_BUTTON, CT_CHECK, CT_RADIO, CT_LABEL, CT_EDIT, CT_BOX, CT_LIST, CT_CANVAS, CT_COMBO, CT_SPIN, CT_SLIDER, CT_PROGRESS, CT_TABS, CT_IMAGE };
+enum { CT_BUTTON, CT_CHECK, CT_RADIO, CT_LABEL, CT_EDIT, CT_BOX, CT_LIST, CT_CANVAS, CT_COMBO, CT_SPIN, CT_SLIDER, CT_PROGRESS, CT_TABS, CT_IMAGE, CT_ICON, CT_TABLE, CT_FILES, CT_TOOLBAR, CT_DATE, CT_PAGES };
 enum { AT_LEFT, AT_CENTRE, AT_RIGHT, WIDER, AT_TOP = 0, AT_MIDDLE = 4, AT_BOTTOM = 8, HIGHER = 12 };       /* layout: one of the first four and one of the others, added */
-enum { CF_DEFAULT = 1, CF_CANCEL = 2, CF_DISABLED = 4, CF_HIDDEN = 8, CF_CHECKED = 16, CF_CLOSE = 32 };
+enum { CF_DEFAULT = 1, CF_CANCEL = 2, CF_DISABLED = 4, CF_HIDDEN = 8, CF_CHECKED = 16, CF_CLOSE = 32, CF_PICKED = 64 };       /* picked: an icon */
 typedef struct CONTROL {
     short type, x, y, w, h, flags, max;         /* pixels for 8 x 16 characters; scaled to the screen's */
     char *text; HANDLER click, change, draw; const char *name;
@@ -21,6 +21,8 @@ typedef struct CONTROL {
     short layout;                               /* where it goes when the window is made bigger */
     long tag;                                   /* a number of your own, from the properties: which of several objects with one routine? */
     const void *picture; struct IMAGE *image;   /* an Image's files, if they are in the program; one that was loaded later */
+    void *data;                                 /* what a table or an icon keeps */
+    HANDLER over, drop;                         /* the mouse comes (f->over 1) or goes; something is dropped on it: see drag.h */
 } CONTROL;
 typedef struct FORM {
     const char *name; char *title; short kind, w, h, n; CONTROL *ctl; HANDLER open, close, key, done;     /* done: after it is closed, with f->result */
@@ -34,8 +36,10 @@ typedef struct FORM {
     void *basic;                                /* the DOCUMENT variables of a BASIC program */
     short remember;                             /* 1: its window opens where it was the last time; 2: its contents are settings, see easy.h */
     short sizable, ex, ey, fulled;              /* can the user size it? By how much it is bigger than it was drawn, in pixels */
+    HANDLER drop; short color, pattern;         /* what it is filled with; 0, 0: as usual */
+    const void *palette; short over, copy, tool;      /* an .IMG file whose colours are the screen's while the program is in front (backgrounds). tool: clicks work without bringing the window to the front */
 } FORM;
-enum { FK_WINDOW, FK_DIALOG, FK_DOCUMENT };
+enum { FK_WINDOW, FK_DIALOG, FK_DOCUMENT, FK_DESKTOP };
 typedef struct MENUITEM { short kind; char *text; HANDLER click; short ob; FORM *opens; short flags; } MENUITEM;     /* 0 title, 1 item, 2 line, 3 end; flags: CF_DISABLED, CF_CHECKED at the start */
 enum { MK_TITLE, MK_ITEM, MK_LINE, MK_END };
 extern FORM *app_forms[]; extern MENUITEM app_menu[]; extern const char app_name[], app_about[], app_version[]; extern FORM *app_about_form; extern const short app_multitask;     /* the project's setting */
@@ -49,6 +53,7 @@ int form_modal(FORM *f);                        /* opens it and waits until it i
                                                    windows are redrawn but do not answer */
 int app_poll(void);                             /* during long work: deals with what has happened and returns at once;
                                                    0 if the program is to end */
+FORM *form_new(FORM *pattern);                  /* another window like this one, not open yet; it is gone when it is closed. Use c and form_control(f, "name") in its routines */
 int form_add(FORM *f); void form_drop(FORM *f); /* forms made while the program runs */
 void form_close(FORM *f);
 void form_redraw(FORM *f);
@@ -79,7 +84,7 @@ void ctl_hide(CONTROL *c, int hide);
 void ctl_move(CONTROL *c, int x, int y); void ctl_size(CONTROL *c, int w, int h);         /* as in the designer: 8 x 16 is a letter. c->x, c->y, c->w, c->h tell */
 void ctl_focus(CONTROL *c);
 void ctl_redraw(CONTROL *c);
-char *ctl_line(CONTROL *c, char *buf, int size);        /* the chosen line of a list */
+char *ctl_line(CONTROL *c, char *buf, int size);        /* the chosen line of a list or table; of a Files object its path */
 /* for driving a program from outside, as strex.c does */
 void app_key(int key, int ks);                  /* as if it had been pressed */
 FORM *form_waiting(void); FORM *form_top(void); FORM *form_next(FORM *f); void form_front(FORM *f);        /* the modal one; the one in front; all, from NULL */

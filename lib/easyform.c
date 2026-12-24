@@ -36,12 +36,12 @@ void form_place(FORM *f, int x, int y, int w, int h) {
     if (w > d.w) w = d.w; if (h > d.h) h = d.h; if (x + w > d.x + d.w) x = d.x + d.w - w; if (x < d.x) x = d.x; if (y + h > d.y + d.h) y = d.y + d.h - h; if (y < d.y) y = d.y;
     memset(m, 0, sizeof m); m[0] = f->doc || f->sizable ? WM_SIZED : WM_MOVED; m[3] = f->win; m[4] = x; m[5] = y; m[6] = w; m[7] = h; _form_message(m);
 }
-static int count(void) { FORM *f; int n = 0; for (f = form_next(NULL); f; f = form_next(f)) if (f->win && !f->iconified && f->kind != FK_DIALOG) n++; return n; }
+static int count(void) { FORM *f; int n = 0; for (f = form_next(NULL); f; f = form_next(f)) if (f->win && !f->iconified && f->kind != FK_DIALOG && !f->tool) n++; return n; }
 void win_tile(void) {                           /* side by side, nothing covered: those that can't be sized only go to their place */
     GRECT d; FORM *f; int n = count(), cols = 1, rows, i = 0; if (!n) return; wind_rect(0, WF_WORKXYWH, &d); while (cols * cols < n) cols++; if (n == 2) cols = d.w > 2 * d.h ? 2 : 1; rows = (n + cols - 1) / cols;
-    for (f = form_next(NULL); f; f = form_next(f)) if (f->win && !f->iconified && f->kind != FK_DIALOG) { int w = d.w / cols, h = d.h / rows; form_place(f, d.x + i % cols * w, d.y + i / cols * h, w - 2, h - 2); i++; }
+    for (f = form_next(NULL); f; f = form_next(f)) if (f->win && !f->iconified && f->kind != FK_DIALOG && !f->tool) { int w = d.w / cols, h = d.h / rows; form_place(f, d.x + i % cols * w, d.y + i / cols * h, w - 2, h - 2); i++; }
 }
-void win_cascade(void) { GRECT d; FORM *f; int i = 0; wind_rect(0, WF_WORKXYWH, &d); for (f = form_next(NULL); f; f = form_next(f)) if (f->win && !f->iconified && f->kind != FK_DIALOG) { int k = i++ % 6; form_place(f, d.x + k * 2 * app_cw, d.y + k * (app_ch + 4), d.w * 3 / 4, d.h * 2 / 3); form_front(f); } }
+void win_cascade(void) { GRECT d; FORM *f; int i = 0; wind_rect(0, WF_WORKXYWH, &d); for (f = form_next(NULL); f; f = form_next(f)) if (f->win && !f->iconified && f->kind != FK_DIALOG && !f->tool) { int k = i++ % 6; form_place(f, d.x + k * 2 * app_cw, d.y + k * (app_ch + 4), d.w * 3 / 4, d.h * 2 / 3); form_front(f); } }
 void win_menu_tile(FORM *f, CONTROL *c) { (void)f; (void)c; win_tile(); }
 void win_menu_cascade(FORM *f, CONTROL *c) { (void)f; (void)c; win_cascade(); }
 void win_menu_next(FORM *f, CONTROL *c) { FORM *t = form_top(), *n; (void)f; (void)c; if (!t) t = form_next(NULL); for (n = t ? form_next(t) : NULL; n != t; n = form_next(n)) if (n && n->win) { form_front(n); return; } }
@@ -56,7 +56,7 @@ static void contents(FORM *f, int open) {
 }
 /* a form that remembers its place: "remember" in its properties. open: r is where it would go, and may be changed */
 int _place_form(FORM *f, GRECT *r, int open) {
-    char n[44]; FORM *g; if (f->remember & 2 && !f->doc && (open || f->result || f->kind != FK_DIALOG)) contents(f, open); if (!(f->remember & 1)) return 0; sprintf(n, "window %.30s", f->name); for (g = form_next(NULL); g; g = form_next(g)) if (g != f && g->win && !strcmp(g->name, f->name)) return 0;        /* only the first of several */
+    char n[44]; FORM *g; if (f->remember & 2 && !f->doc && (open || f->result || f->kind != FK_DIALOG && !f->tool)) contents(f, open); if (!(f->remember & 1)) return 0; sprintf(n, "window %.30s", f->name); for (g = form_next(NULL); g; g = form_next(g)) if (g != f && g->win && !strcmp(g->name, f->name)) return 0;        /* only the first of several */
     if (open) { GRECT d; char *s; long v[4]; int i; const char *t = setting_text(n, NULL); if (!t) return 0; for (s = (char *)t, i = 0; i < 4; i++) v[i] = strtol(s, &s, 10); wind_rect(0, WF_WORKXYWH, &d); if ((f->doc && v[2] > 60 && v[3] > 60) || (f->sizable && v[2] >= r->w && v[3] >= r->h)) { r->w = v[2] > d.w ? d.w : v[2]; r->h = v[3] > d.h ? d.h : v[3]; } r->x = v[0]; r->y = v[1]; if (r->x + r->w > d.x + d.w) r->x = d.x + d.w - r->w; if (r->x < d.x) r->x = d.x; if (r->y + r->h > d.y + d.h) r->y = d.y + d.h - r->h; if (r->y < d.y) r->y = d.y; return 1; }
     if (!f->iconified) { char b[40]; form_where(f, r); sprintf(b, "%d %d %d %d", r->x, r->y, r->w, r->h); set_setting_text(n, b); } return 1;
 }
