@@ -1,0 +1,92 @@
+/* see image.h. Copyright (c) 2026 Francis C Bullen. MIT licence. */
+#include <formlow.h>
+#include <image.h>
+#include <tos.h>
+#include <stdlib.h>
+#include <string.h>
+static int word(const unsigned char *p) { return p[0] << 8 | p[1]; }
+/* the VDI's colour for each value of 4, and 2, planes in GEM's standard format */
+static const char order16[] = { 0, 2, 3, 6, 4, 7, 5, 8, 9, 10, 11, 14, 12, 15, 13, 1 }, order4[] = { 0, 2, 3, 1 };
+static const short usual[16][3] = { {1000,1000,1000},{0,0,0},{1000,0,0},{0,1000,0},{0,0,1000},{0,1000,1000},{1000,1000,0},{1000,0,1000},{800,800,800},{533,533,533},{600,0,0},{0,600,0},{0,0,600},{0,600,600},{600,600,0},{600,0,600} };
+static const char dots[4][4] = { {0,8,2,10},{12,4,14,6},{3,11,1,9},{15,7,13,5} };
+
+/* the lines of all planes, one after another; NULL: no memory */
+static unsigned char *unpack(const unsigned char *p, const unsigned char *end, int planes, int pat, int bytes, int h) {
+    long line = (long)bytes * planes; unsigned char *o = calloc(h, line), *q = o, *e; int y = 0, k, n, i; if (!o) return NULL;
+    while (y < h && p < end) {
+        int again = 1; unsigned char *at = q; if (p + 4 <= end && !p[0] && !p[1] && p[2] == 255) { again = p[3]; p += 4; }
+        for (k = 0; k < planes; k++) for (e = q + bytes; q < e; ) {
+            int c; if (p >= end) return o; c = *p++;
+            if (!c) { if (p >= end) return o; n = *p++; if (p + pat > end) return o; while (n--) for (i = 0; i < pat; i++) if (q < e) *q++ = p[i]; p += pat; }
+            else if (c == 128) { if (p >= end) return o; n = *p++; if (p + n > end) return o; for (i = 0; i < n; i++) if (q < e) *q++ = p[i]; p += n; }
+            else { i = c & 128 ? 255 : 0; for (n = c & 127; n; n--) if (q < e) *q++ = i; }
+        }
+        for (y++; --again > 0 && y < h; y++) { memcpy(q, at, line); q += line; }
+    }
+    return o;
+}
+static int value(const unsigned char *line, int bytes, int planes, int x) { int v = 0, k, m = 128 >> (x & 7); line += x >> 3; for (k = 0; k < planes; k++, line += bytes) if (*line & m) v |= 1 << k; return v; }
+static int apart(const short *a, const short *b) { int r = a[0] - b[0], g = a[1] - b[1], l = a[2] - b[2]; return ((r < 0 ? -r : r) + (g < 0 ? -g : g) + (l < 0 ? -l : l)) >> 3; }
+/* There are two kinds of these files, and nothing in them says which: the palette is in the order of the pixels' values, or in
+ * that of the VDI's colours. In the right one, neighbours look more alike than pixels far away from each other. 1: the VDI's */
+static int vdi_order(const unsigned char *b, int bytes, int planes, int w, int h, short (*pal)[3], const char *order) {
+    long near[2], far[2]; int y, x, step = h / 8 + 1, half = w / 2, m; near[0] = near[1] = far[0] = far[1] = 0; if (w < 8) return 0;
+    for (y = step / 2; y < h; y += step) { const unsigned char *l = b + (long)y * bytes * planes; int v = value(l, bytes, planes, 0); for (x = 0; x < half; x++) { int n = value(l, bytes, planes, x + 1), f = value(l, bytes, planes, x + half); near[0] += apart(pal[v], pal[n]); far[0] += apart(pal[v], pal[f]); near[1] += apart(pal[order[v]], pal[order[n]]); far[1] += apart(pal[order[v]], pal[order[f]]); v = n; } }
+    for (m = 0; m < 2; m++) near[m] = near[m] * 100 / (far[m] / 10 + 1);
+    if (pal[0][0] + pal[0][1] + pal[0][2] > 2600 && planes == 4) { if (pal[1][0] + pal[1][1] + pal[1][2] < 200) near[1] = near[1] * 3 / 4; if (pal[15][0] + pal[15][1] + pal[15][2] < 200) near[0] = near[0] * 3 / 4; }          /* flat drawings: colour 1 is black for the VDI, 15 for the ST */
+    return near[1] < near[0];
+}
+static int nearest(const short *c, short (*have)[3], int n) { int i, best = 0; long d, min = 0x7fffffff; for (i = 0; i < n; i++) { long r = (c[0] - have[i][0]) >> 2, g = (c[1] - have[i][1]) >> 2, b = (c[2] - have[i][2]) >> 2; d = r * r * 3 + g * g * 5 + b * b * 2; if (d < min) { min = d; best = i; } } return best; }
+
+IMAGE *image_make(const void *file, long size) {
+    const unsigned char *p = file, *end = p + size; int head, planes, pat, w, h, bytes, n, i, k, x, y, two = app_colours <= 2; unsigned char *b, *l; IMAGE *im; static short pal[256][3], have[16][3]; short to[256]; long all;
+    if (size < 18 || (head = word(p + 2)) < 8 || head * 2 >= size) return NULL; planes = word(p + 4); pat = word(p + 6); w = word(p + 12); h = word(p + 14);
+    if ((planes > 4 && planes != 8) || planes < 1 || pat < 1 || pat > 8 || w < 1 || h < 1 || w > 4000 || h > 4000) return NULL; bytes = (w + 7) / 8; n = 1 << planes;
+    b = unpack(p + head * 2, end, planes, pat, bytes, h); if (!b) return NULL; im = calloc(1, sizeof(IMAGE)); if (!im) { free(b); return NULL; } im->w = w; im->h = h; im->words = (w + 15) / 16; all = 2L * im->words * h;
+    /* the colour of each value: a pen, or with two colours how dark it is */
+    if (planes == 1 && !(head >= 17 && !memcmp(p + 16, "XIMG", 4))) { to[0] = 0; to[1] = two ? 16 : 1; }
+    else {
+        const char *order = planes == 4 ? order16 : planes == 2 ? order4 : NULL;
+        if (head >= 11 + 3 * n && !memcmp(p + 16, "XIMG", 4)) { for (i = 0; i < n; i++) for (k = 0; k < 3; k++) pal[i][k] = word(p + 22 + i * 6 + k * 2); if (order && !vdi_order(b, bytes, planes, w, h, pal, order)) order = NULL; }
+        else for (i = 0; i < n; i++) for (k = 0; k < 3; k++) pal[i][k] = i < 16 ? usual[i][k] : 1000 - (i * 4 > 1000 ? 1000 : i * 4);
+        if (!two) for (i = 0; i < 16 && i < app_colours; i++) { have[i][0] = usual[i][0]; have[i][1] = usual[i][1]; have[i][2] = usual[i][2]; vq_color(app_vdi, i, 1, have[i]); }
+        for (i = 0; i < n; i++) { const short *c = pal[order ? order[i] : i]; to[i] = two ? 16 - (int)((c[0] * 3L + c[1] * 5L + c[2] * 2L) * 17 / 10001) : nearest(c, have, app_colours < 16 ? app_colours : 16); }
+    }
+    for (i = 0; i < n; i++) if (to[i]) {        /* white is what is left */
+        int pen = two ? 1 : to[i], j; unsigned char *o; for (j = 0; j < im->n && im->pen[j] != pen; j++) ; if (j == im->n) { if (j == 16) continue; im->bits[j] = calloc(1, all); if (!im->bits[j]) { free(b); image_free(im); return NULL; } im->pen[j] = pen; im->n++; }
+        if (planes == 8) continue; o = (unsigned char *)im->bits[j]; l = b;
+        for (y = 0; y < h; y++, l += (long)bytes * planes, o += im->words * 2) {
+            int d = 255; if (two && to[i] < 16) { for (d = k = 0; k < 4; k++) if (dots[y&3][k] < to[i]) d |= 0x88 >> k; }
+            for (x = 0; x < bytes; x++) { int m = d; const unsigned char *q = l + x; for (k = 0; k < planes && m; k++, q += bytes) m &= i >> k & 1 ? *q : ~*q; o[x] |= m; }
+        }
+    }
+    if (planes == 8) { char at[256]; for (i = 0; i < 256; i++) for (k = 0; k < im->n; k++) if (im->pen[k] == (two ? 1 : to[i])) at[i] = k; l = b; for (y = 0; y < h; y++, l += (long)bytes * 8) for (x = 0; x < w; x++) { i = value(l, bytes, 8, x); if (to[i] && (!two || dots[y&3][x&3] < to[i])) ((unsigned char *)im->bits[at[i]])[2L * im->words * y + (x >> 3)] |= 128 >> (x & 7); } }
+    free(b); if (w & 15) { int last = -1 << (16 - (w & 15)); for (k = 0; k < im->n; k++) for (y = 0; y < h; y++) im->bits[k][(long)im->words * y + im->words - 1] &= last; } return im;
+}
+IMAGE *image_load(const char *path) {
+    long f = Fopen(path, 0), n; char *b; IMAGE *im = NULL; if (f < 0) return NULL; n = Fseek(0, f, 2); Fseek(0, f, 0); b = n > 0 ? malloc(n) : NULL; if (b) { if (Fread(f, n, b) == n) im = image_make(b, n); free(b); } Fclose(f); return im;
+}
+void image_free(IMAGE *im) { int i; if (!im) return; for (i = 0; i < im->n; i++) free(im->bits[i]); free(im); }
+int image_width(IMAGE *im) { return im ? im->w : 0; }
+int image_height(IMAGE *im) { return im ? im->h : 0; }
+/* on the screen; the clipping is set */
+void _image_put(IMAGE *im, int x, int y) {
+    MFDB from, to; short p[8], c[2]; int i; GRECT r; if (!im) return; memset(&to, 0, sizeof to); memset(&from, 0, sizeof from); from.fd_w = im->words * 16; from.fd_h = im->h; from.fd_wdwidth = im->words; from.fd_nplanes = 1;
+    r.x = x; r.y = y; r.w = im->w; r.h = im->h; vswr_mode(app_vdi, 1); vsf_perimeter(app_vdi, 0); vsf_color(app_vdi, 0); vsf_interior(app_vdi, 1); vr_recfl(app_vdi, &r); vsf_color(app_vdi, 1);
+    p[0] = p[1] = 0; p[2] = im->w - 1; p[3] = im->h - 1; p[4] = x; p[5] = y; p[6] = x + im->w - 1; p[7] = y + im->h - 1; c[1] = 0;
+    for (i = 0; i < im->n; i++) { from.fd_addr = im->bits[i]; c[0] = im->pen[i]; vrt_cpyfm(app_vdi, 2, p, &from, &to, c); }
+}
+void draw_image(int x, int y, IMAGE *im) { int ox, oy; if (!im || !_draw_active()) return; draw_origin(&ox, &oy); _image_put(im, ox + x, oy + y); }
+
+/* ---- the Image objects of forms ---- the text has a file in each line; the value says which one is shown. Those in the
+ * program are unpacked once, also if several windows show them */
+typedef struct KEPT { const void *file; IMAGE *im; struct KEPT *next; } KEPT;
+static KEPT *kept;
+static IMAGE *of(const long *file) { KEPT *k; if (!file) return NULL; for (k = kept; k; k = k->next) if (k->file == file) return k->im; k = malloc(sizeof(KEPT)); if (!k) return NULL; graf_mouse(BUSYBEE, NULL); k->file = file; k->im = image_make(file + 1, *file); k->next = kept; kept = k; graf_mouse(ARROW, NULL); return k->im; }
+static const char *shown(CONTROL *c) { const char *s = c->text; int n = c->value; if (n < 0) return NULL; while (n-- && s) { s = strchr(s, '\n'); if (s) s++; } return s && *s && *s != '\n' ? s : NULL; }
+/* what: 0 draw, 1 the text has been changed, 2 the form goes, 3 the value has been changed */
+void _image_object(CONTROL *c, int what) {
+    GRECT r; IMAGE *im; const char *s = shown(c); char p[130]; int n;
+    if (what == 0) { im = c->picture ? s ? of(((const long *const *)c->picture)[c->value]) : NULL : c->image; if (!im) return; ctl_rect(c, &r); _image_put(im, r.x + (r.w - im->w) / 2, r.y + (r.h - im->h) / 2); return; }
+    if (what == 3 && c->picture) return; image_free(c->image); c->image = NULL; if (what == 2) return; c->picture = NULL; if (s) { n = strcspn(s, "\n"); if (n > 128) return; memcpy(p, s, n); p[n] = 0; c->image = image_load(p); }
+}

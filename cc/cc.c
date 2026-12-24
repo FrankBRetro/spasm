@@ -139,7 +139,7 @@ static char **response(int *argc, char **argv) {
 #define NOSRC "\tdbgline\t\"\",0\n"          /* tells the debugger: no source from here on */
 int main(int argc, char **argv) {
     argv = response(&argc, argv);
-    const char *in[64], *o = NULL, *lib = NULL; int nin = 0; bool startup = true, mk = false, acc = false; const char *dbg = NULL;
+    const char *in[64], *o = NULL, *lib = NULL; int nin = 0; bool startup = true, mk = false, acc = false; const char *dbg = NULL, *prog = NULL;
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         if (*a != '-') { if (nin < 64) in[nin++] = a; }
@@ -156,6 +156,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "-forms")) O_forms = 1;
         else if (!strcmp(a, "-c")) O_showc = true;             /* the C that a BASIC file becomes */
         else if (!strcmp(a, "-mklib")) mk = true;
+        else if (!strcmp(a, "-name") && i + 1 < argc) prog = argv[++i];     /* what the settings' file is called */
         else if (!strcmp(a, "-acc")) acc = true;        /* a desk accessory; it runs as a program too */
         else if (!strcmp(a, "-quiet")) quiet = true;
         else if (!strcmp(a, "-nostart")) startup = false;
@@ -193,7 +194,7 @@ int main(int argc, char **argv) {
     fprintf(f, "; made by spcc\n"); if (acc) fprintf(f, "ACC\tequ\t1\n"); if (g_cpu) fprintf(f, "\tmc680%d\n__CPU\tequ\t%d\n", g_cpu, g_cpu); if (g_fpu) fprintf(f, "%s__FPU\tequ\t1\n", g_cpu == 40 ? "" : "\tmc68882\n");
     fprintf(f, "\tsection\ttext\n");
     for (int i = 0; i < nundef; i++) if (!strcmp(undef[i], "__fp_hook")) fprintf(f, "\tsection\tdata\n\teven\n__fp_hook:\tdc.l\t%s\n\tsection\ttext\n", g_usesfp ? "__fp_format" : "0");
-    for (int i = 0; i < nundef; i++) if (!strcmp(undef[i], "__prog_name")) { const char *n = in[0], *q; for (q = n; *q; q++) if (*q == '/' || *q == '\\' || *q == ':') n = q + 1; fprintf(f, "\tsection\tdata\n__prog_name:\tdc.b\t\""); for (int k = 0; n[k] && n[k] != '.' && k < 8; k++) fputc(toupper((unsigned char)n[k]), f); fprintf(f, "\",0\n\teven\n\tsection\ttext\n"); }
+    for (int i = 0; i < nundef; i++) if (!strcmp(undef[i], "__prog_name")) { const char *n = prog ? prog : in[0], *q; for (q = n; *q; q++) if (*q == '/' || *q == '\\' || *q == ':') n = q + 1; fprintf(f, "\tsection\tdata\n__prog_name:\tdc.b\t\""); for (int k = 0; n[k] && n[k] != '.' && k < 8; k++) fputc(toupper((unsigned char)n[k]), f); fprintf(f, "\",0\n\teven\n\tsection\ttext\n"); }
     if (dbg) {                                  /* the debugger starts first; the names keep start.s free of it */
         fprintf(f, "DEBUG\tequ\t1\nDBGSTART\tequ\t_dbg_start\n__text0:%s\n\tsection\tdata\n_dbg_file:\tdc.b\t", startup ? "" : "\tjsr\tDBGSTART");
         for (const char *q = dbg; *q; q++) fprintf(f, "%d,", (unsigned char)*q);

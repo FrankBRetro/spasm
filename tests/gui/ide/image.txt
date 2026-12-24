@@ -1,0 +1,55 @@
+menu File|New project
+type PIC
+clicktext BASIC
+key Return
+fsel C:\P\PIC.PRJ
+expect Tabs
+clicktext Image
+click 240 60
+fsel C:\P\SUN.IMG
+shot p1.ppm
+menu Project|Events
+clicktext it is clicked
+expect MOUSEX, MOUSEY
+type main_image1.value%=1-main_image1.value%
+key Return
+type ME.x%=ME.x%+32 ! the object moves itself
+key Return
+type main_image1.y%+=16
+key Return
+type SAY "Tag"+STR$(ME.tag%)+" at"+STR$(ME.x%)+STR$(ME.y%)+STR$(ME.width%)
+menu Window|Project
+clicktext MAIN.FRM 2
+key Return
+expect Files:
+key Tab
+key Esc
+type SUN.IMG|MONO.IMG
+near 10 0 Across:
+clicktext Right
+near 8 0 Down:
+clicktext Middle
+key Tab
+key Tab
+key Tab
+key Tab
+key Tab
+key Tab
+key Esc
+type 7
+shot p2.ppm
+key Return
+shot p3.ppm
+key Esc
+key Return
+clicktext Can be sized
+key Return
+key ^T
+expect Done
+shot p4.ppm
+click 200 145
+expect Tag7 at482464
+shot p5.ppm
+alert 1
+key ^Q
+key ^Q

@@ -15,6 +15,8 @@ label l7 376 72 48 16 "Max.:"
 edit max 432 72 24 16 "" max=2
 label l11 320 256 40 16 "Page:"
 edit page 368 256 16 16 "" max=2
+label l14 392 256 32 16 "Tag:"
+edit tag 424 256 40 16 "" max=5
 box ev 16 112 288 88 "Routines"
 label l8 24 128 64 16 "Click:"
 edit click 88 128 208 16 "" max=26
@@ -30,3 +32,8 @@ check hid 320 208 152 16 "Hidden"
 check chk 320 232 152 16 "Checked"
 button ok 40 256 80 16 "OK" default close
 button cancel 152 256 80 16 "Cancel" cancel
+label l12 16 208 56 16 "Across:"
+combo across 80 208 88 16 "Left\nCentre\nRight\nStretch"
+label l13 176 208 40 16 "Down:"
+combo down 224 208 80 16 "Top\nMiddle\nBottom\nStretch"
+button events 176 232 128 16 "Events..." close

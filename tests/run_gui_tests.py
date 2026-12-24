@@ -23,12 +23,12 @@ class Gui(unittest.TestCase):
     def setUpClass(cls):
         tool('SPCC.TTP', 'cc'); tool('SPASM.TTP', 'src')
         upper(os.path.join(TOP, 'ide', '*'), os.path.join(WORK, 'ide')); project(os.path.join(WORK, 'ide'), 'SPIDE.PRJ', 'SPIDE.PRG', '-nosym', '-DSTACK=24576', '-tos-flags=7')
-    def ide(self, script, files=(), choice='', folder='P', tools=1, **env):
+    def ide(self, script, files=(), choice='', folder='P', tools=1, code='', mode='', **env):
         d = tempfile.mkdtemp(dir=WORK); p = os.path.join(d, 'P'); os.mkdir(p); os.mkdir(os.path.join(d, 'CLIPBRD'))
         shutil.copytree(LIB, os.path.join(d, 'LIB'))
         for f in ('SPCC.TTP', 'SPASM.TTP', 'ide/SPIDE.PRG'): shutil.copy(os.path.join(WORK, f), d)
         for f in files: shutil.copy(os.path.join(HERE, 'gui', 'ide', f), p)
-        with open(os.path.join(HERE, 'gui', 'ide', script)) as h: write(d, 'script', re.sub(r'(?m)^at (\d+) (\d+)$', lambda m: 'near %d %s Select' % (int(m[1]) + 10 * tools, m[2]), h.read()).replace('clicktext CHOICE', 'click 356 145' if choice == '68030' else 'clicktext CHOICE').replace('CHOICE', choice))
+        with open(os.path.join(HERE, 'gui', 'ide', script)) as h: write(d, 'script', re.sub(r'(?m)^at (\d+) (\d+)$', lambda m: 'near %d %s Select' % (int(m[1]) + 10 * tools, m[2]), h.read()).replace('clicktext CHOICE', 'click 356 145' if choice == '68030' else 'clicktext CHOICE').replace('CHOICE', choice).replace('CODE', code).replace('clicktext MODE\n', 'clicktext %s\n' % mode if mode else ''))
         r = run([EMU, '-max', 60000, '-gem', 'script', 'SPIDE.PRG'], d, **env)
         self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1')); self.assertNotIn(b'left open', r.stdout)
         p = self.where = os.path.normpath(os.path.join(d, folder)); return lambda f: open(os.path.join(p, f), 'rb').read().decode('latin-1').replace('\r\n', '\n')
@@ -87,6 +87,38 @@ class Gui(unittest.TestCase):
         self.script(d, 'expect Run 1\n' + a + 'clicktext Every\nidle 5\nexpect Tick 3\ndrag 300 110 200 50\nshot a.ppm\nkey ^Q\n', EMU_MULTI='1'); self.script(d, 'expect Run 2\nshot b.ppm\nclicktext Other\nexpect Second\nmenu File|Tile\nexpect Run 2\nkey ^Q\n', EMU_MULTI='1')
         with open(os.path.join(d, 'EASY.INF'), 'rb') as f: self.assertEqual(f.read()[:8], b'runs=2\r\n')
         d = self.built('easybas', 'EASY.PRJ'); self.script(d, 'expect Run 1\n' + a + 'clicktext OK\nclicktext Every\nidle 5\nexpect Tick 3\nkey ^Q\n', EMU_MULTI='1'); self.script(d, 'expect Run 2\nkey ^Q\n', EMU_MULTI='1')
+    def test_braces(self):
+        s = self.ide('braces.txt')('BRA.C'); self.assertIn('''
+/* Click of main_button1 (button): when it is pressed
+   f: the form it belongs to
+   c: the button, here &main_button1 */
+void main_button1_click(FORM *f, CONTROL *c)
+{
+    int x0=0, y0=0, x1=1, y1=1;
+    /* Draws a line.
+       x0,y0: where it starts
+       x1,y1: where it ends */
+    draw_line(x0, y0, x1, y1);
+    if (f->x > 5)
+    {
+        draw_box(1, 2, 3, 4);
+    }
+}
+''', s)
+    def test_language_of_each_event(self):      # BASIC, then assembler in its place, and C for another event
+        f = self.ide('langs.txt'); self.assertIn('PROCEDURE main_button1_click_old\n  SAY "Basic"', f('MORE.BAS')); self.assertIn('_main_button1_click:\n\tbsr hello', f('ROUTINES.S')); self.assertIn('void main_opened(FORM *f, CONTROL *c)', f('LAN.C')); self.assertIn('type mixed', f('LAN.PRJ'))
+    def test_pictures_and_layout(self):         # both kinds of palette look the same; objects follow the size of the window; which is remembered
+        for env in {}, {'EMU_MONO': '1'}, {'EMU_FONT': '10x20'}:
+            d = self.built('image', 'PIC.PRJ'); self.script(d, 'expect Name:\nshot a.ppm\ntype Hello\nclick 180 150\nexpect Hello\nshot b.ppm\ndrag %s\nexpect Corner\nshot c.ppm\nclicktext Middle\nabsent At right\nshot f.ppm\ntype !\nexpect Hello!\nclicktext Middle\nshot g.ppm\nkey ^Q\n' % ('575 332 625 390' if 'EMU_FONT' in env else '525 308 600 380'), EMU_MULTI='1', **env); self.script(d, 'expect Corner\nshot d.ppm\nclicktext Corner\nshot e.ppm\nkey ^Q\n', EMU_MULTI='1', **env)
+    def test_pictures_in_the_designer(self):    # an Image from the toolbox, its events and layout, two pictures, in BASIC; and the program
+        f = self.ide('image.txt', ('../image/SUN.IMG', '../image/MONO.IMG')); m = f('MAIN.FRM'); self.assertIn('sizable', m); self.assertIn('image image1 16 8 64 48 "SUN.IMG\\nMONO.IMG" tag=7 across=right down=middle click=main_image1_click', m)
+    def test_menu_entries(self):                # About and Preferences are forms; entries open forms and call routines; look-up in each language
+        look = 'type %s\nkey Help\nexpect Shows a message\nkey Return'
+        for mode, ext, word, want in ('', 'C', 'app_say', ['app_say(text);', 'f->result is']), ('BASIC', 'BAS', 'SAY', ['SAY a$', "' a$: the text"]), ('Assembler', 'S', 'app_say', ['jsr\t_app_say', '-(sp)\t; text: what to say', '; 4(sp) = f']):
+            with self.subTest(mode or 'C'):
+                f = self.ide('menus.txt', mode=mode, code=('type char *text = "Hi";\nkey Return\n' if ext == 'C' else '') + look % word); s = f('MEN.' + ext); p = f('MEN.PRJ')
+                for t in want: self.assertIn(t, s)
+                self.assertIn(' item "Preferences..." open=prefs click=menu_preferences checked\n line\n item "Quit', p); self.assertIn('version "1.0.5"', p); self.assertIn('modal settings done=prefs_done', f('PREFS.FRM')); self.assertIn('prefs.name=Fred', f('../MEN.INF'))
     def test_ide_mixed(self): f = self.ide('mixed.txt'); self.assertIn('twice', f('MORE.BAS')); self.assertIn('kind gem', f('../CLIPBRD/HAND.PRJ')); self.assertIn('PROCEDURE main_button1_click', f('../LIB/MORE.BAS')); self.assertIn('const char *greeting(const char *name, int n);', f('EXPORTS.H'))
     def test_accessory(self):                   # opened, closed by the AES, opened again; and as a program
         d = self.built('widgets', 'WIDGET.PRJ', lambda s: re.sub(r'(?m)^(menu| item| line).*\n', '', s).replace('forms 1', 'forms 1\nkind accessory')); s = 'message 40\nexpect Colour:\n'
@@ -113,12 +145,12 @@ class Gui(unittest.TestCase):
     def test_forms_mono(self): self.demo(EMU_MONO='1')
     def test_design_build_run(self): self.ide('form.txt')
     def test_mono(self): self.ide('form.txt', EMU_MONO='1')
-    def test_basic_programs(self): f = self.ide('basic.txt'); self.assertEqual(f('HELLO.TXT'), 'Hello\n'); self.assertIn('type basic', f('NOTES.PRJ')); self.assertIn('PROCEDURE main_button1_click\nmain_button1.text$="Pressed"', f('../CLIPBRD/FORM1.BAS').replace('\r', ''))
+    def test_basic_programs(self): f = self.ide('basic.txt'); self.assertEqual(f('HELLO.TXT'), 'Hello\n'); self.assertIn('type basic', f('NOTES.PRJ')); self.assertIn('PROCEDURE main_button1_click\n  main_button1.text$="Pressed"', f('../CLIPBRD/FORM1.BAS').replace('\r', ''))
     def test_document_program(self): f = self.ide('docs.txt'); self.assertEqual(f('HELLO.TXT'), 'Hello'); self.assertIn('kind documents', f('NOTES.PRJ'))
     def test_processors(self):
         for choice, cpu, want in ('Every Atari', '68000', None), ('68030', '68030', 'cpu 68030\n'), ('68030 + 68882', '68030fpu', 'cpu 68030+68882\n'), ('68040', '68040', 'cpu 68040\n'):
             with self.subTest(choice): p = self.ide('cpu.txt', choice=choice, EMU_CPU=cpu)('CPU.PRJ'); self.assertIn(want, p) if want else self.assertNotIn('\ncpu', p)
-    def test_little_memory(self): self.ide('form.txt', EMU_KB='1536')
+    def test_little_memory(self): self.ide('form.txt', EMU_KB='1600')
     def test_background_build(self): self.ide('mint.txt', EMU_MINT='1')
     def test_debugger(self): self.ide('debug.txt')
     def test_assembler_and_mixed(self): self.ide('asm.txt')
@@ -134,7 +166,49 @@ class Gui(unittest.TestCase):
         self.assertEqual(f('NEW.C'), 'xyz abc' + '\n'.join(want)); self.assertEqual(re.findall('file "(.*)"', f('T.PRJ')), ['R.S', 'NEW.C'])
     def test_designer(self):
         f = self.ide('design.txt'); m = f('MAIN.FRM').split('\n'); self.assertEqual(m[1:5], ['form main "DESX" window 320 192', 'list list1 16 8 120 64 "One\\nTwo"', 'check check1 184 8 120 16 "Check1"', 'check check2 200 24 120 16 "Check1"'])
-        self.assertIn(' item "Ask\\t^A" click=show_ask\n item "Quit\\t^Q" click=app_quit', f('DES.PRJ')); self.assertIn('void show_ask(FORM *f, CONTROL *c)', f('DES.C')); self.assertIn('about "About me"', f('DES.PRJ'))
+        self.assertIn(' item "Ask\\t^A" click=show_ask\n item "Quit\\t^Q" click=app_quit', f('DES.PRJ')); self.assertIn('void show_ask(FORM *f, CONTROL *c)', f('DES.C')); self.assertIn('version "1.0b"', f('DES.PRJ'))
+
+class LookUp(unittest.TestCase):                # LIB/API.TXT against the headers and the BASIC compiler
+    SKIP = {'vsnprintf', 'vprintf', 'vfprintf', 'strtoull'}
+    def entries(self, basic):
+        with open(os.path.join(LIB, 'api.txt'), encoding='latin-1') as f: head, common, text = '', [], f.read().split('\n')
+        for l in text:
+            if not l or l[0] == ';': continue
+            if l[0] == '@': head = l.split('|')[1]; common = []; continue
+            if l[0] == '+': common.append(l[1:]); continue
+            if (head == 'BASIC') == basic: p = l.split('|'); yield head, p[0], p[1:], set(n for q in p[2:] + common if q[0] != '=' for n in q.split('=')[0].split(',')), l
+    def test_c(self):
+        known = {}
+        for h in ('form', 'draw', 'doc', 'easy', 'text', 'image', 'strex', 'gem', 'tos', 'stdio', 'string', 'stdlib', 'ctype', 'math'):
+            t = open(os.path.join(LIB, h + '.h'), encoding='latin-1').read(); t = re.sub(r'/\*.*?\*/', ' ', t, flags=re.S); t = re.sub(r'(?m)^#.*(?:\\\n.*)*$', '', t); t = re.sub(r'\b(typedef\s+)?(struct|enum)\b\s*\w*\s*\{[^}]*\}[^;]*;', '', t)
+            for d in t.split(';'):
+                d = ' '.join(d.split()); m = re.match(r'(?!typedef|extern)[\w ]+?[ *]+(\w+)\(', d)
+                if m and m[1] not in self.SKIP: known[m[1]] = (h.upper() + '.H', d + ';')
+        seen = set()
+        for head, p, rest, names, l in self.entries(False):
+            n = re.search(r'(\w+)\(', p)[1]; seen.add(n); self.assertEqual(known.get(n), (head, p)); a = p[p.index('(')+1:-2]
+            a = re.sub(r'\(\*(\w+)\)\([^()]*\)', r'\1', a); need = [] if a in ('', 'void') else [re.search(r'(\w+|\.\.\.)$', x.strip())[1] for x in a.split(',')]
+            for x in need: self.assertTrue(x == '...' or x in names, '%s: %s is not explained' % (n, x))
+            self.assertEqual(p.startswith('void ') and not p.startswith('void *'), not any(r[0] == '=' for r in rest), l)
+        self.assertEqual(set(known) - seen, set())
+    def test_basic(self):                       # every function that the compiler knows, and every parameter
+        with open(os.path.join(TOP, 'cc', 'bas.c')) as f: src = f.read()
+        have = {m.upper() for t in re.findall(r'static const Fn f*fns\[\] = \{(.*?)\n', src.replace('},{', '}, {').replace('},\n', '}, ')) for m in re.findall(r'\{"([^"]+)"', t)} - {'TRUE', 'FALSE', 'PI', 'FRE', 'INP', 'WHITE', 'BLACK', 'RED', 'GREEN', 'BLUE', 'CYAN', 'YELLOW', 'MAGENTA', 'LIGHT_GREY', 'DARK_GREY'}
+        seen = set()
+        for head, p, rest, names, l in self.entries(True):
+            m = re.match(r'(LINE INPUT|[A-Z]\w*\$?)[ (]?(.*?)\)?$', p); self.assertTrue(m, p); seen.add(m[1])
+            for x in re.split('[,;]', m[2]): x = x.strip().lstrip('#'); self.assertTrue(not x or x[0] == '"' or x in names, '%s: %s is not explained' % (p, x))
+        self.assertEqual(have - seen, set())
+    def test_braces(self):                      # both styles, there and back; what the code says stays the same
+        d = tempfile.mkdtemp(dir=WORK); shutil.copy(os.path.join(TOP, 'ide', 'braces.c'), d); write(d, 'ide.h', '#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include <ctype.h>\n')
+        write(d, 'm.c', '#include "ide.h"\nchar *braces(const char *s, int kr, int com);\nint main(int c, char **v) { static char b[60000]; FILE *f = fopen("IN", "r"), *o; int k, n = fread(b, 1, 59999, f); fclose(f); b[n] = 0; for (k = 0; k < 2; k++) { o = fopen(k ? "KR" : "OWN", "w"); fputs(braces(b, k, 0), o); fclose(o); } return 0; }\n')
+        must([SPCC, '-quiet', '-L' + LIB, '-I' + d, '-o', 'B.S', 'm.c', 'braces.c'], d); must([SPASM, '-quiet', '-Ftos', '-o', 'B.TOS', 'B.S'], d)
+        def go(s): write(d, 'IN', s); r = run([EMU, '-max', 4000, 'B.TOS'], d); self.assertEqual(r.returncode, 0, r.stdout); return [open(os.path.join(d, f)).read().replace('\r', '') for f in ('OWN', 'KR')]
+        own = 'int f(int a)\n{\n    int t[2] = {\n        1, 2 };\n    if (a)  /* why { */\n    {\n        g("{");\n    }\n    else if (b)\n    {\n        h('+"'{'"+');\n    }\n    else\n    {\n        do\n        {\n            a--;\n        }\n        while (a);\n    }\n    if (x) { y(); }\n}\n#define M {\n'
+        kr = 'int f(int a)\n{\n    int t[2] = {\n        1, 2 };\n    if (a) {  /* why { */\n        g("{");\n    } else if (b) {\n        h('+"'{'"+');\n    } else {\n        do {\n            a--;\n        }\n        while (a);\n    }\n    if (x) { y(); }\n}\n#define M {\n'
+        self.assertEqual(go(own), [own, kr]); self.assertEqual(go(kr), [own, kr]); s = 'struct a {\n    int b;\n};\n'; self.assertEqual(go(s), ['struct a\n{\n    int b;\n};\n', s])
+        for f in ('lib/newdoc.txt', 'lib/newgem.txt', 'ide/edit.c', 'lib/widget.c'):
+            s = open(os.path.join(TOP, f)).read(); x, y = go(s); self.assertEqual(go(y)[0], x, f); self.assertEqual(go(x)[0], x, f)
 
 class Machine(unittest.TestCase):               # a program says so if the machine is not the right one
     def test_refusal(self):

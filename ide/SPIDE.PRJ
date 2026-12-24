@@ -1,6 +1,6 @@
 ; SpIDE is itself a SpIDE project
 project "SpIDE"
-about "SpIDE 1.0 - a visual\nenvironment for spasm and spcc.\n(c) 2026 Francis C Bullen\nMIT licence"
+version "1.0"
 type c
 forms 1
 multitask 1
@@ -10,6 +10,8 @@ file "EDIT.C"
 file "DESIGN.C"
 file "PROJ.C"
 file "LOOKUP.C"
+file "API.C"
+file "BRACES.C"
 file "REXX.C"
 file "NEWPRJ.FRM"
 file "NEWFORM.FRM"
@@ -20,6 +22,10 @@ file "MENUED.FRM"
 file "FIND.FRM"
 file "REPL.FRM"
 file "GOLINE.FRM"
+file "EVENTS.FRM"
+file "API.FRM"
+file "PREFS.FRM"
+file "ABOUT.FRM"
 menu "File"
  item "New\t^N" click=file_new
  item "Open...\t^O" click=file_open
@@ -31,6 +37,8 @@ menu "File"
  line
  item "Close\t^U" click=file_close
  line
+ item "Preferences..." open=prefs click=prefs_done
+ line
  item "Quit\t^Q" click=file_quit
 menu "Edit"
  item "Undo\tUndo" click=edit_mundo
@@ -41,6 +49,7 @@ menu "Edit"
  item "Delete" click=edit_mdelete
  line
  item "Select all\t^A" click=edit_mall
+ item "Apply brace style" click=edit_mbraces
 menu "Search"
  item "Find...\t^F" click=edit_mfind
  item "Find next\t^G" click=edit_mnext
@@ -53,7 +62,9 @@ menu "Project"
  item "New form..." click=form_new_
  item "Menu bar..." click=menu_editor
  item "Properties...\t^E" click=form_mprops
+ item "Events..." click=form_mevents
  item "Code\t^K" click=form_mcode
+ item "About box..." click=about_edit
  line
  item "Add file..." click=prj_addfile
  item "Remove file..." click=prj_remove
@@ -74,4 +85,5 @@ menu "Window"
  line
  item "Syntax colours" click=colours_toggle
 menu "Help"
- item "Contents...\tHelp" click=help_show
+ item "Look up...\tHelp" click=api_look
+ item "Contents..." click=help_show

@@ -28,7 +28,7 @@ arrows a little differently.*
 
 ## 1. Installing
 
-SpIDE needs 80 columns (ST medium or high resolution, or better) and about 1.5 MB of free memory to build a program with
+SpIDE needs 80 columns (ST medium or high resolution, or better) and about 1.6 MB of free memory to build a program with
 forms.
 
 **On an Atari:** copy the `atari` folder to the hard disk, under any name. These belong together:
@@ -111,8 +111,8 @@ plain text.
   on a lesser machine, with a message. `float` and `double` work with all four.
 - **Multitasking**: dialogs, alerts and file selectors are ordinary windows, so other programs carry on beside them.
 
-*Project > Settings* changes the language, the processor and *Multitasking* later. It also has the text of the About box, and
-a routine to call *at start* instead of opening the first form.
+*Project > Settings* changes the language, the processor and *Multitasking* later. It also has the version, a
+button for the About box, and a routine to call *at start* instead of opening the first form.
 
 The **Project window** lists the files; double-click one to open it. *Project > Add file* and *Remove file* change the list.
 Removing leaves the file on the disk.
@@ -131,9 +131,34 @@ Under plain TOS SpIDE uses the system's own file selector and alerts.
 
 *(simulated)*
 
-Choose *Title*, *Entry* or *Line*, fill in the text and click *Add*. An entry can have a shortcut, such as `^O` for
-Control-O, and names the routine it calls. When you press OK, SpIDE adds the routines that do not exist yet. `app_quit` is
-built in and ends the program.
+Choose *Title*, *Entry* or *Line*, fill in the text and click *Add*. An entry has:
+
+- a **Shortcut**, such as `^O` for Control-O;
+- **Opens**: a form of the project;
+- **Routine**: what it calls. `app_quit` is built in and ends the program. If the entry opens a form too, the routine is called
+  after that, and gets the form as `f`. When the form is modal it has been closed by then, and `f->result` says how;
+- **Greyed** and **Ticked**: how it starts. `menu_enable` and `menu_check` change that later.
+
+*Change* takes over what you have typed for the entry that is chosen. *Code...* goes to its routine, and makes it if there is
+none. When you press OK, SpIDE adds all routines that do not exist yet.
+
+### The About box and preferences
+
+A new project has the form `ABOUT.FRM`: double-click it in the Project window and change it like any other dialog. The first
+entry of the first menu opens it. `{name}` and `{version}` in the texts of any form become the project's name and version. An
+older project gets the form with *Project > About box*, from the text it had. In a program the version is `APP_VERSION` (C) or
+`APPVERSION$` (BASIC).
+
+*Project > New form*, *Preferences*, makes a dialog that keeps its contents by itself: they are read when it opens and
+written when it closes, unless it is cancelled. It gets an entry in the first menu too. Your program only asks for them, by the names of the form and
+the object:
+
+```c
+if (setting_number("prefs.sound", 1)) ...            /* 1: if it was never set */
+strcpy(user, setting_text("prefs.name", "nobody"));
+```
+
+In BASIC that is `VAL(SETTING$("prefs.sound","1"))`. *Keep its contents* in the form's properties does this for any form.
 
 ## 4. The form designer
 
@@ -153,18 +178,44 @@ form.
 
 ### Properties
 
-![Properties of a button (simulated)](images/properties.png)
+![Properties of an image (simulated)](images/properties.png)
 
 *(simulated)*
 
 - **Name**: how the program knows it. Object `button1` of form `main` is `main_button1` in C and `_main_button1` in
   assembler.
 - **Text**: what it shows. In a list, combo box or tabs, `|` starts a new line.
-- **Routines**: what is called for each event. Double-clicking the object fills in the main one.
+- **Routines**: what is called for each event. Double-clicking the object fills in the main one, and *Events...* shows them all.
 - **Default**: Return presses this button. **Cancel**: Undo presses it, and closes the form. **Closes form** speaks for
   itself.
 - **Max.**: the most letters in a text field; in a combo box, anything above 0 lets the user type in it.
 - **Page**: which page of the tabs it is on, from 1; 0 means all of them.
+- **Hidden**, **Disabled**: how it starts. The program can change both.
+- **Across**, **Down**: what it does when the window is made bigger, see [below](#layout).
+- **Tag**: a number of your own. Several objects can share one routine, and the tag tells them apart.
+
+### Events
+
+*Project > Events*, or the button in the properties, lists every event of the form or of an object, when it happens, and the
+routine for it with its language. At the top you choose the form, one of its objects, or the menu bar.
+
+![The events of a window (simulated)](images/events.png)
+
+*(simulated)*
+
+Click an event to go to its routine. If there is none yet, it is made, with a comment that says when it is called and what
+its parameters are:
+
+```c
+/* Click of main_button1 (button): when it is pressed
+   f: the form it belongs to
+   c: the button, here &main_button1 */
+void main_button1_click(FORM *f, CONTROL *c)
+```
+
+**Its routine in** chooses the language, for each event on its own: C, assembler or BASIC. If the project has no file in that
+language, it gets one. If the routine is there in another language, SpIDE offers to write it anew: the old one stays, as
+`NAME_old`, until you delete it. *As it is* goes to a routine wherever it is.
 
 ### The objects
 
@@ -177,6 +228,7 @@ form.
 | Box | | the title | |
 | List | Change; Click is a double-click | the lines | the chosen line from 0, or -1 |
 | Canvas | Draw | | |
+| Image | Click | its files: `RED.IMG\|GREEN.IMG` | which of them shows, from 0; -1 for none |
 | Combo | Change | the choices | the chosen line, or -1 |
 | Spin box, Slider | Change | lowest, highest and step: `0 100 5` | the number |
 | Progress | | the same | the number |
@@ -190,9 +242,43 @@ To work on a page of the tabs, click it in the designer. What you draw there bel
 
 *The demo again: the second page, with a ticked check box.*
 
+### Pictures
+
+*Image* in the toolbox asks for a GEM `.IMG` file, black and white or with up to 256 colours, and shows it in the form. The
+build puts the picture into the program. Colours become the nearest ones that the screen has; with two colours, greys become dots.
+
+There are two kinds of colour `.IMG` files, which number their colours differently, and nothing in the file says which it is. The library compares how
+the picture would look both ways. If one ever comes out in the wrong colours, please save it from another program.
+
+An image can have several files, with `|` between them; its value says which one shows. An LED that goes from red to green
+is an image with `RED.IMG|GREEN.IMG` and `ctl_set(&main_led, 1)`, in BASIC `main_led.value%=1`. To let it blink:
+
+```c
+void blink(FORM *f, CONTROL *c) { ctl_set(&main_led, !ctl_value(&main_led)); }
+...
+app_every(500, blink);
+```
+
+`ctl_set_text(&main_led, "OTHER.IMG")` loads another file while the program runs. `IMAGE.H` has `image_load` and `draw_image` for Draw routines.
+
+### Layout
+
+With *Can be sized* in the form's properties the user can make its window bigger, but never smaller than you drew it. Each object's
+**Across** and **Down** say what happens to it then:
+
+| Across | Down | |
+|---|---|---|
+| Left | Top | it stays where it is |
+| Centre | Middle | it stays in the middle of the new room |
+| Right | Bottom | it keeps its distance from that side |
+| Stretch | Stretch | it grows |
+
+A list that stretches both ways, a text field that stretches across and buttons at the bottom right make a typical window. With *Remember
+its place* the size is remembered too. Documents can always be sized; *Across* works for the objects at their top.
+
 ### Windows and dialogs
 
-A form is a window or a dialog; *Project > New form* asks which. The form's properties add:
+A form is a window, a dialog or a document; *Project > New form* asks which, and has an About box and preferences ready made. The form's properties add:
 
 - **Modal**: while it is open, the program's other windows do not answer. Without it, it is a window beside the others.
 - **Open**, **Close**, **Key**, **Done**: routines for the whole form. *Done* is called after it has closed.
@@ -220,6 +306,7 @@ A form is a window or a dialog; *Project > New form* asks which. The form's prop
 | Control-L | go to a line |
 | Control-J | go to where the name at the cursor is declared |
 | Control-Y | list every place that declares or uses it |
+| Help | look up the name at the cursor |
 | Control-S, W, U | save, next window, close the window |
 
 Control-J and Control-Y know C, assembler, headers and forms. The list from Control-Y goes to the output window;
@@ -227,6 +314,41 @@ double-click a line to go there. With 4 colours or more, comments, strings, word
 have their own colours; *Window > Syntax colours* turns that off.
 
 Copy and paste use the GEM clipboard, so text can go to and from other programs.
+
+### Looking things up
+
+Help shows what a routine does, what each parameter means and what comes back. It knows the library, the AES and VDI, TOS, C
+and, in a BASIC file, BASIC.
+
+![Looking up draw_line (simulated)](images/look-up.png)
+
+*(simulated)*
+
+Type a part of a name, or a word such as `scroll`: the descriptions are searched too. **Insert** writes a call into your program,
+with its parameters explained above it, in the language of the file:
+
+```c
+    /* Draws a line.
+       x0,y0: where it starts
+       x1,y1: where it ends */
+    draw_line(x0, y0, x1, y1);
+```
+
+Put your own values where the names are. In assembler it writes the pushes, each with its comment, the `jsr` and the
+correction of the stack. If the name is in a line with other things, only the comment is added above it. **Declaration** goes to the header.
+
+### Braces
+
+*File > Preferences* chooses the style for C:
+
+| Below each other | K&R |
+|---|---|
+| <pre>if (a > 5)<br>{<br>    b = 0;<br>}</pre> | <pre>if (a > 5) {<br>    b = 0;<br>}</pre> |
+
+The first is what you get if you choose nothing. It counts for what SpIDE writes, new example programs included, and for typing: after `{` and Return the
+next line is indented, the `{` goes to a line of its own if that is the style, and a `}` goes below its partner. *Edit > Apply brace style* changes the
+file, or the marked lines; Undo takes it back. Functions have their braces on lines of their own in both styles, as K&R has it, and
+`{ ... }` within a line is left alone.
 
 ## 6. Building and running
 
@@ -236,7 +358,7 @@ Copy and paste use the GEM clipboard, so text can go to and from other programs.
 | Control-T | builds and runs |
 | Control-D | builds for the debugger and runs |
 
-All three save every file first. The output window shows what the compiler and the assembler say. Double-click an error to go
+All three save every file first. The output window comes to the front and shows what the compiler and the assembler say. Double-click an error to go
 to its line.
 
 ![Building in the background](images/building.png)
@@ -297,8 +419,23 @@ void main_button1_click(FORM *f, CONTROL *c)
 | `ctl_value(c)`, `ctl_set(c, n)` | the value from the table above |
 | `ctl_line(c, buf, size)` | the chosen line of a list or combo box |
 | `ctl_range(c, low, high, step)` | for a spin box, slider or progress bar |
-| `ctl_enable(c, on)`, `ctl_hide(c, hide)` | |
+| `ctl_enable(c, on)`, `ctl_hide(c, hide)` | greys it; hides it |
+| `ctl_move(c, x, y)`, `ctl_size(c, w, h)` | as in the designer; `c->x`, `c->y`, `c->w`, `c->h` tell where it is |
+| `c->tag` | your number for it |
 | `ctl_focus(c)`, `ctl_redraw(c)` | |
+
+A routine changes its own object through `c`, and any other by its name. Several objects can have the same routine: a Help dialog, say, that
+shows another picture and text depending on the button that opened it. Give each Help button its tag and all of them this routine:
+
+```c
+void help(FORM *f, CONTROL *c)
+{
+    static char *const text[] = { "How to open a file...", "How to print..." };
+    ctl_set(&help_icon, c->tag);                /* an image with one file for each subject */
+    ctl_set_text(&help_text, text[c->tag]);
+    form_show(&frm_help);
+}
+```
 
 ### Forms, alerts and files
 
@@ -426,8 +563,8 @@ In programs with forms there are also:
 ### Several languages in one program
 
 A form calls its routines by name, so each of them can be written in C, assembler or BASIC, whichever suits it. If a project has
-files in more than one, a double-click on an object asks where its new routine is to go. To move one, delete it where it is
-and double-click the object again. The same routine in two files is an error.
+files in more than one, a double-click on an object asks where its new routine is to go. *Project > Events* chooses the
+language too, also for a routine that is there already. The same routine in two files is an error.
 
 They all call each other by name: C and assembler as usual, `DECLARE` in BASIC for routines of the others, `EXPORT` for those
 that the others may call. `f->data` belongs to your C or assembler routines; BASIC's `DOCUMENT` variables have a place of their own.

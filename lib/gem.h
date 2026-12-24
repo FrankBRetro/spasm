@@ -4,6 +4,7 @@
 #include <stddef.h>
 typedef struct { short x, y, w, h; } GRECT;
 typedef struct { short ob_next, ob_head, ob_tail; unsigned short ob_type, ob_flags, ob_state; long ob_spec; short ob_x, ob_y, ob_width, ob_height; } OBJECT;
+typedef struct { void *fd_addr; short fd_w, fd_h, fd_wdwidth, fd_stand, fd_nplanes, fd_r1, fd_r2, fd_r3; } MFDB;
 typedef struct { char *te_ptext, *te_ptmplt, *te_pvalid; short te_font, te_fontid, te_just, te_color, te_fontsize, te_thickness, te_txtlen, te_tmplen; } TEDINFO;
 enum { G_BOX = 20, G_TEXT, G_BOXTEXT, G_IMAGE, G_USERDEF, G_IBOX, G_BUTTON, G_BOXCHAR, G_STRING, G_FTEXT, G_FBOXTEXT, G_ICON, G_TITLE };
 enum { OF_NONE = 0, OF_SELECTABLE = 1, OF_DEFAULT = 2, OF_EXIT = 4, OF_EDITABLE = 8, OF_RBUTTON = 16, OF_LASTOB = 32, OF_TOUCHEXIT = 64, OF_HIDETREE = 128, OF_FL3DIND = 0x200, OF_FL3DBAK = 0x400, OF_FL3DACT = 0x600 };
@@ -34,6 +35,8 @@ int wind_create(int kind, const GRECT *r); int wind_open(int w, const GRECT *r);
 int rsrc_obfix(OBJECT *t, int ob); int shel_write(int doex, int gr, int cr, const char *cmd, const char *tail); int shel_envrn(char **value, const char *name); int shel_find(char *path);
 int v_opnvwk(short *workin, short *workout); void v_clsvwk(int h); void vs_clip(int h, int on, const GRECT *r); void v_gtext(int h, int x, int y, const char *s); void v_gtextn(int h, int x, int y, const char *s, int n); void vr_recfl(int h, const GRECT *r); void v_pline(int h, int n, const short *pts); void v_fillarea(int h, int n, const short *pts); void vro_scroll(int h, const GRECT *r, int dx, int dy); void v_ellipse(int h, int x, int y, int rx, int ry);
 void v_ellarc(int h, int x, int y, int rx, int ry, int from, int to); void vsf_color(int h, int c); void vsf_interior(int h, int i); void vsf_style(int h, int s); void vsf_perimeter(int h, int on); void vsl_color(int h, int c); void vsl_type(int h, int t); void vsl_width(int h, int w); void vst_color(int h, int c); void vst_height(int h, int px, short *cw, short *ch, short *bw, short *bh); int vst_font(int h, int id); int vst_load_fonts(int h); void vst_unload_fonts(int h); int vqt_width(int h, const char *s, int n); void vqt_cell(int h, short *w, short *ch); int vq_gdos(void); void vst_alignment(int h, int hor, int ver); void vst_effects(int h, int e); void vswr_mode(int h, int m);
+void vro_cpyfm(int h, int mode, const short *pts, const MFDB *from, const MFDB *to); void vrt_cpyfm(int h, int mode, const short *pts, const MFDB *from, const MFDB *to, const short *colors); void vr_trnfm(int h, const MFDB *from, const MFDB *to);
+void vs_color(int h, int c, const short *rgb); int vq_color(int h, int c, int real, short *rgb);
 /* any other call, by its number. NULL where there is nothing to give or get; the counts are of words, addresses and points */
 int aes_call(int op, const short *in, int nin, void *const *addr, int naddr, short *out, int nout);          /* returns the first result */
 int vdi_call(int h, int op, int sub, const short *pts, int npts, const short *in, int nin, short *ptsout, int nptsout, short *out, int nout);        /* returns the handle */

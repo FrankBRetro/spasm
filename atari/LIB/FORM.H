@@ -9,14 +9,18 @@
 #include <draw.h>
 struct FORM; struct CONTROL;
 typedef void (*HANDLER)(struct FORM *f, struct CONTROL *c);
-enum { CT_BUTTON, CT_CHECK, CT_RADIO, CT_LABEL, CT_EDIT, CT_BOX, CT_LIST, CT_CANVAS, CT_COMBO, CT_SPIN, CT_SLIDER, CT_PROGRESS, CT_TABS };
+enum { CT_BUTTON, CT_CHECK, CT_RADIO, CT_LABEL, CT_EDIT, CT_BOX, CT_LIST, CT_CANVAS, CT_COMBO, CT_SPIN, CT_SLIDER, CT_PROGRESS, CT_TABS, CT_IMAGE };
+enum { AT_LEFT, AT_CENTRE, AT_RIGHT, WIDER, AT_TOP = 0, AT_MIDDLE = 4, AT_BOTTOM = 8, HIGHER = 12 };       /* layout: one of the first four and one of the others, added */
 enum { CF_DEFAULT = 1, CF_CANCEL = 2, CF_DISABLED = 4, CF_HIDDEN = 8, CF_CHECKED = 16, CF_CLOSE = 32 };
 typedef struct CONTROL {
     short type, x, y, w, h, flags, max;         /* pixels for 8 x 16 characters; scaled to the screen's */
     char *text; HANDLER click, change, draw; const char *name;
-    long value;                                 /* list, combo, tabs: chosen line, -1 none; check, radio: 0 or 1; spin, slider, progress: the number */
+    long value;                                 /* list, combo, tabs: chosen line, -1 none; check, radio: 0 or 1; spin, slider, progress: the number; image: which of its pictures, from 0 */
     struct FORM *form; short ob, top, page;     /* page: shown only while the tabs are on it (1...); 0 always */
     long low, high, step; char *str;            /* from a text like "0 100 5"; what is typed into a combo box */
+    short layout;                               /* where it goes when the window is made bigger */
+    long tag;                                   /* a number of your own, from the properties: which of several objects with one routine? */
+    const void *picture; struct IMAGE *image;   /* an Image's files, if they are in the program; one that was loaded later */
 } CONTROL;
 typedef struct FORM {
     const char *name; char *title; short kind, w, h, n; CONTROL *ctl; HANDLER open, close, key, done;     /* done: after it is closed, with f->result */
@@ -28,12 +32,13 @@ typedef struct FORM {
     long x, y;                                  /* in a Click routine: where, in the document or canvas */
     struct DOC *doc;
     void *basic;                                /* the DOCUMENT variables of a BASIC program */
-    short remember;                             /* its window opens where it was the last time */
+    short remember;                             /* 1: its window opens where it was the last time; 2: its contents are settings, see easy.h */
+    short sizable, ex, ey, fulled;              /* can the user size it? By how much it is bigger than it was drawn, in pixels */
 } FORM;
 enum { FK_WINDOW, FK_DIALOG, FK_DOCUMENT };
-typedef struct MENUITEM { short kind; char *text; HANDLER click; short ob; } MENUITEM;     /* 0 title, 1 item, 2 line, 3 end */
+typedef struct MENUITEM { short kind; char *text; HANDLER click; short ob; FORM *opens; short flags; } MENUITEM;     /* 0 title, 1 item, 2 line, 3 end; flags: CF_DISABLED, CF_CHECKED at the start */
 enum { MK_TITLE, MK_ITEM, MK_LINE, MK_END };
-extern FORM *app_forms[]; extern MENUITEM app_menu[]; extern const char app_name[], app_about[]; extern const short app_multitask;     /* the project's setting */
+extern FORM *app_forms[]; extern MENUITEM app_menu[]; extern const char app_name[], app_about[], app_version[]; extern FORM *app_about_form; extern const short app_multitask;     /* the project's setting */
 
 int app_run(void);                              /* opens the first form and handles events until app_quit */
 void app_quit(void);
@@ -48,7 +53,7 @@ int form_add(FORM *f); void form_drop(FORM *f); /* forms made while the program 
 void form_close(FORM *f);
 void form_redraw(FORM *f);
 void form_title(FORM *f, const char *title);
-void form_where(FORM *f, GRECT *r); void form_place(FORM *f, int x, int y, int w, int h);        /* the whole window, on the screen; only documents change their size */
+void form_where(FORM *f, GRECT *r); void form_place(FORM *f, int x, int y, int w, int h);        /* the whole window, on the screen; only documents and forms that can be sized change their size */
 void win_tile(void); void win_cascade(void);    /* all windows but dialogs. For the menu: click=win_menu_tile, win_menu_cascade, win_menu_next */
 void win_menu_tile(FORM *f, CONTROL *c); void win_menu_cascade(FORM *f, CONTROL *c); void win_menu_next(FORM *f, CONTROL *c);
 int form_drag(FORM *f);                         /* in a Click routine: while (form_drag(f)) ... waits until the mouse has moved,
@@ -71,6 +76,7 @@ long ctl_value(CONTROL *c);
 void ctl_set(CONTROL *c, long value);
 void ctl_enable(CONTROL *c, int on);
 void ctl_hide(CONTROL *c, int hide);
+void ctl_move(CONTROL *c, int x, int y); void ctl_size(CONTROL *c, int w, int h);         /* as in the designer: 8 x 16 is a letter. c->x, c->y, c->w, c->h tell */
 void ctl_focus(CONTROL *c);
 void ctl_redraw(CONTROL *c);
 char *ctl_line(CONTROL *c, char *buf, int size);        /* the chosen line of a list */

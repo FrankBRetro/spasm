@@ -51,7 +51,7 @@ clicktext Up
 key Return
 menu Project|Settings
 key Tab
-type About me
+type b
 key Return
 key ^B
 expect Done

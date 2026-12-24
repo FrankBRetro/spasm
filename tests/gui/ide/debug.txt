@@ -24,9 +24,9 @@ menu Build|Debug
 expect Label1
 type Q
 clicktext Button1
-expect Breakpoint at HELLO.C line 5
+expect Breakpoint at HELLO.C line 8
 clicktext Over
-expect Step at HELLO.C line 6
+expect Step at HELLO.C line 10
 type v main_label1
 key Return
 expect long

@@ -1,0 +1,43 @@
+menu File|New project
+type LAN
+key Return
+fsel C:\P\LAN.PRJ
+clicktext Button
+click 240 60
+menu Project|Events
+near 10 0 As it is
+clicktext BASIC
+clicktext it is pressed
+expect The procedures that
+expect ' Click of main_button1
+type SAY "Basic"
+menu Window|Project
+clicktext MAIN.FRM 2
+menu Project|Events
+expect main_button1_click
+shot l1.ppm
+near 10 0 As it is
+clicktext Assembler
+clicktext it is pressed
+alert 1
+expect the object
+type bsr hello
+menu Window|Project
+clicktext MAIN.FRM 2
+key Esc
+menu Project|Events
+near 10 0 As it is
+near 1 -2 BASIC
+clicktext it has been opened
+expect f: the form
+shot l3.ppm
+key ^B
+expect Assembling
+expect Stopped
+menu File|Save all
+menu Window|Project
+clicktext MAIN.FRM 2
+menu Project|Events
+shot l4.ppm
+key Undo
+key ^Q

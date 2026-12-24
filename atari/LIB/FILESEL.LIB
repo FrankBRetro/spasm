@@ -117,7 +117,7 @@ _fill_s452:
 	move.l	#0,d4
 	move.l	#0,d5
 	move.l	#2,-206(a6)
-	move.l	#_ct_s452+320,-(sp)
+	move.l	#_ct_s452+390,-(sp)
 	jsr	_ctl_text
 	add.l	#4,sp
 	move.l	d0,-214(a6)
@@ -178,7 +178,7 @@ _fill_s452:
 	jsr	_ctl_set_text
 	add.l	#8,sp
 	move.l	a5,-(sp)
-	move.l	#_ct_s452+64,-(sp)
+	move.l	#_ct_s452+78,-(sp)
 	jsr	_ctl_set_text
 	add.l	#8,sp
 	move.l	a5,-(sp)
@@ -411,7 +411,7 @@ _fill_s452:
 	tst.l	d0
 	beq	.l62
 	move.l	a5,-(sp)
-	move.l	#_ct_s452+64,-(sp)
+	move.l	#_ct_s452+78,-(sp)
 	jsr	_ctl_set_text
 	add.l	#8,sp
 .l62:
@@ -549,7 +549,7 @@ _on_list_s452:
 	tst.b	-40(a6)
 	beq	.l80
 	pea	-39(a6)
-	move.l	#_ct_s452+192,-(sp)
+	move.l	#_ct_s452+234,-(sp)
 	jsr	_ctl_set_text
 	add.l	#8,sp
 .l80:
@@ -561,7 +561,7 @@ _on_list_s452:
 _on_ok_s452:
 	link	a6,#-76
 	movem.l	a2,-(sp)
-	move.l	#_ct_s452+192,-(sp)
+	move.l	#_ct_s452+234,-(sp)
 	jsr	_ctl_text
 	add.l	#4,sp
 	move.l	d0,a2
@@ -603,7 +603,7 @@ _on_ok_s452:
 	beq	.l85
 .l86:
 	move.l	#S452_10,-(sp)
-	move.l	#_ct_s452+192,-(sp)
+	move.l	#_ct_s452+234,-(sp)
 	jsr	_ctl_set_text
 	add.l	#8,sp
 	bra	.l81
@@ -640,7 +640,7 @@ _on_ok_s452:
 	jsr	_strcpy
 	add.l	#8,sp
 	move.l	#S452_10,-(sp)
-	move.l	#_ct_s452+192,-(sp)
+	move.l	#_ct_s452+234,-(sp)
 	jsr	_ctl_set_text
 	add.l	#8,sp
 	pea	-76(a6)
@@ -689,7 +689,7 @@ _on_key_s452:
 	and.l	#255,d0
 	cmp.l	#13,d0
 	bne	.l91
-	move.l	#_ct_s452+320,-(sp)
+	move.l	#_ct_s452+390,-(sp)
 	jsr	_ctl_text
 	add.l	#4,sp
 	move.l	d0,-(sp)
@@ -698,7 +698,7 @@ _on_key_s452:
 	add.l	#8,sp
 	tst.l	d0
 	beq	.l91
-	move.l	#_ct_s452+320,-(sp)
+	move.l	#_ct_s452+390,-(sp)
 	jsr	_ctl_text
 	add.l	#4,sp
 	move.l	d0,-(sp)
@@ -773,7 +773,8 @@ _set_s452:
 	link	a6,#-4
 	movem.l	a2,-(sp)
 	move.l	8(a6),d0
-	lsl.l	#6,d0
+	move.l	#78,d1
+	jsr	__mulsi
 	move.l	#_ct_s452,d1
 	add.l	d1,d0
 	move.l	d0,a2
@@ -933,11 +934,11 @@ _prepare_s452:
 	move.l	#7,-(sp)
 	jsr	_set_s452
 	add.l	#28,sp
-	move.l	#_on_list_s452,_ct_s452+86
-	move.l	#_on_twice_s452,_ct_s452+82
-	move.l	#_on_ok_s452,_ct_s452+402
-	move.w	#1,_ct_s452+394
-	move.w	#2,_ct_s452+458
+	move.l	#_on_list_s452,_ct_s452+100
+	move.l	#_on_twice_s452,_ct_s452+96
+	move.l	#_on_ok_s452,_ct_s452+486
+	move.w	#1,_ct_s452+478
+	move.w	#2,_ct_s452+556
 	move.l	#_fs_s452,-(sp)
 	jsr	_form_add
 	add.l	#4,sp
@@ -1038,14 +1039,14 @@ _prepare_s452:
 	jsr	_form_title
 	add.l	#8,sp
 	pea	-20(a6)
-	move.l	#_ct_s452+192,-(sp)
+	move.l	#_ct_s452+234,-(sp)
 	jsr	_ctl_set_text
 	add.l	#8,sp
 	move.l	16(a6),-(sp)
-	move.l	#_ct_s452+320,-(sp)
+	move.l	#_ct_s452+390,-(sp)
 	jsr	_ctl_set_text
 	add.l	#8,sp
-	move.l	#_ct_s452+320,-(sp)
+	move.l	#_ct_s452+390,-(sp)
 	jsr	_ctl_text
 	add.l	#4,sp
 	move.l	d0,-(sp)
@@ -1054,7 +1055,7 @@ _prepare_s452:
 	add.l	#8,sp
 	move.l	#0,_remasked_s452
 	jsr	_fill_s452
-	move.l	#_ct_s452+192,-(sp)
+	move.l	#_ct_s452+234,-(sp)
 	jsr	_ctl_focus
 	add.l	#4,sp
 	move.l	#1,d0
@@ -1286,7 +1287,7 @@ _shown_s452:	ds.b	60
 _dir_s452:	ds.b	130
 20_ct_s452
 	even
-_ct_s452:	ds.b	512
+_ct_s452:	ds.b	624
 20_fs_s452
 	even
-_fs_s452:	ds.b	120
+_fs_s452:	ds.b	128

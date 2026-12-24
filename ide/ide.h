@@ -21,6 +21,7 @@
 #define CT_SLIDER P_SLIDER
 #define CT_PROGRESS P_PROGRESS
 #define CT_TABS P_TABS
+#define CT_IMAGE P_IMAGE
 #define CF_DEFAULT P_DEFAULT
 #define CF_CANCEL P_CANCEL
 #define CF_DISABLED P_DISABLED
@@ -45,6 +46,7 @@
 #undef CT_SLIDER
 #undef CT_PROGRESS
 #undef CT_TABS
+#undef CT_IMAGE
 #undef CF_DEFAULT
 #undef CF_CANCEL
 #undef CF_DISABLED
@@ -72,7 +74,7 @@ extern Win *wins; extern Proj prj; extern int have_prj, prj_dirty; extern char p
 Win *win_open(int kind, const char *name, void *d, const GRECT *r); Win *win_find(int h); Win *win_top(void); void win_close(Win *w); void win_title(Win *w); void win_redraw(Win *w); void win_area(Win *w, GRECT *r); void win_sliders(Win *w);
 int cannot(const char *what, const char *why); int ask_save(const char *name);          /* 1 save, 2 do not, 3 cancel */
 const char *leaf(const char *path); void path_of(char *out, const char *file); int pick(char *path, const char *title, const char *mask); void prj_changed(void); void menus(void); void set_text(CONTROL *c, const char *s);
-void open_file(const char *path, long line); void open_handler(const char *name); void output(const char *s); void output_clear(void); int bp_at(const char *path, long line); void bp_move(const char *path, long from, long delta); int bp_toggle(const char *path, long line);
+void open_file(const char *path, long line); void open_handler(const char *name, int lang); void output(const char *s); void output_clear(void); int bp_at(const char *path, long line); void bp_move(const char *path, long from, long delta); int bp_toggle(const char *path, long line);
 int ide_busy(void); int ide_build(int dbg); int ide_can_run(void); void ide_run(void); int ide_exists(const char *p); int ide_save(void); void ide_open(const char *p); void win_front(Win *w); void file_quit(void);
 /* rexx.c */
 void rexx_open(void); void rexx_built(int ok); int rexx_cannot(const char *what, const char *why);
@@ -81,10 +83,16 @@ Doc *doc_new(void); void doc_free(Doc *d); const char *doc_load(Doc *d, const ch
 void edit_draw(Win *w, const GRECT *clip); void edit_key(Win *w, int key, int ks); void edit_click(Win *w, int x, int y, int clicks, int ks); void edit_goto(Win *w, long line); void edit_view(Win *w); long edit_height(Win *w);
 void edit_cut(Win *w, int copy_only); void edit_paste(Win *w); void edit_undo(Win *w); void edit_all(Win *w); int edit_find(Win *w, const char *s, int word, int from_start); int edit_replace(Win *w, const char *from, const char *to, int all);
 int scrap_write(const char *s, long n); char *scrap_read(void);
+Win *win_top_edit(void); const char *edit_indent(Win *w); int edit_word(Win *w, char *b, int max); void edit_drop_word(Win *w); void edit_put(Win *w, const char *text, int stay); int edit_braces(Win *w); int edit_rename(Win *w, const char *from, const char *to);
+/* braces.c */
+extern int kr_braces, align_braces; char *braces(const char *s, int kr, int com); int code_end(const char *s, int *com);
+/* ide.c: what is written above a new routine */
+int pick_image(char *name); extern int describe; void form_names(char *b, int max); void about_edit(void);
+void menu_code(int i, int lang); void routine_langs(const char *const *name, int n, char *lang);
 /* lookup.c */
 enum { S_TEXT, S_COMMENT, S_STRING, S_WORD, S_DIRECTIVE, S_NUMBER };
 int is_source(const char *path); int classify(const char *s, int lang, int st, char *k, int max); extern int coloured;
 Doc *doc_of(const char *path); Design *design_of(const char *path); void open_object(const char *path, int n); void output_more(const char *s);
 /* design.c */
-void design_draw(Win *w, const GRECT *clip); void design_click(Win *w, int x, int y, int clicks, int ks); void design_key(Win *w, int key, int ks); void design_size(Win *w); void design_delete(Win *w); void design_copy(Win *w, int cut); void design_paste(Win *w); void design_props(Win *w); void design_code(Win *w); void design_undo(Win *w); const char *design_save(Design *d);
+void design_draw(Win *w, const GRECT *clip); void design_click(Win *w, int x, int y, int clicks, int ks); void design_key(Win *w, int key, int ks); void design_size(Win *w); void design_delete(Win *w); void design_copy(Win *w, int cut); void design_paste(Win *w); void design_props(Win *w); void design_code(Win *w); void design_undo(Win *w); void design_events(Win *w); const char *event_text(int lang); void event_of_menu(const Menu *m); const char *design_save(Design *d);
 #endif

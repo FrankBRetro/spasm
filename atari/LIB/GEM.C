@@ -76,6 +76,12 @@ void v_pline(int h, int n, const short *p) { int i; for (i = 0; i < 2 * n; i++) 
 void v_fillarea(int h, int n, const short *p) { int i; for (i = 0; i < 2 * n; i++) _ptsin[i] = p[i]; vdi(9, 0, n, 0, h); }
 /* moves a part of the screen */
 void vro_scroll(int h, const GRECT *r, int dx, int dy) { static short screen[10]; I[0] = 3; rpts(r); _ptsin[4] = _ptsin[0] + dx; _ptsin[5] = _ptsin[1] + dy; _ptsin[6] = _ptsin[2] + dx; _ptsin[7] = _ptsin[3] + dy; *(long *)(control + 7) = *(long *)(control + 9) = (long)screen; vdi(109, 0, 4, 1, h); }
+static void fdbs(const MFDB *a, const MFDB *b) { *(long *)(control + 7) = (long)a; *(long *)(control + 9) = (long)b; }
+void vro_cpyfm(int h, int m, const short *p, const MFDB *a, const MFDB *b) { int i; for (i = 0; i < 8; i++) _ptsin[i] = p[i]; I[0] = m; fdbs(a, b); vdi(109, 0, 4, 1, h); }
+void vrt_cpyfm(int h, int m, const short *p, const MFDB *a, const MFDB *b, const short *c) { int i; for (i = 0; i < 8; i++) _ptsin[i] = p[i]; I[0] = m; I[1] = c[0]; I[2] = c[1]; fdbs(a, b); vdi(121, 0, 4, 3, h); }
+void vr_trnfm(int h, const MFDB *a, const MFDB *b) { fdbs(a, b); vdi(110, 0, 0, 0, h); }
+void vs_color(int h, int c, const short *rgb) { I[0] = c; I[1] = rgb[0]; I[2] = rgb[1]; I[3] = rgb[2]; vdi(14, 0, 0, 4, h); }
+int vq_color(int h, int c, int real, short *rgb) { I[0] = c; I[1] = real; O[0] = -1; vdi(26, 0, 0, 2, h); if (O[0] < 0) return 0; rgb[0] = O[1]; rgb[1] = O[2]; rgb[2] = O[3]; return 1; }
 void v_ellipse(int h, int x, int y, int rx, int ry) { _ptsin[0] = x; _ptsin[1] = y; _ptsin[2] = rx; _ptsin[3] = ry; vdi(11, 5, 2, 0, h); }
 void v_ellarc(int h, int x, int y, int rx, int ry, int from, int to) { _ptsin[0] = x; _ptsin[1] = y; _ptsin[2] = rx; _ptsin[3] = ry; I[0] = from; I[1] = to; vdi(11, 6, 2, 2, h); }
 void vsf_color(int h, int c) { vdi1(25, h, c); }

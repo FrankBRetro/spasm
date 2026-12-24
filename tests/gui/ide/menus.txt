@@ -1,0 +1,54 @@
+menu File|New project
+type MEN
+clicktext MODE
+key Return
+fsel C:\P\MEN.PRJ
+expect ABOUT.FRM
+menu Project|Settings
+expect Version:
+key Tab
+type .5
+shot m0.ppm
+clicktext Edit
+expect Who made it
+shot m1.ppm
+key ^U
+menu Project|New form
+clicktext Preferences
+key Return
+expect PREFS.FRM
+expect Your name:
+key Esc
+menu Project|Properties
+expect Keep its contents
+shot m2.ppm
+clicktext Cancel
+menu Project|Menu bar
+expect (no form)
+clicktext Preferences...
+expect prefs
+shot m3.ppm
+clicktext Ticked
+clicktext Change
+clicktext Code...
+expect Preferences...
+shot m4.ppm
+menu Window|Project
+clicktext PREFS.FRM 2
+menu Project|Events
+shot m5.ppm
+clicktext when it has been closed
+CODE
+shot m6.ppm
+key ^T
+expect Done
+menu MEN|MEN
+expect MEN 1.0.5
+shot m7.ppm
+clicktext OK
+menu File|Preferences
+type Fred
+shot m8.ppm
+clicktext OK
+key ^Q
+key ^Q

@@ -71,9 +71,11 @@ RETURN
 | Objects are called FORM_NAME | |
 |---|---|
 | `.text$` | the text |
-| `.value%` | ticked or not, the chosen line (from 0; -1 for none), the number of a slider or spin box |
+| `.value%` | ticked or not, the chosen line (from 0; -1 for none), the number of a slider or spin box, which picture of an image |
 | `.line$` | the text of the chosen line |
 | `.enabled!`, `.visible!` | TRUE or FALSE |
+| `.x%`, `.y%`, `.width%`, `.height%` | its place and size, as in the designer; changing them moves it |
+| `.tag%` | your number for it, from the properties |
 | `.focus`, `.redraw`, `.range low,high,step` | |
 | `ME` | the object the event is about: `ME.text$` |
 
@@ -86,7 +88,8 @@ RETURN
 - `ALERT picture,"text",button,"Yes|No",k%`: picture 0 none, 1 !, 2 ?, 3 stop; `k%` gets the number of the chosen button. Long text is folded.
 - `SAY "text"` shows a message, `IF YES("Really?")` asks a question, `a$=ASKTEXT$("Your name?","suggestion")` asks for a line of text (empty after Cancel).
 - `EVERY 1000,tick` calls the procedure `tick` about once a second; `EVERY 0` stops it.
-- `TILE` and `CASCADE` arrange the windows.
+- `TILE` and `CASCADE` arrange the windows. `APPVERSION$` is the version from the project's settings.
+- A Preferences form keeps its contents: `VAL(SETTING$("prefs.sound","1"))`, `SETTING$("prefs.name","")`.
 - `FILESELECT #"Title","C:\*.TXT","",f$`: `f$` is empty after Cancel.
 - `PRINT` and `INPUT` need the text screen and work only with files here.
 

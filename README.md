@@ -92,10 +92,11 @@ On 23 December 2026 `SPTEST.REX` passed all its 79 checks under MultiTOS (MiNT 1
 Hatari, a 14 MB STE at 32 MHz in monochrome: windowed dialogs, alerts and file selectors, two programs beside each other, the
 editor, and a build in the background, during which SpIDE answered within half a second. **Not yet tried there or on a real
 Atari:** the debugger's exception handling (above all with memory protection and on a 68030 or 68040), system fonts other than
-8 x 16, the 4-colour screen, 4 MB or less with MultiTOS, and programs with the FPU.
+8 x 16, the 4-colour screen, 4 MB or less with MultiTOS, and programs with the FPU. Nor the look-up, the list of
+events, the brace styles, About and Preferences as forms, menu entries that open forms, pictures, and forms that can be sized: those are newer than that run.
 
 The widget demo in `tests/gui/widgets` takes about 250 million instructions to build, four fifths of them in the assembler:
-two minutes on that 32 MHz machine, so some eight minutes on an 8 MHz ST (estimated). It needs about 1.5 MB.
+two minutes on that 32 MHz machine, so some eight minutes on an 8 MHz ST (estimated). It needs about 1.6 MB.
 
 ## Licence
 

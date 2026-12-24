@@ -1,9 +1,10 @@
 /* The form designer: a toolbox at the left, the form at the right. Sizes are kept for 8 x 16 characters on a grid of 8. */
 #include "ide.h"
+#include <image.h>
 #define TOOLW 10                                /* width of the toolbox in characters */
-static const char *const tools[] = { "Select", "Button", "Check", "Radio", "Label", "Edit", "Box", "List", "Canvas", "Combo", "Spin box", "Slider", "Progress", "Tabs" };
-#define NTOOL 14
-static const short defw[] = { 80, 120, 120, 80, 160, 120, 120, 120, 120, 80, 120, 120, 200 }, defh[] = { 16, 16, 16, 16, 16, 64, 64, 64, 16, 16, 16, 16, 120 };
+static const char *const tools[] = { "Select", "Button", "Check", "Radio", "Label", "Edit", "Box", "List", "Canvas", "Combo", "Spin box", "Slider", "Progress", "Tabs", "Image" };
+#define NTOOL 15
+static const short defw[] = { 80, 120, 120, 80, 160, 120, 120, 120, 120, 80, 120, 120, 200, 64 }, defh[] = { 16, 16, 16, 16, 16, 64, 64, 64, 16, 16, 16, 16, 120, 64 };
 static Ctl board; static int have_board;        /* the designer's own clipboard: one object */
 
 static int px(int v) { return v * app_cw / 8; }
@@ -24,6 +25,15 @@ static void handle(const GRECT *r) { GRECT h; h.x = r->x + r->w - 6; h.y = r->y 
 static int page;                                /* of the tabs, from 0: what is shown and where new objects go */
 static int other_page(const Form *f, const Ctl *c) { int i; if (!c->page) return 0; for (i = 0; i < f->n; i++) if (f->c[i].type == P_TABS) return c->page != page + 1; return 0; }
 static int back(const Ctl *c) { return c->type == P_BOX || c->type == P_TABS; }      /* others lie on it */
+/* the pictures that are shown: unpacked once */
+#define NPIC 8
+static struct { char path[130]; IMAGE *im; } pics[NPIC]; static int npic;
+static IMAGE *picture(const char *file) {
+    char p[210], n[80]; int i; strcpy(n, file); n[strcspn(n, "\n")] = 0; if (!*n) return NULL; path_of(p, n); if (strlen(p) > 128) return NULL; for (i = 0; i < NPIC; i++) if (!stricmp(pics[i].path, p)) return pics[i].im;
+    i = npic++ % NPIC; image_free(pics[i].im); strcpy(pics[i].path, p); graf_mouse(BUSYBEE, NULL); pics[i].im = image_load(p); graf_mouse(ARROW, NULL); return pics[i].im;
+}
+static void forget(void) { int i; for (i = 0; i < NPIC; i++) { image_free(pics[i].im); pics[i].im = NULL; pics[i].path[0] = 0; } }           /* the file may have changed */
+static const GRECT *area;                       /* what is being drawn */
 static void ctl_draw(const Ctl *c, GRECT r) {
     GRECT q; int cols = r.w / app_cw, n; const char *s = c->text; int ty = r.y + (r.h - app_ch) / 2;
     switch (c->type) {
@@ -39,10 +49,11 @@ static void ctl_draw(const Ctl *c, GRECT r) {
     case P_PROGRESS: frame(&r); q = r; q.x++; q.y++; q.h -= 2; q.w = r.w / 3; fill(&q, 1, 2, 4); break;
     case P_TABS: { int x = r.x + 2, h = app_ch + app_ch / 4, i; q = r; q.y += h; q.h -= h; frame(&q); for (i = 0; s && *s; i++) { char b[80]; int k = strcspn(s, "\n"); memcpy(b, s, k); b[k] = 0; q.x = x; q.y = r.y; q.h = h + 1; q.w = app_text_width(b, -1) + 2 * app_cw; if (i == page) { fill(&q, 1, 2, 1); } frame(&q); text(x + app_cw, r.y + h / 8, b, 40); x += q.w + 2; s = strchr(s, '\n'); if (s) s++; } break; }
     case P_CANVAS: frame(&r); text(r.x + 4, r.y + 2, c->name, cols - 1); break;
+    case P_IMAGE: { IMAGE *im = picture(s); if (!im) { frame(&r); text(r.x + 4, r.y + 2, *s ? s : c->name, cols - 1); break; } q = r; if (!rc_intersect(area, &q)) break; vs_clip(app_vdi, 1, &q); _image_put(im, r.x + (r.w - im->w) / 2, r.y + (r.h - im->h) / 2); vs_clip(app_vdi, 1, area); vswr_mode(app_vdi, 2); break; }
     }
 }
 void design_draw(Win *w, const GRECT *clip) {
-    Design *d = w->d; GRECT r, q; int i, n; (void)clip;
+    Design *d = w->d; GRECT r, q; int i, n; area = clip;
     fill(&w->work, 1, 2, 2); vswr_mode(app_vdi, 2); vst_color(app_vdi, 1); vst_effects(app_vdi, 0);
     place(w, -1, &r); fill(&r, 0, 1, 0); frame(&r);
     if (d->f.kind == FM_DOCUMENT) {             /* the objects are a bar at the top, the rest scrolls */
@@ -74,9 +85,9 @@ void design_click(Win *w, int x, int y, int clicks, int ks) {
     if (d->tool) {
         Ctl n; int ty = d->tool - 1; if (!within(&b, x, y)) return; memset(&n, 0, sizeof n); n.type = ty; n.x = ux(x - b.x) & ~7; n.y = uy(y - b.y) & ~7; n.w = defw[ty]; n.h = defh[ty];
         graf_mkstate(&mx, &my, &mb, &k); if (mb & 1) { graf_rubberbox(x, y, 8, 8, &a, &c); if (a > 12 || c > 12) { n.w = snap(ux(a)); n.h = snap(uy(c)); } }
-        if (n.w < 16) n.w = 16; if (n.h < 16) n.h = 16; if (ty != P_BOX && ty != P_LIST && ty != P_CANVAS && ty != P_BUTTON && ty != P_TABS && ty != P_SLIDER) n.h = 16;
+        if (n.w < 16) n.w = 16; if (n.h < 16) n.h = 16; if (ty != P_BOX && ty != P_LIST && ty != P_CANVAS && ty != P_BUTTON && ty != P_TABS && ty != P_SLIDER && ty != P_IMAGE) n.h = 16;
         inside(&d->f, &n); new_name(&d->f, ct_name[ty], n.name); for (i = 0; i < d->f.n && ty != P_TABS; i++) if (d->f.c[i].type == P_TABS) { Ctl *q = &d->f.c[i]; if (n.x >= q->x && n.y >= q->y && n.x < q->x + q->w && n.y < q->y + q->h) n.page = page + 1; }
-        if (ty == P_COMBO || ty == P_TABS) strcpy(n.text, "One\nTwo"); else if (ty >= P_SPIN) strcpy(n.text, "0 100"); else if (ty != P_EDIT && ty != P_CANVAS && ty != P_LIST) { strcpy(n.text, n.name); n.text[0] = toupper(n.text[0]); }
+        if (ty == P_COMBO || ty == P_TABS) strcpy(n.text, "One\nTwo"); else if (ty == P_IMAGE) { d->tool = 0; if (pick_image(n.text)) { IMAGE *im; forget(); im = picture(n.text); if (im) { n.w = (ux(im->w) + 7) & ~7; n.h = (uy(im->h) + 7) & ~7; inside(&d->f, &n); } else if (cannot(leaf(n.text), "It is not a picture that can be read.")) n.text[0] = 0; } } else if (ty >= P_SPIN) strcpy(n.text, "0 100"); else if (ty != P_EDIT && ty != P_CANVAS && ty != P_LIST) { strcpy(n.text, n.name); n.text[0] = toupper(n.text[0]); }
         d->tool = 0; add_ctl(w, &n); return;
     }
     place(w, d->sel, &r); graf_mkstate(&mx, &my, &mb, &k);
@@ -114,32 +125,82 @@ static void bars(char *s, int from, int to) { for (; *s; s++) if (*s == from) *s
 static int bad_name(CONTROL *c, int need) { const char *s = ctl_text(c); if (!*s && !need) return 0; if (is_name(s)) return 0; app_alert(1, "[1][A name is made of letters,|digits and _ and starts with|a letter.][OK]"); ctl_focus(c); return 1; }
 static int ok_props(FORM *f) { return form_modal(f); }
 static void form_props(Win *w) {
-    Design *d = w->d; Form *f = &d->f; int i, doc; CONTROL *k[8]; char *n[8];
+    Design *d = w->d; Form *f = &d->f; int i, doc, r; CONTROL *k[8]; char *n[8];
     k[0] = &fprop_open; k[1] = &fprop_close; k[2] = &fprop_key; k[3] = &fprop_done; k[4] = &fprop_draw; k[5] = &fprop_click; k[6] = &fprop_load; k[7] = &fprop_save; n[0] = f->open; n[1] = f->close; n[2] = f->key; n[3] = f->done; n[4] = f->draw; n[5] = f->click; n[6] = f->load; n[7] = f->save;
-    ctl_set_text(&fprop_name, f->name); ctl_set_text(&fprop_title, f->title); put(&fprop_w, f->w); put(&fprop_h, f->h); ctl_set_text(&fprop_files, f->files); ctl_set(f->kind == FM_DOCUMENT ? &fprop_document : f->kind ? &fprop_dialog : &fprop_window, 1); for (i = 0; i < 8; i++) ctl_set_text(k[i], n[i]); ctl_set(&fprop_block, f->block); ctl_set(&fprop_remember, f->remember);
-    for (;;) { if (!ok_props(&frm_fprop)) return; if (bad_name(&fprop_name, 1)) continue; for (i = 0; i < 8 && !bad_name(k[i], 0); i++) ; if (i == 8) break; }
-    before(w); strcpy(f->name, ctl_text(&fprop_name)); strcpy(f->title, ctl_text(&fprop_title)); f->w = snap(num(&fprop_w, 48)); f->h = snap(num(&fprop_h, 32)); strcpy(f->files, ctl_text(&fprop_files)); f->files[strcspn(f->files, " ")] = 0; f->kind = ctl_value(&fprop_document) ? FM_DOCUMENT : ctl_value(&fprop_dialog) ? FM_DIALOG : FM_WINDOW; doc = f->kind == FM_DOCUMENT; for (i = 0; i < 8; i++) strcpy(n[i], ctl_text(k[i])); f->block = ctl_value(&fprop_block) && !doc; f->remember = ctl_value(&fprop_remember);
-    for (i = 0; i < f->n; i++) inside(f, &f->c[i]); win_title(w); win_sliders(w); win_redraw(w);
+    ctl_set_text(&fprop_name, f->name); ctl_set_text(&fprop_title, f->title); put(&fprop_w, f->w); put(&fprop_h, f->h); ctl_set_text(&fprop_files, f->files); ctl_set(f->kind == FM_DOCUMENT ? &fprop_document : f->kind ? &fprop_dialog : &fprop_window, 1); for (i = 0; i < 8; i++) ctl_set_text(k[i], n[i]); ctl_set(&fprop_block, f->block); ctl_set(&fprop_sizable, f->sizable); ctl_set(&fprop_remember, f->remember & 1); ctl_set(&fprop_contents, f->remember >> 1);
+    for (;;) { r = ok_props(&frm_fprop); if (!r) return; if (bad_name(&fprop_name, 1)) continue; for (i = 0; i < 8 && !bad_name(k[i], 0); i++) ; if (i == 8) break; }
+    before(w); strcpy(f->name, ctl_text(&fprop_name)); strcpy(f->title, ctl_text(&fprop_title)); f->w = snap(num(&fprop_w, 48)); f->h = snap(num(&fprop_h, 32)); strcpy(f->files, ctl_text(&fprop_files)); f->files[strcspn(f->files, " ")] = 0; f->kind = ctl_value(&fprop_document) ? FM_DOCUMENT : ctl_value(&fprop_dialog) ? FM_DIALOG : FM_WINDOW; doc = f->kind == FM_DOCUMENT; for (i = 0; i < 8; i++) strcpy(n[i], ctl_text(k[i])); f->block = ctl_value(&fprop_block) && !doc; f->sizable = ctl_value(&fprop_sizable) && !doc; f->remember = ctl_value(&fprop_remember) | ctl_value(&fprop_contents) << 1;
+    for (i = 0; i < f->n; i++) inside(f, &f->c[i]); win_title(w); win_sliders(w); win_redraw(w); if (r == &fprop_events - frm_fprop.ctl + 1) design_events(w);
 }
 void design_props(Win *w) {
-    Design *d = w->d; Ctl *c, n; char t[80]; int ty;
+    Design *d = w->d; Ctl *c, n; char t[80]; int ty, r;
     if (d->sel < 0) { form_props(w); return; } c = &d->f.c[d->sel]; ty = c->type;
-    strcpy(t, c->text); bars(t, '\n', '|'); ctl_set_text(&prop_name, c->name); ctl_set_text(&prop_text, t); put(&prop_x, c->x); put(&prop_y, c->y); put(&prop_w, c->w); put(&prop_h, c->h); put(&prop_max, c->max); put(&prop_page, c->page);
+    strcpy(t, c->text); bars(t, '\n', '|'); ctl_set_text(&prop_name, c->name); ctl_set_text(&prop_text, t); put(&prop_x, c->x); put(&prop_y, c->y); put(&prop_w, c->w); put(&prop_h, c->h); put(&prop_max, c->max); put(&prop_page, c->page); { char b[14]; sprintf(b, "%ld", c->tag); ctl_set_text(&prop_tag, b); } ctl_set(&prop_across, c->layout & 3); ctl_set(&prop_down, c->layout >> 2); ctl_set_text(&prop_l2, ty == P_IMAGE ? "Files:" : "Text:");
     ctl_set_text(&prop_click, c->click); ctl_set_text(&prop_change, c->change); ctl_set_text(&prop_draw, c->draw);
     ctl_set(&prop_def, (c->flags & P_DEFAULT) != 0); ctl_set(&prop_can, (c->flags & P_CANCEL) != 0); ctl_set(&prop_clo, (c->flags & P_CLOSE) != 0); ctl_set(&prop_dis, (c->flags & P_DISABLED) != 0); ctl_set(&prop_hid, (c->flags & P_HIDDEN) != 0); ctl_set(&prop_chk, (c->flags & P_CHECKED) != 0);
-    ctl_enable(&prop_def, ty == P_BUTTON); ctl_enable(&prop_can, ty == P_BUTTON); ctl_enable(&prop_clo, ty == P_BUTTON); ctl_enable(&prop_chk, ty == P_CHECK || ty == P_RADIO); ctl_enable(&prop_max, ty == P_EDIT || ty == P_COMBO); ctl_enable(&prop_change, ty == P_EDIT || ty == P_LIST || (ty >= P_COMBO && ty != P_PROGRESS)); ctl_enable(&prop_draw, ty == P_CANVAS); ctl_enable(&prop_click, ty != P_BOX && ty != P_EDIT && ty < P_COMBO);
+    ctl_enable(&prop_def, ty == P_BUTTON); ctl_enable(&prop_can, ty == P_BUTTON); ctl_enable(&prop_clo, ty == P_BUTTON); ctl_enable(&prop_chk, ty == P_CHECK || ty == P_RADIO); ctl_enable(&prop_max, ty == P_EDIT || ty == P_COMBO); ctl_enable(&prop_change, ty == P_EDIT || ty == P_LIST || (ty >= P_COMBO && ty != P_PROGRESS && ty != P_IMAGE)); ctl_enable(&prop_draw, ty == P_CANVAS); ctl_enable(&prop_click, ty == P_IMAGE || (ty != P_BOX && ty != P_EDIT && ty < P_COMBO));
     sprintf(t, "%s properties", tools[ty+1]); form_title(&frm_prop, t);
-    for (;;) { if (!ok_props(&frm_prop)) return; if (bad_name(&prop_name, 1) || bad_name(&prop_click, 0) || bad_name(&prop_change, 0) || bad_name(&prop_draw, 0)) continue; if (named(&d->f, ctl_text(&prop_name), d->sel)) { app_alert(1, "[1][Another object of this form|has that name.][OK]"); continue; } break; }
-    n = *c; strcpy(n.name, ctl_text(&prop_name)); strcpy(n.text, ctl_text(&prop_text)); if (ty == P_LIST || ty == P_COMBO || ty == P_TABS) bars(n.text, '|', '\n'); n.x = num(&prop_x, 0); n.y = num(&prop_y, 0); n.w = num(&prop_w, 8); n.h = num(&prop_h, 8); n.max = num(&prop_max, 0); n.page = num(&prop_page, 0); strcpy(n.click, ctl_text(&prop_click)); strcpy(n.change, ctl_text(&prop_change)); strcpy(n.draw, ctl_text(&prop_draw));
+    for (;;) { r = ok_props(&frm_prop); if (!r) return; if (bad_name(&prop_name, 1) || bad_name(&prop_click, 0) || bad_name(&prop_change, 0) || bad_name(&prop_draw, 0)) continue; if (named(&d->f, ctl_text(&prop_name), d->sel)) { app_alert(1, "[1][Another object of this form|has that name.][OK]"); continue; } break; }
+    n = *c; strcpy(n.name, ctl_text(&prop_name)); strcpy(n.text, ctl_text(&prop_text)); if (ty == P_LIST || ty == P_COMBO || ty == P_TABS || ty == P_IMAGE) bars(n.text, '|', '\n'); n.x = num(&prop_x, 0); n.y = num(&prop_y, 0); n.w = num(&prop_w, 8); n.h = num(&prop_h, 8); n.max = num(&prop_max, 0); n.page = num(&prop_page, 0); n.tag = atol(ctl_text(&prop_tag)); n.layout = ctl_value(&prop_across) | ctl_value(&prop_down) << 2; if (ty == P_IMAGE) forget(); strcpy(n.click, ctl_text(&prop_click)); strcpy(n.change, ctl_text(&prop_change)); strcpy(n.draw, ctl_text(&prop_draw));
     n.flags = (ctl_value(&prop_def) ? P_DEFAULT : 0) | (ctl_value(&prop_can) ? P_CANCEL : 0) | (ctl_value(&prop_clo) ? P_CLOSE : 0) | (ctl_value(&prop_dis) ? P_DISABLED : 0) | (ctl_value(&prop_hid) ? P_HIDDEN : 0) | (ctl_value(&prop_chk) ? P_CHECKED : 0);
-    inside(&d->f, &n); before(w); if (n.flags & P_DEFAULT) for (ty = 0; ty < d->f.n; ty++) d->f.c[ty].flags &= ~P_DEFAULT; *c = n; win_redraw(w);
+    inside(&d->f, &n); before(w); if (n.flags & P_DEFAULT) for (ty = 0; ty < d->f.n; ty++) d->f.c[ty].flags &= ~P_DEFAULT; *c = n; win_redraw(w); if (r == &prop_events - frm_prop.ctl + 1) design_events(w);
+}
+/* ---- events ---- */
+enum { ON_FORM = 1 << 16, ON_DOC = 1 << 17 };
+#define B(t) (1 << P_ ## t)
+static const struct { long on; short slot; const char *name, *when, *c, *basic; } ev[] = {       /* c, basic: what the routine finds there */
+    { B(BUTTON), 0, "Click", "it is pressed", "", "" }, { B(CHECK), 0, "Click", "it is ticked or cleared", "ctl_value(c) is 1 if it is ticked", "ME.value% is 1 if it is ticked" }, { B(RADIO), 0, "Click", "it is chosen", "", "" }, { B(LABEL), 0, "Click", "it is clicked", "", "" }, { B(IMAGE), 0, "Click", "it is clicked", "f->x, f->y are the place in it", "MOUSEX, MOUSEY are the place in it" },
+    { B(LIST), 0, "Click", "a line is double-clicked", "ctl_value(c) is the line, from 0", "ME.value% is the line, from 0" }, { B(CANVAS), 0, "Click", "the mouse button goes down", "f->x, f->y are the place in it; f->clicks is 2 for a double click", "MOUSEX, MOUSEY are the place in it; CLICKS is 2 for a double click" },
+    { B(EDIT), 1, "Change", "something is typed", "ctl_text(c) is the text", "ME.text$ is the text" }, { B(LIST) | B(COMBO), 1, "Change", "a line is chosen", "ctl_value(c) is the line, from 0", "ME.value% is the line, from 0" }, { B(SPIN) | B(SLIDER), 1, "Change", "the number changes", "ctl_value(c) is the number", "ME.value% is the number" }, { B(TABS), 1, "Change", "another page is shown", "ctl_value(c) is the page, from 0", "ME.value% is the page, from 0" },
+    { B(CANVAS), 2, "Draw", "it has to be drawn", "draw with the draw_ routines; 0, 0 is its top left corner", "draw with LINE, BOX, TEXT...; 0,0 is its top left corner" },
+    { ON_FORM, 0, "Open", "it has been opened", "", "" }, { ON_DOC, 0, "Open", "a document is made", "set up f->data, your own data, here", "DIM the document's arrays here" },
+    { ON_FORM, 1, "Close", "its close box is clicked", "f->tag = -1 keeps it open", "" }, { ON_DOC, 1, "Close", "a document goes", "free f->data here", "" },
+    { ON_FORM | ON_DOC, 2, "Key", "a key is pressed", "f->keycode is the key; set it to 0 if you have used it", "KEY$ and KEYCODE are the key; KEYUSED says that it was yours" },
+    { ON_FORM, 3, "Done", "it has been closed", "f->result is the number of the button, 0 for Cancel", "" },
+    { ON_DOC, 4, "Draw", "it has to be drawn", "draw with the draw_ routines; 0, 0 is the document's top left corner", "draw with LINE, BOX, TEXT...; 0,0 is the document's top left corner" },
+    { ON_DOC, 5, "Click", "the mouse button goes down", "f->x, f->y are the place in the document; f->clicks is 2 for a double click", "MOUSEX, MOUSEY are the place in the document; CLICKS is 2 for a double click" },
+    { ON_DOC, 6, "Load", "a file is to be read", "doc_path(f) is the file; doc_error(f, \"why\") if it fails", "DOCPATH$ is the file; DOCERROR \"why\" if it fails" }, { ON_DOC, 7, "Save", "a file is to be written", "doc_path(f) is the file; doc_error(f, \"why\") if it fails", "DOCPATH$ is the file; DOCERROR \"why\" if it fails" } };
+#define NEV (sizeof ev / sizeof *ev)
+static long kind_of(const Form *f, const Ctl *c) { return c ? 1L << c->type : f->kind == FM_DOCUMENT ? ON_DOC : ON_FORM; }
+static char *slot(Form *f, Ctl *c, int i) { if (c) return i == 0 ? c->click : i == 1 ? c->change : c->draw; switch (i) { case 0: return f->open; case 1: return f->close; case 2: return f->key; case 3: return f->done; case 4: return f->draw; case 5: return f->click; case 6: return f->load; } return f->save; }
+static const Form *about_f; static const Ctl *about_c; static const Menu *about_m; static int about_ev;
+void event_of_menu(const Menu *m) { about_m = m; about_f = NULL; }
+/* the comment above a new routine: lines with \n between them */
+const char *event_text(int lang) {
+    static char b[600]; char *o = b, t[42]; const char *x; if (!describe || (!about_f && !about_m)) return NULL;
+    if (about_m) {
+        strcpy(t, about_m->text); t[strcspn(t, "\t")] = 0; o += sprintf(o, "Menu entry \"%s\": when it is chosen", t); if (*about_m->opens) o += sprintf(o, ", after it has opened the form %s", about_m->opens);
+        if (lang == 1) sprintf(o, "\nf: %s\nc: the entry (a MENUITEM)", *about_m->opens ? "the form; f->result is the button that closed it, 0 for Cancel" : "NULL"); else if (!lang) sprintf(o, "\n4(sp) = f: %s, 8(sp) = c: the entry, a MENUITEM\nKeep d3-d7/a2-a6", *about_m->opens ? "the form" : "0"); return b;
+    }
+    x = lang == 2 ? ev[about_ev].basic : ev[about_ev].c;
+    if (about_c) o += sprintf(o, "%s of %s_%s (%s): when %s", ev[about_ev].name, about_f->name, about_c->name, ct_name[about_c->type], ev[about_ev].when); else o += sprintf(o, "%s of the form %s: when %s", ev[about_ev].name, about_f->name, ev[about_ev].when);
+    if (lang == 1) o += sprintf(o, about_c ? "\nf: the form it belongs to\nc: the %s, here &%s_%s" : about_f->kind == FM_DOCUMENT ? "\nf: the document\nc: NULL" : "\nf: the form\nc: NULL", about_c ? ct_name[about_c->type] : "", about_f->name, about_c ? about_c->name : "");
+    else if (!lang) o += sprintf(o, "\n4(sp) = f: the form, 8(sp) = c: %s\nKeep d3-d7/a2-a6", about_c ? "the object" : "0"); if (*x) sprintf(o, "\n%s", x); return b;
+}
+static void go_event(Win *w, int i, int lang) {           /* to the event's routine; it gets a name if it has none */
+    Design *d = w->d; Ctl *c = d->sel < 0 ? NULL : &d->f.c[d->sel]; char *e = slot(&d->f, c, ev[i].slot), b[80], n[8]; int k;
+    if (!*e) { strcpy(n, ev[i].name); for (k = 0; n[k]; k++) n[k] = tolower(n[k]); if (ev[i].on == ON_FORM && !ev[i].slot) strcpy(n, "opened"); if (c) sprintf(b, "%s_%s", d->f.name, c->name); else strcpy(b, d->f.name); b[NAMELEN - 8] = 0; strcat(b, "_"); strcat(b, n); before(w); strcpy(e, b); }
+    about_f = &d->f; about_c = c; about_ev = i; about_m = NULL; open_handler(e, lang); about_f = NULL;
+}
+static Win *ev_win; static int ev_at[12], ev_n, ev_go;
+
+static void ev_show(void) {
+    Design *d = ev_win->d; int k = ctl_value(&events_item), i; char *b = malloc(MAXMENU * 80), *o = b; static const char *h[MAXMENU]; static char in[MAXMENU], of[MAXMENU]; static const char *const ln[] = { "", "C", "Asm", "BASIC" }; int n = 0; Ctl *c = k > 0 && k <= d->f.n ? &d->f.c[k-1] : NULL; if (!b) return; *o = 0; ev_n = 0;
+    if (k > d->f.n) { for (i = 0; i < prj.nmenu; i++) if (prj.menu[i].kind == P_ITEM) { of[n] = i; h[n++] = prj.menu[i].click; } routine_langs(h, n, in); for (k = 0; k < n; k++) { char t[42]; i = of[k]; strcpy(t, prj.menu[i].text); t[strcspn(t, "\t")] = 0; o += sprintf(o, "%s%-40s %-5s  %s", k ? "\n" : "", t, ln[in[k]], *prj.menu[i].click ? prj.menu[i].click : *prj.menu[i].opens ? "(only opens a form)" : "-"); } }
+    else for (i = 0; i < NEV; i++) if (ev[i].on & kind_of(&d->f, c)) { h[ev_n] = slot(&d->f, c, ev[i].slot); ev_at[ev_n++] = i; }
+    if (ev_n) { routine_langs(h, ev_n, in); for (i = 0; i < ev_n; i++) o += sprintf(o, "%s%-7s when %-27s %-5s  %s", i ? "\n" : "", ev[ev_at[i]].name, ev[ev_at[i]].when, ln[in[i]], *h[i] ? h[i] : "-"); }
+    ctl_set_text(&events_list, *b ? b : "It has no events."); free(b);
+}
+void ev_item(FORM *f, CONTROL *c) { (void)f; (void)c; ev_show(); }
+void ev_pick(FORM *f, CONTROL *c) { ev_go = ctl_value(&events_list); (void)c; form_close(f); }
+void design_events(Win *w) {
+    Design *d = w->d; char *b = malloc((MAXCTL + 2) * 50), *o = b; int i, k; if (!b) return; ev_win = w; o += sprintf(o, "The %s %s", d->f.kind == FM_DOCUMENT ? "document" : d->f.kind ? "dialog" : "window", d->f.name); for (i = 0; i < d->f.n; i++) o += sprintf(o, "\n%s (%s)", d->f.c[i].name, ct_name[d->f.c[i].type]); if (prj.nmenu) strcpy(o, "\nThe menu bar");
+    ctl_set_text(&events_item, b); free(b); ctl_set(&events_item, d->sel + 1); ctl_set(&events_lang, 0); graf_mouse(BUSYBEE, NULL); ev_show(); graf_mouse(ARROW, NULL); ev_go = -1; form_modal(&frm_events); if (ev_go < 0) return; k = ctl_value(&events_item);
+    if (k > d->f.n) { for (i = 0; i < prj.nmenu; i++) if (prj.menu[i].kind == P_ITEM && !ev_go--) { menu_code(i, ctl_value(&events_lang)); return; } return; } if (ev_go >= ev_n) return; if (d->sel != k - 1) { d->sel = k - 1; win_redraw(w); menus(); } go_event(w, ev_at[ev_go], ctl_value(&events_lang));
 }
 /* the routine for the object's main event: made if there is none yet */
 void design_code(Win *w) {
-    Design *d = w->d; Ctl *c = d->sel < 0 ? NULL : &d->f.c[d->sel]; char *e; const char *what; char b[80];
-    if (c && (c->type == P_BOX || c->type == P_PROGRESS)) { design_props(w); return; }
-    if (!c) { int doc = d->f.kind == FM_DOCUMENT; e = doc ? d->f.draw : d->f.open; what = doc ? "draw" : "opened"; } else if (c->type == P_CANVAS) { e = c->draw; what = "draw"; } else if (c->type == P_EDIT || c->type == P_LIST || c->type >= P_COMBO) { e = c->change; what = "change"; } else { e = c->click; what = "click"; }
-    if (!*e) { if (c) sprintf(b, "%s_%s_%s", d->f.name, c->name, what); else sprintf(b, "%s_%s", d->f.name, what); b[NAMELEN-1] = 0; before(w); strcpy(e, b); }
-    open_handler(e);
+    Design *d = w->d; Ctl *c = d->sel < 0 ? NULL : &d->f.c[d->sel]; int i, want = !c ? d->f.kind == FM_DOCUMENT ? 4 : 0 : c->type == P_CANVAS ? 2 : c->type == P_EDIT || c->type == P_LIST || (c->type >= P_COMBO && c->type != P_IMAGE);
+    for (i = 0; i < NEV; i++) if (ev[i].on & kind_of(&d->f, c) && ev[i].slot == want) { go_event(w, i, 0); return; } design_props(w);
 }
 const char *design_save(Design *d) { const char *e = frm_save(&d->f, d->path); if (!e) d->dirty = 0; return e; }

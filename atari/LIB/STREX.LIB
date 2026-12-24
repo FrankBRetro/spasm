@@ -1,4 +1,4 @@
-spcc1 11501
+spcc1 11524
 00_rexxd_s778
 _rexxd_s778:
 	move.l	#S778_1,-(sp)
@@ -399,7 +399,8 @@ _in_form_s778:
 .l49:
 	move.l	a4,-(sp)
 	move.l	d3,d0
-	lsl.l	#6,d0
+	move.l	#78,d1
+	jsr	__mulsi
 	move.l	16(a3),a0
 	add.l	d0,a0
 	lea	30(a0),a0
@@ -410,7 +411,8 @@ _in_form_s778:
 	tst.l	d0
 	bne	.l51
 	move.l	d3,d0
-	lsl.l	#6,d0
+	move.l	#78,d1
+	jsr	__mulsi
 	move.l	16(a3),d1
 	add.l	d1,d0
 	bra	.l46
@@ -431,7 +433,8 @@ _in_form_s778:
 	bra	.l55
 .l54:
 	move.l	d3,d0
-	lsl.l	#6,d0
+	move.l	#78,d1
+	jsr	__mulsi
 	move.l	16(a3),d1
 	add.l	d1,d0
 	move.l	d0,a2
@@ -864,6 +867,8 @@ _set_s778:
 	cmp.w	#7,(a2)
 	beq	.l114
 	cmp.w	#11,(a2)
+	beq	.l114
+	cmp.w	#13,(a2)
 	bne	.l113
 .l114:
 	move.l	#S778_21,-(sp)
@@ -1336,7 +1341,7 @@ _entry_s778:
 .l168:
 .l165:
 .l161:
-	add.l	#12,a2
+	add.l	#18,a2
 .l164:
 	cmp.w	#3,(a2)
 	bne	.l163
@@ -1516,7 +1521,8 @@ _common_s778:
 	bra	.l193
 .l192:
 	move.l	-24(a6),d0
-	lsl.l	#6,d0
+	move.l	#78,d1
+	jsr	__mulsi
 	move.l	16(a5),d1
 	add.l	d1,d0
 	move.l	d0,a3

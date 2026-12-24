@@ -43,7 +43,7 @@ static int scroll(FORM *f, long left, long top) {       /* 1: it moved */
     } else paint(f, r.x, r.y, r.w, r.h);
     wind_update(END_UPDATE); return 1;
 }
-static void fit(FORM *f) { GRECT r; if (!f->win) return; if (f->tree) { wind_rect(f->win, WF_WORKXYWH, &r); f->tree->ob_x = r.x; f->tree->ob_y = r.y; f->tree->ob_width = r.w; } scroll(f, f->doc->left, f->doc->top); sliders(f); }
+static void fit(FORM *f) { GRECT r; if (!f->win) return; if (f->tree) { wind_rect(f->win, WF_WORKXYWH, &r); f->tree->ob_x = r.x; f->tree->ob_y = r.y; _form_layout(f, r.w - f->w * app_cw / 8, 0); f->tree->ob_width = r.w; } scroll(f, f->doc->left, f->doc->top); sliders(f); }
 void doc_size(FORM *f, long w, long h) { struct DOC *d = f->doc; if (d->w == w && d->h == h) return; d->w = w; d->h = h; if (f->win) { scroll(f, d->left, d->top); sliders(f); } }
 void doc_step(FORM *f, int w, int h) { f->doc->sx = w; f->doc->sy = h; }
 void doc_area(FORM *f, long *x, long *y, int *w, int *h) { GRECT r; r.w = r.h = 0; if (f->win) view(f, &r); *x = f->doc->left; *y = f->doc->top; *w = r.w; *h = r.h; }
@@ -100,11 +100,12 @@ void doc_menu_save_as(FORM *f, CONTROL *c) { (void)c; if ((f = which()) != NULL)
 void doc_menu_close(FORM *f, CONTROL *c) { (void)c; if ((f = which()) != NULL) _doc_event(DOC_CLOSE, f, NULL); }
 
 /* ---- events, from form.c ---- */
+static void bar(FORM *f) { GRECT r; int i; for (i = 0; i < f->n && !f->ctl[i].layout; i++) ; if (i == f->n) return; wind_rect(f->win, WF_WORKXYWH, &r); r.h = f->tree->ob_height; _form_paint(f, &r); }          /* the objects at the top may have moved */
 static int message(FORM *f, short *m) {
     struct DOC *d = f->doc; GRECT r, v; view(f, &v); r.x = m[4]; r.y = m[5]; r.w = m[6]; r.h = m[7];
     switch (m[0]) {
-    case WM_FULLED: d->fulled = !d->fulled; wind_rect(f->win, d->fulled ? WF_FULLXYWH : WF_PREVXYWH, &r); wind_set(f->win, WF_CURRXYWH, r.x, r.y, r.w, r.h); fit(f); return 1;
-    case WM_SIZED: if (r.w < 16 * app_cw) r.w = 16 * app_cw; if (r.h < f->tree->ob_height + 6 * app_ch) r.h = f->tree->ob_height + 6 * app_ch; d->fulled = 0; wind_set(f->win, WF_CURRXYWH, r.x, r.y, r.w, r.h); fit(f); return 1;
+    case WM_FULLED: d->fulled = !d->fulled; wind_rect(f->win, d->fulled ? WF_FULLXYWH : WF_PREVXYWH, &r); wind_set(f->win, WF_CURRXYWH, r.x, r.y, r.w, r.h); fit(f); bar(f); return 1;
+    case WM_SIZED: if (r.w < 16 * app_cw) r.w = 16 * app_cw; if (r.h < f->tree->ob_height + 6 * app_ch) r.h = f->tree->ob_height + 6 * app_ch; d->fulled = 0; wind_set(f->win, WF_CURRXYWH, r.x, r.y, r.w, r.h); fit(f); bar(f); return 1;
     case WM_VSLID: { long a = most(d->h, v.h), t = a / 1000 * m[4] + a % 1000 * m[4] / 1000; if (m[4] < 1000) t -= t % d->sy; scroll(f, d->left, t); return 1; }
     case WM_HSLID: { long a = most(d->w, v.w), t = a / 1000 * m[4] + a % 1000 * m[4] / 1000; if (m[4] < 1000) t -= t % d->sx; scroll(f, t, d->top); return 1; }
     case WM_ARROWED: {

@@ -32,9 +32,9 @@ int app_ask(const char *question, char *answer, int size) {
 /* ---- where windows are ---- */
 void form_where(FORM *f, GRECT *r) { r->x = r->y = r->w = r->h = 0; if (f->win) wind_rect(f->win, WF_CURRXYWH, r); }
 void form_place(FORM *f, int x, int y, int w, int h) {
-    GRECT d, r; short m[8]; if (!f->win || f->iconified) return; wind_rect(0, WF_WORKXYWH, &d); form_where(f, &r); if (!f->doc) { w = r.w; h = r.h; }
+    GRECT d, r; short m[8]; if (!f->win || f->iconified) return; wind_rect(0, WF_WORKXYWH, &d); form_where(f, &r); if (!f->doc && !f->sizable) { w = r.w; h = r.h; }
     if (w > d.w) w = d.w; if (h > d.h) h = d.h; if (x + w > d.x + d.w) x = d.x + d.w - w; if (x < d.x) x = d.x; if (y + h > d.y + d.h) y = d.y + d.h - h; if (y < d.y) y = d.y;
-    memset(m, 0, sizeof m); m[0] = f->doc ? WM_SIZED : WM_MOVED; m[3] = f->win; m[4] = x; m[5] = y; m[6] = w; m[7] = h; _form_message(m);
+    memset(m, 0, sizeof m); m[0] = f->doc || f->sizable ? WM_SIZED : WM_MOVED; m[3] = f->win; m[4] = x; m[5] = y; m[6] = w; m[7] = h; _form_message(m);
 }
 static int count(void) { FORM *f; int n = 0; for (f = form_next(NULL); f; f = form_next(f)) if (f->win && !f->iconified && f->kind != FK_DIALOG) n++; return n; }
 void win_tile(void) {                           /* side by side, nothing covered: those that can't be sized only go to their place */
@@ -46,10 +46,18 @@ void win_menu_tile(FORM *f, CONTROL *c) { (void)f; (void)c; win_tile(); }
 void win_menu_cascade(FORM *f, CONTROL *c) { (void)f; (void)c; win_cascade(); }
 void win_menu_next(FORM *f, CONTROL *c) { FORM *t = form_top(), *n; (void)f; (void)c; if (!t) t = form_next(NULL); for (n = t ? form_next(t) : NULL; n != t; n = form_next(n)) if (n && n->win) { form_front(n); return; } }
 
+/* a form whose contents are settings: "FORM.OBJECT" for each. Kept unless it is cancelled */
+static void contents(FORM *f, int open) {
+    int i; for (i = 0; i < f->n; i++) {
+        CONTROL *c = &f->ctl[i]; char n[70]; const char *t; int text = c->type == CT_EDIT || (c->type == CT_COMBO && c->max); if (!text && c->type != CT_CHECK && c->type != CT_RADIO && c->type != CT_LIST && c->type != CT_COMBO && c->type != CT_SPIN && c->type != CT_SLIDER) continue; sprintf(n, "%.31s.%.31s", f->name, c->name);
+        if (!open) { if (text) set_setting_text(n, ctl_text(c)); else set_setting_number(n, ctl_value(c)); continue; }
+        t = setting_text(n, NULL); if (!t) continue; if (text) ctl_set_edit(c, t); else if (c->type != CT_RADIO || atol(t)) ctl_set(c, atol(t));
+    }
+}
 /* a form that remembers its place: "remember" in its properties. open: r is where it would go, and may be changed */
 int _place_form(FORM *f, GRECT *r, int open) {
-    char n[44]; FORM *g; sprintf(n, "window %.30s", f->name); for (g = form_next(NULL); g; g = form_next(g)) if (g != f && g->win && !strcmp(g->name, f->name)) return 0;        /* only the first of several */
-    if (open) { GRECT d; char *s; long v[4]; int i; const char *t = setting_text(n, NULL); if (!t) return 0; for (s = (char *)t, i = 0; i < 4; i++) v[i] = strtol(s, &s, 10); wind_rect(0, WF_WORKXYWH, &d); if (f->doc && v[2] > 60 && v[3] > 60) { r->w = v[2] > d.w ? d.w : v[2]; r->h = v[3] > d.h ? d.h : v[3]; } r->x = v[0]; r->y = v[1]; if (r->x + r->w > d.x + d.w) r->x = d.x + d.w - r->w; if (r->x < d.x) r->x = d.x; if (r->y + r->h > d.y + d.h) r->y = d.y + d.h - r->h; if (r->y < d.y) r->y = d.y; return 1; }
+    char n[44]; FORM *g; if (f->remember & 2 && !f->doc && (open || f->result || f->kind != FK_DIALOG)) contents(f, open); if (!(f->remember & 1)) return 0; sprintf(n, "window %.30s", f->name); for (g = form_next(NULL); g; g = form_next(g)) if (g != f && g->win && !strcmp(g->name, f->name)) return 0;        /* only the first of several */
+    if (open) { GRECT d; char *s; long v[4]; int i; const char *t = setting_text(n, NULL); if (!t) return 0; for (s = (char *)t, i = 0; i < 4; i++) v[i] = strtol(s, &s, 10); wind_rect(0, WF_WORKXYWH, &d); if ((f->doc && v[2] > 60 && v[3] > 60) || (f->sizable && v[2] >= r->w && v[3] >= r->h)) { r->w = v[2] > d.w ? d.w : v[2]; r->h = v[3] > d.h ? d.h : v[3]; } r->x = v[0]; r->y = v[1]; if (r->x + r->w > d.x + d.w) r->x = d.x + d.w - r->w; if (r->x < d.x) r->x = d.x; if (r->y + r->h > d.y + d.h) r->y = d.y + d.h - r->h; if (r->y < d.y) r->y = d.y; return 1; }
     if (!f->iconified) { char b[40]; form_where(f, r); sprintf(b, "%d %d %d %d", r->x, r->y, r->w, r->h); set_setting_text(n, b); } return 1;
 }
 

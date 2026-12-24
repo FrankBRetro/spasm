@@ -1,9 +1,10 @@
 form pprop "Project settings" dialog 416 304
 label l1 16 16 96 16 "Name:"
 edit name 120 16 160 16 "" max=20
-label l2 16 40 96 16 "About:"
-edit about 120 40 280 16 "" max=30
-edit about2 120 64 280 16 "" max=30
+label l2 16 40 96 16 "Version:"
+edit version 120 40 96 16 "" max=12
+label l4 16 64 96 16 "About box:"
+button aboutbox 120 64 80 16 "Edit" close
 label l3 16 88 96 16 "At start:"
 edit init 120 88 248 16 "" max=30
 box kind 16 120 184 112 "Written in"

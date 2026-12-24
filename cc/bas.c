@@ -193,11 +193,12 @@ static const Fn fns[] = {
     {"rnd","",'d',"b_rnd()"},{"pi","",'d',"3.14159265358979323846"},{"true","",'i',"(-1)"},{"false","",'i',"0"},{"timer","",'i',"b_timer()"},{"inkey$","",'t',"b_inkey()"},{"time$","",'t',"b_time()"},{"date$","",'t',"b_date()"},{"fre","",'i',"b_fre()"},{NULL,NULL,0,NULL} };
 static const Fn ffns[] = {
     {"mousex","",'i',"b_mouse(0)"},{"mousey","",'i',"b_mouse(1)"},{"clicks","",'i',"b_clicks()"},{"keycode","",'i',"b_keycode()"},{"key$","",'t',"b_key()"},{"dragging","",'i',"b_dragging()"},{"areax","",'i',"b_area(0)"},{"areay","",'i',"b_area(1)"},{"areaw","",'i',"b_area(2)"},{"areah","",'i',"b_area(3)"},
-    {"yes","s",'i',"b_yes"},{"asktext$","s[s",'t',"b_asktext"},{"textwidth","s",'i',"b_textwidth"},{"textheight","",'i',"draw_text_height()"},{"docpath$","",'t',"b_new(b_form?doc_path(b_form):\"\")"},
+    {"yes","s",'i',"b_yes"},{"asktext$","s[s",'t',"b_asktext"},{"textwidth","s",'i',"b_textwidth"},{"textheight","",'i',"draw_text_height()"},{"appversion$","",'t',"b_new(app_version)"},{"docpath$","",'t',"b_new(b_form?doc_path(b_form):\"\")"},
     {"white","",'i',"0"},{"black","",'i',"1"},{"red","",'i',"2"},{"green","",'i',"3"},{"blue","",'i',"4"},{"cyan","",'i',"5"},{"yellow","",'i',"6"},{"magenta","",'i',"7"},{"light_grey","",'i',"8"},{"dark_grey","",'i',"9"},{NULL,NULL,0,NULL} };
 static const Fn *fnfind(const char *n, char suffix) { char b[64]; snprintf(b, sizeof b, "%s%s", n, suffix == '$' ? "$" : ""); for (const Fn *f = fns; f->n; f++) if (!strcmp(f->n, b)) return f; if (O_forms) for (const Fn *f = ffns; f->n; f++) if (!strcmp(f->n, b)) return f; return NULL; }
 static bool builtin(const char *n, char ty) { const Fn *f = fnfind(n, ty); return f && !*f->arg; }
 
+static const char *const sides[4][3] = { {"X%","X","x"},{"Y%","Y","y"},{"WIDTH%","WIDTH","w"},{"HEIGHT%","HEIGHT","h"} };
 static Ex primary(void) {
     sp(); if (at_end()) die("something is missing at the end of the line");
     if (*p == '(') { p++; Ex e = expr(); need(')', "to go with the '('"); return ex(e.ty, fm("(%s)", e.c)); }
@@ -224,7 +225,9 @@ static Ex primary(void) {
         if (k == 'c') {
             if (kw("TEXT$")) { temps = true; return ex('s', fm("b_new(ctl_text(%s))", c)); } if (kw("LINE$")) { temps = true; return ex('s', fm("b_ctl_line(%s)", c)); }
             if (kw("VALUE%") || kw("VALUE")) return ex('i', fm("((int)ctl_value(%s))", c)); if (kw("ENABLED!") || kw("ENABLED")) return ex('i', fm("b_ctl_on(%s,CF_DISABLED)", c)); if (kw("VISIBLE!") || kw("VISIBLE")) return ex('i', fm("b_ctl_on(%s,CF_HIDDEN)", c));
-            die("an object has TEXT$, LINE$, VALUE%%, ENABLED! and VISIBLE!");
+            if (kw("TAG%") || kw("TAG")) return ex('i', fm("((int)(%s)->tag)", c));
+            for (int i = 0; i < 4; i++) if (kw(sides[i][0]) || kw(sides[i][1])) return ex('i', fm("((int)(%s)->%s)", c, sides[i][2]));
+            die("an object has TEXT$, LINE$, VALUE%%, ENABLED!, VISIBLE!, TAG%%, X%%, Y%%, WIDTH%% and HEIGHT%%");
         }
         if (kw("ASK")) return ex('i', fm("form_modal(%s)", c)); if (kw("RESULT")) return ex('i', fm("(%s->result)", c)); if (kw("OPEN!")) return ex('i', fm("(-(%s->win!=0))", c)); die("the values of a form are ASK, RESULT and OPEN!");
     } }
@@ -490,9 +493,13 @@ static bool form_statement(void) {
             if (kw("TEXT$")) { need('=', "after TEXT$"); add(o, "b_ctl_text(%s,%s);", c, sexpr()); return true; }
             if (kw("VALUE%") || kw("VALUE")) { sp(); char op = *p; if (op == '+' || op == '-') { p++; need('=', "after VALUE%"); add(o, "ctl_set(%s,ctl_value(%s)%c(%s));", c, c, op, iexpr()); } else { need('=', "after VALUE%"); a = iexpr(); add(o, "ctl_set(%s,%s);", c, a); } return true; }
             if (kw("ENABLED!") || kw("ENABLED")) { need('=', "after ENABLED!"); add(o, "ctl_enable(%s,(%s)!=0);", c, truth(expr())); return true; } if (kw("VISIBLE!") || kw("VISIBLE")) { need('=', "after VISIBLE!"); add(o, "ctl_hide(%s,(%s)==0);", c, truth(expr())); return true; }
+            if (kw("TAG%") || kw("TAG")) { need('=', "after TAG%"); add(o, "(%s)->tag=%s;", c, iexpr()); return true; }
+            for (int i = 0; i < 4; i++) if (kw(sides[i][0]) || kw(sides[i][1])) {      /* the C has the object several times: it is only a name */
+                char op = (sp(), *p); if (op == '+' || op == '-') p++; else op = 0; need('=', "after the place or size"); a = iexpr(); if (op) a = fm("(%s)->%s%c(%s)", c, sides[i][2], op, a);
+                add(o, i == 0 ? "ctl_move(%s,%s,(%s)->y);" : i == 1 ? "ctl_moveto_y(%s,%s,(%s)->x);" : i == 2 ? "ctl_size(%s,%s,(%s)->h);" : "ctl_sizeto_h(%s,%s,(%s)->w);", c, a, c); return true; }
             if (kw("FOCUS")) { add(o, "ctl_focus(%s);", c); return true; } if (kw("REDRAW")) { add(o, "ctl_redraw(%s);", c); return true; }
             if (kw("RANGE")) { char *l = iexpr(), *h, *s = "1"; need(',', "after the lowest value"); h = iexpr(); if (eat(',')) s = iexpr(); add(o, "ctl_range(%s,%s,%s,%s);", c, l, h, s); return true; }
-            die("an object knows TEXT$=, VALUE%%=, ENABLED!=, VISIBLE!=, FOCUS, REDRAW and RANGE");
+            die("an object knows TEXT$=, VALUE%%=, ENABLED!=, VISIBLE!=, TAG%%=, X%%=, Y%%=, WIDTH%%=, HEIGHT%%=, FOCUS, REDRAW and RANGE");
         }
         if (kw("SHOW")) { add(o, "form_show(%s);", c); return true; } if (kw("CLOSE")) { add(o, "form_close(%s);", c); return true; } if (kw("REDRAW")) { add(o, "form_redraw(%s);", c); return true; } if (kw("TITLE$")) { need('=', "after TITLE$"); add(o, "b_title(%s,%s);", c, sexpr()); return true; }
         if (kw("ASK")) { add(o, "form_modal(%s);", c); return true; } die("a form knows SHOW, ASK, CLOSE, REDRAW and TITLE$=");

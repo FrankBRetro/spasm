@@ -132,8 +132,53 @@ static int wordch(int c) { return isalnum(c) || c == '_'; }
 /* after a change within a line: that line, or all if a comment now ends elsewhere */
 static void one_line(Win *w, int was) { Doc *d = w->d; if (follow(w)) return; if (d->cy + 1 < d->n && state(d, d->cy + 1) != was) win_redraw(w); else lines(w, d->cy, d->cy); }
 static int next_state(Doc *d) { return d->cy + 1 < d->n ? state(d, d->cy + 1) : 0; }
-static void type_(Win *w, int c) { Doc *d = w->d; char b[2], *p; int was; del_sel(w); was = next_state(d); b[0] = c; b[1] = 0; p = join(d->l[d->cy], d->cx, b, 1, d->l[d->cy] + d->cx); if (!p) return; replace(w, d->cy, 1, &p, 1, 1); d->cx++; one_line(w, was); }
-static void newline(Win *w) { Doc *d = w->d; char b[80]; int i = 0; const char *l; del_sel(w); l = d->l[d->cy]; b[0] = '\n'; while (i < d->cx && i < 70 && (l[i] == ' ' || l[i] == '\t')) { b[i+1] = l[i]; i++; } insert(w, b, i + 1); }     /* keeps the indent */
+/* the indent of the line with the { that a } at the cursor belongs to; 0: there is none */
+static int partner(Doc *d, char *b) {
+    static char ks[600]; long y; int depth = 0, i, k;
+    for (y = d->cy - 1; y >= 0 && d->cy - y < 4000; y--) {
+        const char *s = d->l[y]; if (!strchr(s, '{') && !strchr(s, '}')) continue; classify(s, 1, state(d, y), ks, sizeof ks); i = strlen(s); if (i > sizeof ks) i = sizeof ks;
+        while (--i >= 0) if (ks[i] == S_TEXT) { if (s[i] == '}') depth++; else if (s[i] == '{' && !depth--) { for (k = 0; k < 70 && (s[k] == ' ' || s[k] == '\t'); k++) b[k] = s[k]; b[k] = 0; return 1; } }
+    }
+    return 0;
+}
+static int blank(const char *s, int n) { while (n--) if (s[n] != ' ' && s[n] != '\t') return 0; return 1; }
+static void type_(Win *w, int c) {
+    Doc *d = w->d; char b[2], *p; int was; del_sel(w); was = next_state(d); b[0] = c; b[1] = 0;
+    if (c == '}' && align_braces && is_source(d->path) == 1 && blank(d->l[d->cy], d->cx) && !state(d, d->cy)) { char in[80]; if (partner(d, in)) { strcat(in, "}"); p = join(in, strlen(in), "", 0, d->l[d->cy] + d->cx); if (!p) return; replace(w, d->cy, 1, &p, 1, 1); d->cx = strlen(in); one_line(w, was); return; } }
+    p = join(d->l[d->cy], d->cx, b, 1, d->l[d->cy] + d->cx); if (!p) return; replace(w, d->cy, 1, &p, 1, 1); d->cx++; one_line(w, was); }
+static void newline(Win *w) {                   /* keeps the indent; after a { it goes further in, and the { to a line of its own if that is the style */
+    Doc *d = w->d; char b[90], *t; int i = 0, e, com; const char *l; del_sel(w); l = d->l[d->cy]; b[0] = '\n'; while (i < d->cx && i < 70 && (l[i] == ' ' || l[i] == '\t')) { b[i+1] = l[i]; i++; }
+    if (align_braces && is_source(d->path) == 1 && !(com = state(d, d->cy)) && l[i] != '#' && (t = join(l, d->cx, "", 0, "")) != NULL) {
+        e = code_end(t, &com); if (!com && e && t[e-1] == '{') {
+            char *o = !kr_braces && blank(l + d->cx, strlen(l + d->cx)) ? braces(t, 0, 0) : NULL, *q = o ? strrchr(o, '\n') : NULL; int tab = i && b[1] == '\t'; memcpy(b + 1 + i, tab ? "\t" : "    ", 4); i += tab ? 1 : 4;
+            if (q) { char *v[3]; v[0] = dup_n(o, q - o); v[1] = dup_n(q + 1, strlen(q + 1)); v[2] = dup_n(b + 1, i); if (v[0] && v[1] && v[2] && !strchr(v[0], '\n')) { replace(w, d->cy, 1, v, 3, 0); d->cy += 2; d->cx = i; free(o); free(t); edit_view(w); return; } }
+            free(o);
+        }
+        free(t);
+    }
+    insert(w, b, i + 1);
+}
+/* the whole file or the marked lines get the chosen style; 0: nothing to change */
+int edit_braces(Win *w) {
+    Doc *d = w->d; long y0 = 0, y1 = d->n - 1, y, n = 0; int x0, x1; char *b, *p, *o, **v; if (d->readonly || is_source(d->path) != 1) return 0; if (d->sel) { order(d, &y0, &x0, &y1, &x1); if (!x1 && y1 > y0) y1--; }
+    for (y = y0; y <= y1; y++) n += strlen(d->l[y]) + 1; b = p = malloc(n + 1); if (!b) { cannot("the braces cannot be moved", "There is not enough memory."); return 0; }
+    for (y = y0; y <= y1; y++) { strcpy(p, d->l[y]); p += strlen(p); if (y < y1) *p++ = '\n'; } *p = 0; o = braces(b, kr_braces, state(d, y0)); n = o ? strcmp(o, b) != 0 : 0; free(b); if (!o) { cannot("the braces cannot be moved", "There is not enough memory."); return 0; } if (!n) { free(o); return 0; }
+    for (n = 1, p = o; *p; p++) if (*p == '\n') n++; v = malloc(n * sizeof(char *)); if (!v) { free(o); return 0; } for (n = 0, p = o; ; ) { int k = strcspn(p, "\n"); v[n++] = dup_n(p, k); if (!p[k]) break; p += k + 1; }
+    replace(w, y0, y1 - y0 + 1, v, n, 0); free(v); free(o); d->sel = 0; edit_view(w); return 1;
+}
+/* the name in the cursor's line; large and small letters are the same, for BASIC */
+int edit_rename(Win *w, const char *from, const char *to) { Doc *d = w->d; char *l = d->l[d->cy], *p; int n = strlen(from), i; if (d->readonly) return 0; for (i = 0; l[i]; i++) if ((!i || !wordch(l[i-1]) || (i == 1 && *l == '_')) && same(l + i, from, n, 0) && !wordch(l[i+n])) { p = join(l, i, to, strlen(to), l + i + n); if (!p) return 0; replace(w, d->cy, 1, &p, 1, 0); edit_view(w); return 1; } return 0; }
+/* ---- for api.c ---- */
+Win *win_top_edit(void) { Win *w = win_top(); return w && w->kind == W_EDIT ? w : NULL; }
+const char *edit_indent(Win *w) { static char b[72]; Doc *d = w->d; const char *l = d->l[d->cy]; long y = d->cy; int i = 0; while (!*l && y > 0) l = d->l[--y]; while (i < 70 && (l[i] == ' ' || l[i] == '\t')) { b[i] = l[i]; i++; } if (l[i] == '{' && i < 67) { memcpy(b + i, "    ", 4); i += 4; } b[i] = 0; return b; }
+static void word_at(Doc *d, int *a, int *e) { const char *l = d->l[d->cy]; int x = d->sel && d->ay == d->cy && d->ax < d->cx ? d->ax : d->cx; *a = x; while (*a && wordch(l[*a-1])) --*a; *e = *a; while (wordch(l[*e])) ++*e; if (*e > *a && l[*e] == '$') ++*e; }
+int edit_word(Win *w, char *b, int max) { Doc *d = w->d; int a, e, n; const char *l = d->l[d->cy]; word_at(d, &a, &e); n = e - a; if (!n || isdigit(l[a]) || n >= max) { *b = 0; return 0; } memcpy(b, l + a, n); b[n] = 0; return blank(l, a) && blank(l + e, strlen(l + e)) ? 1 : 2; }       /* 1: alone in its line, 2: not */
+void edit_drop_word(Win *w) { Doc *d = w->d; int a, e; if (d->readonly) return; word_at(d, &a, &e); d->sel = 1; d->ay = d->cy; d->ax = a; d->cx = e; del_sel(w); }
+void edit_put(Win *w, const char *t, int stay) {                /* whole lines before the cursor's; an empty one is replaced. stay: the cursor goes to the last of them */
+    Doc *d = w->d; long n = 0, k = 0; const char *p; char **v; int empty = blank(d->l[d->cy], strlen(d->l[d->cy])); if (d->readonly) return; for (p = t; *p; p++) if (*p == '\n') n++; v = malloc((n + 1) * sizeof(char *)); if (!v) return;
+    for (p = t; *p; ) { int l = strcspn(p, "\n"); v[k++] = dup_n(p, l); p += l; if (*p) p++; } d->sel = 0;
+    if (empty) replace(w, d->cy, 1, v, k, 0); else { v[k] = dup_n(d->l[d->cy], strlen(d->l[d->cy])); replace(w, d->cy, 1, v, k + 1, 0); } d->cy += stay ? k - 1 : k; if (stay) d->cx = strlen(d->l[d->cy]); free(v); edit_view(w);
+}
 static void rub(Win *w, int fwd, int word) {
     Doc *d = w->d; char *p, *l; int x = d->cx; if (del_sel(w)) return; l = d->l[d->cy];
     if (fwd ? !l[x] : !x) { long y = fwd ? d->cy : d->cy - 1; int n; if (y < 0 || y + 1 >= d->n) return; n = strlen(d->l[y]); p = join(d->l[y], n, "", 0, d->l[y+1]); if (!p) return; if (!fwd) { d->cy = y; d->cx = n; } replace(w, y, 2, &p, 1, 0); edit_view(w); return; }

@@ -1,0 +1,5 @@
+project "Pictures"
+type c
+forms 1
+file "PIC.C"
+file "MAIN.FRM"

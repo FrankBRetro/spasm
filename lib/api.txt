@@ -1,0 +1,577 @@
+; What each routine does and what it wants: shown by SpIDE's "Look up" (the Help key), and written above the calls it inserts.
+; @group|header      then one line for each:  prototype|what it does|names=meaning|...|=what comes back
+; +names=meaning     holds for the rest of the group
+@Forms|FORM.H
++f=the form: &frm_NAME, or the f of an event's routine
+int app_run(void);|Opens the first form and handles events until app_quit. A project's program does this by itself.|=always 0
+void app_quit(void);|Ends the program. Documents with changes ask first.
+void app_suspend(void);|Closes everything before another program is started with Pexec under single-tasking TOS. No window may be open.
+void app_resume(void);|Brings everything back after app_suspend.
+int form_show(FORM *f);|Opens a form, or brings it to the front if it is open. A modal one waits, like form_modal.|=0 if it could not be opened
+int form_modal(FORM *f);|Opens a form and waits until it is closed. The program's other windows do not answer meanwhile.|=0 for Cancel, or the number of the button, counting all objects from 1
+int app_poll(void);|Call it often during long work: windows are redrawn and events handled.|=0 if the program is to end
+int form_add(FORM *f);|Makes a form known that the program has built itself.|=0 if there is no memory
+void form_drop(FORM *f);|Forgets a form that form_add has added, and closes it.
+void form_close(FORM *f);|Closes a form's window. Its contents stay.
+void form_redraw(FORM *f);|Draws the whole form again.
+void form_title(FORM *f, const char *title);|Changes the window's title.|title=the new text
+void form_where(FORM *f, GRECT *r);|Tells where a window is on the screen.|r=gets x, y, w and h of the whole window
+void form_place(FORM *f, int x, int y, int w, int h);|Moves a window. Only documents change their size.|x,y=the top left corner on the screen|w,h=the size with its borders
+int form_drag(FORM *f);|In a Click routine: while (form_drag(f)) follows the mouse, which is at f->x, f->y.|=0 when the button is let go
+CONTROL *form_control(FORM *f, const char *name);|Finds an object of a form by its name: needed in documents, where every window has copies.|name=the object's name in the designer|=the object, or NULL
+FORM *form_waiting(void);|Tells which form is waiting for an answer.|=the modal form, or NULL
+FORM *form_top(void);|Tells which form is in front.|=the form, or NULL
+FORM *form_next(FORM *f);|Goes through all forms: start with NULL.|f=the last one, or NULL|=the next one, or NULL at the end
+void form_front(FORM *f);|Brings an open form to the front.
+void win_tile(void);|Puts all windows but dialogs side by side.
+void win_cascade(void);|Puts all windows but dialogs one behind the other.
+void win_menu_tile(FORM *f, CONTROL *c);|win_tile as the routine of a menu entry.|f=not used|c=not used
+void win_menu_cascade(FORM *f, CONTROL *c);|win_cascade as the routine of a menu entry.|f=not used|c=not used
+void win_menu_next(FORM *f, CONTROL *c);|Brings the next window to the front, as the routine of a menu entry.|f=not used|c=not used
+void app_every(long ms, HANDLER routine);|Calls a routine again and again.|ms=thousandths of a second between the calls; 0 stops it|routine=void name(FORM *f, CONTROL *c), called with NULL, NULL
+void app_key(int key, int ks);|Acts as if a key had been pressed.|key=scan code * 256 + character|ks=the Shift keys: K_LSHIFT, K_CTRL...
+@Messages and questions|FORM.H
++path=where to start, perhaps with a name
++title=the text at the top
++mask=which files, as "*.TXT"
+int app_alert(int button, const char *icon_text_buttons);|Shows an alert, as form_alert does; in a window if the project is multitasking.|button=the one for Return: 1, 2, 3, or 0 for none|icon_text_buttons="[1][A line&#124;the next][OK&#124;Cancel]"; icon 0 none, 1 !, 2 ?, 3 stop|=the button, from 1
+void app_say(const char *text);|Shows a message. The text is folded to fit.|text=what to say
+int app_yes(const char *text);|Asks a question with the buttons Yes and No.|text=the question|=1 for Yes, 0 for No
+int app_ask(const char *question, char *answer, int size);|Asks for a line of text.|question=what to ask|answer=in: the suggestion, out: what was typed|size=how many bytes answer has room for|=0 for Cancel
+int file_pick(char *path, const char *title, const char *mask);|Lets the user choose a file, and waits for it.|path=in: where to start, out: the choice; room for 128 letters|=0 for Cancel
+int file_ask(const char *path, const char *title, const char *mask, void (*done)(const char *path));|Lets the user choose a file in a window beside the others, and goes on at once.|done=is called with the choice, or NULL for Cancel|=0 if there is such a window already
+@Objects|FORM.H
++c=the object: &FORM_NAME, or the c of an event's routine
+char *ctl_text(CONTROL *c);|Gives an object's text: what is typed in an edit field or combo box.|=the text itself, not a copy
+void ctl_set_text(CONTROL *c, const char *s);|Changes an object's text.|s=the text; for lists, combo boxes and tabs lines with \n between them; for an Image its files, the same way
+void ctl_set_edit(CONTROL *c, const char *s);|Changes what is typed in an edit field or a combo box.|s=the text
+long ctl_value(CONTROL *c);|Gives an object's value.|=1 if ticked; the chosen line from 0, or -1; the number of a spin box or slider; which picture of an Image
+void ctl_set(CONTROL *c, long value);|Changes an object's value.|value=1 to tick it; the line or picture from 0, -1 for none; the number
+void ctl_range(CONTROL *c, long low, long high, long step);|Sets what a spin box, slider or progress bar can show.|low,high=the smallest and the largest number|step=how much one click changes
+void ctl_enable(CONTROL *c, int on);|Greys an object, or makes it usable again.|on=0 greys it
+void ctl_hide(CONTROL *c, int hide);|Hides an object, or shows it again.|hide=1 hides it
+void ctl_move(CONTROL *c, int x, int y);|Moves an object. c->x and c->y tell where it is.|x,y=the place in the form, as in the designer: 8 x 16 is a letter
+void ctl_size(CONTROL *c, int w, int h);|Gives an object another size. c->w and c->h tell it.|w,h=the size, as in the designer: 8 x 16 is a letter
+void ctl_focus(CONTROL *c);|Puts the cursor into an edit field.
+void ctl_redraw(CONTROL *c);|Draws an object again: for a canvas, its Draw routine is called.
+char *ctl_line(CONTROL *c, char *buf, int size);|Copies the chosen line of a list or combo box.|buf=gets the line, "" if there is none|size=how many bytes buf has room for|=buf
+void ctl_rect(CONTROL *c, GRECT *r);|Tells where an object is on the screen.|r=gets x, y, w and h
+int ctl_usable(CONTROL *c);|Tells whether the user could use an object now.|=1 if so
+void ctl_press(CONTROL *c);|Acts as if an object had been clicked.
+@Menus|FORM.H
++m=the entry: &menu_ROUTINE, or &menu_FORM if it only opens a form
+void menu_enable(MENUITEM *m, int on);|Greys a menu entry, or makes it usable again.|on=0 greys it
+void menu_check(MENUITEM *m, int on);|Puts a tick before a menu entry, or removes it.|on=1 for the tick
+int menu_run(MENUITEM *m, int go);|Chooses a menu entry.|go=0 only asks whether it could be chosen|=0 if it could not
+@Text on the screen|FORM.H
+void app_text(int x, int y, const char *s, int w);|Writes in the system's font, anywhere on the screen. In a Draw routine draw_text is simpler.|x,y=the top left corner on the screen|s=the text|w=at most so many pixels
+int app_text_width(const char *s, int n);|Measures text in the system's font.|s=the text|n=how many letters of it|=the width in pixels
+@Drawing|DRAW.H
++x,y=the top left corner; 0,0 is that of the canvas or document
++w,h=the width and height in pixels
++s=the text; it ends at a \n
+void draw_color(int c);|Sets the colour for what follows.|c=WHITE, BLACK, RED, GREEN, BLUE, CYAN, YELLOW, MAGENTA, LIGHT_GREY...
+void draw_width(int pixels);|Sets how thick lines are.|pixels=1, 3, 5...
+void draw_pattern(int p);|Sets how areas are filled.|p=SOLID, or 1 (light) to 8 (dark)
+void draw_style(int s);|Sets the style of text.|s=PLAIN, or BOLD, LIGHT, ITALIC and UNDERLINED added
+void draw_font(int font);|Chooses the font.|font=SYSTEM_FONT, or FIXED_FONT where all letters are as wide
+void draw_line(int x0, int y0, int x1, int y1);|Draws a line.|x0,y0=where it starts|x1,y1=where it ends
+void draw_frame(int x, int y, int w, int h);|Draws the outline of a box.
+void draw_box(int x, int y, int w, int h);|Draws a filled box.
+void draw_oval(int x, int y, int w, int h);|Draws a filled oval that just fits into a box.
+void draw_ring(int x, int y, int w, int h);|Draws the outline of an oval.
+void draw_lines(int n, const int *xy);|Draws lines from point to point.|n=how many points, up to 128|xy=x, y, x, y...
+void draw_shape(int n, const int *xy);|Draws a filled shape through the points.|n=how many points, up to 128|xy=x, y, x, y...
+void draw_invert(int x, int y, int w, int h);|Exchanges black and white: for selections and cursors. Twice, and it is as before.
+void draw_text(int x, int y, const char *s);|Writes text.
+void draw_textn(int x, int y, const char *s, int n);|Writes the first letters of a text.|n=at most so many letters
+void draw_area(int *x, int *y, int *w, int *h);|Tells which part has to be drawn this time.|x,y=get its top left corner|w,h=get its size
+void draw_origin(int *x, int *y);|Tells where 0,0 is on the screen, for VDI calls of your own.|x,y=get the place
+int draw_text_width(const char *s);|Measures text in the font that is set.|=the width in pixels
+int draw_textn_width(const char *s, int n);|Measures the first letters of a text.|n=at most so many letters|=the width in pixels
+int draw_text_height(void);|Tells how high a line is in the font that is set.|=the height in pixels
+int draw_colours(void);|Tells how many colours the screen has.|=2, 4, 16...
+@Pictures|IMAGE.H
++im=the picture, from image_load
+IMAGE *image_load(const char *path);|Reads a picture, a GEM .IMG file. An Image object in a form needs no code.|path=the file|=the picture, or NULL
+IMAGE *image_make(const void *file, long size);|Makes a picture from an .IMG file that is in memory.|file=its bytes|size=how many|=the picture, or NULL
+void image_free(IMAGE *im);|Gives a picture's memory back.
+int image_width(IMAGE *im);|Tells how wide a picture is.|=pixels, 0 for NULL
+int image_height(IMAGE *im);|Tells how high a picture is.|=pixels, 0 for NULL
+void draw_image(int x, int y, IMAGE *im);|Draws a picture, in a Draw routine.|x,y=the top left corner
+@Documents|DOC.H
++f=the document: the f of an event's routine
++x,y=the top left corner in the document, in pixels
++w,h=the width and height in pixels
++pattern=the form: &frm_NAME, or NULL for the project's first
+void doc_size(FORM *f, long w, long h);|Tells how big the whole document is: the scroll bars follow.
+void doc_step(FORM *f, int w, int h);|Sets how far an arrow scrolls.|w,h=pixels to the side, and up or down
+void doc_changed(FORM *f);|Says that there is something to save: the title gets a *, and closing asks first.
+void doc_redraw(FORM *f, long x, long y, long w, long h);|Has a part of the document drawn again. form_redraw(f) does it for all of it.
+void doc_show(FORM *f, long x, long y, int w, int h);|Scrolls until a part of the document can be seen.
+void doc_area(FORM *f, long *x, long *y, int *w, int *h);|Tells what the window shows now.|x,y=get its top left corner in the document|w,h=get its size
+const char *doc_path(FORM *f);|Gives the document's file.|="" as long as it has no name
+void doc_error(FORM *f, const char *why);|In Load and Save: says that it did not work.|why=the reason, for the user
+FORM *doc_new(FORM *pattern);|Opens an empty document.|=the document, or NULL
+FORM *doc_open(FORM *pattern, const char *path);|Opens a file in a document.|path=the file|=the document, or NULL
+int doc_save(FORM *f);|Saves a document; asks for a name if it has none.|=0 if it was not saved
+int doc_save_as(FORM *f);|Asks for a name and saves the document under it.|=0 if it was not saved
+int doc_close(FORM *f);|Closes a document; asks first if it has changes.|=0 if the user wants to keep it open
+FORM *doc_top(void);|Tells which document is in front.|=the document, or NULL
+FORM *doc_next(FORM *f);|Goes through all documents: start with NULL.|f=the last one, or NULL|=the next one, or NULL at the end
+void doc_menu_new(FORM *f, CONTROL *c);|New, as the routine of a menu entry.|f=not used|c=not used
+void doc_menu_open(FORM *f, CONTROL *c);|Open..., as the routine of a menu entry.|f=not used|c=not used
+void doc_menu_save(FORM *f, CONTROL *c);|Save, as the routine of a menu entry.|f=not used|c=not used
+void doc_menu_save_as(FORM *f, CONTROL *c);|Save as..., as the routine of a menu entry.|f=not used|c=not used
+void doc_menu_close(FORM *f, CONTROL *c);|Close, as the routine of a menu entry.|f=not used|c=not used
+@Files and settings|EASY.H
++path=the file
++name=the setting; for an object of a Preferences dialog "FORM.OBJECT"
++otherwise=what you get if it was never set
+char *file_read(const char *path, long *size);|Reads a whole file, with a 0 behind it.|size=gets its length; may be NULL|=the text: free() it. NULL if it cannot be read
+int file_write(const char *path, const void *data, long size);|Writes a whole file. The old one is only replaced when the new one is complete.|data=what to write|size=how many bytes|=1 if it worked
+int file_exists(const char *path);|Tells whether there is such a file.|=1 if so
+const char *setting_text(const char *name, const char *otherwise);|Gives a setting that is kept beside the program, in NAME.INF.|=the text; copy it if you keep it
+long setting_number(const char *name, long otherwise);|Gives a setting that is a number.|=the number
+int set_setting_text(const char *name, const char *value);|Keeps a setting.|value=up to 199 letters|=1 if it was written
+int set_setting_number(const char *name, long value);|Keeps a setting that is a number.|value=the number|=1 if it was written
+@Text that grows|TEXT.H
++t=the address of a Text that starts as NULL: &name
++s=any string, or NULL
+int text_set(Text *t, const char *s);|Makes a text a copy of a string.|=0 if there is no memory
+int text_add(Text *t, const char *s);|Puts a string behind a text.|=0 if there is no memory
+int text_add_part(Text *t, const char *s, int n);|Puts the first letters of a string behind a text.|n=at most so many letters|=0 if there is no memory
+int text_format(Text *t, const char *fmt, ...);|Makes a text as printf does, however long it is.|fmt=the text, with %d, %s... for the values that follow|=0 if there is no memory
+int text_add_format(Text *t, const char *fmt, ...);|Like text_format, but behind what is there.|fmt=the text, with %d, %s... for the values that follow|=0 if there is no memory
+int text_insert(Text *t, int at, const char *s);|Puts a string into a text.|at=before which letter, from 0|=0 if there is no memory
+void text_delete(Text *t, int at, int n);|Takes letters out of a text.|at=the first one, from 0|n=how many
+int text_part(Text *t, const char *s, int from, int n);|Makes a text a part of a string.|from=the first letter, from 0|n=how many|=0 if there is no memory
+int text_piece(Text *t, const char *s, int which, char between);|Makes a text one piece of "a,b,c".|which=the piece, from 0|between=what separates them, as ','|=0 if there are not so many
+int text_replace(Text *t, const char *what, const char *with);|Replaces something everywhere in a text.|what=what to look for|with=what comes there instead|=how often, or -1 if there is no memory
+void text_upper(Text *t);|Makes all letters large.
+void text_lower(Text *t);|Makes all letters small.
+void text_trim(Text *t);|Removes spaces, tabs and line ends at both ends.
+void text_free(Text *t);|Gives a text's memory back. It is empty then.
+const char *text_c(const char *s);|Makes a text that may be NULL safe for other functions.|=the string, or ""
+int text_length(const char *s);|Counts the letters.|=how many
+int text_find(const char *s, const char *what, int from);|Looks for something in a string.|what=what to look for|from=where to start, from 0|=where it is, or -1
+int text_same(const char *a, const char *b);|Compares two strings; large and small letters are the same.|a,b=the strings|=1 if they are the same
+int text_starts(const char *s, const char *with);|Tells how a string starts; large and small letters are the same.|with=the start|=1 if so
+int text_ends(const char *s, const char *with);|Tells how a string ends; large and small letters are the same.|with=the end|=1 if so
+@REXX scripts|STREX.H
+int strex_open(const char *base, STREX_HANDLER own);|Gives the program a port, so that scripts can drive it.|base=its name, up to 8 capitals|own=long name(char *cmd, char *arg) for commands of your own, or NULL|=0 if it is not possible here
+const char *strex_name(void);|Gives the port's name.|="NAME.1", or "" while REXXD does not run
+void strex_result(const char *s);|Sets what the script finds in RESULT.|s=the text
+long strex_fail(const char *why);|Says that a command did not work.|why=the reason, for the script|=what your routine should return
+void strex_later(void (*f)(char *arg), const char *arg);|Calls a routine once the script has its answer.|f=the routine|arg=is handed to it
+void *strex_hold(void);|For long work: return STREX_HELD, and call strex_answer at the end.|=what strex_answer wants
+void strex_answer(void *held, long rc, const char *result);|Answers a command that was held.|held=from strex_hold|rc=0 if it worked|result=for RESULT, or NULL
+@GEM: the AES|GEM.H
++w=the window's handle, from wind_create
++t=the object tree
++ob=the object's number in the tree
++x,y=a place on the screen
++r=x, y, w and h
+int appl_init(void);|Announces the program to the AES. With forms this is done already.|=the program's number, or -1
+int appl_exit(void);|Says goodbye to the AES.|=0 if it failed
+int appl_write(int id, int len, const void *msg);|Sends a message to a program.|id=its number|len=how many bytes, usually 16|msg=8 words: the kind, your number, 0, and what belongs to it|=0 if it failed
+int appl_find(const char *name);|Looks for a running program.|name=8 letters, filled up with spaces|=its number, or -1
+int appl_getinfo(int what, short *a, short *b, short *c, short *d);|Asks what the AES can do.|what=the subject; 0 is the big font|a,b,c,d=get the answers|=0 if it does not know
+int aes_info(int n);|Reads the AES's global array.|n=0 its version, 1 how many programs can run, 2 our number|=that number
+int aes_call(int op, const short *in, int nin, void *const *addr, int naddr, short *out, int nout);|Calls any function of the AES by its number.|op=the function|in,nin=words to give, and how many|addr,naddr=addresses to give, and how many|out,nout=gets words, and how many|=the first word that comes back
+int evnt_multi(int flags, int clicks, int mask, int state, int m1, GRECT *r1, int m2, GRECT *r2, short *msg, long ms, short *mx, short *my, short *mb, short *ks, short *key, short *br);|Waits for any of several events.|flags=what to wait for: MU_MESAG, MU_KEYBD, MU_BUTTON, MU_TIMER added|clicks,mask,state=the mouse: up to so many clicks of these buttons, 1 is pressed|m1,m2=0 when the mouse enters the box, 1 when it leaves|r1,r2=the boxes, or NULL|msg=gets the message: 8 words|ms=the time in thousandths of a second|mx,my=get where the mouse is|mb=gets its buttons|ks=gets the Shift keys|key=gets the key|br=gets the number of clicks|=what has happened: MU_ flags
+int evnt_timer(long ms);|Waits, while others work.|ms=thousandths of a second|=always 1
+int evnt_button(int clicks, int mask, int state, short *mx, short *my, short *mb, short *ks);|Waits for the mouse button.|clicks=up to so many clicks|mask=which buttons: 1 the left one, 2 the right one|state=1 pressed, 0 let go|mx,my=get where the mouse is|mb=gets its buttons|ks=gets the Shift keys|=the number of clicks
+int menu_bar(OBJECT *t, int show);|Shows or removes a menu bar. With forms this is done already.|show=1 shows it|=0 if it failed
+int menu_icheck(OBJECT *t, int item, int on);|Ticks a menu entry.|item=its object|on=1 for the tick|=0 if it failed
+int menu_ienable(OBJECT *t, int item, int on);|Greys a menu entry, or makes it usable.|item=its object|on=0 greys it|=0 if it failed
+int menu_tnormal(OBJECT *t, int title, int normal);|Shows a menu's title normally again after a choice.|title=its object|normal=1 normal, 0 inverted|=0 if it failed
+int menu_text(OBJECT *t, int item, const char *s);|Changes a menu entry's text.|item=its object|s=the text, not longer than the old one|=0 if it failed
+int menu_register(int id, const char *name);|Enters a desk accessory in the first menu.|id=the program's number|name=the text|=the entry's number, or -1
+int objc_draw(OBJECT *t, int start, int depth, const GRECT *clip);|Draws objects.|start=the first one, 0 for all|depth=how many levels of children, 8 for all|clip=nothing is drawn outside it|=0 if it failed
+int objc_find(OBJECT *t, int start, int depth, int x, int y);|Finds the object at a place.|start=where to begin, 0 for all|depth=how many levels of children|=the object, or -1
+int objc_offset(OBJECT *t, int ob, short *x, short *y);|Tells where an object is.|x,y=get its place on the screen|=0 if it failed
+int objc_edit(OBJECT *t, int ob, int ch, short *idx, int kind);|Edits a text field.|ch=the key|idx=the cursor's place in the text; is changed|kind=ED_INIT cursor on, ED_CHAR a key, ED_END cursor off|=0 if it failed
+int objc_change(OBJECT *t, int ob, const GRECT *clip, int state, int redraw);|Changes an object's state.|clip=nothing is drawn outside it|state=the new one: OS_ flags|redraw=1 draws it at once|=0 if it failed
+int form_do(OBJECT *t, int edit);|Lets the user work in a dialog. Other programs wait.|edit=the first text field, or 0|=the object that ended it
+int form_dial(int what, const GRECT *r);|Reserves the screen for a dialog, and gives it back.|what=FMD_START or FMD_FINISH|=0 if it failed
+int form_alert(int def, const char *s);|Shows an alert. app_alert does not stop other programs.|def=the button for Return|s="[1][A line&#124;the next][OK&#124;Cancel]"|=the button, from 1
+int form_center(OBJECT *t, GRECT *r);|Puts a dialog in the middle of the screen.|r=gets its place with the border|=always 1
+int form_keybd(OBJECT *t, int ob, int nxt, int key, short *newob, short *newkey);|Handles a key in a dialog of your own.|nxt=0|key=the key|newob=gets the next text field|newkey=gets the key, or 0 if it was used|=0 if the dialog is to end
+int form_button(OBJECT *t, int ob, int clicks, short *newob);|Handles a click in a dialog of your own.|clicks=1 or 2|newob=gets the next text field|=0 if the dialog is to end
+int graf_handle(short *cw, short *ch, short *bw, short *bh);|Gives the AES's screen and the size of its font.|cw,ch=get a letter's width and height|bw,bh=get those of its box|=the VDI handle for v_opnvwk
+int graf_mouse(int form, const void *def);|Changes the mouse pointer.|form=ARROW, BUSYBEE, POINT_HAND, TEXT_CRSR, M_OFF, M_ON...|def=your own shape with form 255, else NULL|=0 if it failed
+int graf_mkstate(short *x, short *y, short *b, short *k);|Tells where the mouse is now.|x,y=get the place|b=gets the buttons: 1 the left one|k=gets the Shift keys|=always 1
+int graf_rubberbox(int x, int y, int minw, int minh, short *w, short *h);|Lets the user draw a box while the button is held.|minw,minh=the smallest size|w,h=get the size|=0 if it failed
+int graf_dragbox(int w, int h, int x, int y, const GRECT *bound, short *ex, short *ey);|Lets the user move a box while the button is held.|w,h=its size|bound=it stays inside|ex,ey=get where it ended|=0 if it failed
+int scrp_read(char *path);|Tells where the clipboard's folder is.|path=gets it: room for 128 letters|=0 if there is none
+int scrp_write(const char *path);|Sets the clipboard's folder.|path=the folder|=0 if it failed
+int fsel_exinput(char *path, char *name, short *button, const char *title);|Shows the system's file selector. file_pick is simpler.|path=in and out: the folder and mask|name=in and out: the name, 12 letters|button=gets 0 for Cancel|title=the text at the top|=0 if it failed
+int wind_create(int kind, const GRECT *r);|Makes a window, not shown yet.|kind=what it has: NAME, CLOSER, MOVER, SIZER... added|r=the largest size it can have|=its handle, or below 0
+int wind_open(int w, const GRECT *r);|Shows a window.|r=where, with its borders|=0 if it failed
+int wind_close(int w);|Takes a window off the screen.|=0 if it failed
+int wind_delete(int w);|Gives a window's handle back.|=0 if it failed
+int wind_get(int w, int what, short *a, short *b, short *c, short *d);|Asks something about a window.|what=WF_TOP, WF_VSLIDE...|a,b,c,d=get the answers|=0 if it failed
+int wind_rect(int w, int what, GRECT *r);|Asks for a place of a window.|what=WF_WORKXYWH inside, WF_CURRXYWH with borders, WF_FIRSTXYWH and WF_NEXTXYWH what can be seen|r=gets it|=0 if it failed
+int wind_set(int w, int what, int a, int b, int c, int d);|Changes something about a window.|what=WF_CURRXYWH, WF_TOP, WF_VSLIDE...|a,b,c,d=the new values, 0 where there is none|=0 if it failed
+int wind_str(int w, int what, const char *s);|Changes a window's title or information line.|what=WF_NAME or WF_INFO|s=the text; the AES uses it where it is, so keep it|=0 if it failed
+int wind_find(int x, int y);|Tells which window is at a place.|=its handle, 0 for the desktop
+int wind_update(int what);|Says that you begin or end drawing, or use the mouse alone.|what=BEG_UPDATE, END_UPDATE, BEG_MCTRL or END_MCTRL|=0 if it failed
+int wind_calc(int type, int kind, const GRECT *in, GRECT *out);|Works out a window's size from its inside, or the other way.|type=WC_BORDER gives the whole window, WC_WORK its inside|kind=what it has, as in wind_create|in=the one|out=gets the other|=0 if it failed
+int rsrc_obfix(OBJECT *t, int ob);|Turns an object's place from letters into pixels.|=always 1
+int shel_write(int doex, int gr, int cr, const char *cmd, const char *tail);|Starts a program.|doex=1 a program, 3 an accessory, 0 when we end|gr=1 if it uses GEM|cr=1; 100 under a multitasking AES|cmd=its path|tail=its command line: a length, then the text|=0 if it failed
+int shel_envrn(char **value, const char *name);|Looks up an environment variable.|value=gets the address of its text, or NULL|name=as "PATH="|=always 1
+int shel_find(char *path);|Looks for a file where the AES looks.|path=in: the name, out: the path; room for 128 letters|=0 if it was not found
+int rc_intersect(const GRECT *a, GRECT *b);|Works out what two boxes have in common.|a=the one|b=the other; gets the common part|=0 if there is none
+@GEM: the VDI|GEM.H
++h=the VDI handle: app_vdi (FORMLOW.H) in programs with forms
++x,y=a place on the screen
++s=the text
++c=the colour: 0 white, 1 black, 2 red, 3 green...
++pts=x, y, x, y...
++n=how many
+int v_opnvwk(short *workin, short *workout);|Opens a virtual workstation. With forms app_vdi is there already.|workin=11 words: 1 ten times, then 2|workout=gets 57 words: [0] and [1] are the largest x and y|=the VDI handle, 0 if it failed
+void v_clsvwk(int h);|Closes a virtual workstation.
+void vs_clip(int h, int on, const GRECT *r);|Limits drawing to a box.|on=0 ends it|r=the box
+void v_gtext(int h, int x, int y, const char *s);|Writes text.
+void v_gtextn(int h, int x, int y, const char *s, int n);|Writes the first letters of a text.|n=how many letters
+void vr_recfl(int h, const GRECT *r);|Fills a box.|r=the box
+void v_pline(int h, int n, const short *pts);|Draws lines from point to point.|n=how many points
+void v_fillarea(int h, int n, const short *pts);|Fills a shape.|n=how many points
+void vro_scroll(int h, const GRECT *r, int dx, int dy);|Moves what is on the screen.|r=the box|dx,dy=how far, to the right and down
+void v_ellipse(int h, int x, int y, int rx, int ry);|Draws a filled ellipse.|x,y=its middle|rx,ry=how far it goes to the side, and up
+void v_ellarc(int h, int x, int y, int rx, int ry, int from, int to);|Draws a part of an ellipse's outline.|x,y=its middle|rx,ry=how far it goes to the side, and up|from,to=angles in tenths of a degree: 0 to 3600 is all of it
+void vsf_color(int h, int c);|Sets the colour of areas.
+void vsf_interior(int h, int i);|Sets how areas are filled.|i=0 not, 1 solid, 2 pattern, 3 lines
+void vsf_style(int h, int s);|Chooses the pattern or lines.|s=1 to 8 for grey, up to 24
+void vsf_perimeter(int h, int on);|Sets whether areas have an outline.|on=1 or 0
+void vsl_color(int h, int c);|Sets the colour of lines.
+void vsl_type(int h, int t);|Sets how lines look.|t=1 solid, 2 long dashes, 3 dots...
+void vsl_width(int h, int w);|Sets how thick lines are.|w=1, 3, 5...
+void vst_color(int h, int c);|Sets the colour of text.
+void vst_height(int h, int px, short *cw, short *ch, short *bw, short *bh);|Sets how high text is.|px=pixels above the baseline|cw,ch=get a letter's width and height|bw,bh=get those of its box
+int vst_font(int h, int id);|Chooses a font.|id=its number, 1 for the system's|=the one that is set now
+int vst_load_fonts(int h);|Loads GDOS's fonts. Only if vq_gdos says it is there.|=how many there are more
+void vst_unload_fonts(int h);|Gives GDOS's fonts back.
+int vqt_width(int h, const char *s, int n);|Measures text.|n=how many letters of it|=the width in pixels
+void vqt_cell(int h, short *w, short *ch);|Gives the size of a letter's box in the font that is set.|w,ch=get its width and height
+int vq_gdos(void);|Tells whether GDOS is there.|=0 if not
+void vst_alignment(int h, int hor, int ver);|Sets what the place of a text means.|hor=0 left, 1 middle, 2 right|ver=0 baseline, 5 top
+void vst_effects(int h, int e);|Sets the style of text.|e=1 bold, 2 light, 4 italic, 8 underlined, added
+void vswr_mode(int h, int m);|Sets how drawing goes with what is there.|m=1 replaces, 2 transparent, 3 XOR, 4 reverse transparent
+void vro_cpyfm(int h, int mode, const short *pts, const MFDB *from, const MFDB *to);|Copies a picture in the screen's own format.|mode=3 replaces, 6 XOR, 7 adds...|pts=8 numbers: two corners in from, two in to|from,to=where from and where to; fd_addr 0 is the screen
+void vrt_cpyfm(int h, int mode, const short *pts, const MFDB *from, const MFDB *to, const short *colors);|Copies a picture with one plane, in two colours.|mode=1 replaces, 2 transparent, 3 XOR, 4 reverse transparent|pts=8 numbers: two corners in from, two in to|from,to=where from and where to; fd_addr 0 is the screen|colors=the colour of 1, and that of 0
+void vr_trnfm(int h, const MFDB *from, const MFDB *to);|Changes a picture between GEM's format and the screen's.|from,to=the two; fd_stand says which format from has
+void vs_color(int h, int c, const short *rgb);|Changes a colour of the screen, for all programs.|rgb=red, green, blue: 0 to 1000
+int vq_color(int h, int c, int real, short *rgb);|Asks for a colour of the screen.|real=1 what is shown, 0 what was asked for|rgb=gets red, green, blue: 0 to 1000|=0 if there is no such colour
+int vdi_call(int h, int op, int sub, const short *pts, int npts, const short *in, int nin, short *ptsout, int nptsout, short *out, int nout);|Calls any function of the VDI by its number.|op,sub=the function, and which kind of it (or 0)|pts,npts=points to give, and how many|in,nin=words to give, and how many|ptsout,nptsout=gets points, and how many|out,nout=gets words, and how many|=the handle
+@TOS: files and folders|TOS.H
++path=the folder
++name=the file
++h=the file's handle, from Fopen or Fcreate
++n=how many bytes
++drive=0 this one, 1 A:, 2 B:...
+long Fopen(const char *name, int mode);|Opens a file. file_read is simpler.|mode=0 read, 1 write, 2 both|=its handle, or below 0
+long Fcreate(const char *name, int attr);|Makes an empty file; an old one is gone.|attr=0, or 1 read-only, 2 hidden|=its handle, or below 0
+long Fclose(int h);|Closes a file.|=0, or below 0
+long Fread(int h, long n, void *buf);|Reads from a file.|buf=gets them|=how many were read, or below 0
+long Fwrite(int h, long n, const void *buf);|Writes to a file.|buf=what to write|=how many were written: fewer if the disk is full
+long Fdelete(const char *name);|Deletes a file.|=0, or below 0
+long Fseek(long pos, int h, int how);|Goes to a place in a file.|pos=how far|how=0 from the start, 1 from here, 2 from the end|=the place now, or below 0
+long Fattrib(const char *name, int set, int attr);|Reads or changes a file's attributes.|set=0 reads, 1 changes|attr=1 read-only, 2 hidden, 4 system, 32 archive|=the attributes, or below 0
+long Frename(int zero, const char *from, const char *to);|Renames or moves a file on the same drive.|zero=0|from=the old name|to=the new one|=0, or below 0
+long Fdatime(void *t, int h, int set);|Reads or changes a file's time and date.|t=two words: the time, the date|set=0 reads, 1 changes|=0, or below 0
+long Fsetdta(void *dta);|Says where Fsfirst puts what it finds.|dta=a DTA|=nothing
+void *Fgetdta(void);|Tells where Fsfirst puts what it finds.|=the DTA
+long Fsfirst(const char *spec, int attr);|Looks for the first file.|spec=as "C:\\TEXTS\\*.TXT"|attr=0 files, 16 folders too|=0: its name is in the DTA. Below 0: none
+long Fsnext(void);|Looks for the next file after Fsfirst.|=0, or below 0 if there are no more
+long Fdup(int h);|Makes a second handle for a standard one.|h=0 input, 1 output, 2 AUX, 3 PRN|=the new handle, or below 0
+long Fforce(int std, int h);|Connects a standard handle to a file.|std=0 input, 1 output, 2 AUX, 3 PRN|=0, or below 0
+long Dfree(long *buf, int drive);|Tells how much room a disk has.|buf=gets 4 numbers: free clusters, all of them, bytes in a sector, sectors in a cluster|=0, or below 0
+long Dcreate(const char *path);|Makes a folder.|=0, or below 0
+long Ddelete(const char *path);|Deletes an empty folder.|=0, or below 0
+long Dsetpath(const char *path);|Goes to a folder.|=0, or below 0
+long Dgetpath(char *buf, int drive);|Tells which folder we are in.|buf=gets it, without the drive: room for 128 letters|=0, or below 0
+long Dsetdrv(int a);|Goes to a drive.|a=0 A:, 1 B:, 2 C:...|=the drives there are, a bit for each
+long Dgetdrv(void);|Tells which drive we are on.|=0 A:, 1 B:, 2 C:...
+@TOS: screen and keyboard|TOS.H
++a=see the call
+long Cconin(void);|Waits for a key and shows it.|=character, and scan code * 65536
+long Cconout(int a);|Shows a character.|a=the character|=nothing
+long Cconws(const char *s);|Shows text.|s=the text; "\r\n" for a new line|=nothing
+long Cconrs(char *buf);|Lets the user type a line.|buf=[0] the most letters; gets the number in [1], the text from [2]|=nothing
+long Cconis(void);|Tells whether a key was pressed.|=0 if not
+long Crawio(int a);|Shows a character, or reads one without waiting.|a=the character, or 255 to read|=the key, or 0
+long Crawcin(void);|Waits for a key without showing it.|=character, and scan code * 65536
+long Cnecin(void);|Waits for a key without showing it; Control-C ends the program.|=character, and scan code * 65536
+long Bconstat(int a);|Tells whether a device has a character.|a=0 printer, 1 serial, 2 keyboard, 3 MIDI|=0 if not
+long Bconin(int a);|Waits for a character from a device.|a=0 printer, 1 serial, 2 keyboard, 3 MIDI|=the character
+long Bconout(int a, int b);|Sends a character to a device.|a=0 printer, 1 serial, 2 screen, 3 MIDI|b=the character|=0 if it failed
+long Kbshift(int a);|Tells which Shift keys are down.|a=-1 only asks|=1 right Shift, 2 left, 4 Control, 8 Alternate, 16 Caps Lock
+@TOS: memory, programs and time|TOS.H
+void *Malloc(long n);|Asks the system for memory. malloc is better for small pieces.|n=how many bytes; -1 asks how much there is|=its address, or NULL
+void *Mxalloc(long n, int mode);|Asks for memory of one kind. Needs GEMDOS 0.19 or later.|n=how many bytes; -1 asks how much there is|mode=0 ST memory, 1 fast memory, 3 fast if possible|=its address, or NULL
+long Mfree(void *p);|Gives memory back that Malloc gave.|p=its address|=0, or below 0
+long Pexec(int mode, const char *name, const char *tail, const char *env);|Starts a program.|mode=0 waits for it, 100 does not (MiNT)|name=its path|tail=its command line: a length, then the text|env=NULL for ours|=what it returned, or below 0
+long Pterm0(void);|Ends the program at once.|=nothing
+long Pwaitpid(int pid, int nohang, void *usage);|Asks after a program that was started (MiNT).|pid=its number, -1 for any|nohang=1 does not wait|usage=NULL|=0 if it still runs
+long Pgetpid(void);|Gives our program's number (MiNT).|=the number, below 0 without MiNT
+long Super(void *sp);|Changes to supervisor mode and back.|sp=0 to change, then what came back|=the old stack
+long Supexec(long (*f)(void));|Runs a routine in supervisor mode.|f=long name(void)|=what it returned
+long Sversion(void);|Gives GEMDOS's version.|=the version, its two bytes exchanged
+long Ssystem(int mode, long a, long b);|Asks about the system (MiNT).|mode=the question|a,b=what belongs to it|=the answer, or below 0
+long Tgetdate(void);|Gives the date.|=day, month * 32, (year - 1980) * 512
+long Tgettime(void);|Gives the time.|=seconds / 2, minute * 32, hour * 2048
+long Setexc(int number, void *vector);|Reads or changes an exception vector.|number=address / 4|vector=the new one, or -1 only asks|=the old one
+@TOS: picture and sound|TOS.H
+void *Physbase(void);|Tells where the picture on the monitor is.|=its address
+void *Logbase(void);|Tells where the system draws.|=its address
+long Getrez(void);|Gives the resolution. Prefer to ask the VDI.|=0 low, 1 medium, 2 high
+long Setscreen(void *log, void *phys, int rez);|Changes the picture's address or the resolution.|log=where the system draws, -1 as it is|phys=what the monitor shows, -1 as it is|rez=the resolution, -1 as it is|=nothing
+long Setpalette(const short *pal);|Sets the 16 colours of the ST at the next picture.|pal=16 words, 0x0RGB; keep them|=nothing
+long Setcolor(int a, int b);|Reads or changes a colour of the ST.|a=its number, 0 to 15|b=0x0RGB, -1 only asks|=the old one
+long Vsync(void);|Waits for the next picture.|=nothing
+long Random(void);|Gives a random number.|=24 bits
+long Giaccess(int a, int b);|Reads or writes a register of the sound chip.|a=the value|b=the register, + 128 writes|=the value
+long Dosound(const void *p);|Plays a list of sound commands in the background.|p=the list; keep it|=nothing
+long Blitmode(int a);|Asks for the blitter, or turns it on and off.|a=-1 asks, 0 off, 1 on|=bit 0 it is on, bit 1 there is one
+@C: files|STDIO.H
++f=the file, from fopen
++s=the text
++c=the character
++fmt=the text, with %d, %s... for the values that follow
+FILE *fopen(const char *name, const char *mode);|Opens a file. file_read is simpler for a whole one.|name=the file|mode="r" read, "w" write, "a" add; with b (as "rb") line ends stay as they are|=the file, or NULL
+int fclose(FILE *f);|Closes a file.|=0 if all was written
+size_t fread(void *p, size_t size, size_t n, FILE *f);|Reads from a file.|p=gets it|size,n=how big one is, and how many|=how many were read
+size_t fwrite(const void *p, size_t size, size_t n, FILE *f);|Writes to a file.|p=what to write|size,n=how big one is, and how many|=how many were written
+char *fgets(char *s, int n, FILE *f);|Reads a line, with its \n.|s=gets it|n=how many bytes s has room for|=s, or NULL at the end
+int fputs(const char *s, FILE *f);|Writes text to a file.|=below 0 if it failed
+int puts(const char *s);|Shows text and goes to a new line.|=below 0 if it failed
+int fgetc(FILE *f);|Reads a character.|=the character, or EOF
+int getc(FILE *f);|Reads a character.|=the character, or EOF
+int fputc(int c, FILE *f);|Writes a character.|=the character, or EOF
+int putc(int c, FILE *f);|Writes a character.|=the character, or EOF
+int ungetc(int c, FILE *f);|Gives a character back: it is read again.|=the character, or EOF
+int putchar(int c);|Shows a character.|=the character
+int getchar(void);|Reads a character from the keyboard, after Return.|=the character, or EOF
+int printf(const char *fmt, ...);|Shows text with values in it.|=how many letters
+int fprintf(FILE *f, const char *fmt, ...);|Writes text with values in it to a file.|=how many letters
+int sprintf(char *s, const char *fmt, ...);|Puts text with values in it into a string. text_format needs no size.|s=gets it: there must be room|=how many letters
+int snprintf(char *s, size_t n, const char *fmt, ...);|Like sprintf, but writes no more than fits.|s=gets it|n=how many bytes s has room for|=how many letters it would have been
+int fseek(FILE *f, long off, int how);|Goes to a place in a file.|off=how far|how=SEEK_SET from the start, SEEK_CUR from here, SEEK_END from the end|=0 if it worked
+long ftell(FILE *f);|Tells the place in a file.|=bytes from the start
+void rewind(FILE *f);|Goes back to the start of a file.
+int feof(FILE *f);|Tells whether reading has met the end.|=0 if not
+int ferror(FILE *f);|Tells whether something went wrong.|=0 if not
+int fflush(FILE *f);|Writes what has been kept back.|=0 if it worked
+int remove(const char *name);|Deletes a file.|name=the file|=0 if it worked
+int rename(const char *from, const char *to);|Renames a file.|from=the old name|to=the new one|=0 if it worked
+void perror(const char *s);|Shows a message about the last error.
+@C: strings and memory|STRING.H
++s=the string
++d=gets it: there must be room
++n=how many bytes
++c=the character
+size_t strlen(const char *s);|Counts the letters.|=how many
+char *strcpy(char *d, const char *s);|Copies a string.|=d
+char *strncpy(char *d, const char *s, size_t n);|Copies a string of at most n letters; if it is that long there is no 0 at the end.|=d
+char *strcat(char *d, const char *s);|Puts a string behind another.|=d
+char *strncat(char *d, const char *s, size_t n);|Puts at most n letters behind a string.|=d
+int strcmp(const char *a, const char *b);|Compares two strings.|a,b=the strings|=0 if they are the same, below 0 if a comes first
+int strncmp(const char *a, const char *b, size_t n);|Compares the first letters of two strings.|a,b=the strings|=0 if they are the same
+int stricmp(const char *a, const char *b);|Compares two strings; large and small letters are the same.|a,b=the strings|=0 if they are the same
+char *strchr(const char *s, int c);|Looks for a character.|=where it is, or NULL
+char *strrchr(const char *s, int c);|Looks for the last such character.|=where it is, or NULL
+char *strstr(const char *s, const char *f);|Looks for a string in another.|f=what to look for|=where it is, or NULL
+size_t strspn(const char *s, const char *set);|Counts the letters at the start that are in a set.|set=the letters|=how many
+size_t strcspn(const char *s, const char *set);|Counts the letters before the first one of a set.|set=the letters|=how many
+char *strtok(char *s, const char *sep);|Cuts a string into pieces.|s=the string the first time, then NULL; is changed|sep=what separates them|=the next piece, or NULL
+char *strdup(const char *s);|Makes a copy in new memory.|=the copy: free() it. NULL if there is no memory
+void *memcpy(void *d, const void *s, size_t n);|Copies memory; the two must not overlap.|d=where to|s=where from|=d
+void *memmove(void *d, const void *s, size_t n);|Copies memory that may overlap.|d=where to|s=where from|=d
+void *memset(void *d, int c, size_t n);|Fills memory.|d=where|c=the byte|=d
+int memcmp(const void *a, const void *b, size_t n);|Compares memory.|a,b=the two places|=0 if they are the same
+@C: memory, numbers and sorting|STDLIB.H
++p=the memory, from malloc
++s=the text
++end=gets where the number ends; may be NULL
++base=10, 16... or 0: as it is written
+void *malloc(size_t n);|Asks for memory.|n=how many bytes|=its address, or NULL
+void *calloc(size_t n, size_t size);|Asks for memory filled with 0.|n,size=how many, and how big one is|=its address, or NULL
+void *realloc(void *p, size_t n);|Makes memory larger or smaller. It may move.|n=how many bytes now|=its address, or NULL: then the old one is still there
+void free(void *p);|Gives memory back.
+void exit(int code);|Ends the program.|code=0 if all is well
+int atoi(const char *s);|Turns text into a number.|=the number, 0 if there is none
+long atol(const char *s);|Turns text into a long number.|=the number, 0 if there is none
+double atof(const char *s);|Turns text into a number with a fraction.|=the number, 0 if there is none
+long strtol(const char *s, char **end, int base);|Turns text into a number and tells where it ends.|=the number
+unsigned long strtoul(const char *s, char **end, int base);|Turns text into a number without a sign.|=the number
+double strtod(const char *s, char **end);|Turns text into a number with a fraction and tells where it ends.|=the number
+int abs(int n);|Takes the sign away.|n=the number|=the number without it
+long labs(long n);|Takes the sign away.|n=the number|=the number without it
+int rand(void);|Gives a random number.|=0 to RAND_MAX
+void srand(unsigned seed);|Starts the random numbers.|seed=the same number gives the same ones
+void qsort(void *base, size_t n, size_t size, int (*cmp)(const void *, const void *));|Sorts an array.|base=the array|n,size=how many, and how big one is|cmp=int name(const void *a, const void *b): below 0 if a comes first
+void *bsearch(const void *key, const void *base, size_t n, size_t size, int (*cmp)(const void *, const void *));|Looks for something in a sorted array.|key=what to look for|base=the array|n,size=how many, and how big one is|cmp=as in qsort|=where it is, or NULL
+@C: letters|CTYPE.H
+int toupper(int c);|Makes a letter large.|c=the letter|=the large one
+int tolower(int c);|Makes a letter small.|c=the letter|=the small one
+@C: mathematics|MATH.H
++x=the number
++y=the other number
+double fabs(double x);|Takes the sign away.|=the number without it
+double sqrt(double x);|Gives the square root.|=the root
+double floor(double x);|Rounds down.|=a whole number
+double ceil(double x);|Rounds up.|=a whole number
+double trunc(double x);|Cuts the fraction off.|=a whole number
+double round(double x);|Rounds to the nearest whole number.|=a whole number
+double fmod(double x, double y);|Gives the rest of a division.|y=divided by this|=the rest
+double modf(double x, double *whole);|Splits a number.|whole=gets the part before the point|=the fraction
+double frexp(double x, int *e);|Splits a number into a fraction and a power of 2.|e=gets the power|=0.5 up to 1
+double ldexp(double x, int e);|Multiplies with a power of 2.|e=the power|=x * 2^e
+double sin(double x);|Gives the sine.|x=the angle; a full circle is 2 pi|=-1 to 1
+double cos(double x);|Gives the cosine.|x=the angle; a full circle is 2 pi|=-1 to 1
+double tan(double x);|Gives the tangent.|x=the angle; a full circle is 2 pi|=the tangent
+double asin(double x);|Gives the angle of a sine.|=the angle
+double acos(double x);|Gives the angle of a cosine.|=the angle
+double atan(double x);|Gives the angle of a tangent.|=the angle
+double atan2(double y, double x);|Gives the angle to a point.|x,y=the point|=-pi to pi
+double sinh(double x);|Gives the hyperbolic sine.|=the value
+double cosh(double x);|Gives the hyperbolic cosine.|=the value
+double tanh(double x);|Gives the hyperbolic tangent.|=the value
+double exp(double x);|Gives e to the power of x.|=the value
+double log(double x);|Gives the natural logarithm.|=the logarithm
+double log10(double x);|Gives the logarithm to the base 10.|=the logarithm
+double log2(double x);|Gives the logarithm to the base 2.|=the logarithm
+double pow(double x, double y);|Gives x to the power of y.|y=the power|=the value
+double hypot(double x, double y);|Gives the length of the longest side of a triangle.|x,y=the two others|=the length
+int isnan(double x);|Tells whether it is no number.|=0 if it is one
+int isinf(double x);|Tells whether it is infinite.|=0 if not
+@Text|BASIC
++a$=the text
++n%=how many letters
+LEN(a$)|Counts the letters.|=how many
+LEFT$(a$,n%)|Gives the first letters.|=the text
+RIGHT$(a$,n%)|Gives the last letters.|=the text
+MID$(a$,from%,n%)|Gives a part of a text.|from%=the first letter, from 1|=the text
+INSTR(a$,what$,from%)|Looks for something in a text.|what$=what to look for|from%=where to start, from 1; may be left out|=where it is from 1, or 0
+RINSTR(a$,what$)|Looks for the last place of something in a text.|what$=what to look for|=where it is from 1, or 0
+CHR$(n%)|Gives the character of a code.|n%=0 to 255|=the character
+ASC(a$)|Gives the code of the first character.|=0 to 255
+STR$(x)|Turns a number into text.|x=the number|=the text
+VAL(a$)|Turns text into a number.|=the number, 0 if there is none
+UPPER$(a$)|Makes all letters large.|=the text
+LOWER$(a$)|Makes all letters small.|=the text
+TRIM$(a$)|Removes spaces at both ends.|=the text
+SPACE$(n%)|Gives spaces.|n%=how many|=the text
+STRING$(n%,a$)|Repeats a text.|n%=how often|=the text
+MIRROR$(a$)|Turns a text round.|=the text
+HEX$(n%)|Writes a number in base 16.|n%=the number|=the text
+BIN$(n%)|Writes a number in base 2.|n%=the number|=the text
+OCT$(n%)|Writes a number in base 8.|n%=the number|=the text
+@Numbers|BASIC
++x=the number
++n%=the number
+ABS(x)|Takes the sign away.|=the number without it
+SGN(x)|Gives the sign.|=-1, 0 or 1
+INT(x)|Rounds down.|=a whole number
+TRUNC(x)|Cuts the fraction off.|=a whole number
+FIX(x)|Cuts the fraction off.|=a whole number
+FRAC(x)|Gives the fraction.|=what is behind the point
+ROUND(x,places%)|Rounds.|places%=how many behind the point; may be left out|=the number
+CINT(x)|Rounds to a whole number.|=a whole number
+MAX(x,y)|Gives the largest.|x,y=two numbers, or more|=the largest
+MIN(x,y)|Gives the smallest.|x,y=two numbers, or more|=the smallest
+EVEN(n%)|Tells whether a number is even.|=TRUE or FALSE
+ODD(n%)|Tells whether a number is odd.|=TRUE or FALSE
+SQR(x)|Gives the square root.|=the root
+SIN(x)|Gives the sine.|x=the angle; RAD turns degrees into it|=-1 to 1
+COS(x)|Gives the cosine.|x=the angle; RAD turns degrees into it|=-1 to 1
+TAN(x)|Gives the tangent.|x=the angle; RAD turns degrees into it|=the tangent
+ATN(x)|Gives the angle of a tangent.|=the angle
+ASIN(x)|Gives the angle of a sine.|=the angle
+ACOS(x)|Gives the angle of a cosine.|=the angle
+EXP(x)|Gives e to the power of x.|=the value
+LOG(x)|Gives the natural logarithm.|=the logarithm
+LOG10(x)|Gives the logarithm to the base 10.|=the logarithm
+DEG(x)|Turns an angle into degrees.|=degrees
+RAD(x)|Turns degrees into an angle for SIN and the like.|=the angle
+RND|Gives a random number.|=0 up to, but not, 1
+RANDOM(n%)|Gives a random whole number.|n%=how many there are|=0 to n%-1
+RANDOMIZE|Starts the random numbers differently each time.
+@Screen and keyboard|BASIC
+PRINT a$;x|Shows values. Only in text programs, or to a file.|a$,x=what to show; ; joins, a comma goes to the next column
+CLS|Clears the text screen.
+LOCATE x%,y%|Puts the cursor somewhere.|x%,y%=column and line, from 1
+INPUT "Name";a$|Asks for a value.|a$=gets what is typed
+LINE INPUT a$|Asks for a whole line.|a$=gets what is typed
+PAUSE n%|Waits.|n%=fiftieths of a second
+INKEY$|Gives the key that was pressed, without waiting.|="" if there was none
+INPUT$(n%)|Waits for keys.|n%=how many|=the text
+TIMER|Gives the time since the start of the machine.|=two hundredths of a second
+TIME$|Gives the time.|="12:30:00"
+DATE$|Gives the date.|="24.12.2026"
+@Files and settings|BASIC
++n%=the file's number, 0 to 99
+READFILE$(name$)|Reads a whole file.|name$=the file|=the text
+WRITEFILE name$,a$|Writes a whole file.|name$=the file|a$=what to write
+EXIST(name$)|Tells whether there is such a file.|name$=the file|=TRUE or FALSE
+OPEN mode$,#n%,name$|Opens a file.|mode$="I" to read, "O" to write, "A" to add, "U" both|name$=the file
+CLOSE #n%|Closes a file.
+EOF(#n%)|Tells whether a file has been read to its end.|=TRUE or FALSE
+LOF(#n%)|Gives the length of a file.|=bytes
+KILL name$|Deletes a file.|name$=the file
+SETTING$(name$,otherwise$)|Gives a setting that is kept beside the program.|name$=the setting; for an object of a Preferences dialog "FORM.OBJECT"|otherwise$=what you get if it was never set|=the text; VAL makes a number of it
+SETTING name$,a$|Keeps a setting.|name$=the setting|a$=the text
+@Forms|BASIC
+ALERT picture%,a$,button%,buttons$,k%|Shows an alert.|picture%=0 none, 1 !, 2 ?, 3 stop|a$=the text; long ones are folded|button%=the one for Return|buttons$="Yes&#124;No"|k%=gets the chosen button, from 1
+SAY a$|Shows a message.|a$=the text
+YES(a$)|Asks a question with the buttons Yes and No.|a$=the question|=TRUE or FALSE
+ASKTEXT$(a$,suggestion$)|Asks for a line of text.|a$=the question|suggestion$=what is there already; may be left out|=what was typed, "" for Cancel
+FILESELECT #title$,path$,name$,f$|Lets the user choose a file.|title$=the text at the top|path$=folder and mask, as "C:\*.TXT"|name$=the suggestion|f$=gets the choice, "" for Cancel
+EVERY ms%,routine|Calls a procedure again and again.|ms%=thousandths of a second between the calls; 0 stops it|routine=the procedure's name
+TILE|Puts all windows but dialogs side by side.
+CASCADE|Puts all windows but dialogs one behind the other.
+APPVERSION$|Gives the version from the project's settings.|=the text
+@Drawing|BASIC
++x,y=the top left corner; 0,0 is that of the canvas or document
++x0,y0=one corner, or where it starts
++x1,y1=the other corner, or where it ends
+COLOR c%|Sets the colour for what follows.|c%=WHITE, BLACK, RED, GREEN, BLUE, CYAN, YELLOW, MAGENTA, LIGHT_GREY, DARK_GREY
+LINEWIDTH n%|Sets how thick lines are.|n%=1, 3, 5...
+PATTERN n%|Sets how areas are filled.|n%=0 solid, 1 (light) to 8 (dark)
+STYLE n%|Sets the style of text.|n%=0, or 1 bold, 2 light, 4 italic, 8 underlined, added
+FONT n%|Chooses the font.|n%=0 the system's, 1 where all letters are as wide
+PLOT x,y|Draws a point.|x,y=where
+LINE x0,y0,x1,y1|Draws a line.
+BOX x0,y0,x1,y1|Draws the outline of a box.
+PBOX x0,y0,x1,y1|Draws a filled box.
+CIRCLE x,y,r|Draws a circle.|x,y=its middle|r=how far it goes
+PCIRCLE x,y,r|Draws a filled circle.|x,y=its middle|r=how far it goes
+ELLIPSE x,y,rx,ry|Draws an ellipse.|x,y=its middle|rx,ry=how far it goes to the side, and up
+PELLIPSE x,y,rx,ry|Draws a filled ellipse.|x,y=its middle|rx,ry=how far it goes to the side, and up
+TEXT x,y,a$|Writes text.|a$=the text
+INVERT x,y,w,h|Exchanges black and white. Twice, and it is as before.|w,h=the size
+TEXTWIDTH(a$)|Measures text in the font that is set.|a$=the text|=pixels
+TEXTHEIGHT|Tells how high a line is in the font that is set.|=pixels
+AREAX|Tells which part has to be drawn: its left side.|=pixels
+AREAY|Tells which part has to be drawn: its top.|=pixels
+AREAW|Tells which part has to be drawn: its width.|=pixels
+AREAH|Tells which part has to be drawn: its height.|=pixels
+MOUSEX|In a Click procedure: where the mouse is.|=pixels from the left
+MOUSEY|In a Click procedure: where the mouse is.|=pixels from the top
+CLICKS|In a Click procedure: how often it was clicked.|=1 or 2
+DRAGGING|In a Click procedure: WHILE DRAGGING ... WEND follows the mouse.|=FALSE when the button is let go
+@Documents|BASIC
++x,y=the top left corner in the document, in pixels
++w,h=the width and height in pixels
+DOCSIZE w,h|Tells how big the whole document is: the scroll bars follow.
+DOCSTEP w,h|Sets how far an arrow scrolls.|w,h=pixels to the side, and up or down
+CHANGED|Says that there is something to save.
+REDRAW x,y,w,h|Has a part of the document drawn again; without numbers, all of it.
+DOCSHOW x,y,w,h|Scrolls until a part of the document can be seen.
+DOCPATH$|Gives the document's file.|="" as long as it has no name
+DOCERROR a$|In Load and Save: says that it did not work.|a$=the reason, for the user
+KEY$|In a Key procedure: the character.|="" for keys without one
+KEYCODE|In a Key procedure: the key.|=scan code * 256 + character
+KEYUSED|In a Key procedure: says that the key was yours, so that it does not scroll.

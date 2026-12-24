@@ -3,7 +3,7 @@ SpIDE - a visual development environment for the Atari
 
 SPIDE.PRG, SPASM.TTP (assembler), SPCC.TTP (C compiler) and the folder
 LIB belong in one folder. Start SpIDE from there. It needs 80 columns
-(ST medium or high resolution, or better) and about 1.5 MB to build a
+(ST medium or high resolution, or better) and about 1.6 MB to build a
 program with forms.
 
 A first program
@@ -17,6 +17,8 @@ The form designer
   Drag         moves an object; its lower right corner sizes it
   Double-click opens the routine of the object's main event
   Return       properties: name, text, events, default button...
+  Project, Events: every event of the form, an object or the menu bar.
+               Click one to go to its routine; it is made if need be.
   Arrows, Tab  the next object; with Control they move it
   Esc          the form itself (then Return for its properties)
   In the text of a list, combo box or tabs, | starts a new line.
@@ -33,6 +35,15 @@ Combo boxes, spin boxes, sliders, progress bars and tabs
   Widgets of your own: a Canvas with a Draw and a Click routine. The
   bigger the system's font, the bigger the form: 8 by 16 units are
   always one letter.
+
+Pictures and layout
+  Image     asks for an .IMG file. Files: A.IMG|B.IMG has two pictures;
+            ctl_set(&main_led, 1) shows the second one.
+  Form properties, "Can be sized"; then Across and Down of each object
+  say whether it stays, stays in the middle, keeps to the other side or
+  grows with the window.
+  By code: ctl_hide, ctl_move, ctl_size, ctl_set; c is the object that
+  the event is about, and c->tag the number you gave it.
 
 Drawing (LIB\DRAW.H)
   A Draw routine only draws: 0,0 is the top left corner, and other
@@ -70,6 +81,8 @@ Common jobs
 Several languages
   Each routine of a form can be in C, assembler or BASIC. A double-click
   on an object asks for the language if the project has more than one.
+  Project, Events chooses it for each event, and can switch a routine
+  to another language: the old one stays as NAME_old.
   BASIC: DECLARE names routines of the others, EXPORT offers its own;
   C finds those in EXPORTS.H.
 
@@ -94,18 +107,31 @@ Multitasking
   Only an open combo box list and menus hold the screen, while they are
   open.
 
+Menus, About and Preferences
+  Project, Menu bar: an entry can open a form, call a routine, or both:
+  then the routine is called after the form, with it as f.
+  ABOUT.FRM is the About box: change it like any form. {name} and
+  {version} are filled in from Project, Settings.
+  New form, Preferences: a dialog that keeps its contents. Ask for them
+  with setting_number("prefs.sound", 1), in BASIC with SETTING$.
+
 The editor
   Control-arrow   word          Shift-arrow   line start/end, page
   Home            start         Shift-Home    end
   Shift-click     extends       Shift-Delete  deletes the line
   Undo            40 steps      Click margin  breakpoint (*)
+  Help       looks up the name at the cursor: what the routine does and
+             what its parameters mean. Insert writes a call of it.
   Control-J  goes to where the name at the cursor is declared: in C,
              assembly, headers and forms
   Control-Y  lists every place that declares or uses the name;
              double-click a line to go there
+  File, Preferences: { and } below each other, or the { at the end of
+  the line (K&R). Edit, Apply brace style changes a file to it.
   Colours are shown when the screen has 4 colours or more.
 
 Building
+  The output window comes to the front.
   Control-B builds, Control-T builds and runs, Control-D debugs. Under
   MiNT or MultiTOS the build runs in the background. Double-click an
   error to see the place.

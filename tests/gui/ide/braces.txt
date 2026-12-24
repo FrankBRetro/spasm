@@ -1,0 +1,49 @@
+menu File|New project
+type BRA
+key Return
+fsel C:\P\BRA.PRJ
+expect ABOUT.FRM
+clicktext Button
+click 240 60
+# the events of a button, and the comment above its new routine
+menu Project|Events
+expect it is pressed
+shot b1.ppm
+clicktext Click
+expect the form it belongs to
+# look up: a call with its parameters explained
+type int x0=0, y0=0, x1=1, y1=1;
+key Return
+type draw_line
+key Help
+expect Draws a line
+shot b3.ppm
+key Return
+expect where it starts
+# braces below each other while typing, and lined up
+key Return
+type if (f->x > 5) {
+key Return
+type draw_box(1, 2, 3, 4);
+key Return
+type }
+shot b4.ppm
+# the other style, for the whole file and back
+menu File|Preferences
+expect Braces in C
+shot b2.ppm
+clicktext K&R
+key Return
+menu Edit|Apply
+expect ) {
+key ^S
+menu File|Preferences
+clicktext Below each
+key Return
+menu Edit|Apply
+# building brings the output to the front
+key ^B
+expect Assembling
+expect Done
+shot b5.ppm
+key ^Q

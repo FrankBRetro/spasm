@@ -55,7 +55,7 @@ static int line_of(CONTROL *c, const char *s) { const char *t = c->text; int i, 
 static long set(char *a) {
     char *v = a + strcspn(a, " "); CONTROL *c; if (*v) *v++ = 0; c = find(a); if (!usable(c)) return STREX_FAILED; target = c; number = atol(v);
     if (c->type == CT_COMBO || c->type == CT_LIST || c->type == CT_TABS) { number = line_of(c, v); if (number < 0 && !(c->type == CT_COMBO && c->max)) return strex_fail("There is no such line."); }
-    else if (c->type == CT_BUTTON || c->type == CT_LABEL || c->type == CT_BOX || c->type == CT_CANVAS || c->type == CT_PROGRESS) return strex_fail("That control has nothing to set.");
+    else if (c->type == CT_BUTTON || c->type == CT_LABEL || c->type == CT_BOX || c->type == CT_CANVAS || c->type == CT_PROGRESS || c->type == CT_IMAGE) return strex_fail("That control has nothing to set.");
     else if (c->type != CT_EDIT) { if (!is_number(v)) return strex_fail("A number is expected."); if (c->type <= CT_RADIO) number = number != 0; if (c->type == CT_RADIO && !number) return strex_fail("Set another one of the group instead."); }
     strex_later(do_set, v); return 0;
 }

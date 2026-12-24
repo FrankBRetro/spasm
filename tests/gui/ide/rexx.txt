@@ -51,12 +51,33 @@ rexx 0 STATUS
 result =DONE
 rexx 0 OUTPUT
 result Done.
+rexx 0 OPEN C:\MAIN.FRM
+rexx 0 MENU Events
+rexx 0 SET events.item The menu bar
+shot e1.ppm
+expect app_quit
+rexx 0 CLICK events.cancel
+rexx 0 MENU Look up
+rexx 0 SET api.text scroll bars
+expect doc_size
+expect scroll bars follow
+shot e2.ppm
+rexx 0 CLICK Declaration
+rexx 0 WINDOWS
+result DOC.H
+rexx 0 LINE
+result void doc_size(
+shot e3.ppm
+rexx 0 KEY ^U
 rexx 0 BUILD NOWAIT
 rexx 0 STATUS
 result ING
 rexx 10 BUILD
 rexxuntil DONE|STATUS
 rexx 0 RUN
+rexx 0 WINDOWS
+result Output
+rexx 0 OPEN C:\REX.C
 rexx 0 TYPE  
 rexx 0 QUIT
 rexx 0 FORMS
