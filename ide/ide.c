@@ -72,6 +72,7 @@ void open_object(const char *p, int n) { Design *d; Win *w; open_file(p, 0); d =
 /* ---- files ---- */
 void open_file(const char *path, long line) {
     Win *w = by_path(path); const char *e;
+    if (has_ext(path, ".IMG")) { picture_open(path); return; }
     if (!w && has_ext(path, ".FRM")) { Design *d = calloc(1, sizeof(Design)); if (!d) { cannot("the form cannot be opened", "There is not enough memory."); return; } e = frm_load(&d->f, path); if (e) { cannot(leaf(path), e); free(d); return; } strcpy(d->path, path); d->sel = -1; w = win_open(W_FORM, "", d, NULL); if (!w) free(d); return; }
     if (!w) { Doc *d = doc_new(); if (!d) return; if ((e = doc_load(d, path)) != NULL) { cannot(leaf(path), e); doc_free(d); return; } w = win_open(W_EDIT, "", d, NULL); if (!w) { doc_free(d); return; } } else to_top(w);
     if (line && w->kind == W_EDIT) edit_goto(w, line);
@@ -85,7 +86,7 @@ static int save(Win *w) {
 static int save_everything(void) { Win *w; for (w = wins; w; w = w->next) if (dirty(w) && !save(w)) return 0; if (prj_dirty) { const char *e = prj_store(); if (e) { cannot(leaf(prj_path), e); return 0; } } return 1; }
 void win_close(Win *w) { if (dirty(w) && w->kind != W_PROJ) { int r = ask_save(*path_in(w) ? leaf(path_in(w)) : "UNTITLED"); if (r == 3 || (r == 1 && !save(w))) return; } win_kill(w); }
 static int close_all(void) {                    /* false: the user wants to stay */
-    Win *w; for (w = wins; w; w = w->next) if (dirty(w) && w->kind != W_PROJ) { int r; to_top(w); r = ask_save(*path_in(w) ? leaf(path_in(w)) : "UNTITLED"); if (r == 3 || (r == 1 && !save(w))) return 0; }
+    Win *w; if (!picture_leave()) return 0; for (w = wins; w; w = w->next) if (dirty(w) && w->kind != W_PROJ) { int r; to_top(w); r = ask_save(*path_in(w) ? leaf(path_in(w)) : "UNTITLED"); if (r == 3 || (r == 1 && !save(w))) return 0; }
     if (have_prj && prj_dirty) { int r = ask_save(leaf(prj_path)); const char *e; if (r == 3) return 0; if (r == 1 && (e = prj_store()) != NULL) { cannot(leaf(prj_path), e); return 0; } prj_dirty = 0; }
     while (wins) win_kill(wins); have_prj = 0; nbps = 0; nwin = 0; menus(); return 1;
 }
@@ -281,13 +282,15 @@ void bp_clear(void) { Win *w; nbps = 0; for (w = wins; w; w = w->next) if (w->ki
 /* ---- menu ---- */
 void file_new(void) { Doc *d = doc_new(); if (d && !win_open(W_EDIT, "", d, NULL)) doc_free(d); }
 void file_open(void) { char p[140]; strcpy(p, prj_dir); if (!pick(p, "Open", "*.*")) return; if (has_ext(p, ".PRJ")) load_project(p); else open_file(p, 0); }
-void file_save(void) { Win *w = win_top(); if (w) save(w); }
+void file_save(void) { Win *w = win_top(); if (picture_top()) pic_save(NULL, NULL); else if (w) save(w); }
 void file_saveas(void) { Win *w = win_top(); if (w && w->kind == W_EDIT && save_as(w)) { ((Doc *)w->d)->dirty = 1; save(w); } }
 void file_saveall(void) { save_everything(); prj_changed(); }
 void file_close(void) { Win *w = win_top(); if (w) win_close(w); }
 void file_quit(void) { if (stage) { app_alert(1, "[1][The project is still being|built. Please wait.][ OK ]"); return; } if (close_all()) app_quit(); }
 #define DO(e, f) { Win *w = win_top(); if (w && w->kind == W_EDIT) { e; } else if (w && w->kind == W_FORM) { f; } }
-void edit_mundo(void) DO(edit_undo(w), design_undo(w))
+static void undo_there(void);
+void edit_mundo(void) { if (picture_top()) { pic_undo(NULL, NULL); return; } undo_there(); }
+static void undo_there(void) DO(edit_undo(w), design_undo(w))
 void edit_mcut(void) DO(edit_cut(w, 0), design_copy(w, 1))
 void edit_mcopy(void) DO(edit_cut(w, 1), design_copy(w, 0))
 void edit_mpaste(void) DO(edit_paste(w), design_paste(w))
@@ -312,8 +315,8 @@ void win_mcycle(void) { Win *t = win_top(), *w; if (!wins) return; w = t && t->n
 void help_show(void) { char p[140]; Win *w; sprintf(p, "%sSPIDE.TXT", tool_dir); open_file(p, 0); w = win_top(); if (w && w->kind == W_EDIT && !stricmp(path_in(w), p)) ((Doc *)w->d)->readonly = 1; }
 void menus(void) {
     Win *w = win_top(); int e = w && w->kind == W_EDIT, f = w && w->kind == W_FORM, s = f && ((Design *)w->d)->sel >= 0, idle = have_prj && !stage;
-    menu_enable(&menu_file_save, w && w->kind != W_OUT); menu_enable(&menu_file_saveas, e); menu_enable(&menu_file_saveall, wins != NULL); menu_enable(&menu_file_close, w != NULL);
-    menu_enable(&menu_edit_mundo, e || f); menu_enable(&menu_edit_mcut, e || s); menu_enable(&menu_edit_mcopy, e || s); menu_enable(&menu_edit_mpaste, e || f); menu_enable(&menu_edit_mdelete, e || s); menu_enable(&menu_edit_mall, e); menu_enable(&menu_edit_mfind, e); menu_enable(&menu_edit_mnext, e && *find_what); menu_enable(&menu_edit_mreplace, e); menu_enable(&menu_edit_mgoto, e);
+    menu_enable(&menu_file_save, (w && w->kind != W_OUT) || picture_top()); menu_enable(&menu_file_saveas, e); menu_enable(&menu_file_saveall, wins != NULL); menu_enable(&menu_file_close, w != NULL);
+    menu_enable(&menu_edit_mundo, e || f || picture_top()); menu_enable(&menu_edit_mcut, e || s); menu_enable(&menu_edit_mcopy, e || s); menu_enable(&menu_edit_mpaste, e || f); menu_enable(&menu_edit_mdelete, e || s); menu_enable(&menu_edit_mall, e); menu_enable(&menu_edit_mfind, e); menu_enable(&menu_edit_mnext, e && *find_what); menu_enable(&menu_edit_mreplace, e); menu_enable(&menu_edit_mgoto, e);
     menu_enable(&menu_act_insert, have_prj && (e || f)); menu_enable(&menu_look_declared, e); menu_enable(&menu_look_used, e);
     menu_enable(&menu_form_new_, have_prj); menu_enable(&menu_form_mprops, f); menu_enable(&menu_form_mcode, f && have_prj); menu_enable(&menu_form_mevents, f && have_prj); menu_enable(&menu_form_mtree, f); menu_enable(&menu_about_edit, have_prj && prj.forms && prj.kind != PK_ACCESSORY); menu_enable(&menu_edit_mbraces, e && is_source(path_in(w)) == 1); menu_enable(&menu_menu_editor, have_prj && prj.forms); menu_enable(&menu_prj_addfile, have_prj); menu_enable(&menu_prj_remove, have_prj && prj.nfile); menu_enable(&menu_prj_props, have_prj);
     menu_enable(&menu_build_only, idle); menu_enable(&menu_build_run, idle); menu_enable(&menu_build_debug, idle); menu_enable(&menu_bp_menu, e); menu_enable(&menu_bp_clear, e); menu_enable(&menu_win_mproject, have_prj); menu_enable(&menu_win_mcycle, wins != NULL);

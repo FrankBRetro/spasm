@@ -99,7 +99,7 @@ events, the brace styles, About and Preferences as forms, menu entries that open
 backgrounds, icons, tables, folders, tool bars, dates and tool windows, long file names, the Inspector, *Insert action*, window events, and forms that scroll: those are newer than that run.
 
 The widget demo in `tests/gui/widgets` takes about 250 million instructions to build, four fifths of them in the assembler:
-two minutes on that 32 MHz machine, so some eight minutes on an 8 MHz ST (estimated). It needs about 1.7 MB. `examples/desktop`
+two minutes on that 32 MHz machine, so some eight minutes on an 8 MHz ST (estimated). It needs about 2 MB. `examples/desktop`
 needs 3 MB to build.
 
 ## Licence

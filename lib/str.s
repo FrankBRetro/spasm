@@ -80,6 +80,17 @@ _memmove:	move.l	4(sp),a0
 	bhs.s	_memcpy
 	add.l	d1,a0
 	add.l	d1,a1
+	move.l	a0,d0
+	move.l	a1,d2
+	or.l	d1,d0
+	or.l	d0,d2
+	btst	#0,d2
+	bne.s	.l			; all even: long words
+.q:	subq.l	#4,d1
+	bcs.s	.w
+	move.l	-(a1),-(a0)
+	bra.s	.q
+.w:	addq.l	#4,d1
 .l:	subq.l	#1,d1
 	bcs.s	.x
 	move.b	-(a1),-(a0)
@@ -110,11 +121,27 @@ _memcpy:	move.l	4(sp),a0
 	move.l	(a1)+,(a0)+
 	bra.s	.w
 .r:	addq.l	#4,d1
-.b:	subq.l	#1,d1
-	bcs.s	.x
-	move.b	(a1)+,(a0)+
-	bra.s	.b
+	beq.s	.x
+.r1:	move.b	(a1)+,(a0)+
+	subq.l	#1,d1
+	bne.s	.r1
 .x:	rts
+.b:	move.l	d1,d2			; from or to an odd place: eight letters at a time
+	lsr.l	#3,d2
+	beq.s	.b2
+.b1:	move.b	(a1)+,(a0)+
+	move.b	(a1)+,(a0)+
+	move.b	(a1)+,(a0)+
+	move.b	(a1)+,(a0)+
+	move.b	(a1)+,(a0)+
+	move.b	(a1)+,(a0)+
+	move.b	(a1)+,(a0)+
+	move.b	(a1)+,(a0)+
+	subq.l	#1,d2
+	bne.s	.b1
+.b2:	and.l	#7,d1
+	bne.s	.r1
+	rts
 _memset:	move.l	4(sp),a0
 	move.b	11(sp),d0
 	move.l	12(sp),d1

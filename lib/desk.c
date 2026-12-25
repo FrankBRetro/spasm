@@ -5,6 +5,7 @@
 #include <icon.h>
 #include <image.h>
 #include <drag.h>
+#include <tos.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -31,7 +32,7 @@ static IMAGE *look(CONTROL *c, int picked) {
 static int has_own(CONTROL *c) { ICON *i = I(c); const PICTURE *const *t = c->picture; int v = c->value < 0 ? 0 : c->value, n = 0; if (i->own) return i->own_sel != NULL; if (i->pic) return i->sel != NULL; if (!t) return 0; while (t[n*2]) n++; if (v >= n) v = n ? n - 1 : 0; return n && t[v*2+1] != NULL; }
 /* where it is, below the place that the designer gave it; r: all of it, p: the picture */
 static void spot(CONTROL *c, GRECT *r, GRECT *p) {
-    IMAGE *im = look(c, 0); int w = im ? im->w : 0, h = im ? im->h : 0, t = I(c) && *I(c)->shown ? strlen(I(c)->shown) * 6 + 4 : 0; GRECT b; ctl_rect(c, &b); r->w = w > t ? w : t; r->h = h + (t ? 10 : 0); r->x = b.x + (b.w - r->w) / 2; r->y = b.y; if (r->w < 8) r->w = 8; if (r->h < 8) r->h = 8; p->x = r->x + (r->w - w) / 2; p->y = r->y; p->w = w; p->h = h;
+    IMAGE *im = look(c, 0); int w = im ? im->w : 0, h = im ? im->h : 0, t = I(c) && *I(c)->shown ? strlen(I(c)->shown) * 6 + 4 : 0; GRECT b; ctl_rect(c, &b); r->w = w > t ? w : t; r->h = h + (t ? 10 : 0); r->x = b.x + (b.w - r->w) / 2; r->y = b.y; if (r->w < 8) r->w = 8; if (r->h < 8) r->h = 8; if (c->form->kind == FK_DESKTOP && (c->layout & 12) == AT_BOTTOM && r->h > b.h) r->y = b.y + b.h - r->h; p->x = r->x + (r->w - w) / 2; p->y = r->y; p->w = w; p->h = h;
 }
 static void cut(ICON *i) { sprintf(i->shown, strlen(i->caption) > CAPTION ? "%.17s..." : "%s", i->caption); }
 static void set_text(CONTROL *c, const char *s) {       /* "caption", or "caption\nfile>picked\nfile..." */
@@ -82,6 +83,28 @@ static void add(int parent, int o) { tree[o].ob_next = parent; if (tree[parent].
 static int layers(IMAGE *im, int parent, int o, int x, int y, int *b, int dark) {
     int i; _image_outline(im); for (i = -1; i < im->n + dark; i++) { BITBLK_ *k = &blk[(*b)++]; k->data = i < 0 ? im->mask : i == im->n ? im->dark : im->bits[i]; k->wb = im->words * 2; k->hl = im->h; k->x = k->y = 0; k->color = i < 0 ? 0 : i == im->n ? 1 : im->pen[i]; if (!k->data) continue; obj(o, G_IMAGE, 0, (long)k, x, y, im->words * 16, im->h); add(parent, o); if (i == im->n) tree[o].ob_state = 0x4000; o++; } return o;
 }
+/* ---- a picture behind everything ---- made as wide as the screen, so that the AES has few objects to draw */
+static IMAGE *wall; static int wall_how; static void *wall_pal; static void palette(FORM *f, int on);
+static IMAGE *fitted(const IMAGE *s, int w, int h, int stretch) {
+    IMAGE *d = calloc(1, sizeof(IMAGE)); int k, x, y, *from; if (!d) return NULL; d->w = w; d->h = h; d->words = (w + 15) / 16; d->n = s->n; from = malloc(w * sizeof(int));
+    for (k = 0; k < s->n; k++) { d->pen[k] = s->pen[k]; d->bits[k] = calloc(h, d->words * 2L); if (!d->bits[k] || !from) { free(from); image_free(d); return NULL; } }
+    for (x = 0; x < w; x++) from[x] = stretch ? (int)((long)x * s->w / w) : x % s->w;
+    for (k = 0; k < s->n; k++) for (y = 0; y < h; y++) {
+        const unsigned char *a = (const unsigned char *)s->bits[k] + (stretch ? (long)y * s->h / h : y % s->h) * s->words * 2; unsigned char *b = (unsigned char *)d->bits[k] + (long)y * d->words * 2;
+        if (!stretch && !(s->w & 7)) { int n = s->w >> 3; for (x = 0; x < (w + 7) >> 3; x++) b[x] = a[x % n]; } else for (x = 0; x < w; x++) if (a[from[x] >> 3] & 128 >> (from[x] & 7)) b[x >> 3] |= 128 >> (x & 7);
+    }
+    free(from); return d;
+}
+int desk_picture(FORM *f, const char *path, int how) {
+    IMAGE *im = NULL, *d; GRECT r; long *pal = NULL; if (*path) {
+        im = image_load(path); if (!im) return 0; wind_rect(0, WF_WORKXYWH, &r); 
+        if ((how & 3) == DESK_CENTRED) d = im; else { int all = (how & 3) == DESK_STRETCHED, h = all ? r.h : im->h; while (!all && h < 64) h += im->h; d = fitted(im, r.w, h, all); image_free(im); if (!d) return 0; }
+        im = d;
+    }
+    if (*path && how & DESK_COLOURS) { long h = Fopen(path, 0), n; if (h >= 0) { n = Fseek(0, h, 2); Fseek(0, h, 0); pal = calloc(1, n + 5); if (pal && Fread(h, n, pal + 1) == n) *pal = n; Fclose(h); } }
+    if (wall_pal) { palette(f, 0); f->palette = NULL; free(wall_pal); wall_pal = NULL; } if (pal) { wall_pal = pal; f->palette = pal; palette(f, active); }
+    image_free(wall); wall = im; wall_how = how & 3; form_redraw(f); return 1;
+}
 static void area(FORM *f, GRECT *d) { wind_rect(0, WF_WORKXYWH, d); f->ex = d->w - f->w * app_cw / 8; f->ey = d->h - f->h * app_ch / 16; if (f->ex < 0) f->ex = 0; if (f->ey < 0) f->ey = 0; }
 static void place(CONTROL *c, GRECT *r) {                /* on the screen */
     FORM *f = c->form; GRECT d; int l = c->layout; area(f, &d); r->x = d.x + c->x * app_cw / 8; r->y = d.y + c->y * app_ch / 16; r->w = c->w * app_cw / 8; r->h = c->h * app_ch / 16;
@@ -90,8 +113,14 @@ static void place(CONTROL *c, GRECT *r) {                /* on the screen */
 static int build(FORM *f) {
     CONTROL *c; int n = 2, nb = 1, nt = 1, o, b = 0, t = 0; GRECT d, r, p; OBJECT *ot = tree; BITBLK_ *ob = blk; TEDINFO *ote = ted; CONTROL **ow = who; int color = f->color, pat = f->pattern;
     EACH_(f, c) { IMAGE *im = c->type == CT_IMAGE ? _image_of(c) : c->type == CT_ICON ? look(c, icon_picked(c)) : NULL; n += 3; nt++; if (im) { n += im->n + 3; nb += im->n + 3; } }
+    if (wall) { int m = (wall->n + 2) * (wall_how == DESK_TILED ? 1 + 2000 / wall->h : 1); n += m; nb += m; }
     tree = calloc(n, sizeof(OBJECT)); blk = calloc(nb, sizeof(BITBLK_)); ted = calloc(nt, sizeof(TEDINFO)); who = calloc(n, sizeof(CONTROL *)); if (!tree || !blk || !ted || !who) { free(tree); free(blk); free(ted); free(who); tree = ot; blk = ob; ted = ote; who = ow; return 0; }
     area(f, &d); if (!color && !pat) { color = app_colours >= 16 ? 3 : 1; pat = 4; } obj(0, G_BOX, 0, 0x1100L | (pat && pat < 8 ? pat : 7) << 4 | color, d.x, d.y, d.w, d.h); o = 1;
+    if (wall) {
+        int mid = wall_how == DESK_CENTRED, x = mid ? (d.w - wall->w) / 2 : 0, y = mid ? (d.h - wall->h) / 2 : 0, k; if (!mid) tree->ob_spec = 0x1170;
+        else { obj(o, G_BOX, 0, 0x1170, x < 0 ? 0 : x, y < 0 ? 0 : y, x < 0 ? d.w : wall->w, y < 0 ? d.h : wall->h); add(0, o); o++; }
+        do { for (k = 0; k < wall->n; k++) { BITBLK_ *q = &blk[b++]; q->data = wall->bits[k]; q->wb = wall->words * 2; q->hl = wall->h; if (y + q->hl > d.h && !mid) q->hl = d.h - y; q->color = wall->pen[k]; obj(o, G_IMAGE, 0, (long)q, x, y, wall->words * 16, q->hl); add(0, o); o++; } y += wall->h; } while (wall_how == DESK_TILED && y < d.h);
+    }
     if (f->draw) { user.code = (long)_desk_glue; user.parm = 0; obj(o, G_USERDEF, 0, (long)&user, 0, 0, d.w, d.h); add(0, o); o++; }
     EACH_(f, c) {
         IMAGE *im; c->ob = 0; if (c->flags & CF_HIDDEN || c->page) continue;
@@ -112,8 +141,9 @@ static void changed(CONTROL *c) {                /* where it was, and where it i
 }
 
 /* ---- colours: those of a picture, while the program is in front ---- */
+static const short (*own_rgb)[3];
 static void palette(FORM *f, int on) {
-    const unsigned char *p = f->palette; int i, k, n, light = 0, dark = 0; long l = -1, m = 0x7fffffff; if (!p || on == pal_on || app_colours < 4 || app_colours > 256) return; n = app_colours < 16 ? app_colours : 16;
+    const unsigned char *p = f->palette; int i, k, n, light = 0, dark = 0; long l = -1, m = 0x7fffffff; if (!p && own_rgb && on != pal_on && app_colours >= 4 && app_colours <= 256) { short v[3]; n = app_colours < 16 ? app_colours : 16; for (i = 0; i < n; i++) { if (on && !have_pal) vq_color(app_vdi, i, 0, old_pal[i]); for (k = 0; k < 3; k++) v[k] = on ? own_rgb[i][k] : old_pal[i][k]; vs_color(app_vdi, i, v); } if (on) have_pal = 1; pal_on = on; return; } if (!p || on == pal_on || app_colours < 4 || app_colours > 256) return; n = app_colours < 16 ? app_colours : 16;
     if (on) { short c[16][3], v[3]; int head = p[6] << 8 | p[7], np = 1 << (p[8] << 8 | p[9]), pen = 2; p += 4; if (memcmp(p + 16, "XIMG", 4) || head < 11 + 3 * np) return; if (np > n) np = n; for (i = 0; i < np; i++) { long s; for (k = 0; k < 3; k++) c[i][k] = p[22+i*6+k*2] << 8 | p[23+i*6+k*2]; s = c[i][0] * 3L + c[i][1] * 5L + c[i][2] * 2L; if (s > l) { l = s; light = i; } if (s < m) { m = s; dark = i; } }
         if (!have_pal) { have_pal = 1; for (i = 0; i < n; i++) vq_color(app_vdi, i, 0, old_pal[i]); } for (i = 0; i < np; i++) { for (k = 0; k < 3; k++) v[k] = c[i][k]; vs_color(app_vdi, i == light ? 0 : i == dark ? 1 : pen++, v); } }
     else for (i = 0; i < n && have_pal; i++) vs_color(app_vdi, i, old_pal[i]);
@@ -137,11 +167,14 @@ int _desk_event(int what, FORM *f, CONTROL *c, void *p) {
     }
     return 0;
 }
+void desk_colours(FORM *f, const short (*rgb)[3]) { palette(f, 0); own_rgb = rgb; have_pal = 0; palette(f, in_front()); _pictures_again(); if (f == _desk_form) form_redraw(f); }
 void desk_fill(FORM *f, int color, int pattern) { f->color = color; f->pattern = pattern; form_redraw(f); }
 
 /* ---- icons made by the program ---- */
-static int free_at(FORM *f, CONTROL *me_, int x, int y) { CONTROL *c; for (c = icon_next(f, NULL); c; c = icon_next(f, c)) if (c != me_ && abs(c->x - x) < 80 && abs(c->y - y) < 56) return 0; return 1; }
-static void settle(FORM *f, CONTROL *c) { GRECT d; int x, y, h, w; wind_rect(0, WF_WORKXYWH, &d); w = d.w * 8 / app_cw; h = d.h * 16 / app_ch; for (x = 8; x < w - 72; x += 88) for (y = 8; y < h - 56; y += 64) if (free_at(f, c, x, y)) { c->x = x; c->y = y; return; } c->x = c->y = 8; }
+/* icons are always 32 pixels high, so with a low font they need more of the font's lines */
+static int apart(void) { int n = (48 * 16 + app_ch - 1) / app_ch; return n < 64 ? 64 : n; }
+static int free_at(FORM *f, CONTROL *me_, int x, int y) { CONTROL *c; for (c = icon_next(f, NULL); c; c = icon_next(f, c)) if (c != me_ && abs(c->x - x) < 80 && abs(c->y - y) < apart() - 8) return 0; return 1; }
+static void settle(FORM *f, CONTROL *c) { GRECT d; int x, y, h, w; wind_rect(0, WF_WORKXYWH, &d); w = d.w * 8 / app_cw; h = d.h * 16 / app_ch; for (x = 8; x < w - 72; x += 88) for (y = 8; y < h - apart() + 8; y += apart()) if (free_at(f, c, x, y)) { c->x = x; c->y = y; return; } c->x = c->y = 8; }
 CONTROL *icon_add(CONTROL *like, const char *caption, int x, int y) {
     MORE *m = calloc(1, sizeof(MORE)), **p; CONTROL *c; if (!m) return NULL; c = &m->c; *c = *like; c->flags &= ~(CF_HIDDEN | CF_PICKED); c->flags &= 0x3fff; c->layout = 0; c->data = NULL; c->ob = 0; make(c); if (!I(c)) { free(m); return NULL; } if (I(like)) { I(c)->pic = I(like)->pic; I(c)->sel = I(like)->sel; } set_text(c, caption); c->w = 72; c->h = 48; c->x = x; c->y = y; if (x < 0 || y < 0) settle(c->form, c); for (p = &more; *p; p = &(*p)->next) ; *p = m; changed(c); return c;
 }

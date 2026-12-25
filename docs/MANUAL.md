@@ -30,7 +30,7 @@ arrows a little differently.*
 
 ## 1. Installing
 
-SpIDE needs 80 columns (ST medium or high resolution, or better) and about 1.7 MB of free memory (2.2 MB with a background, 3 MB for `examples/desktop`) to build a program with
+SpIDE needs 80 columns (ST medium or high resolution, or better) and about 2 MB of free memory (2.6 MB with a background, 3 MB for `examples/desktop`) to build a program with
 forms.
 
 **On an Atari:** copy the `atari` folder to the hard disk, under any name. These belong together:
@@ -147,6 +147,9 @@ Choose *Title*, *Entry* or *Line*, fill in the text and click *Add*. An entry ha
 
 *Change* takes over what you have typed for the entry that is chosen. *Code...* goes to its routine, and makes it if there is
 none. When you press OK, SpIDE adds all routines that do not exist yet.
+
+An AES up to version 4 has room for a menu of a quarter of the screen, and one that is bigger crashes it. So a menu that does not fit loses its lines first, then its
+shortcuts, which still work, and at last the ends of its words. In ST low that happens from about 10 entries on: there several short menus are better than one long one.
 
 ### The About box and preferences
 
@@ -301,6 +304,7 @@ The actions are in `LIB\ACTIONS.TXT`, and you can add your own. *Look up* (Help)
 | Files | the same | the folder it starts with | the row from 0, or -1 |
 | Toolbar | Click | its buttons | the button from 0 |
 | Date | Change; Click is a double-click | the first date, `2026-12-24`; nothing is today | the day, as a number |
+| Grid | Change: another cell | rows, columns and their width: `100 26 9`, or columns as a table has them | the row from 0 |
 
 Every object that can be seen has two more events: *Over*, when the mouse comes or goes (`f->over` is 1 or 0), and *Drop*, when
 something is dropped on it.
@@ -324,10 +328,15 @@ A *Toolbar* has a line for each button, with `|` between them in its text:
 |---|---|
 | `Save` | a button |
 | `=SAVE.IMG` | a button with a picture |
+| `=SAVE.IMG ~Save the file` | the same, and the words appear when the mouse rests on it |
+| `=SAVE.IMG Save` | with a small caption below the picture |
 | `Bold!` | stays down until the next click |
 | `Pen?\|Line?\|Box?` | stays down until one of its neighbours is pressed |
 | `Style:Plain;Bold;Italic` | opens a menu |
 | `-` | a gap |
+
+The folder `icons` of the spasm project has some eighty pictures for tool bars that go together: `NEW`, `OPEN`, `SAVE`, `CUT`, `UNDO`, `PLAY` and so
+on. Copy those that you need beside your project. In ST medium, where dots are twice as high as wide, they are drawn half as high.
 
 Higher than one row, it is a grid of tools. Its Click routine finds the number of the button in `ctl_value(c)`, counted from 0
 with the gaps, and the entry of a menu with `toolbar_choice(c)`:
@@ -356,8 +365,26 @@ ctl_redraw(&main_list);
 for (i = table_picked(c, -1); i >= 0; i = table_picked(c, i)) ...
 ```
 
+Money is sorted as such, also when it is written `£1,234.50`. A coloured box at the beginning of a cell shows what a row belongs to, as in the list of
+EdCounts: `strcpy(table_swatch(cell, RED, SOLID), "Food")`.
+
 In BASIC, `main_list.text$` sets all rows at once, with `CHR$(9)` between the columns and `CHR$(10)` between the rows. `ME.line$` is
 the chosen row.
+
+### Grids
+
+A *Grid* is for spreadsheets, timetables and data sheets. It keeps no texts, but asks your routine for each cell that it draws, so it can have
+thousands of rows:
+
+```c
+void cell(CONTROL *c, int row, int col, GRIDCELL *g) { sprintf(g->text, "%d", row * col); }
+int store(CONTROL *c, int row, int col, const char *text) { return put_away(row, col, text); }
+
+void main_opened(FORM *f, CONTROL *c) { grid_source(&main_grid1, cell, store); }
+```
+
+With a store routine cells can be changed: typing replaces one, F2 or a double-click changes what is there. A cell can have its own colours, style
+and alignment. The scroll bars are the window's. If there are text fields in the window too, a click into the grid gives it the keys, and so does `ctl_focus`. `GRID.H` explains the rest.
 
 ### Dates
 
@@ -424,6 +451,22 @@ The **Files** object shows a folder and opens the folders in it by itself. `file
 (as icons) do the rest. `FOLDER.H` also reads, copies, moves, renames and deletes files and folders, and starts programs.
 Dates, colours and columns of your own: use `folder_read` and a Table.
 
+Two routines of your own can take part, which is enough for a whole desktop:
+
+    int look(const char *folder, const FILEINFO *f, const PICTURE **icon)
+    {
+        if (f->name[0] == '.')
+        {
+            return 0;               /* leave it out */
+        }
+        return 1;                   /* show it; *icon = &my_picture gives it another picture */
+    }
+
+    files_look = look;              /* in the project's Init routine */
+
+`folder_step` is called before each file that is copied, moved or deleted, also those in folders. It can show how far the work is, and
+stops it by returning 0. In a Drop routine `table_at(c, f->x, f->y)` tells which row something was dropped on.
+
 For several windows of a kind, `form_new(&frm_lister)` makes another one like the form. In its routines use `f`, `c` and
 `form_control(f, "files")`, because `&lister_files` is only the first.
 
@@ -445,6 +488,9 @@ app_every(500, blink);
 ```
 
 `ctl_set_text(&main_led, "OTHER.IMG")` loads another file while the program runs. `IMAGE.H` has `image_load` and `draw_image` for Draw routines.
+
+*Project > Picture...*, or *Change the picture* in the Inspector, opens the picture editor: pictures and icons up to 64 dots wide in 16 colours, with pens,
+boxes and fill.
 
 ### Layout
 
@@ -800,6 +846,76 @@ In programs with forms there are also:
 
 *Remember its place* in a form's properties opens its window where it was the last time.
 
+### Themes
+
+One menu entry gives a program themes:
+
+```
+item "Theme..." click=theme_choose
+```
+
+The user then chooses among EdWord's colours, from *Aubergine* to *Terracotta*, and among four looks: as the system, bevelled, flat, or round. The choice is for all
+programs with such an entry. It is kept in `THEME.INF` in the folder that contains the programs' folders, and those that are running change at once.
+
+![The same dialog with four themes](images/themes.png)
+
+The colours need a screen with 256 colours or more. They go into the pens 250 to 255, which EdWord uses too, and the pens are given back at the end. The looks work on
+every screen. Frames of windows, menus and alerts stay the system's.
+
+For drawing of your own `THEME.H` has the pens `app_face`, `app_light`, `app_dark` and `app_ink`. They are right with and without a theme. A program grows by
+about 10 KB; one without the menu entry does not grow.
+
+### Working with other programs
+
+| | |
+|---|---|
+| `clip_clear()`, `clip_put("TXT", data, size)`, `clip_get("TXT", &size)` | the clipboard, one file for each kind: `TXT`, `CSV`, `GEM`, `IMG`, `WAV` |
+| `share_files(routine)`, `share_listen(routine)` | files that the desktop or other programs send; the second one for programs with documents |
+| `share_open("FSHEET", path)` | opens a file in another program, which is started if necessary |
+| `share_changed(path)` | tells the desktop that a file is new |
+| `strex_ask("FCONTACT", "ADDRESS Ann", &answer)` | asks another program through its STREX port |
+| `contact_address()` | asks the user whose address, and gets it from FContact |
+
+These are in `SHARE.H`, `STREX.H` and `CONTACT.H`. `META.H` writes drawings as GEM metafiles, with the routines of `DRAW.H`, and shows them.
+
+### Charts
+
+`CHART.H` draws into a canvas: a pie, bars with a mark such as a budget, or columns that are made of parts, such as months, with a line through them.
+They fit themselves to the room there is, choose a scale, and use patterns where colours are few.
+
+![EdCounts: a pie, and month by month](images/charts.png)
+
+```c
+static CHART chart;
+static CHARTITEM items[] = { { "Rent", 72500, 75000 }, { "Food", 31520, 35000 } };       /* name, value, mark */
+
+void pie_draw(FORM *f, CONTROL *c)                      /* before that: chart_color(i, &items[i].color, &items[i].pattern) for each */
+{
+    GRECT r;
+    ctl_rect(c, &r);
+    chart_pie(&chart, r.w, r.h, items, 2, money);       /* money writes a value; NULL: as a number */
+}
+
+void pie_click(FORM *f, CONTROL *c)
+{
+    int i = chart_at(&chart, (int)f->x, (int)f->y);     /* which one was clicked */
+}
+```
+
+Between `meta_begin` and `meta_end` the same routine writes a GEM drawing, for the clipboard or a file.
+
+### Sounds
+
+`SOUND.H` reads and writes `.WAV`, `.AVR` and `.AU` files, and plays them while the program goes on: with 8 bits on an STE or TT, with 16 on a Falcon.
+
+```c
+SOUND *s = sound_load("BANG.WAV");
+sound_play(s, 0, s->frames, 0);
+app_every(100, more);                           /* void more(FORM *f, CONTROL *c) { if (sound_at() < 0) app_every(0, NULL); } */
+```
+
+`sound_at` tells which place is heard, and gives the sound chip what comes next, so it has to be called now and then.
+
 ### Several languages in one program
 
 A form calls its routines by name, so each of them can be written in C, assembler or BASIC, whichever suits it. If a project has
@@ -891,6 +1007,7 @@ end
 | `CLICK object` | by name or by the text on it |
 | `KEY name`, `TYPE text` | `KEY Return`, `KEY ^S`, `KEY Shift-Up` |
 | `MENU entry` | by its text |
+| `THEME`, `THEME name look` | tells or changes the theme, if the program has them |
 | `VERSION`, `ERROR`, `QUIT` | |
 
 Your own program gets a port with one call, in the first form's *Open* routine:

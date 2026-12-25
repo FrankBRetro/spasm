@@ -53,6 +53,65 @@ PRINT EXIST("T.TXT")
         with open(os.path.join(TMP, 'E.C'), 'w') as f: f.write('#include <stdio.h>\nint Triple(int n); const char *hi(const char *s, double x); int main(void) { printf("%d ", Triple(5)); printf("%s|%s\\n", hi("C", 1.5), hi(0, 2)); return 0; }\n')
         self.compile('EXPORT FUNCTION Triple%(n%)\nRETURN n%*3\nENDFUNC\nEXPORT FUNCTION hi$(s$,x#)\nRETURN "Hi "+s$+STR$(x#)\nENDFUNC\n'); r = sh(SPCC, '-quiet', '-L' + LIB, *FLAGS, '-o', 't.s', 'E.C', 'T.BAS'); self.assertEqual(r.stderr, ''); a = sh(SPASM, '-quiet', '-nosym', '-Ftos', '-o', 't.prg', 't.s'); self.assertEqual(a.returncode, 0, a.stderr); self.assertEqual(sh(EMU, 't.prg').stdout.replace('\r', ''), '15 Hi C1.5|Hi 2\n')
         self.bad('EXPORT FUNCTION f(n%)\nRETURN 1\nENDFUNC\n', 1, 'needs its type'); self.bad('EXPORT PROCEDURE f(n)\nRETURN\n', 1, 'need their types')
+    def test_insert_and_delete(self):
+        self.run_bas("""DIM a%(4),b$(3),c#(2),d|(5),e!(2)
+FOR i%=0 TO 4
+a%(i%)=i%
+NEXT i%
+INSERT a%(1)=99
+PRINT a%(0);a%(1);a%(2);a%(3);a%(4)
+DELETE a%(0)
+PRINT a%(0);a%(1);a%(2);a%(3);a%(4)
+b$(0)="nought"
+b$(1)="one"
+INSERT b$(0)=b$(1)+b$(0)
+PRINT b$(0);",";b$(1);",";b$(2);",";b$(3)
+INSERT b$(1+1)=b$(2)
+DELETE b$(0)
+PRINT b$(0);",";b$(1);",";b$(2);",";b$(3);"|"
+FOR i%=1 TO 500
+INSERT b$(0)="number"+STR$(i%)
+DELETE b$(i% MOD 4)
+NEXT i%
+PRINT b$(1);LEN(b$(3))
+INSERT c#(0)=1.5
+INSERT c#(1)=2
+PRINT c#(0)+c#(1)
+d|(4)=5
+INSERT d|(0)=257
+PRINT d|(0);d|(5)
+INSERT e!(1)=5
+PRINT e!(1)
+change(a%())
+PRINT a%(0)
+insert=4
+PRINT insert
+PROCEDURE change(VAR z%())
+INSERT z%(0)=-5
+RETURN
+""", '099123\n991230\nonenought,nought,one,\nnought,one,one,|\n?\n3.5\n15\n-1\n-5\n4\n'.replace('?', self.after_500()))
+        self.stops('DIM a%(3)\nINSERT a%(4)=1\n', 2, 'the index 4 is outside the array (0 to 3)'); self.stops('DIM a%(3,3)\nDELETE a%(1)\n', 2, 'this array has more than one index')
+        self.bad('DIM a%(3)\nINSERT a%(1)\n', 2, 'after the element'); self.bad('DELETE a\n', 1, 'needs an element'); self.bad('DIM a%(3,3)\nDELETE a%(1,1)\n', 2, 'one index')
+    def after_500(self):
+        b = ['nought', 'one', 'one', '']
+        for i in range(1, 501): b = (['number%d' % i] + b)[:4]; del b[i % 4]; b.append('')
+        return b[1] + str(len(b[3]))
+    def test_index_is_checked(self):            # without a call if all is well
+        self.stops('DIM a%(3,3)\nPRINT a%(1)\n', 2, 'this array has more than one index'); self.stops('DIM a%(3)\ni%=-1\nPRINT a%(i%)\n', 3, 'the index -1 is outside the array (0 to 3)'); self.stops('DIM a%(3)\nERASE a%()\na%(0)=1\n', 3, 'the array has no size yet: DIM must come first')
+        a = [9 - i for i in range(10)]; a[a[1] + 1] = a[a[3] - 1] + a[1] + a[2]; b = [i * 7 % 10 for i in range(10)]
+        def f(n): return 0 if n == 0 else (b[f(n - 1)] + n) % 10
+        self.run_bas('DIM a%(9),b%(9)\nFOR i%=0 TO 9\na%(i%)=9-i%\nb%(i%)=i%*7 MOD 10\nNEXT i%\nPRINT a%(a%(a%(2)))\na%(a%(1)+1)=a%(a%(3)-1)+a%(@next%)+a%(@next%)\nPRINT a%(9);k%\nPRINT @down%(9)\nFUNCTION next%\nINC k%\nRETURN k%\nENDFUNC\nFUNCTION down%(n%)\nIF n%=0\nRETURN 0\nENDIF\nRETURN (b%(@down%(n%-1))+n%) MOD 10\nENDFUNC\n', '7\n%d2\n%d\n' % (a[9], f(9)))
+    def test_text_compared(self):               # MID$ and CHR$ in conditions are done without new texts: against Python
+        rnd = random.Random(5); src, want = [], []
+        for _ in range(150):
+            a = ''.join(rnd.choice('ab c') for _ in range(rnd.randrange(6))); b = ''.join(rnd.choice('ab c') for _ in range(rnd.randrange(4))); i = rnd.randrange(-1, 8); n = rnd.randrange(0, 5); f = rnd.randrange(0, 8)
+            part = a[max(i - 1, 0):][:n]; rest = a[max(i - 1, 0):]
+            src.append('a$="%s"\nb$="%s"\ni%%=%d\nn%%=%d\nPRINT MID$(a$,i%%,n%%)=b$;MID$(a$,i%%)<>b$;a$=b$;a$<>b$;INSTR(a$,b$);INSTR(a$,b$,%d);UPPER$(a$);LOWER$(UPPER$(b$));LEN(MID$(a$,i%%))' % (a, b, i, n, f))
+            at = lambda k: 0 if not b else a.find(b, max(k, 1) - 1) + 1
+            want.append(''.join(str(x) for x in (-(part == b), -(rest != b), -(a == b), -(a != b), at(1), at(f), a.upper(), b, len(rest))))
+        self.run_bas('\n'.join(src) + '\n', '\n'.join(want) + '\n')
+        self.run_bas('a$="x"+CHR$(9)+CHR$(0)+CHR$(200)+"@[`{Zz"\nPRINT MID$(a$,2,1)=CHR$(9);INSTR(a$,CHR$(0));ASC(MID$(a$,4));UPPER$(MID$(a$,5));LOWER$(MID$(a$,5))\nb$=STRING$(70000,"-")+"+"\nPRINT INSTR(b$,"+");" ";INSTR(b$,"+",70001);" ";INSTR(b$,"+",70002);" ";INSTR(b$,"-+");" ";INSTR(b$,"*")\nIF MID$(a$,1,1)="x" AND NOT a$="" AND (LEN(a$)=10 OR a$="y")\nPRINT "yes"\nENDIF\nPRINT (1<2)+(2<1)+(1<2 AND 3<4);NOT 1<2;NOT 5\nIF 1<2 AND 2\nPRINT "and"\nENDIF\n', '-13200@[`{ZZ@[`{zz\n70001 70001 0 70000 0\nyes\n-20-6\nand\n')
+    def test_tab_in_a_file(self): self.run_bas('OPEN "O",#1,"T.TXT"\nPRINT #1,"abc";TAB(6);"d"\nPRINT #1,"x"+CHR$(10)+"yz";TAB(5);"e"\nPRINT #1,STRING$(3000,"q")\nCLOSE #1\na$=READFILE$("T.TXT")\nPRINT INSTR(a$,"d");INSTR(a$,"e")-INSTR(a$,"y");LEN(a$)\nKILL "T.TXT"\n', '643019\n')
     def test_memory_comes_back(self): self.run_bas('''FOR i%=1 TO 3000
   a$=a$+"x"
   IF LEN(a$+"y")>50

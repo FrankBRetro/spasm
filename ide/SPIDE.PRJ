@@ -13,6 +13,7 @@ file "LOOKUP.C"
 file "API.C"
 file "ACTION.C"
 file "INSPECT.C"
+file "PICTURE.C"
 file "BRACES.C"
 file "REXX.C"
 file "NEWPRJ.FRM"
@@ -29,6 +30,7 @@ file "API.FRM"
 file "ACTIONS.FRM"
 file "TREE.FRM"
 file "INSPECT.FRM"
+file "PICTURE.FRM"
 file "PREFS.FRM"
 file "ABOUT.FRM"
 menu "File"
@@ -43,6 +45,7 @@ menu "File"
  item "Close\t^U" click=file_close
  line
  item "Preferences..." open=prefs click=prefs_done
+ item "Theme..." click=theme_choose
  line
  item "Quit\t^Q" click=file_quit
 menu "Edit"
@@ -72,6 +75,7 @@ menu "Project"
  item "Events..." click=form_mevents
  item "Structure..." click=form_mtree
  item "Code\t^K" click=form_mcode
+ item "Picture..." click=picture_menu
  item "About box..." click=about_edit
  line
  item "Add file..." click=prj_addfile

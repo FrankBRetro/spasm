@@ -22,7 +22,7 @@ static void parts(const GRECT *r, int *top, int *w, int *h) { *top = 2 * app_ch 
 static long corner(long shown) { return shown - (date_weekday(shown) - _date_first + 7) % 7; }
 static void month(const GRECT *r, long shown, long day, NOTE *notes, int off) {
     int top, w, h, i, l, x, y, m, big, today_ = date_today(); long d = corner(shown); char t[40]; const char *s; parts(r, &top, &w, &h); big = h >= 2 * app_ch; date_split(shown, NULL, &m, NULL);
-    box(r->x, r->y, r->w, r->h, 0); box(r->x, r->y, r->w, app_ch + 4, app_3d ? 8 : 0); date_format(shown, "%B %y", t, 40); l = strlen(t); text(r->x + (r->w - vqt_width(V, t, l)) / 2, r->y + 2, t, l, 1, off, r->w - 5 * app_cw); arrow(r->x + app_cw, r->y + app_ch / 2 + 2, -1); arrow(r->x + r->w - 1 - app_cw, r->y + app_ch / 2 + 2, 1); line(r->x, r->y + app_ch + 4, r->x + r->w - 1, r->y + app_ch + 4);
+    box(r->x, r->y, r->w, r->h, 0); box(r->x, r->y, r->w, app_ch + 4, app_face); date_format(shown, "%B %y", t, 40); l = strlen(t); text(r->x + (r->w - vqt_width(V, t, l)) / 2, r->y + 2, t, l, 1, off, r->w - 5 * app_cw); arrow(r->x + app_cw, r->y + app_ch / 2 + 2, -1); arrow(r->x + r->w - 1 - app_cw, r->y + app_ch / 2 + 2, 1); line(r->x, r->y + app_ch + 4, r->x + r->w - 1, r->y + app_ch + 4);
     for (i = 0; i < 7; i++) { s = _date_name(0, (i + _date_first) % 7, &l); if (vqt_width(V, s, l) > w - 4) l = l > 3 && w >= 4 * app_cw ? 3 : l > 2 ? 2 : l; x = r->x + (r->w - 1) * i / 7; text(x + (w - vqt_width(V, s, l)) / 2 + 1, r->y + app_ch + 6, s, l, 1, off, w); } line(r->x, r->y + top - 1, r->x + r->w - 1, r->y + top - 1);
     for (i = 0; i < 42; i++, d++) {
         int dm, dd, on = d == day, ink, row = 0; NOTE *n; x = r->x + (r->w - 1) * (i % 7) / 7; w = r->x + (r->w - 1) * (i % 7 + 1) / 7 - x; y = r->y + top + (r->h - top - 1) * (i / 7) / 6; h = r->y + top + (r->h - top - 1) * (i / 7 + 1) / 6 - y; date_split(d, NULL, &dm, &dd); if (big && i % 7) line(x, y, x, y + h - 1); if (big && i >= 7) line(x, y, x + w - 1, y);
@@ -55,7 +55,7 @@ static void choose(CONTROL *c, long day) { CAL *a = C(c); int other = day != a->
 static void draw(CONTROL *c) {
     CAL *a = C(c); GRECT r; char t[40]; int off = c->flags & CF_DISABLED ? 2 : 0, w = 2 * app_cw + 2; ctl_rect(c, &r); vsl_type(V, 1); vsl_width(V, 1); if (!field(&r)) { month(&r, a->shown, a->day, a->note, off); return; }
     box(r.x, r.y, r.w, r.h, 0); frame(&r); { static const char *const how[] = { "%A %d %B %y", "%a %d %B %y", "%a %d %b %y", "%d %b %y", "%y-%m-%D" }; int i; for (i = 0; i < 5; i++) { date_format(a->day, how[i], t, 40); if (vqt_width(V, t, strlen(t)) <= r.w - w - app_cw) break; } } text(r.x + app_cw / 2, r.y + (r.h - app_ch) / 2, t, strlen(t), 1, off, r.w - w - app_cw);
-    box(r.x + r.w - w, r.y + 1, w - 1, r.h - 2, app_3d ? 8 : 0); line(r.x + r.w - w, r.y, r.x + r.w - w, r.y + r.h - 1); arrow(r.x + r.w - w / 2, r.y + r.h / 2, 0);
+    box(r.x + r.w - w, r.y + 1, w - 1, r.h - 2, app_face); line(r.x + r.w - w, r.y, r.x + r.w - w, r.y + r.h - 1); arrow(r.x + r.w - w / 2, r.y + r.h / 2, 0);
 }
 static void click(CONTROL *c) {
     CAL *a = C(c); FORM *f = c->form; GRECT r; long day; int k; if (c->flags & CF_DISABLED) return; ctl_rect(c, &r); if (field(&r)) { day = pick(&r, a->day); if (day != DATE_NONE) choose(c, day); return; }

@@ -62,6 +62,18 @@ size_t fread(void *p, size_t size, size_t n, FILE *f) {
 size_t fwrite(const void *p, size_t size, size_t n, FILE *f) {
     const char *b = p; size_t want = size * n, i;
     if (f->h > 5 && want >= BUFSIZ) { to_mode(f, 2); if (put_out(f)) return 0; return Fwrite(f->h, want, p) == want ? n : 0; }
+    if (f->h > 5 && f != stderr)                /* a file: whole pieces */
+    {
+        to_mode(f, 2);
+        for (i = 0; i < want; )
+        {
+            size_t k = BUFSIZ - f->n;
+            if (k > want - i) k = want - i;
+            memcpy(f->buf + f->n, b + i, k); f->n += k; i += k;
+            if (f->n == BUFSIZ && put_out(f)) break;
+        }
+        return size ? i / size : 0;
+    }
     for (i = 0; i < want; i++) if (fputc(b[i], f) == EOF) break;
     return size ? i / size : 0;
 }

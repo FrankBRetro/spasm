@@ -34,7 +34,7 @@ void insp_page(FORM *f, CONTROL *c) { (void)f; (void)c; *last_rows = 0; insp_ref
 void insp_row(FORM *f, CONTROL *c) { (void)f; (void)c; show_value(); form_front(&frm_insp); ctl_focus(&insp_value); }
 void insp_act(FORM *f, CONTROL *c) {
     char v[100], list[200], *q; int r = row(), kind, k, n = 0, page = ctl_value(&insp_pages); GRECT at; (void)f; (void)c; if (!alive() || r < 0) return; kind = design_get(of, page, r, v, NULL);
-    if (kind == IP_EVENT) { design_go(of, r); return; } if (kind == IP_YES) { apply(!strcmp(v, "yes") ? "no" : "yes"); return; } if (kind == IP_FILE) { char p[80]; *p = 0; if (pick_image(p)) apply(p); return; } if (kind != IP_CHOICE) return;
+    if (kind == IP_EVENT) { design_go(of, r); return; } if (kind == IP_YES) { apply(!strcmp(v, "yes") ? "no" : "yes"); return; } if (kind == IP_FILE) { char p[140]; *p = 0; if (*v) { ctl_rect(&insp_value, &at); k = _popup(&at, "Choose...\nChange the picture...", -1); if (k < 0) return; if (k) { v[strcspn(v, "|/")] = 0; path_of(p, v); picture_open(p); return; } } if (pick_image(p)) apply(p); return; } if (kind != IP_CHOICE) return;
     design_choices(of, r, list); for (q = list, k = 0; *q; k++) { int l = strcspn(q, "\n"); if (l == strlen(v) && !strncmp(q, v, l)) n = k; q += l; if (*q) q++; } ctl_rect(&insp_value, &at); k = _popup(&at, list, n); if (k < 0) return; for (q = list; k--; q += strcspn(q, "\n") + 1) ; q[strcspn(q, "\n")] = 0; apply(q);
 }
 void insp_twice(FORM *f, CONTROL *c) { insp_act(f, c); }

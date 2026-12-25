@@ -5,7 +5,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <tos.h>
-struct DOC { long w, h, left, top; int sx, sy, dirty, fulled, failed; char path[130], title[40]; };
+struct DOC { long w, h, left, top; int sx, sy, dirty, fulled, failed; char path[130], title[60]; };
 extern const short app_multidoc;                /* the project: one window for each document, or one for all */
 static FORM *dead;                              /* closed ones: whoever called us may still look at them */
 static int asking;
@@ -16,7 +16,7 @@ FORM *doc_top(void) { FORM *f = form_top(); return f && f->doc ? f : NULL; }
 const char *doc_path(FORM *f) { return f->doc->path; }
 static const char *leaf(const char *p) { const char *q = p; for (; *p; p++) if (*p == '\\' || *p == '/' || *p == ':') q = p + 1; return q; }
 static void menus(void) { MENUITEM *m; FORM *f = doc_top(); if (!f) f = doc_next(NULL); for (m = app_menu; m->kind != MK_END; m++) if (m->kind == MK_ITEM && (m->click == doc_menu_save || m->click == doc_menu_save_as || m->click == doc_menu_close)) menu_enable(m, f != NULL); }
-static void title(FORM *f) { struct DOC *d = f->doc; sprintf(d->title, "%s%.30s ", d->dirty ? "*" : " ", *d->path ? leaf(d->path) : "Untitled"); f->title = d->title; if (f->win) wind_str(f->win, WF_NAME, f->title); }
+static void title(FORM *f) { struct DOC *d = f->doc; sprintf(d->title, "%s%.50s ", d->dirty ? "*" : " ", *d->path ? leaf(d->path) : "Untitled"); f->title = d->title; if (f->win) wind_str(f->win, WF_NAME, f->title); }
 void doc_changed(FORM *f) { if (!f->doc->dirty) { f->doc->dirty = 1; title(f); } }
 
 /* ---- the part that shows ---- */

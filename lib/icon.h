@@ -19,5 +19,10 @@ int icon_picked(CONTROL *c); void icon_pick(CONTROL *c, int on);
 const char *icon_note(CONTROL *c); void icon_set_note(CONTROL *c, const char *note);        /* a text of your own, for example what it stands for. "" if there is none */
 void icon_picture(CONTROL *c, const PICTURE *normal, const PICTURE *picked);        /* another picture: &pic_folder. picked may be NULL */
 void icons_arrange(FORM *f);                    /* all in columns, from the top left */
+/* an .IMG file behind the icons: over and over again, once in the middle, or stretched to the screen's size; + DESK_COLOURS: the screen takes
+ * the picture's colours while the program is in front. "": none. 0: it cannot be read, or there is not enough memory */
+enum { DESK_TILED, DESK_CENTRED, DESK_STRETCHED, DESK_COLOURS = 4 };
+int desk_picture(FORM *f, const char *path, int how);
+void desk_colours(FORM *f, const short (*rgb)[3]);        /* the screen's 16 colours while the program is in front: red, green and blue of each pen from DRAW.H, 0 to 1000. NULL: those of the system */
 void desk_fill(FORM *f, int color, int pattern);        /* how the background (or a form) is filled: pattern 0 to 7, 7 is solid */
 #endif

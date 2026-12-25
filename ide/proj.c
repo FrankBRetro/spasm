@@ -2,10 +2,10 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
-const char *const ct_name[CT_KINDS] = { "button", "check", "radio", "label", "edit", "box", "list", "canvas", "combo", "spin", "slider", "progress", "tabs", "image", "icon", "table", "files", "toolbar", "date", "pages" };
+const char *const ct_name[CT_KINDS] = { "button", "check", "radio", "label", "edit", "box", "list", "canvas", "combo", "spin", "slider", "progress", "tabs", "image", "icon", "table", "files", "toolbar", "date", "grid", "pages" };
 static const char *const across_name[] = { "left", "centre", "right", "stretch" }, *const down_name[] = { "top", "middle", "bottom", "stretch" };
-static const struct { const char *s; int f; } flagn[] = { { "default", CF_DEFAULT }, { "cancel", CF_CANCEL }, { "disabled", CF_DISABLED }, { "hidden", CF_HIDDEN }, { "checked", CF_CHECKED }, { "close", CF_CLOSE } };
-#define NFLAG 6
+static const struct { const char *s; int f; } flagn[] = { { "default", CF_DEFAULT }, { "cancel", CF_CANCEL }, { "disabled", CF_DISABLED }, { "hidden", CF_HIDDEN }, { "checked", CF_CHECKED }, { "close", CF_CLOSE }, { "bar", CF_BAR }, { "small", CF_SMALL } };
+#define NFLAG 8
 static const char *const cpu_name[CPU_KINDS] = { "68000", "68030", "68030+68882", "68040" }, *const cpu_opt[CPU_KINDS] = { "", " -m68030", " -m68030 -m68882", " -m68040" };
 static const char *const kind_name[PK_KINDS] = { "form", "document", "documents", "accessory", "gem", "background" }, *const form_name[] = { "window", "dialog", "document", "background" };
 const char *prj_ext(const Proj *p) { return !p->forms ? p->kind == PK_GEM ? "PRG" : "TOS" : p->kind == PK_ACCESSORY ? "ACC" : "PRG"; }
@@ -18,12 +18,13 @@ int has_ext(const char *f, const char *e) { int a = (int)strlen(f), b = (int)str
 int is_name(const char *s) { int i; if (!isalpha((unsigned char)*s) && *s != '_') return 0; for (i = 0; s[i]; i++) if (!isalnum((unsigned char)s[i]) && s[i] != '_') return 0; return i < NAMELEN; }
 
 /* ---- reading: words, numbers, "strings", key=word ---- */
+static int cut_off;                             /* a word was longer than there is room for */
 static char *word(char **pp, char *b, int size) {       /* the next word or string; NULL at the end */
     char *p = *pp; int n = 0;
     while (*p == ' ' || *p == '\t') p++;
     if (!*p || *p == ';' || *p == '\n' || *p == '\r') return NULL;
     if (*p == '"') {
-        for (p++; *p && *p != '"' && *p != '\n'; p++) { char c = *p; if (c == '\\' && p[1]) { c = *++p; if (c == 'n') c = '\n'; else if (c == 't') c = '\t'; } if (n < size - 1) b[n++] = c; }
+        for (p++; *p && *p != '"' && *p != '\n'; p++) { char c = *p; if (c == '\\' && p[1]) { c = *++p; if (c == 'n') c = '\n'; else if (c == 't') c = '\t'; } if (n < size - 1) b[n++] = c; else cut_off = 1; }
         if (*p == '"') p++;
     } else while (*p && *p != ' ' && *p != '\t' && *p != '\n' && *p != '\r') { if (n < size - 1) b[n++] = *p; p++; }
     b[n] = 0; *pp = p; return b;
@@ -84,7 +85,7 @@ void prj_new(Proj *p, const char *name, int type, int forms, int kind) {
 const char *frm_load(Form *f, const char *path) {
     FILE *h = fopen(path, "r"); char l[900], w[100], *q; int n = 0, i, k; const char *e = NULL; Ctl *c;
     if (!h) return "The file can't be opened.";
-    memset(f, 0, sizeof *f);
+    memset(f, 0, sizeof *f); cut_off = 0;
     while (!e && fgets(l, sizeof l, h)) {
         n++; q = l; if (!word(&q, w, sizeof w)) continue;
         if (!strcmp(w, "form")) {
@@ -97,7 +98,7 @@ const char *frm_load(Form *f, const char *path) {
         if (k == CT_KINDS) { e = bad("unknown word", n); break; }
         if (f->n == MAXCTL) { e = bad("too many controls", n); break; }
         c = &f->c[f->n++]; c->type = (short)k;
-        if (!word(&q, c->name, NAMELEN) || !number(&q, &c->x) || !number(&q, &c->y) || !number(&q, &c->w) || !number(&q, &c->h) || !word(&q, c->text, sizeof c->text)) { e = bad("name x y w h \"text\" expected", n); break; }
+        if (!word(&q, c->name, NAMELEN) || !number(&q, &c->x) || !number(&q, &c->y) || !number(&q, &c->w) || !number(&q, &c->h) || !word(&q, c->text, sizeof c->text)) { e = bad("name x y w h \"text\" expected", n); break; } if (cut_off) { e = bad("the text is longer than 239 letters", n); break; }
         while (!e && word(&q, w, sizeof w)) {
             char t[12]; if (key_is(w, "click", c->click, NAMELEN) || key_is(w, "change", c->change, NAMELEN) || key_is(w, "draw", c->draw, NAMELEN) || key_is(w, "over", c->over, NAMELEN) || key_is(w, "drop", c->drop, NAMELEN)) continue;
             if (key_is(w, "page", t, sizeof t)) { c->page = (short)atoi(t); continue; }
@@ -151,7 +152,7 @@ int menu_add(Proj *p, const char *text, const char *opens) {
 static const Proj *P;
 static const char *filled(const char *s) {
     static char b[300]; int n = 0; if (!strchr(s, '{')) return s;
-    while (*s && n < 200) { const char *v = !strncmp(s, "{name}", 6) ? P->name : !strncmp(s, "{version}", 9) ? P->version : NULL; if (v) { strcpy(b + n, v); n += (int)strlen(v); s = strchr(s, '}') + 1; } else b[n++] = *s++; } b[n] = 0; return b;
+    while (*s && n < 239) { const char *v = !strncmp(s, "{name}", 6) ? P->name : !strncmp(s, "{version}", 9) ? P->version : NULL; if (v) { strcpy(b + n, v); n += (int)strlen(v); s = strchr(s, '}') + 1; } else b[n++] = *s++; } b[n] = 0; return b;
 }
 static void bytes(FILE *f, const char *lab, const char *s) { int i; fprintf(f, "%s:", lab); for (i = 0; s[i]; i++) fprintf(f, i % 16 ? ",%d" : i ? "\n\tdc.b\t%d" : "\tdc.b\t%d", (unsigned char)s[i]); fputs(i ? ",0\n" : "\tdc.b\t0\n", f); }
 static const char *lab(const char *h, char *b) { if (*h) sprintf(b, "_%s", h); else strcpy(b, "0"); return b; }
@@ -171,7 +172,7 @@ static int exports(const Proj *p, const char *dir) {
     fputs("#endif\n", o); fclose(o); fclose(f); return 1;
 }
 static const char *symbol(const Menu *m) { return in_library(m->click) ? m->opens : m->click; }          /* menu_NAME in the program */
-static int has_pictures(const Ctl *c) { return *c->text && (c->type == CT_IMAGE || c->type == CT_ICON || (c->type == CT_TOOLBAR && strchr(c->text, '='))); }
+static int has_pictures(const Ctl *c) { return *c->text && (c->type == CT_IMAGE || c->type == CT_ICON || (c->type == CT_BUTTON && *c->text == '=' && c->text[1]) || (c->type == CT_TOOLBAR && strchr(c->text, '='))); }
 static int memchr_(const char *s, int c, int n) { while (n--) if (*s++ == c) return 1; return 0; }
 /* a picture: "NAME.IMG", or "COLOUR.IMG/MONO.IMG/LOW.IMG", or "*disk" from the library. part 0: what stands for it in a table; 1: the files */
 static const char *picture(FILE *s, const char *dir, const char *t, int len, int k, int j, int part) {
@@ -184,17 +185,17 @@ static const char *picture(FILE *s, const char *dir, const char *t, int len, int
         if (!g) { static char m[200]; sprintf(m, "the picture %.*s cannot be found.", have[i], q); return m; } fseek(g, 0, SEEK_END); z = ftell(g); fclose(g); fprintf(s, "\teven\n.i%d_%d%s:\tdc.l\t%ld\n\tincbin\t\"%s\"\n\teven\n", k, j, v[i], z, path);
     } return NULL;
 }
-/* the pictures in an object's text. An image: a line for each. An icon: after the caption lines with "normal>picked". A tool bar: "=picture" */
+/* the pictures in an object's text. An image: a line for each. An icon: after the caption lines with "normal>picked". A tool bar: "=picture". A button: "=picture caption" */
 static const char *pictures(FILE *s, const char *dir, const Ctl *c, int k) {
     int part, j; const char *e = NULL; for (part = 0; part < 2; part++) {
         const char *t = c->text; if (!part) fprintf(s, "\teven\n.i%d:\n", k); if (c->type == CT_ICON) { t = strchr(t, '\n'); if (t) t++; }
-        for (j = 0; t && *t && !e; j++) { int l = (int)strcspn(t, "\n"), a = l, skip = 0; if (c->type == CT_ICON) { a = (int)strcspn(t, ">\n"); } if (c->type == CT_TOOLBAR) { if (*t == '=') { skip = 1; for (a = 1; a < l && t[a] != ':'; a++) ; if (a > 1 && (t[a-1] == '!' || t[a-1] == '?')) a--; } else a = 0; }
+        for (j = 0; t && *t && !e; j++) { int l = (int)strcspn(t, "\n"), a = l, skip = 0; if (c->type == CT_ICON) { a = (int)strcspn(t, ">\n"); } if (c->type == CT_BUTTON) { skip = 1; a = (int)strcspn(t, " \n"); } if (c->type == CT_TOOLBAR) { if (*t == '=') { skip = 1; for (a = 1; a < l && t[a] != ':'; a++) ; if (a > 1 && (t[a-1] == '!' || t[a-1] == '?')) a--; if (memchr_(t, ' ', a)) a = (int)strcspn(t, " "); } else a = 0; }
             e = picture(s, dir, t + skip, a - skip, k, j, part); if (!e && c->type == CT_ICON) e = picture(s, dir, t + a + 1, a < l ? l - a - 1 : 0, k, 100 + j, part); t += l; if (*t) t++; }
         if (!part) fputs("\tdc.l\t0,0\n", s); } return e;
 }
-static void routine(FILE *h, const char *s) { if (*s && !in_library(s)) fprintf(h, "/* routine %s */\n", s); }       /* for BASIC */
+static void routine(FILE *h, const char *s) { if (*s && !in_library(s)) fprintf(h, "/* routine %s */\nvoid %s(FORM *f, CONTROL *c);\n", s, s); }       /* the comment is for BASIC */
 const char *prj_generate(const Proj *p, const char *dir, const char *lib, int debug) {
-    char path[300], a[40], b[40], c[40], opened[MAXMENU]; FILE *s, *h; Form *f; int ex, i, k, n = 0, widgets = 0, docs = 0, places = 0, about = 0, desk = 0; long used = 0; const char *e; const char *r; P = p; memset(opened, 0, sizeof opened);
+    char path[300], a[40], b[40], c[40], opened[MAXMENU]; FILE *s, *h; Form *f; int ex, i, k, n = 0, widgets = 0, docs = 0, places = 0, about = 0, desk = 0, themed = 0; long used = 0; const char *e; const char *r; P = p; memset(opened, 0, sizeof opened);
     sprintf(path, "%sBUILD.RSP", dir); s = fopen(path, "w"); if (!s) return "BUILD.RSP can't be written.";
     if (p->forms) fputs("-forms ", s); fprintf(s, "-quiet \"-L%s\" \"-I%s\"%s%s%s -o \"%sBUILD.S\"\n", lib, *dir ? dir : ".", cpu_opt[p->cpu], debug ? " -g" : "", p->type == PT_ASM && !p->forms ? " -nostart" : p->forms && p->kind == PK_ACCESSORY ? " -acc" : "", dir); { for (i = 0, k = 0; p->name[i] && k < 8; i++) if (isalnum((unsigned char)p->name[i])) a[k++] = (char)toupper((unsigned char)p->name[i]); a[k] = 0; if (k) fprintf(s, "-name %s\n", a); }
     if (debug) fprintf(s, "\"-dbg=%sBUILD.DBG\"\n", dir);
@@ -211,7 +212,7 @@ const char *prj_generate(const Proj *p, const char *dir, const char *lib, int de
         sprintf(path, "%s%s", dir, p->file[i]); e = frm_load(f, path); if (e) { static char m[200]; sprintf(m, "%s: %s", p->file[i], e); fclose(s); fclose(h); free(f); return m; }
         n++; for (k = 0; k < p->nmenu; k++) if (!strcmp(p->menu[k].opens, f->name)) opened[k] = 1; fprintf(h, "extern FORM frm_%s;\n", f->name); { const char *r_[8]; routine(h, f->drop); routine(h, f->resize); routine(h, f->move); routine(h, f->front); routine(h, f->iconify); if (!strcmp(f->name, "about")) about = 1; r_[0] = f->open; r_[1] = f->close; r_[2] = f->key; r_[3] = f->done; r_[4] = f->draw; r_[5] = f->click; r_[6] = f->load; r_[7] = f->save; for (k = 0; k < 8; k++) routine(h, r_[k]); for (k = 0; k < f->n; k++) { routine(h, f->c[k].click); routine(h, f->c[k].change); routine(h, f->c[k].draw); routine(h, f->c[k].over); routine(h, f->c[k].drop); } }
         fprintf(s, "\teven\n_frm_%s:\n\tdc.l\t.n,.t\n\tdc.w\t%d,%d,%d,%d\n\tdc.l\t%s,%s", f->name, f->kind, f->w, f->h, f->n, f->n ? ".c" : "0", lab(f->open, a)); fprintf(s, ",%s,%s", lab(f->close, a), lab(f->key, b)); fprintf(s, ",%s\n\tdc.w\t%d\n\tdcb.w\t10,0\n\tdcb.l\t5,0\n", lab(f->done, a), f->block); fprintf(s, "\tdc.l\t%s,%s", lab(f->draw, a), lab(f->click, b)); fprintf(s, ",%s,%s,.f\n\tdcb.l\t5,0\n\tdc.w\t%d,%d,0,0,0\n", lab(f->load, a), lab(f->save, b), f->remember, f->sizable); fprintf(s, "\tdc.l\t%s\n\tdc.w\t%d,%d\n\tdc.l\t%s\n\tdc.w\t0,0,%d\n", lab(f->drop, a), f->color, f->pattern, *f->palette ? ".pal" : "0", f->tool); fprintf(s, "\tdc.l\t%s,%s", lab(f->resize, a), lab(f->move, b)); fprintf(s, ",%s,%s\n\tdc.w\t0,0,%d\n\tdcb.w\t6,0\n.c:\n", lab(f->front, a), lab(f->iconify, b), f->parts); desk |= f->kind == FM_DESKTOP; places |= f->remember; if (f->kind == FM_DOCUMENT && !docs) { docs = 1; fputs("#include <doc.h>\n", h); }
-        for (k = 0; k < f->n; k++) { Ctl *q = &f->c[k]; char pic[10]; if (has_pictures(q)) sprintf(pic, ".i%d", k); else strcpy(pic, "0"); fprintf(s, "\tdc.w\t%d,%d,%d,%d,%d,%d,%d\n\tdc.l\t.t%d,%s,%s,%s,.n%d,0,_frm_%s\n\tdc.w\t0,0,%d\n\tdcb.l\t4,0\n\tdc.w\t%d\n\tdc.l\t%ld,%s,0,0,", q->type, q->x, q->y, q->w, q->h, q->flags, q->max, k, lab(q->click, a), lab(q->change, b), lab(q->draw, c), k, f->name, q->page, q->layout, q->tag, pic); fprintf(s, "%s,%s\n", lab(q->over, a), lab(q->drop, b)); used |= 1L << q->type; if ((q->type >= CT_COMBO && q->type < CT_IMAGE) || q->type == CT_TOOLBAR) widgets = 1; fprintf(h, "extern CONTROL %s_%s;\n", f->name, q->name); }
+        for (k = 0; k < f->n; k++) { Ctl *q = &f->c[k]; char pic[10]; if (has_pictures(q)) sprintf(pic, ".i%d", k); else strcpy(pic, "0"); fprintf(s, "\tdc.w\t%d,%d,%d,%d,%d,%d,%d\n\tdc.l\t.t%d,%s,%s,%s,.n%d,0,_frm_%s\n\tdc.w\t0,0,%d\n\tdcb.l\t4,0\n\tdc.w\t%d\n\tdc.l\t%ld,%s,0,0,", q->type, q->x, q->y, q->w, q->h, q->flags, q->max, k, lab(q->click, a), lab(q->change, b), lab(q->draw, c), k, f->name, q->page, q->layout, q->tag, pic); fprintf(s, "%s,%s\n", lab(q->over, a), lab(q->drop, b)); used |= 1L << q->type; if (q->type == CT_BUTTON && has_pictures(q)) used |= 1L << CT_IMAGE; if ((q->type >= CT_COMBO && q->type < CT_IMAGE) || q->type == CT_TOOLBAR) widgets = 1; fprintf(h, "extern CONTROL %s_%s;\n", f->name, q->name); }
         bytes(s, ".n", f->name); bytes(s, ".t", filled(f->title)); bytes(s, ".f", f->files);
         for (k = 0; k < f->n; k++) { sprintf(a, ".n%d", k); bytes(s, a, f->c[k].name); sprintf(a, ".t%d", k); bytes(s, a, filled(f->c[k].text)); }
         for (k = 0; k < f->n; k++) if (has_pictures(&f->c[k])) { e = pictures(s, dir, &f->c[k], k); if (e) { static char m[260]; sprintf(m, "%s: %s", p->file[i], e); fclose(s); fclose(h); free(f); return m; } }
@@ -219,8 +220,9 @@ const char *prj_generate(const Proj *p, const char *dir, const char *lib, int de
         for (k = 0; k < f->n; k++) fprintf(s, "_%s_%s\tequ\t_frm_%s+%d\n", f->name, f->c[k].name, f->name, 180 + 90 * k);
     }
     fputs("\teven\n_app_forms:\n", s); for (i = 0; i < p->nfile; i++) if (has_ext(p->file[i], ".FRM")) { sprintf(path, "%s%s", dir, p->file[i]); frm_load(f, path); fprintf(s, "\tdc.l\t_frm_%s\n", f->name); }
-    fprintf(s, "\tdc.l\t0\n_app_init:\tdc.l\t%s\n_app_multitask:\tdc.w\t%d\n_app_multidoc:\tdc.w\t%d\n_doc_hook:\tdc.l\t%s\n_place_hook:\tdc.l\t%s\n_alert_hook:\tdc.l\t%s\n_widget_draw:\tdc.l\t%s\n_widget_click:\tdc.l\t%s\n_desk_hook:\tdc.l\t%s\n", lab(p->init, a), p->multitask, p->kind == PK_DOCUMENTS, docs ? "__doc_event" : "0", places ? "__place_form" : "0", p->multitask ? "_alert_window" : "0", widgets ? "__widget_draw" : "0", widgets ? "__widget_click" : "0", desk ? "__desk_event" : "0");
-    { static const char *const n_[] = { "image", "icon", "table", "files", "toolbar", "date" }; fputs("_object_hook:\n", s); for (i = 0; i < 6; i++) if (used >> (CT_IMAGE + i) & 1) fprintf(s, "\tdc.l\t__%s_object\n", n_[i]); else fputs("\tdc.l\t0\n", s); fputs("_app_menu:\n", s); if (used >> CT_ICON & 1 || desk) fputs("#include <icon.h>\n#include <drag.h>\n", h); if (used >> CT_TABLE & 1) fputs("#include <table.h>\n", h); if (used >> CT_FILES & 1) fputs("#include <folder.h>\n#include <drag.h>\n", h); if (used >> CT_TOOLBAR & 1) fputs("#include <toolbar.h>\n", h); if (used >> CT_DATE & 1) fputs("#include <date.h>\n", h); }
+    for (i = 0; i < p->nmenu; i++) themed |= !strcmp(p->menu[i].click, "theme_choose");
+    fprintf(s, "\tdc.l\t0\n_app_init:\tdc.l\t%s\n_app_multitask:\tdc.w\t%d\n_app_multidoc:\tdc.w\t%d\n_doc_hook:\tdc.l\t%s\n_place_hook:\tdc.l\t%s\n_alert_hook:\tdc.l\t%s\n_widget_draw:\tdc.l\t%s\n_widget_click:\tdc.l\t%s\n_desk_hook:\tdc.l\t%s\n_theme_hook:\tdc.l\t%s\n", lab(p->init, a), p->multitask, p->kind == PK_DOCUMENTS, docs ? "__doc_event" : "0", places ? "__place_form" : "0", p->multitask ? "_alert_window" : "0", widgets ? "__widget_draw" : "0", widgets ? "__widget_click" : "0", desk ? "__desk_event" : "0", themed ? "__theme_event" : "0");
+    { static const char *const n_[] = { "image", "icon", "table", "files", "toolbar", "date", "grid" }; fputs("_object_hook:\n", s); for (i = 0; i < 7; i++) if (used >> (CT_IMAGE + i) & 1) fprintf(s, "\tdc.l\t__%s_object\n", n_[i]); else fputs("\tdc.l\t0\n", s); fputs("_app_menu:\n", s); if (used >> CT_ICON & 1 || desk) fputs("#include <icon.h>\n#include <drag.h>\n", h); if (used >> CT_TABLE & 1) fputs("#include <table.h>\n", h); if (used >> CT_FILES & 1) fputs("#include <folder.h>\n#include <drag.h>\n", h); if (used >> CT_TOOLBAR & 1) fputs("#include <toolbar.h>\n", h); if (used >> CT_DATE & 1) fputs("#include <date.h>\n", h); if (used >> CT_GRID & 1) fputs("#include <grid.h>\n", h); }
     for (i = 0; i < p->nmenu; i++) { const Menu *m = &p->menu[i]; { const char *t = symbol(m); for (k = 0; k < i && strcmp(symbol(&p->menu[k]), t); k++) ; if (*t && k == i) { fprintf(s, "_menu_%s:\n", t); fprintf(h, "extern MENUITEM menu_%s;\n", t); } } if (*m->opens) sprintf(b, "_frm_%s", m->opens); else strcpy(b, "0"); fprintf(s, "\tdc.w\t%d\n\tdc.l\tMT%d,%s\n\tdc.w\t0\n\tdc.l\t%s\n\tdc.w\t%d\n", m->kind, i, lab(m->click, a), b, m->flags); }
     fprintf(s, "\tdc.w\t3\n\tdc.l\t0,0\n\tdc.w\t0\n\tdc.l\t0\n\tdc.w\t0\n_app_about_form:\tdc.l\t%s\n", about ? "_frm_about" : "0"); fprintf(h, "#define APP_VERSION \"%s\"\n", p->version);
     for (i = 0; i < p->nmenu; i++) routine(h, p->menu[i].click); routine(h, p->init); fclose(h); free(f); sprintf(path, "%sFORMS.H", dir); h = fopen(path, "a"); if (!h) { fclose(s); return "FORMS.H can't be written."; } fputs("#endif\n", h);

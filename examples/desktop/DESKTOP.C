@@ -81,7 +81,7 @@ void lister_open(FORM *f, CONTROL *c)
 }
 void lister_change(FORM *f, CONTROL *c)
 {
-    form_title(f, files_folder(c));
+    form_title(f, *files_folder(c) ? files_folder(c) : "Disks");
 }
 void lister_pressed(FORM *f, CONTROL *c)
 {

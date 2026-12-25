@@ -68,7 +68,9 @@ int shel_envrn(char **v, const char *n) { A(0, v); A(1, n); return aes(125, 0, 1
 #undef O
 #define I _intin
 #define O _intout
-static void vdi(int op, int sub, int np, int ni, int h) { control[0] = op; control[1] = np; control[3] = ni; control[5] = sub; control[6] = h; gemtrap(vdipb, 0x73); }
+void (*_vdi_tap)(short *control, short *intin, short *ptsin);              /* meta.c: calls for this handle go into a file. It may put another one into control[6]; 0: that is all */
+static void vdi(int op, int sub, int np, int ni, int h) { control[0] = op; control[1] = np; control[3] = ni; control[5] = sub; control[6] = h; if (h == 0x7ff0 && _vdi_tap) { _vdi_tap(control, _intin, _ptsin); if (!control[6]) return; } gemtrap(vdipb, 0x73); }
+void _vdi_play(int h, int op, int sub, int np, const short *p, int ni, const short *n) { memcpy(_ptsin, p, np * 4); memcpy(_intin, n, ni * 2); vdi(op, sub, np, ni, h); }
 static int vdi1(int op, int h, int v) { I[0] = v; vdi(op, 0, 0, 1, h); return O[0]; }
 int v_opnvwk(short *in, short *wo) { int i; short h = graf_handle(0, 0, 0, 0); for (i = 0; i < 11; i++) I[i] = in[i]; vdi(100, 0, 0, 11, h); h = control[6]; for (i = 0; i < 45; i++) wo[i] = O[i]; for (i = 0; i < 12; i++) wo[45+i] = _ptsout[i]; return h; }
 void v_clsvwk(int h) { vdi(101, 0, 0, 0, h); }
@@ -85,6 +87,7 @@ static void fdbs(const MFDB *a, const MFDB *b) { *(long *)(control + 7) = (long)
 void vro_cpyfm(int h, int m, const short *p, const MFDB *a, const MFDB *b) { int i; for (i = 0; i < 8; i++) _ptsin[i] = p[i]; I[0] = m; fdbs(a, b); vdi(109, 0, 4, 1, h); }
 void vrt_cpyfm(int h, int m, const short *p, const MFDB *a, const MFDB *b, const short *c) { int i; for (i = 0; i < 8; i++) _ptsin[i] = p[i]; I[0] = m; I[1] = c[0]; I[2] = c[1]; fdbs(a, b); vdi(121, 0, 4, 3, h); }
 void vr_trnfm(int h, const MFDB *a, const MFDB *b) { fdbs(a, b); vdi(110, 0, 0, 0, h); }
+void vq_extnd(int h, int what, short *out) { int i; I[0] = what; vdi(102, 0, 0, 1, h); for (i = 0; i < 45; i++) out[i] = O[i]; for (i = 0; i < 12; i++) out[45+i] = _ptsout[i]; }
 void vs_color(int h, int c, const short *rgb) { I[0] = c; I[1] = rgb[0]; I[2] = rgb[1]; I[3] = rgb[2]; vdi(14, 0, 0, 4, h); }
 int vq_color(int h, int c, int real, short *rgb) { I[0] = c; I[1] = real; O[0] = -1; vdi(26, 0, 0, 2, h); if (O[0] < 0) return 0; rgb[0] = O[1]; rgb[1] = O[2]; rgb[2] = O[3]; return 1; }
 void v_ellipse(int h, int x, int y, int rx, int ry) { _ptsin[0] = x; _ptsin[1] = y; _ptsin[2] = rx; _ptsin[3] = ry; vdi(11, 5, 2, 0, h); }

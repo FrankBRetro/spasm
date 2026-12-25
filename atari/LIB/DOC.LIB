@@ -182,7 +182,7 @@ S414_2:	dc.b	42,0
 10S414_3
 S414_3:	dc.b	32,0
 10S414_4
-S414_4:	dc.b	37,115,37,46,51,48,115,32,0
+S414_4:	dc.b	37,115,37,46,53,48,115,32,0
 00_doc_changed
 _doc_changed:
 	link	a6,#0
@@ -1339,7 +1339,7 @@ _make_s414:
 	jsr	_malloc
 	add.l	#4,sp
 	move.l	d0,a2
-	move.l	#206,-(sp)
+	move.l	#226,-(sp)
 	move.l	#1,-(sp)
 	jsr	_calloc
 	add.l	#8,sp

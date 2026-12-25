@@ -1,0 +1,9 @@
+project "Grid"
+type c
+forms 1
+multitask 1
+file "MAIN.FRM"
+file "GRID.C"
+menu "File"
+ item "Drawing" click=save_it
+ item "Quit\t^Q" click=app_quit

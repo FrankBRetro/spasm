@@ -22,6 +22,8 @@ The last character of a name says what it holds. Variables need no declaration a
 
 `DEFINT "a-z"` makes names without such a character whole numbers, which are much faster; `DEFWRD DEFBYT DEFBIT DEFSTR DEFFLT` do the same for the other types. `DIM a%(10)` gives the elements 0 to 10; there can be up to 4 indexes. `ERASE a%()` removes an array, `ARRAYFILL a%(),5` fills it.
 
+`INSERT a%(i%)=5` puts a new element in front of the one with that index: it and those after it move one up, and the last one is lost. `DELETE a%(i%)` takes one out, and the last one becomes 0 or empty. Both are for arrays with one index, and much faster than a loop.
+
 All variables belong to the whole program, except parameters and those named in `LOCAL a%,b$` in a procedure. With `OPTION EXPLICIT` every variable has to be named in `GLOBAL` or `LOCAL`. Without it, a variable that is used but never set gets a warning.
 
 ## Statements
@@ -37,7 +39,7 @@ All variables belong to the whole program, except parameters and those named in 
 
 `VAR` parameters change the caller's variable; arrays are passed that way: `VAR a%()`. The main program comes first, the procedures after it.
 
-- Variables: `=  +=  -=  *=  /=  INC  DEC  ADD  SUB  MUL  DIV  SWAP`
+- Variables: `=  +=  -=  *=  /=  INC  DEC  ADD  SUB  MUL  DIV  SWAP  INSERT  DELETE`
 - Screen and keyboard: `PRINT` (`;` joins, `,` goes to the next column, `'` is a space), `PRINT AT(x,y);`, `TAB(n)`, `PRINT USING "###.##",x`, `CLS`, `LOCATE x,y`, `INPUT "Name";a$`, `LINE INPUT a$`, `PAUSE n` (fiftieths of a second)
 - Files: `OPEN "I",#1,"NAME"` (also `"O"`, `"A"`, `"U"`), `CLOSE #1`, `PRINT #1`, `INPUT #1`, `LINE INPUT #1`, `KILL`
 - Data: `DATA`, `READ`, `RESTORE label`

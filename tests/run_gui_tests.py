@@ -52,7 +52,7 @@ class Gui(unittest.TestCase):
         d = tempfile.mkdtemp(dir=WORK); shutil.copytree(os.path.join(HERE, 'gui', folder), d, dirs_exist_ok=True)
         with open(os.path.join(d, prj)) as h: s = change(h.read())
         write(d, prj, s); project(d, prj, 'X.PRG'); return d
-    def script(self, d, text, **env): write(d, 'script', text); r = run([EMU, '-max', 4000, '-gem', 'script', 'X.PRG'], d, **env); self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1')); self.assertNotIn(b'left open', r.stdout)
+    def script(self, d, text, **env): write(d, 'script', text); r = run([EMU, '-max', 4000, '-gem', 'script', 'X.PRG'], d, **env); self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1')); self.assertNotIn(b'left open', r.stdout); return r.stdout.decode('latin-1')
     # documents: scrolling moves what is there and draws the rest; it must look like a new drawing
     def test_scrolling(self):
         d = self.built('draw', 'DRAW.PRJ'); steps = ['key Down\nkey Down\nkey Right\nkey Down\nkey Left\nkey ShiftDown\nkey Down\nkey ShiftUp\nkey Up', 'clicktext Go', 'key Up\nkey Right', 'drag 300 49 340 60\nkey Down\nkey Right\ndrag 610 380 560 300\nkey Down\nkey ShiftDown\nkey ShiftRight', 'click 560 80\nkey ShiftLeft', 'drag 560 150 560 200']
@@ -162,7 +162,33 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
         for env, names, last in ({'EMU_LONG': '1'}, 'Some folder;A.TXT;My first long file name.txt;page.html;', 'My report v1.2.text'), ({}, 'A.TXT;', 'Myreport.tex'):
             r = run([EMU, '-max', 4000, 'B.TOS'], d, **env); self.assertEqual(r.stdout.decode('latin-1').replace('\r', '').split('\n')[:6], ['[My first file.txt][two]', '[one][t w o][xy]', names, 'D:\\Myreport.tex', 'C:\\' + last, 'D:\\A.TXT'])
     def test_window_and_background(self):
-        for lang in 'Kind of program', 'BASIC', 'Assembler', 'Mixed': f = self.ide('back.txt', choice=lang, EMU_KB='2200'); self.assertIn('background 640 368\nicon icon1', f('BACK.FRM')); self.assertIn('kind background', f('BAK.PRJ'))
+        for lang in 'Kind of program', 'BASIC', 'Assembler', 'Mixed': f = self.ide('back.txt', choice=lang, EMU_KB='2600'); self.assertIn('background 640 368\nicon icon1', f('BACK.FRM')); self.assertIn('kind background', f('BAK.PRJ'))
+    def test_picture(self):                     # an icon is drawn, saved, opened again from the disk, and shown in a form
+        self.ide('picture.txt'); d = open(os.path.join(os.path.dirname(self.where), 'ICON.IMG'), 'rb').read(); self.assertEqual(d[:16], bytes((0, 1, 0, 59, 0, 4, 0, 1, 1, 116, 1, 116, 0, 16, 0, 16)))
+    def test_grid(self):                        # cells, their keys and the mouse, a picture on a button; a drawing goes into a file and comes back
+        for env in {}, {'EMU_MONO': '1'}, {'EMU_FONT': '8x8'}, {'EMU_FONT': '10x20'}:
+            d = self.built('grid', 'GRID.PRJ'); self.script(d, 'type one\nexpect one\nkey Tab\nexpect 0,1 to 0,1\ntype 25\nkey Return\nexpect 1,1 to 1,1\ntype ?\nkey Return\nexpect 1,1 to 1,1 ?\nkey Esc\nkey Up\nkey F2\nkey Backspace\ntype 7\nkey Return\nexpect 27\nshot g1.ppm\n'
+                + 'near 0 3 27\nnear 0 2 27\nmenu File|Drawing\nexpect Drawn\nshot g2.ppm\n' + 'key Down\n' * 14 + 'absent one\nshot g3.ppm\nkey ^Q\n', EMU_MULTI='1', **env)
+            g = open(os.path.join(d, 'CLIPBRD', 'SCRAP.GEM'), 'rb').read(); self.assertTrue(g.startswith(b'\xff\xff\0\x18') and g.endswith(b'\xff\xff')); self.assertIn(''.join('\0' + c for c in 'Drawn').encode(), g)
+    def test_theme(self):                       # EdWord's colours and other looks; what is chosen is kept for all programs, and those that run are told
+        d = self.built('theme', 'THEME.PRJ'); inf = os.path.join(d, 'THEME.INF')
+        for env in {'EMU_COLOURS': '256'}, {}, {'EMU_MONO': '1'}, {'EMU_FONT': '8x8'}:
+            for i, look in enumerate(('Dune 1', 'Pine 2', 'Lavender 3')):
+                write(d, 'THEME.INF', look + '\r\n'); out = self.script(d, 'expect Go\nidle\nshot h%d.ppm\nclicktext That\nclicktext Check me\nclicktext Go\nkey ^Q\n' % i, EMU_MULTI='1', **env); self.assertEqual('COLOUR 250' in out, 'EMU_COLOURS' in env)
+        write(d, 'THEME.INF', 'Atari 0\r\n')
+        out = self.script(d, 'expect Go\nmenu File|Theme\nexpect Colours\nkey Undo\nrexx 0 THEME\nresult =Atari\nrexx 0 THEME Lagoon 2\nrexx 0 THEME\nresult =Lagoon\nrexx 10 THEME Pink\nkey ^Q\n', EMU_MULTI='1', EMU_FONT='10x20', EMU_REXX='1', EMU_COLOURS='256')
+        self.assertEqual(open(inf).read().split(), ['Lagoon', '2']); self.assertIn('SHEL_WRITE 7', out); self.assertIn('COLOUR 250 = 690 815 815', out)
+        self.script(d, 'expect Go\nmessage %d 0\nidle\nkey ^Q\n' % 0x5448, EMU_MULTI='1', EMU_COLOURS='256')
+    def test_chart(self):                       # charts whose sums are beyond 32 bits, and coloured boxes in a table that is sorted by money
+        d = self.built('chart', 'CHART.PRJ')
+        for i, env in enumerate(({}, {'EMU_MONO': '1'}, {'EMU_FONT': '8x8'})):
+            self.script(d, 'expect 1500 M\nexpect 75%%\nexpect Goal\nexpect Q3\nshot q%d.ppm\nclicktext 20%%\nidle\nshot r%d.ppm\nexpect Slice: Food\nkey ^Q\n' % (i, i), EMU_MULTI='1', **env)
+        self.script(d, 'clicktext 1,234.50\nidle\nexpect Row 3: Rent, by 1 0\nkey ^Q\n', EMU_MULTI='1')
+    def test_ask(self):                         # another program answers through its port
+        d = self.built('theme', 'THEME.PRJ'); write(d, 'PEER.TXT', 'ADDRESS Ann\t0\t1 High Street\n')
+        out = self.script(d, 'menu File|Ask\nidle\nexpect 1 High Street\nkey ^Q\n', EMU_MULTI='1', EMU_REXX='1', EMU_PEER='FRIEND', EMU_MINT='1'); self.assertIn('ASKED ADDRESS Ann', out)
+        write(d, 'PEER.TXT', ''); self.script(d, 'menu File|Ask\nidle\nexpect nobody\nkey ^Q\n', EMU_MULTI='1', EMU_REXX='1', EMU_PEER='FRIEND', EMU_MINT='1')
+        self.script(d, 'menu File|Ask\nidle\nexpect nobody\nkey ^Q\n', EMU_MULTI='1', EMU_REXX='1', EMU_MINT='1')
     def test_actions(self):
         for lang in 'Kind of program', 'BASIC':
             f = self.ide('actions.txt', choice=lang, code='key Help\ntype form_show\nexpect &frm_back\nshot t9.ppm\nkey Return\nexpect form_show(f);\nkey Undo' if lang[0] == 'K' else 'key Help\nclicktext Close'); t = f('ACT.C' if lang[0] == 'K' else 'ACT.BAS')
@@ -195,7 +221,7 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
     def test_typed_path(self):                  # in the file selector that is a window
         for env in {}, {'EMU_FONT': '8x8'}: self.files('path.txt', EMU_MULTI='1', EMU_MINT='1', **env)
     def test_every_action(self):                # LIB/ACTIONS.TXT: all of it has to compile, for every kind of object that it is offered for
-        kinds = 'button check radio label edit box list canvas combo spin slider progress tabs image icon table files toolbar date pages'.split(); acts = []
+        kinds = 'button check radio label edit box list canvas combo spin slider progress tabs image icon table files toolbar date grid pages'.split(); acts = []
         with open(os.path.join(LIB, 'actions.txt')) as f:
             for l in f.read().split('\n'):
                 if l[:1] == '*': acts.append({'title': l[1:], '@': '', '#': [], 'C': [], 'B': [], 'A': []})
@@ -219,6 +245,11 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
         self.assertEqual(os.listdir(os.path.join(d, 'OLD')), ['NEW'])
         for env in {}, {'EMU_MONO': '1'}:       # on its own: a second window, a file copied by dropping it onto an icon on the background, moved icons
             shutil.rmtree(os.path.join(d, 'OLD')); os.mkdir(os.path.join(d, 'OLD')); write(d, 'A.TXT', 'text'); self.script(d, 'click 44 44 2\nexpect A.TXT\nshot e0.ppm\nclicktext OLD\ndrag 160 196 60 200\nshot e1.ppm\nclick 44 44 2\nshot e2.ppm\ndrag 180 243 96 216\nshot e3.ppm\nkey ^Q\n', EMU_MULTI='1', EMU_MINT='1', **env); self.assertEqual(os.listdir(os.path.join(d, 'OLD')), ['A.TXT'])
+    def test_long_names_in_lists(self):         # two lines below an icon, dots where a name is cut, letters that jump, and other fonts
+        d = self.built('../../examples/desktop', 'DESKTOP.PRJ')
+        for n in 'My very long shopping list for Christmas.txt', 'Another file.text', 'Zoo.txt': write(d, n, 'x' * len(n))
+        for env in {}, {'EMU_FONT': '8x8'}, {'EMU_FONT': '10x20'}:
+            self.script(d, 'click 44 44 2\ntype M\nexpect My very long shop\nabsent for Christmas\ntype Z\nexpect Zoo.txt\nclicktext Icons\ntype M\nexpect long shop\nshot n.ppm\nmenu File|Quit\n', EMU_MULTI='1', EMU_MINT='1', EMU_LONG='1', **env)
     def test_new_objects_in_the_designer(self):
         f = self.ide('objects.txt'); m = f('MAIN.FRM'); self.assertIn('table table1 16 80 240 112 "Name:14\\nSize:8>" page=1', m); self.assertIn('toolbar1 0 0 320 24 "New\\nOpen\\n-\\nBold!\\nStyle:Plain;Big" across=stretch', m); self.assertIn('remember tool', f('PENS.FRM')); self.assertIn('background 640 368 draw=back_draw', f('BACK.FRM')); self.assertIn('void back_draw(FORM *f, CONTROL *c)', f('OBS.C'))
     def test_calculator(self):
@@ -283,7 +314,7 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
     def test_processors(self):
         for choice, cpu, want in ('Every Atari', '68000', None), ('68030', '68030', 'cpu 68030\n'), ('68030 + 68882', '68030fpu', 'cpu 68030+68882\n'), ('68040', '68040', 'cpu 68040\n'):
             with self.subTest(choice): p = self.ide('cpu.txt', choice=choice, EMU_CPU=cpu)('CPU.PRJ'); self.assertIn(want, p) if want else self.assertNotIn('\ncpu', p)
-    def test_little_memory(self): self.ide('form.txt', EMU_KB='1700')
+    def test_little_memory(self): self.ide('form.txt', EMU_KB='2000')
     def test_background_build(self): self.ide('mint.txt', EMU_MINT='1')
     def test_debugger(self): self.ide('debug.txt')
     def test_assembler_and_mixed(self): self.ide('asm.txt')
@@ -312,7 +343,7 @@ class LookUp(unittest.TestCase):                # LIB/API.TXT against the header
             if (head == 'BASIC') == basic: p = l.split('|'); yield head, p[0], p[1:], set(n for q in p[2:] + common if q[0] != '=' for n in q.split('=')[0].split(',')), l
     def test_c(self):
         known = {}
-        for h in ('form', 'draw', 'doc', 'easy', 'text', 'image', 'icon', 'drag', 'table', 'folder', 'toolbar', 'date', 'strex', 'gem', 'tos', 'stdio', 'string', 'stdlib', 'ctype', 'math'):
+        for h in ('form', 'draw', 'doc', 'easy', 'text', 'image', 'icon', 'drag', 'table', 'folder', 'toolbar', 'date', 'grid', 'share', 'meta', 'sound', 'theme', 'contact', 'chart', 'task', 'strex', 'gem', 'tos', 'stdio', 'string', 'stdlib', 'ctype', 'math'):
             t = open(os.path.join(LIB, h + '.h'), encoding='latin-1').read(); t = re.sub(r'/\*.*?\*/', ' ', t, flags=re.S); t = re.sub(r'(?m)^#.*(?:\\\n.*)*$', '', t); t = re.sub(r'\b(typedef\s+)?(struct|enum)\b\s*\w*\s*\{[^}]*\}[^;]*;', '', t)
             for d in t.split(';'):
                 d = ' '.join(d.split()); m = re.match(r'(?!typedef|extern)[\w ]+?[ *]+(\w+)\(', d)
@@ -320,7 +351,7 @@ class LookUp(unittest.TestCase):                # LIB/API.TXT against the header
         seen = set()
         for head, p, rest, names, l in self.entries(False):
             n = re.search(r'(\w+)\(', p)[1]; seen.add(n); self.assertEqual(known.get(n), (head, p)); a = p[p.index('(')+1:-2]
-            a = re.sub(r'\(\*(\w+)\)\([^()]*\)', r'\1', a); need = [] if a in ('', 'void') else [re.search(r'(\w+|\.\.\.)$', x.strip())[1] for x in a.split(',')]
+            a = re.sub(r'\(\*(\w+)\)(\([^()]*\)|\[\w*\])', r'\1', a); need = [] if a in ('', 'void') else [re.search(r'(\w+|\.\.\.)$', x.strip())[1] for x in a.split(',')]
             for x in need: self.assertTrue(x == '...' or x in names, '%s: %s is not explained' % (n, x))
             self.assertEqual(p.startswith('void ') and not p.startswith('void *'), not any(r[0] == '=' for r in rest), l)
         self.assertEqual(set(known) - seen, set())

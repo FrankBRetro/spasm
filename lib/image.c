@@ -4,6 +4,7 @@
 #include <tos.h>
 #include <stdlib.h>
 #include <string.h>
+char _image_fixed;                              /* for image_read: the usual colours, not those of this screen */
 static int word(const unsigned char *p) { return p[0] << 8 | p[1]; }
 /* the VDI's colour for each value of 4, and 2, planes in GEM's standard format */
 static const char order16[] = { 0, 2, 3, 6, 4, 7, 5, 8, 9, 10, 11, 14, 12, 15, 13, 1 }, order4[] = { 0, 2, 3, 1 };
@@ -30,17 +31,18 @@ static int apart(const short *a, const short *b) { int r = a[0] - b[0], g = a[1]
 /* There are two kinds of these files, and nothing in them says which: the palette is in the order of the pixels' values, or in
  * that of the VDI's colours. In the right one, neighbours look more alike than pixels far away from each other. 1: the VDI's */
 static int vdi_order(const unsigned char *b, int bytes, int planes, int w, int h, short (*pal)[3], const char *order) {
-    long near[2], far[2]; int y, x, step = h / 8 + 1, half = w / 2, m; near[0] = near[1] = far[0] = far[1] = 0; if (w < 8) return 0;
+    long near[2], far[2]; int y, x, step = h / 8 + 1, half = w / 2, m; near[0] = near[1] = far[0] = far[1] = 0;
+    if (planes == 4) { for (m = 0; m < 5; m++) if (apart(pal[m], usual[m]) > 60) break; if (m == 5) return 1; }          /* the VDI's own colours, in its order */
+    if (w < 8) return 0;
     for (y = step / 2; y < h; y += step) { const unsigned char *l = b + (long)y * bytes * planes; int v = value(l, bytes, planes, 0); for (x = 0; x < half; x++) { int n = value(l, bytes, planes, x + 1), f = value(l, bytes, planes, x + half); near[0] += apart(pal[v], pal[n]); far[0] += apart(pal[v], pal[f]); near[1] += apart(pal[order[v]], pal[order[n]]); far[1] += apart(pal[order[v]], pal[order[f]]); v = n; } }
     for (m = 0; m < 2; m++) near[m] = near[m] * 100 / (far[m] / 10 + 1);
-    if (planes == 4) { for (m = 0; m < 5; m++) if (apart(pal[m], usual[m]) > 60) break; if (m == 5) return 1; }          /* the VDI's own colours, in its order */
     if (pal[0][0] + pal[0][1] + pal[0][2] > 2600 && planes == 4) { if (pal[1][0] + pal[1][1] + pal[1][2] < 200) near[1] = near[1] * 3 / 4; if (pal[15][0] + pal[15][1] + pal[15][2] < 200) near[0] = near[0] * 3 / 4; }          /* flat drawings: colour 1 is black for the VDI, 15 for the ST */
     return near[1] < near[0];
 }
 static int nearest(const short *c, short (*have)[3], int n) { int i, best = 0; long d, min = 0x7fffffff; for (i = 0; i < n; i++) { long r = (c[0] - have[i][0]) >> 2, g = (c[1] - have[i][1]) >> 2, b = (c[2] - have[i][2]) >> 2; d = r * r * 3 + g * g * 5 + b * b * 2; if (d < min) { min = d; best = i; } } return best; }
 
 IMAGE *image_make(const void *file, long size) {
-    const unsigned char *p = file, *end = p + size; int head, planes, pat, w, h, bytes, n, i, k, x, y, two = app_colours <= 2; unsigned char *b, *l; IMAGE *im; static short pal[256][3], have[16][3]; short to[256]; long all;
+    const unsigned char *p = file, *end = p + size; int head, planes, pat, w, h, bytes, n, i, k, x, y, two = app_colours <= 2 && !_image_fixed; unsigned char *b, *l; IMAGE *im; static short pal[256][3], have[16][3]; short to[256]; long all;
     if (size < 18 || (head = word(p + 2)) < 8 || head * 2 >= size) return NULL; planes = word(p + 4); pat = word(p + 6); w = word(p + 12); h = word(p + 14);
     if ((planes > 4 && planes != 8) || planes < 1 || pat < 1 || pat > 8 || w < 1 || h < 1 || w > 4000 || h > 4000) return NULL; bytes = (w + 7) / 8; n = 1 << planes;
     b = unpack(p + head * 2, end, planes, pat, bytes, h); if (!b) return NULL; im = calloc(1, sizeof(IMAGE)); if (!im) { free(b); return NULL; } im->w = w; im->h = h; im->words = (w + 15) / 16; all = 2L * im->words * h;
@@ -50,8 +52,8 @@ IMAGE *image_make(const void *file, long size) {
         const char *order = planes == 4 ? order16 : planes == 2 ? order4 : NULL;
         if (head >= 11 + 3 * n && !memcmp(p + 16, "XIMG", 4)) { for (i = 0; i < n; i++) for (k = 0; k < 3; k++) pal[i][k] = word(p + 22 + i * 6 + k * 2); if (order && !vdi_order(b, bytes, planes, w, h, pal, order)) order = NULL; }
         else for (i = 0; i < n; i++) for (k = 0; k < 3; k++) pal[i][k] = i < 16 ? usual[i][k] : 1000 - (i * 4 > 1000 ? 1000 : i * 4);
-        if (!two) for (i = 0; i < 16 && i < app_colours; i++) { have[i][0] = usual[i][0]; have[i][1] = usual[i][1]; have[i][2] = usual[i][2]; vq_color(app_vdi, i, 1, have[i]); }
-        for (i = 0; i < n; i++) { const short *c = pal[order ? order[i] : i]; to[i] = two ? 16 - (int)((c[0] * 3L + c[1] * 5L + c[2] * 2L) * 17 / 10001) : nearest(c, have, app_colours < 16 ? app_colours : 16); }
+        if (!two) for (i = 0; i < 16 && (_image_fixed || i < app_colours); i++) { have[i][0] = usual[i][0]; have[i][1] = usual[i][1]; have[i][2] = usual[i][2]; if (!_image_fixed) vq_color(app_vdi, i, 1, have[i]); }
+        for (i = 0; i < n; i++) { const short *c = pal[order ? order[i] : i]; to[i] = two ? 16 - (int)((c[0] * 3L + c[1] * 5L + c[2] * 2L) * 17 / 10001) : nearest(c, have, app_colours < 16 && !_image_fixed ? app_colours : 16); }
     }
     for (i = 0; i < n; i++) if (to[i]) {        /* white is what is left */
         int pen = two ? 1 : to[i], j; unsigned char *o; for (j = 0; j < im->n && im->pen[j] != pen; j++) ; if (j == im->n) { if (j == 16) continue; im->bits[j] = calloc(1, all); if (!im->bits[j]) { free(b); image_free(im); return NULL; } im->pen[j] = pen; im->n++; }
@@ -84,6 +86,7 @@ void draw_image(int x, int y, IMAGE *im) { int ox, oy; if (!im || !_draw_active(
 typedef struct KEPT { const void *file; IMAGE *im; struct KEPT *next; } KEPT;
 static KEPT *kept;
 static int low(void) { GRECT d; wind_rect(0, WF_CURRXYWH, &d); return d.h < 300; }
+void _pictures_again(void) { while (kept) { KEPT *k = kept; kept = k->next; image_free(k->im); free(k); } }
 IMAGE *_picture(const PICTURE_ *t) { const long *file; KEPT *k; if (!t) return NULL; file = low() && (*t)[2] ? (*t)[2] : app_colours <= 2 && (*t)[1] ? (*t)[1] : (*t)[0]; if (!file) return NULL; for (k = kept; k; k = k->next) if (k->file == file) return k->im; k = malloc(sizeof(KEPT)); if (!k) return NULL; graf_mouse(BUSYBEE, NULL); k->file = file; k->im = image_make(file + 1, *file); k->next = kept; kept = k; graf_mouse(ARROW, NULL); return k->im; }
 /* from the disk: "A.IMG", or "COLOUR.IMG/MONO.IMG/LOW.IMG" */
 IMAGE *_picture_file(const char *s, int len) {
@@ -92,14 +95,81 @@ IMAGE *_picture_file(const char *s, int len) {
 static const char *shown(CONTROL *c) { const char *s = c->text; int n = c->value; if (n < 0) return NULL; while (n-- && s) { s = strchr(s, '\n'); if (s) s++; } return s && *s && *s != '\n' ? s : NULL; }
 IMAGE *_image_of(CONTROL *c) { return c->picture ? shown(c) ? _picture(((const PICTURE_ *const *)c->picture)[c->value]) : NULL : c->image; }
 /* an Image: its text has a file in each line, its value says which one is shown */
+/* a button with a picture: "=SAVE.IMG Save". The caption is below the picture if there is room, or else to the right of it */
+static void on_button(CONTROL *c, int what) {
+    int n = strcspn(c->text, " \n"), st, x, y, w, l, below; const char *s = c->text + n; GRECT r; IMAGE *im; if (what != O_DRAW) { image_free(c->image); c->image = NULL; c->picture = NULL; return; }
+    if (*c->text != '=') return; if (!c->picture && !c->image) c->image = _picture_file(c->text + 1, n - 1); im = c->picture ? _picture(*(const PICTURE_ *const *)c->picture) : c->image; while (*s == ' ') s++; l = strlen(s); w = l ? vqt_width(app_vdi, s, l) : 0;
+    ctl_rect(c, &r); st = c->form->tree[c->ob].ob_state; below = l && im && r.h >= im->h + app_ch + 2; x = r.x + (r.w - (below || !im ? im ? im->w : 0 : im->w + (l ? app_cw + w : 0))) / 2; y = im ? r.y + (r.h - im->h - (below ? app_ch + 1 : 0)) / 2 : r.y;
+    if (st & OS_SELECTED && app_3d) { x++; y++; } if (im) { _image_outline(im); _image_icon(im, x, y, st & OS_DISABLED ? 2 : st & OS_SELECTED && !app_3d); }
+    if (l) { vswr_mode(app_vdi, 2); vst_color(app_vdi, st & OS_SELECTED && !app_3d ? 0 : 1); vst_effects(app_vdi, st & OS_DISABLED ? 2 : 0); v_gtextn(app_vdi, below || !im ? r.x + (r.w - w) / 2 : x + im->w + app_cw, below ? y + im->h + 1 : r.y + (r.h - app_ch) / 2, s, l); }
+}
 long _image_object(CONTROL *c, int what, void *p) {
-    GRECT r; IMAGE *im; const char *s; (void)p;
+    GRECT r; IMAGE *im; const char *s; (void)p; if (c->type == CT_BUTTON) { on_button(c, what); return 0; }
     switch (what) {
     case O_DRAW: im = _image_of(c); if (!im) break; ctl_rect(c, &r); _image_put(im, r.x + (r.w - im->w) / 2, r.y + (r.h - im->h) / 2); break;
     case O_VALUE: if (c->picture) break; /* fall through */
     case O_TEXT: case O_FREE: image_free(c->image); c->image = NULL; if (what == O_FREE) break; c->picture = NULL; s = shown(c); if (s) c->image = _picture_file(s, strcspn(s, "\n")); break;
     }
     return 0;
+}
+
+/* a picture of half the size: of each four dots the colour that most of them have, but black lines stay */
+static IMAGE *smaller(const IMAGE *s, int across)
+{
+    IMAGE *d = calloc(1, sizeof(IMAGE));
+    int x, y, k;
+    if (!d)
+    {
+        return NULL;
+    }
+    d->w = across ? s->w / 2 : s->w;
+    d->h = s->h / 2;
+    d->words = (d->w + 15) / 16;
+    d->n = s->n;
+    for (k = 0; k < s->n; k++)
+    {
+        d->pen[k] = s->pen[k];
+        d->bits[k] = calloc(d->h, d->words * 2L);
+        if (!d->bits[k])
+        {
+            image_free(d);
+            return NULL;
+        }
+    }
+    for (y = 0; y < d->h; y++)
+    {
+        for (x = 0; x < d->w; x++)
+        {
+            int best = -1, most = 0, all = 0;
+            for (k = 0; k < s->n; k++)
+            {
+                const unsigned char *a = (const unsigned char *)s->bits[k] + 2L * y * s->words * 2 + (across ? x >> 2 : x >> 3), *b = a + s->words * 2;
+                int sh = across ? 6 - (x & 3) * 2 : 7 - (x & 7), u = *a >> sh & (across ? 3 : 1), v = *b >> sh & (across ? 3 : 1), n = (u & 1) + (u >> 1) + (v & 1) + (v >> 1);
+                all += n;
+                n = n * 2 + (s->pen[k] == 1 && n > 1 ? 3 : 0);
+                if (n > most)
+                {
+                    most = n;
+                    best = k;
+                }
+            }
+            if (best >= 0 && all > across)
+            {
+                ((unsigned char *)d->bits[best])[2L * y * d->words + (x >> 3)] |= 128 >> (x & 7);
+            }
+        }
+    }
+    return d;
+}
+
+IMAGE *image_half(const IMAGE *s)
+{
+    return smaller(s, 1);
+}
+
+IMAGE *image_flat(const IMAGE *s)
+{
+    return smaller(s, 0);
 }
 
 /* ---- pictures of icons: white that reaches the edge is nothing ---- */
@@ -114,7 +184,8 @@ void _image_outline(IMAGE *im) {
         } } while (again);
     for (y = 0; y < h; y++) for (x = 0; x < w; x++) { long i = (long)y * w + x; m[i] = ~out[i]; if (x == w - 1 && im->w & 15) m[i] &= 0xffff << (16 - (im->w & 15)); im->dark[i] = m[i] & (y & 1 ? 0x5555 : 0xaaaa); } free(out); free(full); im->mask = (short *)m;
 }
+/* dark: 1 pressed, with black dots; 2 greyed, half of it in the colour of what is behind it */
 void _image_icon(IMAGE *im, int x, int y, int dark) {
     MFDB from, to; short p[8], c[2]; int i; memset(&to, 0, sizeof to); memset(&from, 0, sizeof from); from.fd_w = im->words * 16; from.fd_h = im->h; from.fd_wdwidth = im->words; from.fd_nplanes = 1; p[0] = p[1] = 0; p[2] = im->w - 1; p[3] = im->h - 1; p[4] = x; p[5] = y; p[6] = x + im->w - 1; p[7] = y + im->h - 1; c[1] = 0;
-    for (i = -1; i < im->n + (dark != 0); i++) { from.fd_addr = i < 0 ? im->mask : i == im->n ? im->dark : im->bits[i]; c[0] = i < 0 ? 0 : i == im->n ? 1 : im->pen[i]; if (from.fd_addr) vrt_cpyfm(app_vdi, 2, p, &from, &to, c); }
+    for (i = -1; i < im->n + (dark != 0); i++) { from.fd_addr = i < 0 ? im->mask : i == im->n ? im->dark : im->bits[i]; c[0] = i < 0 ? 0 : i == im->n ? dark == 2 ? app_face : 1 : im->pen[i]; if (from.fd_addr) vrt_cpyfm(app_vdi, 2, p, &from, &to, c); }
 }

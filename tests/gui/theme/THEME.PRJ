@@ -1,0 +1,10 @@
+project "Look"
+type c
+forms 1
+multitask 1
+file "MAIN.FRM"
+file "LOOK.C"
+menu "File"
+ item "Ask" click=ask_it
+ item "Theme..." click=theme_choose
+ item "Quit\t^Q" click=app_quit

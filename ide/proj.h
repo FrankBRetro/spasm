@@ -16,14 +16,14 @@
 #define MAXCTL 60
 #define MAXFILE 40
 #define MAXMENU 80
-enum { CT_BUTTON, CT_CHECK, CT_RADIO, CT_LABEL, CT_EDIT, CT_BOX, CT_LIST, CT_CANVAS, CT_COMBO, CT_SPIN, CT_SLIDER, CT_PROGRESS, CT_TABS, CT_IMAGE, CT_ICON, CT_TABLE, CT_FILES, CT_TOOLBAR, CT_DATE, CT_PAGES, CT_KINDS };
-enum { CF_DEFAULT = 1, CF_CANCEL = 2, CF_DISABLED = 4, CF_HIDDEN = 8, CF_CHECKED = 16, CF_CLOSE = 32 };
+enum { CT_BUTTON, CT_CHECK, CT_RADIO, CT_LABEL, CT_EDIT, CT_BOX, CT_LIST, CT_CANVAS, CT_COMBO, CT_SPIN, CT_SLIDER, CT_PROGRESS, CT_TABS, CT_IMAGE, CT_ICON, CT_TABLE, CT_FILES, CT_TOOLBAR, CT_DATE, CT_GRID, CT_PAGES, CT_KINDS };
+enum { CF_DEFAULT = 1, CF_CANCEL = 2, CF_DISABLED = 4, CF_HIDDEN = 8, CF_CHECKED = 16, CF_CLOSE = 32, CF_BAR = 128, CF_SMALL = 256 };
 enum { MK_TITLE, MK_ITEM, MK_LINE, MK_END };
 enum { PT_ASM, PT_C, PT_MIXED, PT_BASIC };
 enum { PK_FORM, PK_DOCUMENT, PK_DOCUMENTS, PK_ACCESSORY, PK_GEM, PK_BACKGROUND, PK_KINDS };       /* what a program with forms is: a document window, one for each document... */
 enum { FM_WINDOW, FM_DIALOG, FM_DOCUMENT, FM_DESKTOP, FM_KINDS };        /* the last is a background */
 enum { CPU_68000, CPU_68030, CPU_68882, CPU_68040, CPU_KINDS };         /* 68882: with a 68030 */
-typedef struct { short type, x, y, w, h, flags, max, page, layout /* 0-3 left, centre, right, stretch; + 4 * top, middle, bottom, stretch */; long tag; char name[NAMELEN], text[80], click[NAMELEN], change[NAMELEN], draw[NAMELEN], over[NAMELEN], drop[NAMELEN]; } Ctl;
+typedef struct { short type, x, y, w, h, flags, max, page, layout /* 0-3 left, centre, right, stretch; + 4 * top, middle, bottom, stretch */; long tag; char name[NAMELEN], text[240], click[NAMELEN], change[NAMELEN], draw[NAMELEN], over[NAMELEN], drop[NAMELEN]; } Ctl;
 typedef struct { char name[NAMELEN], title[64], open[NAMELEN], close[NAMELEN], key[NAMELEN], done[NAMELEN], draw[NAMELEN], click[NAMELEN], load[NAMELEN], save[NAMELEN], drop[NAMELEN], resize[NAMELEN], move[NAMELEN], front[NAMELEN], iconify[NAMELEN], files[14], palette[14]; short color, pattern, tool, parts; short block, sizable, remember /* 1 its place, 2 its contents */, kind, w, h, n; Ctl c[MAXCTL]; } Form;
 typedef struct { short kind; char text[40], click[NAMELEN], opens[NAMELEN]; short flags; } Menu;      /* opens: a form; flags: CF_DISABLED, CF_CHECKED at the start */
 typedef struct { char name[NAMELEN], version[14], about[160], init[NAMELEN]; short type, forms, kind, cpu, multitask; short nfile; char file[MAXFILE][64]; short nmenu; Menu menu[MAXMENU]; } Proj;

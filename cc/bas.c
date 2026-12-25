@@ -19,14 +19,14 @@
 typedef struct Var { const char *name; char ty; bool arr, ref, set, used, param, doc; int line; struct Var *next; } Var;
 typedef struct Proc { const char *name, *ext; /* its name in C or assembler, if it is written there */ char ty; bool fn, used, ret; const char *exp; /* its name for C */ int line; Var *par; int npar; struct Proc *next; } Proc;
 typedef struct { char *s; size_t n, cap; } Buf;
-typedef struct { char *c; char ty; } Ex;        /* C text and type: i int, d double, s text */
+typedef struct { char *c; char ty; char *raw; } Ex;      /* C text and type: i int, d double, s text. raw: of a comparison, 0 or 1 instead of 0 or -1 */
 typedef struct { int k, line, id; const char *var; char ty; bool def; } Block;
 enum { B_IF, B_FOR, B_WHILE, B_REPEAT, B_DO, B_SELECT };
 static const char *const bname[] = { "IF", "FOR", "WHILE", "REPEAT", "DO", "SELECT" }, *const bend[] = { "ENDIF", "NEXT", "WEND", "UNTIL", "LOOP", "ENDSELECT" };
 
 static Var *globals, *locals; static Proc *procs, *cur; static Block blk[40]; static int nblk, nid, nlit, ndata;
 static Buf head, body, func, hoist, data, lits; static const char *p; static int pass; static size_t fstart;
-static bool explicit_, checks, temps, risky, linked; static char deftype[26];
+static bool explicit_, checks, temps, risky, linked, mid_other, filetab;     /* mid_other: temporary text in what the last MID$ was made of. filetab: PRINT #n with TAB */ static char deftype[26];
 typedef struct Lab { const char *name; int data, line; bool here, wanted; const Proc *in; struct Lab *next; } Lab; static Lab *marks;
 
 /* ---- text ---- */
@@ -44,7 +44,8 @@ static char *fm(const char *fmt, ...) {
     char *l = cmalloc((size_t)n + 1); va_start(ap, fmt); vsnprintf(l, (size_t)n + 1, fmt, ap); va_end(ap); return l;
 }
 static char *one(char c) { return fm("%c", c); }
-static Ex ex(char ty, char *c) { Ex e; e.c = c; e.ty = ty; return e; }
+static Ex ex(char ty, char *c) { Ex e; e.c = c; e.ty = ty; e.raw = NULL; return e; }
+static Ex yesno(char *c) { Ex e = ex('i', fm("(-%s)", c)); e.raw = c; return e; }
 
 /* ---- words ---- */
 static void sp(void) { while (*p == ' ' || *p == '\t') p++; }
@@ -119,7 +120,7 @@ static char *as_dbl(Ex e) { if (e.ty == 's') die("a number is needed here, not t
 static char *as_str(Ex e) { if (e.ty != 's') die("text is needed here, not a number (STR$ turns a number into text)"); return e.c; }
 static char *iexpr(void) { return as_int(expr()); }
 static char *sexpr(void) { return as_str(expr()); }
-static char *truth(Ex e) { if (e.ty == 's') die("a condition is needed here, not text"); return e.ty == 'd' ? fm("((%s)!=0)", e.c) : e.c; }
+static char *truth(Ex e) { if (e.ty == 's') die("a condition is needed here, not text"); if (e.raw) return e.raw; return e.ty == 'd' ? fm("((%s)!=0)", e.c) : e.c; }
 
 static char *lit(const char *s, int n) {        /* a text constant: a block like the others, but never freed */
     if (!n) return "0";
@@ -130,13 +131,32 @@ static char *lit(const char *s, int n) {        /* a text constant: a block like
     }
     return fm("_L%d.s", nlit);
 }
+static int hoisted(const char *ty);
+/* no calls in it: it may be left out or written twice */
+static bool plain(const char *c)
+{
+    for (; *c; c++) if ((isalnum((unsigned char)*c) || *c == '_') && c[1] == '(') return false;
+    return true;
+}
+/* a name or a number, as cheap to write twice as to keep */
+static bool simple(const char *c)
+{
+    size_t n = strlen(c);
+    return n < 40 && strspn(c, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789") == n;
+}
 /* name( ... ) of an array: the element */
 static char *element(Var *v) {
     char *ix[4]; int n = 0; const char *a = v->ref ? cvar(v) : fm("&%s", cvar(v));
     do { if (n == 4) die("an array has 4 dimensions at most"); ix[n++] = iexpr(); } while (eat(','));
     need(')', "after the index of the array"); v->used = true;
     if (checks) risky = true;
-    char *i = !checks && n == 1 ? ix[0] : n == 1 ? fm("b_at1(%s,%s)", a, ix[0]) : fm("b_at(%s,%d,%s,%s,%s,%s)", a, n, ix[0], ix[1], n > 2 ? ix[2] : "0", n > 3 ? ix[3] : "0");
+    if (checks && n == 1)                       /* the usual case without a call: one is 0 if the array has more dimensions */
+    {
+        const char *q = v->ref ? fm("%s->", a) : fm("%s.", a + 1);
+        if (simple(ix[0])) return fm("((%s*)%sp)[(unsigned)%s<(unsigned)%sone?%s:b_at1(%s,%s)]", ctype_(v->ty), q, ix[0], q, ix[0], a, ix[0]);
+        int t = hoisted("int"); return fm("((%s*)%sp)[(unsigned)(_t%d=%s)<(unsigned)%sone?_t%d:b_at1(%s,_t%d)]", ctype_(v->ty), q, t, ix[0], q, t, a, t);
+    }
+    char *i = n == 1 ? ix[0] : fm("b_at(%s,%d,%s,%s,%s,%s)", a, n, ix[0], ix[1], n > 2 ? ix[2] : "0", n > 3 ? ix[3] : "0");
     return fm("((%s*)(%s)->p)[%s]", ctype_(v->ty), a, i);
 }
 /* a variable or an element to be changed */
@@ -201,7 +221,7 @@ static bool builtin(const char *n, char ty) { const Fn *f = fnfind(n, ty); retur
 static const char *const sides[4][3] = { {"X%","X","x"},{"Y%","Y","y"},{"WIDTH%","WIDTH","w"},{"HEIGHT%","HEIGHT","h"} };
 static Ex primary(void) {
     sp(); if (at_end()) die("something is missing at the end of the line");
-    if (*p == '(') { p++; Ex e = expr(); need(')', "to go with the '('"); return ex(e.ty, fm("(%s)", e.c)); }
+    if (*p == '(') { p++; Ex e = expr(); need(')', "to go with the '('"); { Ex r = ex(e.ty, fm("(%s)", e.c)); r.raw = e.raw; return r; } }
     if (*p == '"') {
         const char *s = ++p; while (*p && *p != '\n' && *p != '"') p++;
         if (*p != '"') die("the closing \" is missing");
@@ -257,14 +277,17 @@ static Ex primary(void) {
     const Fn *b = fnfind(n, sx);
     if (b && !*b->arg) { if (b->res == 't') temps = true; if (*p == '(' && !strcmp(n, "rnd")) { p++; expr(); need(')', "after RND"); } if (!strcmp(n, "fre") && eat('(') && !eat(')')) { expr(); need(')', "after FRE"); } return ex(b->res == 't' ? 's' : b->res, (char *)b->c); }
     if (b && par) {
-        char *r = fm("%s(", b->c); int k = 0; bool opt = false; need('(', "");
+        char *r = fm("%s(", b->c), *last = ""; int k = 0; bool opt = false, was = temps; temps = false; need('(', "");
         if (!strcmp(n, "eof") || !strcmp(n, "lof")) eat('#');
         for (const char *a = b->arg; *a; a++) {
             if (*a == '[') { opt = true; continue; }
             char *c; if (k && !eat(',')) { sp(); if (!opt) die("%s needs another value", b->n); c = *a == 's' ? "0" : "-1"; } else { Ex e = expr(); c = *a == 's' ? as_str(e) : *a == 'i' ? as_int(e) : as_dbl(e); }
-            r = fm("%s%s%s", r, k++ ? "," : "", c);
+            r = fm("%s%s%s", r, k++ ? "," : "", c); last = c;
         }
-        need(')', "after the values"); if (b->res == 't') temps = true; if (strstr("sqr log log10 eof lof readfile", n)) risky = true;
+        need(')', "after the values"); mid_other = temps; temps |= was;
+        if (!strcmp(n, "chr") && strspn(last, "0123456789") == strlen(last) && atoi(last) < 256) { char q[1]; q[0] = (char)atoi(last); return ex('s', lit(q, 1)); }          /* a constant */
+        if (!strcmp(n, "len")) { if (simple(last)) return ex('i', fm("(%s?b_blk(%s)->len:0)", last, last)); int t = hoisted("char *"); return ex('i', fm("((_t%d=%s)?b_blk(_t%d)->len:0)", t, last, t)); }
+        if (b->res == 't') temps = true; if (strstr("sqr log log10 eof lof readfile", n)) risky = true;
         return ex(b->res == 't' ? 's' : b->res, fm("%s)", r));
     }
     if (*p == '(') {
@@ -306,24 +329,32 @@ static Ex sum(void) {
     }
 }
 static Ex compare(void) {
-    Ex a = sum();
+    bool was = temps; temps = false; Ex a = sum(); bool mine = temps, inner = mid_other; temps |= was;
     for (;;) {
         sp(); const char *o;
         if (*p == '=') { p++; if (*p == '=') p++; o = "=="; if (*p == '<' || *p == '>') { o = *p == '<' ? "<=" : ">="; p++; } }
         else if (*p == '<') { p++; o = *p == '>' ? "!=" : *p == '=' ? "<=" : "<"; if (*p == '>' || *p == '=') p++; }
         else if (*p == '>') { p++; o = *p == '=' ? ">=" : *p == '<' ? "!=" : ">"; if (*p == '=' || *p == '<') p++; }
         else return a;
-        Ex b = sum(); if ((a.ty == 's') != (b.ty == 's')) die("text can't be compared with a number");
-        a = ex('i', a.ty == 's' ? fm("(-(b_cmp(%s,%s)%s0))", a.c, b.c, o) : fm("(-(%s%s%s))", a.c, o, b.c));
+        temps = false; Ex b = sum(); bool other = temps; if ((a.ty == 's') != (b.ty == 's')) die("text can't be compared with a number");
+        if (a.ty == 's' && (!strcmp(o, "==") || !strcmp(o, "!=")))
+        {
+            if (!strncmp(a.c, "b_mid(", 6)) { mine = inner; a = yesno(fm("(b_midcmp(%.*s,%s)%s0)", (int)strlen(a.c) - 7, a.c + 6, b.c, o)); }       /* without making a new text of it */
+            else a = yesno(fm("(b_differ(%s,%s)%s0)", a.c, b.c, o));
+        }
+        else a = yesno(a.ty == 's' ? fm("(b_cmp(%s,%s)%s0)", a.c, b.c, o) : fm("(%s%s%s)", a.c, o, b.c));
+        mine |= other; temps = was | mine;
     }
 }
-static Ex not_(void) { if (kw("NOT")) return ex('i', fm("(~%s)", as_int(not_()))); return compare(); }
-static Ex and_(void) { Ex a = not_(); while (kw("AND")) { Ex b = not_(); a = ex('i', fm("(%s&%s)", as_int(a), as_int(b))); } return a; }
+static Ex not_(void) { if (kw("NOT")) { Ex e = not_(); if (e.raw) return yesno(fm("(!%s)", e.raw)); return ex('i', fm("(~%s)", as_int(e))); } return compare(); }
+/* both sides are always worked out, as in GFA, unless there is nothing in the second that could be noticed */
+static Ex both(Ex a, Ex b, char op) { Ex r = ex('i', fm("(%s%c%s)", as_int(a), op, as_int(b))); if (a.raw && b.raw) r.raw = plain(b.raw) ? fm("(%s%c%c%s)", a.raw, op, op, b.raw) : fm("(%s%c%s)", a.raw, op, b.raw); return r; }
+static Ex and_(void) { Ex a = not_(); while (kw("AND")) { Ex b = not_(); a = both(a, b, '&'); } return a; }
 static Ex expr(void) {
     Ex a = and_();
     for (;;) {
         char k; if (kw("OR")) k = '|'; else if (kw("XOR")) k = '^'; else if (kw("EQV")) k = 'e'; else if (kw("IMP")) k = 'i'; else return a;
-        Ex b = and_(); char *x = as_int(a), *y = as_int(b); a = ex('i', k == 'e' ? fm("(~(%s^%s))", x, y) : k == 'i' ? fm("(~%s|%s)", x, y) : fm("(%s%c%s)", x, k, y));
+        Ex b = and_(); if (k == '|') { a = both(a, b, k); continue; } char *x = as_int(a), *y = as_int(b); a = ex('i', k == 'e' ? fm("(~(%s^%s))", x, y) : k == 'i' ? fm("(~%s|%s)", x, y) : fm("(%s%c%s)", x, k, y));
     }
 }
 
@@ -420,7 +451,7 @@ static void print(const char *file) {
         if (eat(';')) { nl = false; continue; }
         if (eat(',')) { add(o, "b_tab(%s,0);", file); nl = false; continue; }
         if (eat('\'')) { add(o, "b_ps(%s,b_space(1));", file); temps = true; nl = false; continue; }
-        if (kw("TAB(")) { char *x = iexpr(); need(')', "after TAB"); add(o, "b_tab(%s,%s);", file, x); nl = false; continue; }
+        if (kw("TAB(")) { char *x = iexpr(); need(')', "after TAB"); if (strcmp(file, "0")) filetab = true; add(o, "b_tab(%s,%s);", file, x); nl = false; continue; }
         Ex e = expr(); add(o, "b_p%c(%s,%s);", e.ty, file, e.c);
     }
     if (nl) add(o, "b_nl(%s);", file);
@@ -554,6 +585,17 @@ static void statement(void) {
     if (kw("GLOBAL")) { declare(false, false); return; }
     if (O_forms && kw("DOCUMENT")) { if (!documents) die("DOCUMENT needs a form of the kind Document"); if (cur) die("DOCUMENT belongs at the top, before the first PROCEDURE"); declare(false, true); return; }
     if (kw("DIM")) { dim(); return; }
+    if (kw("INSERT") || kw("DELETE"))
+    {
+        bool in = toupper((unsigned char)p[-6]) == 'I'; const char *what = in ? "INSERT" : "DELETE"; sp(); const char *a = name(&ty);
+        if (!a || *p != '(') die("%s needs an element of an array, like %s", what, in ? "INSERT a$(3)=\"new\"" : "DELETE a$(3)");
+        p++; Var *v = var(a, ty, true); char *ix = iexpr(); if (eat(',')) die("%s works with arrays that have one index", what); need(')', "after the index of the array"); v->set = v->used = true; risky = true;
+        char *w = v->ref ? cvar(v) : fm("&%s", cvar(v)); int t = hoisted("int"); add(o, "_t%d=%s;", t, ix);
+        if (!in) { add(o, "b_delete(%s,sizeof(%s),_t%d);", w, ctype_(ty), t); return; }
+        need('=', "after the element"); Ex e = expr();          /* its value comes first: it may be made of this array */
+        if (ty == '$') { add(o, "{char*_n=0;b_set(&_n,%s);b_insert(%s,sizeof(char*),_t%d);((char**)(%s)->p)[_t%d]=_n;}", as_str(e), w, t, w, t); return; }
+        int n_ = hoisted(ctype_(ty)); Var x; memset(&x, 0, sizeof x); x.name = a; add(o, "%s;", store(mklv(fm("_t%d", n_), ty, &x, true), e)); add(o, "b_insert(%s,sizeof(%s),_t%d);((%s*)(%s)->p)[_t%d]=_t%d;", w, ctype_(ty), t, ctype_(ty), w, t, n_); return;
+    }
     if (kw("ERASE")) { do { bool br = eat('('); const char *a = name(&ty); if (!a) die("the name of an array is needed here"); if (*p == '(') { p++; need(')', "after the name of the array"); } if (br) need(')', ""); Var *v = var(a, ty, true); add(o, "b_erase(%s%s);", v->ref ? "" : "&", cvar(v)); } while (eat(',')); return; }
     if (kw("ARRAYFILL")) { const char *a = name(&ty); if (!a || *p++ != '(') die("ARRAYFILL needs an array, like a%%()"); need(')', "after the name of the array"); need(',', "after the array"); if (ty == '$') die("ARRAYFILL works with numbers"); Var *v = var(a, ty, true); char *w = v->ref ? cvar(v) : fm("&%s", cvar(v)); int c = hoisted("int"); Ex e = expr(); int t = hoisted(e.ty == 'd' ? "double" : "int"); if (e.ty == 's') die("a number is needed here, not text"); add(o, "_t%d=%s;for(_t%d=0;_t%d<(%s)->n;_t%d++)((%s*)(%s)->p)[_t%d]=_t%d;", t, e.c, c, c, w, c, ctype_(ty), w, c, t); return; }
     if (kw("IF")) { add(o, "if(%s){", cond()); kw("THEN"); open_(B_IF, 0); if (!at_end()) die("what is to be done goes on the next line, and ENDIF after it"); return; }
@@ -643,7 +685,7 @@ static void one_line(void) {
     finish();
 }
 static void reading(const char *src) {
-    memset(deftype, '#', sizeof deftype); ndata = 0; nlit = 0; explicit_ = false; checks = true; p = src; tk.line = 1;
+    memset(deftype, '#', sizeof deftype); ndata = 0; nlit = 0; explicit_ = filetab = false; checks = true; p = src; tk.line = 1;
     while (*p) {
         one_line(); while (*p && *p != '\n') p++;
         if (*p) p++;
@@ -661,7 +703,7 @@ char *bas_to_c(const char *src, const char *file, int *above) {
     leave_main(); put(&body, "\n", 1);
     for (Lab *l = marks; l; l = l->next) { tk.line = l->line; if (!l->here) die("there is no label %s", l->name); }
     int last = tk.line; for (Var *v = globals; v; v = v->next) if (!v->set && v->used && !v->arr) { tk.line = v->line; cwarn("%s never gets a value - is it spelled right?", shown(v->name, v->ty, false)); }
-    *above = O_forms ? 4 : 2; add(&head, O_forms ? "#include \"FORMS.H\"\n#include <stdlib.h>\n#include <basform.h>\nvoid (*const b_say)(const char *)=b_form_say;" : "#include <basic.h>\nvoid (*const b_say)(const char *)=0;"); add(&head, "static const char *b_cs(const char *s){return s?s:\"\";}"); add(&head, "const char *const b_file=\""); for (const char *q = file; *q; q++) if (*q == '\\' || *q == '"') add(&head, "\\%c", *q); else put(&head, q, 1); put(&head, "\";", 2);
+    *above = O_forms ? 4 : 2; add(&head, O_forms ? "#include \"FORMS.H\"\n#include <stdlib.h>\n#include <basform.h>\nvoid (*const b_say)(const char *)=b_form_say;" : "#include <basic.h>\nvoid (*const b_say)(const char *)=0;"); add(&head, "static const char *b_cs(const char *s){return s?s:\"\";}"); add(&head, "const int b_filetab=%d;const char *const b_file=\"", filetab); for (const char *q = file; *q; q++) if (*q == '\\' || *q == '"') add(&head, "\\%c", *q); else put(&head, q, 1); put(&head, "\";", 2);
     put(&head, lits.s ? lits.s : "", lits.n); add(&head, "static const char *const _data[]={%s0};", data.s ? data.s : "");
     for (Lab *l = marks; l; l = l->next) add(&head, "enum{_d_%s=%d};", l->name, l->data < 0 ? 0 : l->data);
     for (Var *v = globals; v; v = v->next) if (!v->doc) add(&head, "static %s %s;", v->arr ? "b_array" : ctype_(v->ty), cvar(v));

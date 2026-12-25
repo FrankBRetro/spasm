@@ -1,6 +1,7 @@
 ; TOS calls for spcc and assembly programs: arguments are longs on the stack, as C passes them
 	section	text
 	xdef	_Cconrs
+	xdef	_Finstat,_Pkill,_Psetpgrp,_Psignal
 	xdef	_Ssystem
 	xdef	_Fdatime
 	xdef	_Pgetpid
@@ -552,6 +553,41 @@ _Dpathconf:
 	move.w	18(sp),-(sp)
 	move.l	14(sp),-(sp)
 	move.w	#292,-(sp)
+	trap	#1
+	lea	8(sp),sp
+	movem.l	(sp)+,d2/a2
+	rts
+_Finstat:
+	movem.l	d2/a2,-(sp)
+	move.w	14(sp),-(sp)
+	move.w	#261,-(sp)
+	trap	#1
+	lea	4(sp),sp
+	movem.l	(sp)+,d2/a2
+	rts
+_Pkill:
+	movem.l	d2/a2,-(sp)
+	move.w	18(sp),-(sp)
+	move.w	16(sp),-(sp)
+	move.w	#273,-(sp)
+	trap	#1
+	lea	6(sp),sp
+	movem.l	(sp)+,d2/a2
+	rts
+_Psetpgrp:
+	movem.l	d2/a2,-(sp)
+	move.w	18(sp),-(sp)
+	move.w	16(sp),-(sp)
+	move.w	#270,-(sp)
+	trap	#1
+	lea	6(sp),sp
+	movem.l	(sp)+,d2/a2
+	rts
+_Psignal:
+	movem.l	d2/a2,-(sp)
+	move.l	16(sp),-(sp)
+	move.w	18(sp),-(sp)
+	move.w	#274,-(sp)
 	trap	#1
 	lea	8(sp),sp
 	movem.l	(sp)+,d2/a2

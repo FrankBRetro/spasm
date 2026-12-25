@@ -12,6 +12,12 @@ typedef struct IMAGE { short w, h, words, n; short pen[16]; short *bits[16], *ma
 IMAGE *image_load(const char *path);
 IMAGE *image_make(const void *file, long size);         /* from an .IMG file in memory */
 void image_free(IMAGE *im);
+IMAGE *image_half(const IMAGE *im);                     /* a small version of it, half as wide and high; free it too */
+IMAGE *image_flat(const IMAGE *im);                     /* only half as high, for ST medium, where dots are twice as high as wide */
 int image_width(IMAGE *im); int image_height(IMAGE *im);        /* in pixels; 0 for NULL */
+/* as dots, for programs that change pictures: a colour from 0 to 15 (WHITE, BLACK, RED...) for each, line after line */
+char *image_read(const char *path, int *w, int *h);     /* free it. NULL: it cannot be read */
+IMAGE *image_scaled(const char *path, int w, int h);     /* a file, at another size */
+int image_write(const char *path, const char *dots, int w, int h);      /* 0: it cannot be written. Black and white alone make a small file */
 void draw_image(int x, int y, IMAGE *im);               /* x, y: the top left corner. Nothing happens for NULL */
 #endif

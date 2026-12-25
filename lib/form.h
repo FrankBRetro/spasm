@@ -9,9 +9,9 @@
 #include <draw.h>
 struct FORM; struct CONTROL;
 typedef void (*HANDLER)(struct FORM *f, struct CONTROL *c);
-enum { CT_BUTTON, CT_CHECK, CT_RADIO, CT_LABEL, CT_EDIT, CT_BOX, CT_LIST, CT_CANVAS, CT_COMBO, CT_SPIN, CT_SLIDER, CT_PROGRESS, CT_TABS, CT_IMAGE, CT_ICON, CT_TABLE, CT_FILES, CT_TOOLBAR, CT_DATE, CT_PAGES };
+enum { CT_BUTTON, CT_CHECK, CT_RADIO, CT_LABEL, CT_EDIT, CT_BOX, CT_LIST, CT_CANVAS, CT_COMBO, CT_SPIN, CT_SLIDER, CT_PROGRESS, CT_TABS, CT_IMAGE, CT_ICON, CT_TABLE, CT_FILES, CT_TOOLBAR, CT_DATE, CT_GRID, CT_PAGES };
 enum { AT_LEFT, AT_CENTRE, AT_RIGHT, WIDER, AT_TOP = 0, AT_MIDDLE = 4, AT_BOTTOM = 8, HIGHER = 12, SHARE_ACROSS = 16, SHARE_DOWN = 32 };       /* layout: one of the first four and one of the others, added. It holds for what the object lies in: a box, tabs, pages, or the form. Share: it takes its part of the new room, beside others that do so too */
-enum { CF_DEFAULT = 1, CF_CANCEL = 2, CF_DISABLED = 4, CF_HIDDEN = 8, CF_CHECKED = 16, CF_CLOSE = 32, CF_PICKED = 64 };       /* picked: an icon */
+enum { CF_DEFAULT = 1, CF_CANCEL = 2, CF_DISABLED = 4, CF_HIDDEN = 8, CF_CHECKED = 16, CF_CLOSE = 32, CF_PICKED = 64, CF_BAR = 128, CF_SMALL = 256 };       /* picked: an icon; bar: a table or file list that uses the window's own scroll bar and has none itself; small: a tool bar with small pictures */
 typedef struct CONTROL {
     short type, x, y, w, h, flags, max;         /* pixels for 8 x 16 characters; scaled to the screen's */
     char *text; HANDLER click, change, draw; const char *name;
@@ -65,7 +65,7 @@ int form_add(FORM *f); void form_drop(FORM *f); /* forms made while the program 
 void form_close(FORM *f);
 void form_redraw(FORM *f);
 void form_title(FORM *f, const char *title);
-void form_where(FORM *f, GRECT *r); void form_place(FORM *f, int x, int y, int w, int h);        /* the whole window, on the screen; only documents and forms that can be sized change their size */
+void form_where(FORM *f, GRECT *r); void form_place(FORM *f, int x, int y, int w, int h);        /* the whole window, on the screen; only documents and forms that can be sized change their size. Before form_show: where it will open */
 void win_tile(void); void win_cascade(void);    /* all windows but dialogs. For the menu: click=win_menu_tile, win_menu_cascade, win_menu_next */
 void win_menu_tile(FORM *f, CONTROL *c); void win_menu_cascade(FORM *f, CONTROL *c); void win_menu_next(FORM *f, CONTROL *c);
 int form_drag(FORM *f);                         /* in a Click routine: while (form_drag(f)) ... waits until the mouse has moved,
@@ -101,4 +101,5 @@ void app_text(int x, int y, const char *s, int w); int app_text_width(const char
 void ctl_rect(CONTROL *c, GRECT *r);            /* where a canvas is on the screen */
 void menu_enable(MENUITEM *m, int on);
 void menu_check(MENUITEM *m, int on);
+void menu_label(MENUITEM *m, const char *text);  /* another text, perhaps with another shortcut behind a \t: ^A to ^Z, F1 to F10. "": the entry is left out */
 #endif

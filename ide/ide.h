@@ -28,12 +28,15 @@
 #define CT_TOOLBAR P_TOOLBAR
 #define CT_PAGES P_PAGES
 #define CT_DATE P_DATE
+#define CT_GRID P_GRID
 #define CF_DEFAULT P_DEFAULT
 #define CF_CANCEL P_CANCEL
 #define CF_DISABLED P_DISABLED
 #define CF_HIDDEN P_HIDDEN
 #define CF_CHECKED P_CHECKED
 #define CF_CLOSE P_CLOSE
+#define CF_BAR P_BAR
+#define CF_SMALL P_SMALL
 #define MK_TITLE P_TITLE
 #define MK_ITEM P_ITEM
 #define MK_LINE P_LINE
@@ -59,12 +62,15 @@
 #undef CT_TOOLBAR
 #undef CT_PAGES
 #undef CT_DATE
+#undef CT_GRID
 #undef CF_DEFAULT
 #undef CF_CANCEL
 #undef CF_DISABLED
 #undef CF_HIDDEN
 #undef CF_CHECKED
 #undef CF_CLOSE
+#undef CF_BAR
+#undef CF_SMALL
 #undef MK_TITLE
 #undef MK_ITEM
 #undef MK_LINE
@@ -88,6 +94,8 @@ int cannot(const char *what, const char *why); int ask_save(const char *name);  
 const char *leaf(const char *path); void path_of(char *out, const char *file); int pick(char *path, const char *title, const char *mask); void prj_changed(void); void menus(void); void set_text(CONTROL *c, const char *s);
 void open_file(const char *path, long line); void open_handler(const char *name, int lang); void output(const char *s); void output_clear(void); int bp_at(const char *path, long line); void bp_move(const char *path, long from, long delta); int bp_toggle(const char *path, long line);
 int ide_busy(void); int ide_build(int dbg); int ide_can_run(void); void ide_run(void); int ide_exists(const char *p); int ide_save(void); void ide_open(const char *p); void win_front(Win *w); void file_quit(void);
+/* picture.c, and what design.c does when a file has changed */
+void picture_open(const char *name); int picture_leave(void); int picture_top(void); void picture_menu(void); void pictures_again(void);
 /* rexx.c */
 void rexx_open(void); void rexx_built(int ok); int rexx_cannot(const char *what, const char *why);
 /* edit.c */

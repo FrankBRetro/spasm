@@ -13,12 +13,13 @@ int cpu_model; bool has_fpu; static double F[8]; static uint32_t fpcr, fpsr, cac
 static jmp_buf jb; static uint32_t pc0;
 uint16_t get_sr(void) { return (uint16_t)(fT << 15 | fS << 13 | fX << 4 | fN << 3 | fZ << 2 | fV << 1 | fC); }
 void set_sr(uint16_t v) { bool s = v >> 13 & 1; if (s != fS) { if (fS) { ssp_ = R[15]; R[15] = usp_; } else { usp_ = R[15]; R[15] = ssp_; } } fS = s; fT = v >> 15; fX = v >> 4 & 1; fN = v >> 3 & 1; fZ = v >> 2 & 1; fV = v >> 1 & 1; fC = v & 1; }
+uint32_t (*io_rd)(uint32_t a); void (*io_wr)(uint32_t a, uint8_t v);          /* the sound chip, with EMU_SOUND=1 */
 uint32_t rd(uint32_t a, int z) {
-    a &= 0xffffff; if (a + (uint32_t)z > memsize) { exception(2); longjmp(jb, 1); } if (z > 1 && a & 1 && !cpu_model) { exception(3); longjmp(jb, 1); }
+    a &= 0xffffff; if (io_rd && a >> 8 == 0xff89 && z == 1) return io_rd(a); if (a + (uint32_t)z > memsize) { exception(2); longjmp(jb, 1); } if (z > 1 && a & 1 && !cpu_model) { exception(3); longjmp(jb, 1); }
     uint8_t *p = mem + a; return z == 1 ? p[0] : z == 2 ? (uint32_t)(p[0] << 8 | p[1]) : (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
 }
 void wr(uint32_t a, uint32_t v, int z) {
-    a &= 0xffffff; if (a + (uint32_t)z > memsize || a < 8) { exception(2); longjmp(jb, 1); } if (z > 1 && a & 1 && !cpu_model) { exception(3); longjmp(jb, 1); }
+    a &= 0xffffff; if (io_wr && a >> 8 == 0xff89 && z == 1) { io_wr(a, (uint8_t)v); return; } if (a + (uint32_t)z > memsize || a < 8) { exception(2); longjmp(jb, 1); } if (z > 1 && a & 1 && !cpu_model) { exception(3); longjmp(jb, 1); }
     uint8_t *p = mem + a; if (z == 1) p[0] = (uint8_t)v; else if (z == 2) { p[0] = (uint8_t)(v >> 8); p[1] = (uint8_t)v; } else { p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16); p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v; }
 }
 void exception(int v) {

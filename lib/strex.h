@@ -26,4 +26,10 @@ long strex_fail(const char *why);                       /* for ERROR; returns ST
 void strex_later(void (*f)(char *arg), const char *arg);        /* f(arg) once the script has its answer */
 void *strex_hold(void);                                 /* for long work: return STREX_HELD, then call strex_answer */
 void strex_answer(void *held, long rc, const char *result);
+/* the other way round: asks another program something, for example the address book. It waits for the answer, redrawing windows meanwhile.
+ *     char *a;
+ *     if (strex_ask("FCONTACT", "ADDRESS Ann", &a) == 0 && a) ... free(a);
+ * program: "FCONTACT" is its first port, FCONTACT.1; it is started if it does not run and is in the folder of the programs. Returns its RC, or -1: there is no
+ * such program, no REXXD, or no answer. Not from a routine that answers a command: use strex_later there */
+int strex_ask(const char *program, const char *command, char **result);        /* result: free it; NULL if there is none, or if you do not want it */
 #endif

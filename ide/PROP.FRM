@@ -36,6 +36,8 @@ check clo 320 160 152 16 "Closes form"
 check dis 320 184 152 16 "Disabled"
 check hid 320 208 152 16 "Hidden"
 check chk 320 232 152 16 "Checked"
+check bar 320 280 152 16 "Window's bar"
+check small 320 88 152 16 "Small pictures"
 button ok 64 304 80 16 "OK" default close
 button cancel 160 304 80 16 "Cancel" cancel
 button events 256 304 128 16 "Events..." close

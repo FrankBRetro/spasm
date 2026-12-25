@@ -1,0 +1,7 @@
+; SpIDE project
+project "Charts"
+type c
+forms 1
+kind form
+file "MAIN.FRM"
+file "CHARTS.C"

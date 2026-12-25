@@ -7,11 +7,11 @@
 
 /* text for an alert: folded into lines of at most 30 letters; a | in it stays */
 void _alert_fold(char *o, const char *s, int max) {
-    int col = 0, rows = 1, n; char *e = o + max;
+    int col = 0, rows = 1, n, most = 30; char *e = o + max; GRECT d; wind_rect(0, WF_CURRXYWH, &d); if (app_cw && d.w / app_cw < 48) most = 27;          /* ST low */
     while (*s && o < e - 32) {
         if (*s == '|' || *s == '\n') { if (rows++ == 5) break; *o++ = '|'; col = 0; s++; continue; } if (*s == ' ' && !col) { s++; continue; }
-        for (n = 0; s[n] && s[n] != ' ' && s[n] != '|' && s[n] != '\n' && n < 30; n++) ;
-        if (col && col + n > 30) { if (rows++ == 5) break; if (o[-1] == ' ') o--; *o++ = '|'; col = 0; }
+        for (n = 0; s[n] && s[n] != ' ' && s[n] != '|' && s[n] != '\n' && n < most; n++) ;
+        if (col && col + n > most) { if (rows++ == 5) break; if (o[-1] == ' ') o--; *o++ = '|'; col = 0; }
         while (n--) { *o++ = *s == '[' ? '(' : *s == ']' ? ')' : *s; s++; col++; } if (*s == ' ') { *o++ = ' '; col++; s++; }
     }
     *o = 0;
@@ -32,7 +32,7 @@ int app_ask(const char *question, char *answer, int size) {
 /* ---- where windows are ---- */
 void form_where(FORM *f, GRECT *r) { r->x = r->y = r->w = r->h = 0; if (f->win) wind_rect(f->win, WF_CURRXYWH, r); }
 void form_place(FORM *f, int x, int y, int w, int h) {
-    GRECT d, r; short m[8]; if (!f->win || f->iconified) return; wind_rect(0, WF_WORKXYWH, &d); form_where(f, &r); if (!f->doc && !f->sizable) { w = r.w; h = r.h; }
+    GRECT d, r; short m[8]; if (!f->win) { f->left = x; f->top = y; f->wide = w; f->high = h; f->was = 2; return; } if (f->iconified) return;          /* not open yet: form_show does it */ wind_rect(0, WF_WORKXYWH, &d); form_where(f, &r); if (!f->doc && !f->sizable) { w = r.w; h = r.h; }
     if (w > d.w) w = d.w; if (h > d.h) h = d.h; if (x + w > d.x + d.w) x = d.x + d.w - w; if (x < d.x) x = d.x; if (y + h > d.y + d.h) y = d.y + d.h - h; if (y < d.y) y = d.y;
     memset(m, 0, sizeof m); m[0] = f->doc || f->sizable ? WM_SIZED : WM_MOVED; m[3] = f->win; m[4] = x; m[5] = y; m[6] = w; m[7] = h; _form_message(m);
 }
@@ -44,7 +44,7 @@ void win_tile(void) {                           /* side by side, nothing covered
 void win_cascade(void) { GRECT d; FORM *f; int i = 0; wind_rect(0, WF_WORKXYWH, &d); for (f = form_next(NULL); f; f = form_next(f)) if (f->win && !f->iconified && f->kind != FK_DIALOG && !f->tool) { int k = i++ % 6; form_place(f, d.x + k * 2 * app_cw, d.y + k * (app_ch + 4), d.w * 3 / 4, d.h * 2 / 3); form_front(f); } }
 void win_menu_tile(FORM *f, CONTROL *c) { (void)f; (void)c; win_tile(); }
 void win_menu_cascade(FORM *f, CONTROL *c) { (void)f; (void)c; win_cascade(); }
-void win_menu_next(FORM *f, CONTROL *c) { FORM *t = form_top(), *n; (void)f; (void)c; if (!t) t = form_next(NULL); for (n = t ? form_next(t) : NULL; n != t; n = form_next(n)) if (n && n->win) { form_front(n); return; } }
+void win_menu_next(FORM *f, CONTROL *c) { FORM *t = form_top(), *n; (void)f; (void)c; if (!t) t = form_next(NULL); for (n = t ? form_next(t) : NULL; n != t; n = form_next(n)) if (n && n->win && !n->tool) { form_front(n); return; } }
 
 /* a form whose contents are settings: "FORM.OBJECT" for each. Kept unless it is cancelled */
 static void contents(FORM *f, int open) {

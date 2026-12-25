@@ -1,4 +1,4 @@
-spcc1 1363
+spcc1 1741
 00_strncpy
 _strncpy:
 	link	a6,#-4
@@ -85,18 +85,22 @@ _strncat:
 	movem.l	(sp)+,d3/a2-a4
 	unlk	a6
 	rts
-00_stricmp
-_stricmp:
+00_strnicmp
+_strnicmp:
 	link	a6,#0
-	movem.l	a2-a3,-(sp)
+	movem.l	d3/a2-a3,-(sp)
+	move.l	16(a6),d3
 	move.l	12(a6),a3
 	move.l	8(a6),a2
 	bra	.l22
 .l21:
 	add.l	#1,a2
 	add.l	#1,a3
+	sub.l	#1,d3
 .l19:
 .l22:
+	tst.l	d3
+	beq	.l23
 	tst.b	(a2)
 	beq	.l23
 	move.b	(a3),d0
@@ -116,6 +120,8 @@ _stricmp:
 	beq	.l21
 .l23:
 .l18:
+	tst.l	d3
+	beq	.l24
 	move.b	(a3),d0
 	ext.w	d0
 	ext.l	d0
@@ -131,7 +137,61 @@ _stricmp:
 	add.l	#4,sp
 	move.l	(sp)+,d1
 	sub.l	d1,d0
+	bra	.l25
+.l24:
+	move.l	#0,d0
+.l25:
 .l20:
+	movem.l	(sp)+,d3/a2-a3
+	unlk	a6
+	rts
+00_stricmp
+_stricmp:
+	link	a6,#0
+	movem.l	a2-a3,-(sp)
+	move.l	12(a6),a3
+	move.l	8(a6),a2
+	bra	.l30
+.l29:
+	add.l	#1,a2
+	add.l	#1,a3
+.l27:
+.l30:
+	tst.b	(a2)
+	beq	.l31
+	move.b	(a3),d0
+	ext.w	d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	jsr	_toupper
+	add.l	#4,sp
+	move.l	d0,-(sp)
+	move.b	(a2),d0
+	ext.w	d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	jsr	_toupper
+	add.l	#4,sp
+	cmp.l	(sp)+,d0
+	beq	.l29
+.l31:
+.l26:
+	move.b	(a3),d0
+	ext.w	d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	jsr	_toupper
+	add.l	#4,sp
+	move.l	d0,-(sp)
+	move.b	(a2),d0
+	ext.w	d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	jsr	_toupper
+	add.l	#4,sp
+	move.l	(sp)+,d1
+	sub.l	d1,d0
+.l28:
 	movem.l	(sp)+,a2-a3
 	unlk	a6
 	rts
@@ -145,21 +205,21 @@ _strrchr:
 	ext.l	d0
 	move.l	d0,d3
 	move.l	#0,a3
-.l27:
+.l35:
 	move.b	(a2),d0
 	ext.w	d0
 	ext.l	d0
 	move.l	d3,d1
 	cmp.l	d1,d0
-	bne	.l28
+	bne	.l36
 	move.l	a2,a3
-.l28:
-.l25:
+.l36:
+.l33:
 	tst.b	(a2)+
-	bne	.l27
-.l24:
+	bne	.l35
+.l32:
 	move.l	a3,d0
-.l26:
+.l34:
 	movem.l	(sp)+,d3/a2-a3
 	unlk	a6
 	rts
@@ -173,32 +233,32 @@ _strstr:
 	jsr	_strlen
 	add.l	#4,sp
 	move.l	d0,d3
-	bra	.l33
-.l32:
+	bra	.l41
+.l40:
 	move.l	d3,-(sp)
 	move.l	a3,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strncmp
 	add.l	#12,sp
 	tst.l	d0
-	bne	.l34
+	bne	.l42
 	move.l	a2,d0
-	bra	.l31
-.l34:
-.l30:
+	bra	.l39
+.l42:
+.l38:
 	add.l	#1,a2
-.l33:
+.l41:
 	tst.b	(a2)
-	bne	.l32
-.l29:
+	bne	.l40
+.l37:
 	tst.l	d3
-	beq	.l35
+	beq	.l43
 	move.l	#0,d0
-	bra	.l36
-.l35:
+	bra	.l44
+.l43:
 	move.l	a2,d0
-.l36:
-.l31:
+.l44:
+.l39:
 	movem.l	(sp)+,d3/a2-a3
 	unlk	a6
 	rts
@@ -209,11 +269,11 @@ _strspn:
 	move.l	12(a6),a3
 	move.l	8(a6),a2
 	move.l	#0,d3
-	bra	.l41
-.l40:
+	bra	.l49
+.l48:
 	add.l	#1,d3
-.l38:
-.l41:
+.l46:
+.l49:
 	move.l	d3,d0
 	lea	(a2),a0
 	add.l	d0,a0
@@ -221,7 +281,7 @@ _strspn:
 	ext.w	d0
 	ext.l	d0
 	tst.l	d0
-	beq	.l42
+	beq	.l50
 	move.l	d3,d0
 	lea	(a2),a0
 	add.l	d0,a0
@@ -233,11 +293,11 @@ _strspn:
 	jsr	_strchr
 	add.l	#8,sp
 	tst.l	d0
-	bne	.l40
-.l42:
-.l37:
+	bne	.l48
+.l50:
+.l45:
 	move.l	d3,d0
-.l39:
+.l47:
 	movem.l	(sp)+,d3/a2-a3
 	unlk	a6
 	rts
@@ -248,11 +308,11 @@ _strcspn:
 	move.l	12(a6),a3
 	move.l	8(a6),a2
 	move.l	#0,d3
-	bra	.l47
-.l46:
+	bra	.l55
+.l54:
 	add.l	#1,d3
-.l44:
-.l47:
+.l52:
+.l55:
 	move.l	d3,d0
 	lea	(a2),a0
 	add.l	d0,a0
@@ -260,7 +320,7 @@ _strcspn:
 	ext.w	d0
 	ext.l	d0
 	tst.l	d0
-	beq	.l48
+	beq	.l56
 	move.l	d3,d0
 	lea	(a2),a0
 	add.l	d0,a0
@@ -272,11 +332,11 @@ _strcspn:
 	jsr	_strchr
 	add.l	#8,sp
 	tst.l	d0
-	beq	.l46
-.l48:
-.l43:
+	beq	.l54
+.l56:
+.l51:
 	move.l	d3,d0
-.l45:
+.l53:
 	movem.l	(sp)+,d3/a2-a3
 	unlk	a6
 	rts
@@ -294,16 +354,16 @@ _strdup:
 	move.l	d0,a2
 	move.l	a2,d0
 	tst.l	d0
-	beq	.l50
+	beq	.l58
 	move.l	8(a6),-(sp)
 	move.l	a2,-(sp)
 	jsr	_strcpy
 	add.l	#8,sp
-	bra	.l51
-.l50:
+	bra	.l59
+.l58:
 	move.l	#0,d0
-.l51:
-.l49:
+.l59:
+.l57:
 	movem.l	(sp)+,a2
 	unlk	a6
 	rts
@@ -314,14 +374,14 @@ _p_L219:	ds.b	4
 _strtok:
 	link	a6,#-4
 	tst.l	8(a6)
-	beq	.l53
+	beq	.l61
 	move.l	8(a6),_p_L219
-.l53:
+.l61:
 	tst.l	_p_L219
-	bne	.l54
+	bne	.l62
 	move.l	#0,d0
-	bra	.l52
-.l54:
+	bra	.l60
+.l62:
 	move.l	12(a6),-(sp)
 	move.l	_p_L219,-(sp)
 	jsr	_strspn
@@ -332,11 +392,11 @@ _strtok:
 	ext.w	d0
 	ext.l	d0
 	tst.l	d0
-	bne	.l55
+	bne	.l63
 	move.l	#0,d0
 	move.l	d0,_p_L219
-	bra	.l52
-.l55:
+	bra	.l60
+.l63:
 	move.l	_p_L219,-4(a6)
 	move.l	12(a6),-(sp)
 	move.l	_p_L219,-(sp)
@@ -348,16 +408,47 @@ _strtok:
 	ext.w	d0
 	ext.l	d0
 	tst.l	d0
-	beq	.l56
+	beq	.l64
 	move.l	_p_L219,d0
 	add.l	#1,_p_L219
 	move.l	d0,a0
 	move.b	#0,(a0)
-	bra	.l57
-.l56:
+	bra	.l65
+.l64:
 	move.l	#0,_p_L219
-.l57:
+.l65:
 	move.l	-4(a6),d0
-.l52:
+.l60:
+	unlk	a6
+	rts
+00_memchr
+_memchr:
+	link	a6,#-4
+	movem.l	d3-d4/a2,-(sp)
+	move.l	16(a6),d3
+	move.l	12(a6),d4
+	move.l	8(a6),a2
+	bra	.l70
+.l69:
+	move.l	d4,d0
+	and.l	#255,d0
+	move.l	d0,-(sp)
+	moveq	#0,d0
+	move.b	(a2),d0
+	cmp.l	(sp)+,d0
+	bne	.l71
+	move.l	a2,d0
+	bra	.l68
+.l71:
+.l67:
+	sub.l	#1,d3
+	add.l	#1,a2
+.l70:
+	tst.l	d3
+	bne	.l69
+.l66:
+	move.l	#0,d0
+.l68:
+	movem.l	(sp)+,d3-d4/a2
 	unlk	a6
 	rts

@@ -3,8 +3,8 @@ SpIDE - a visual development environment for the Atari
 
 SPIDE.PRG, SPASM.TTP (assembler), SPCC.TTP (C compiler) and the folder
 LIB belong in one folder. Start SpIDE from there. It needs 80 columns
-(ST medium or high resolution, or better) and about 1.7 MB to build a
-program with forms, 2.2 MB with a background.
+(ST medium or high resolution, or better) and about 2 MB to build a
+program with forms, 2.6 MB with a background.
 
 A first program
   1. Project, File > New project. Give a name, choose assembler, C or both.
@@ -65,6 +65,9 @@ Backgrounds, icons, tables and tool bars
   Files     a folder. files_show, files_up, files_view, files_picked
   Toolbar   text: Save|=OPEN.IMG|Bold!|Pen?|Box?|Style:Plain;Big|-
             ! stays down, ? one of its group, : a menu, - a gap
+            =OPEN.IMG ~Open a file: the words show when the mouse rests
+  Grid      cells as in a spreadsheet: grid_source(c, get, put) gives
+            the routines that know what is in them. LIB\GRID.H
   Date      a month; one row high: a field that opens one. ctl_value is
             the day as a number, ctl_text "2026-12-24". calendar_note
             writes on a day; LIB\DATE.H. See the example CALENDAR.
@@ -72,6 +75,8 @@ Backgrounds, icons, tables and tool bars
   Drop      an event of every object: drop_text() has a line for each
             thing, a file's path. Over: the mouse comes or goes.
   form_new(&frm_lister) makes another window like that form.
+  Pictures: Project > Picture... draws them.
+  Themes: a menu entry with  click=theme_choose  is all it takes.
 
 What can a routine do?
   Edit, Insert action (Shift-Help): show a form, ask yes or no, hide an

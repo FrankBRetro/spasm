@@ -14,11 +14,15 @@ enum { SYSTEM_FONT, FIXED_FONT };               /* the system's may be proportio
 void draw_color(int c);                         /* with only 2 or 4 colours, those that are missing are black */
 void draw_width(int pixels); void draw_pattern(int p); void draw_style(int s); void draw_font(int font);
 
+void draw_size(int pixels);                     /* letters of another size, of the fixed font; 0: as usual */
+void draw_dash(int kind);                       /* lines: 0 as usual, 1 long dashes, 2 dots, 3 dash and dot, 4 dashes */
+
 void draw_line(int x0, int y0, int x1, int y1);
 void draw_frame(int x, int y, int w, int h);    /* the outline */
 void draw_box(int x, int y, int w, int h);      /* filled */
 void draw_oval(int x, int y, int w, int h);     /* filled, inside that box */
 void draw_ring(int x, int y, int w, int h);     /* its outline */
+void draw_slice(int x, int y, int w, int h, int from, int to);          /* a part of an oval, filled, as in a pie chart: degrees, clockwise from the top */
 void draw_lines(int n, const int *xy);          /* from point to point: x, y, x, y... up to 128 of them */
 void draw_shape(int n, const int *xy);          /* the same, closed and filled */
 void draw_invert(int x, int y, int w, int h);   /* black and white exchanged: selections, cursors. Twice: as before */

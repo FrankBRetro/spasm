@@ -8,7 +8,8 @@
 typedef struct { char name[24]; short width, right; } COL;
 typedef struct { char *text; short color, picked; long tag; const PICTURE *picture; } ROW;
 typedef struct TABLE {
-    ROW *row; int n, cap; COL col[MAXCOL]; int ncol, sort, down, icons, first, last; char *result; void *more;
+    ROW *row; int n, cap; COL col[MAXCOL]; int ncol, sort, down, icons, first, last, tall; short bar_win, bar_size, bar_at;         /* tall: captions of icons have two lines. bar_: what the window's scroll bar shows now */
+    char *result; void *more;
     int (*order)(const ROW *a, const ROW *b, int column, int down); int (*open)(CONTROL *c, int row); void (*path)(CONTROL *c, int row, char *buf);     /* what a file list does its own way */
 } TABLE;
 #endif

@@ -1,0 +1,53 @@
+menu File|New project
+type PIC
+key Return
+fsel C:\P\PIC.PRJ
+expect Tabs
+menu Project|Picture
+fsel C:\P\ICON.IMG
+expect Width x height
+key Esc
+type 16x16
+key Return
+expect 16 x 16 dots
+shot pic1.ppm
+click 487 74
+click 158 87
+drag 235 81 400 246
+click 158 60
+click 519 56
+drag 208 55 440 287
+click 126 112
+click 487 110
+click 390 90
+shot pic2.ppm
+key ^Z
+click 126 60
+click 487 92
+click 440 55
+shot pic3.ppm
+key ^S
+shot pic4.ppm
+clicktext Close
+menu Window|Project
+clicktext MAIN.FRM 2
+clicktext Image
+click 320 76
+fsel C:\P\ICON.IMG
+clicktext MAIN.FRM 2
+menu Window|Inspector
+clicktext C:\P\ICON 2
+clicktext Change the picture
+expect 16 x 16
+click 160 215
+shot pic5.ppm
+click 170 232
+click 487 164
+key Undo
+key Undo
+key ^S
+shot pic6.ppm
+clicktext Close
+shot pic6.ppm
+menu File|Quit
+alert 2

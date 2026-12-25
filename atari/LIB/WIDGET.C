@@ -8,11 +8,11 @@
 static void fill(int x, int y, int w, int h, int color, int style) { GRECT r; r.x = x; r.y = y; r.w = w; r.h = h; vswr_mode(V, 1); vsf_perimeter(V, 0); vsf_color(V, color); vsf_interior(V, style ? 2 : 1); if (style) vsf_style(V, style); vr_recfl(V, &r); }
 static void line(int x0, int y0, int x1, int y1, int color) { short p[4]; p[0] = x0; p[1] = y0; p[2] = x1; p[3] = y1; vswr_mode(V, 1); vsl_color(V, color); v_pline(V, 2, p); }
 static void frame(int x, int y, int w, int h, int light, int dark) { line(x, y, x + w - 1, y, light); line(x, y, x, y + h - 1, light); line(x, y + h - 1, x + w - 1, y + h - 1, dark); line(x + w - 1, y, x + w - 1, y + h - 1, dark); }
-static int grey(void) { return app_3d ? 8 : 0; }
-static void knob(int x, int y, int w, int h) { fill(x, y, w, h, grey(), 0); frame(x, y, w, h, 1, 1); if (app_3d) frame(x + 1, y + 1, w - 2, h - 2, 0, 9); }
+static int grey(void) { return app_face; }
+static void knob(int x, int y, int w, int h) { if (_theme_knob) { _theme_knob(x, y, w, h, 0); return; } fill(x, y, w, h, grey(), 0); frame(x, y, w, h, 1, 1); if (app_3d) frame(x + 1, y + 1, w - 2, h - 2, app_light, app_dark); }
 static void well(int x, int y, int w, int h) { fill(x, y, w, h, 0, 0); frame(x, y, w, h, 1, 1); }
 static void arrow(int x, int y, int w, int h, int up, int on) {     /* a triangle in the middle of the button */
-    int n = (h < w ? h : w) / 4 + 1, i, cx = x + w / 2, cy = y + (h - n) / 2; for (i = 0; i < n; i++) line(cx - i, up ? cy + i : cy + n - 1 - i, cx + i, up ? cy + i : cy + n - 1 - i, on ? 1 : app_3d ? 9 : 1);
+    int n = (h < w ? h : w) / 4 + 1, i, cx = x + w / 2, cy = y + (h - n) / 2; for (i = 0; i < n; i++) line(cx - i, up ? cy + i : cy + n - 1 - i, cx + i, up ? cy + i : cy + n - 1 - i, on ? 1 : app_dark);
 }
 static void text(int x, int y, const char *s, int n, int w, int on) { vswr_mode(V, 2); vst_color(V, 1); vst_effects(V, on ? 0 : 2); while (n > 0 && vqt_width(V, s, n) > w) n--; v_gtextn(V, x, y, s, n); vst_effects(V, 0); }
 static char *nth(char *s, int n) { while (n > 0 && s) { s = strchr(s, '\n'); if (s) s++; n--; } return s; }
@@ -38,7 +38,7 @@ void _widget_draw(CONTROL *c, const GRECT *clip) {
         k = sprintf(b, "%d%%", part(c->value, c, 100)); w = vqt_width(V, b, k); if (r.h >= app_ch) { fill(r.x + (r.w - w) / 2 - 2, ty + 1, w + 4, app_ch - 2, 0, 0); text(r.x + (r.w - w) / 2, ty, b, k, w, on); } return; }
     case CT_TABS: {
         int x = r.x + 2, h = tab_h(), w, sel; line(r.x, r.y + h, r.x, r.y + r.h - 1, 1); line(r.x, r.y + r.h - 1, r.x + r.w - 1, r.y + r.h - 1, 1); line(r.x + r.w - 1, r.y + h, r.x + r.w - 1, r.y + r.h - 1, 1); fill(r.x, r.y, r.w, h, grey(), 0); line(r.x, r.y + h, r.x + r.w - 1, r.y + h, 1);
-        for (i = 0, s = c->text; s && *s; i++, s = nth(s, 1)) { k = strcspn(s, "\n"); w = vqt_width(V, s, k) + 2 * app_cw; sel = i == c->value; if (!sel) fill(x + 1, r.y + 3, w - 1, h - 3, app_3d ? 8 : 1, app_3d ? 0 : 1); line(x, r.y + (sel ? 0 : 3), x + w, r.y + (sel ? 0 : 3), 1); line(x, r.y + (sel ? 0 : 3), x, r.y + h, 1); line(x + w, r.y + (sel ? 0 : 3), x + w, r.y + h, 1); if (sel) line(x + 1, r.y + h, x + w - 1, r.y + h, grey()); if (!sel && !app_3d) fill(x + app_cw / 2, r.y + 4, w - app_cw + 1, h - 5, 0, 0); text(x + app_cw, r.y + (h - app_ch) / 2 + (sel ? 0 : 1), s, k, w, on); x += w + 2; }
+        for (i = 0, s = c->text; s && *s; i++, s = nth(s, 1)) { k = strcspn(s, "\n"); w = vqt_width(V, s, k) + 2 * app_cw; sel = i == c->value; if (!sel) fill(x + 1, r.y + 3, w - 1, h - 3, app_face ? app_face : 1, app_face ? 0 : 1); line(x, r.y + (sel ? 0 : 3), x + w, r.y + (sel ? 0 : 3), 1); line(x, r.y + (sel ? 0 : 3), x, r.y + h, 1); line(x + w, r.y + (sel ? 0 : 3), x + w, r.y + h, 1); if (sel) line(x + 1, r.y + h, x + w - 1, r.y + h, grey()); if (!sel && !app_face) fill(x + app_cw / 2, r.y + 4, w - app_cw + 1, h - 5, 0, 0); text(x + app_cw, r.y + (h - app_ch) / 2 + (sel ? 0 : 1), s, k, w, on); x += w + 2; }
         return; }
     }
 }

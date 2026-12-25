@@ -68,7 +68,7 @@ int str_const(const char *s, int n) {
 
 /* ---- leaving out what nobody uses ---- */
 static Chunk *find(const char *s, int n) { for (Chunk *c = hash[hs(s, n)]; c; c = c->hnext) if (c->lab[1] == s[1] && !strncmp(c->lab, s, (size_t)n) && !c->lab[n]) return c; return NULL; }
-static char *undef[600]; static int nundef;
+static char **undef; static int nundef, maxundef;
 static void mark(Chunk *c);
 static void scan(const char *t, size_t n) {
     for (size_t i = 0; i < n; ) {
@@ -80,7 +80,7 @@ static void scan(const char *t, size_t n) {
             if (c == '_' || (c == 'S' && isdigit((unsigned char)t[i+1]))) {
                 Chunk *k = find(t + i, (int)(j - i));
                 if (k) mark(k);
-                else { char *s = malloc(j - i + 1); memcpy(s, t + i, j - i); s[j-i] = 0; int q = 0; while (q < nundef && strcmp(undef[q], s)) q++; if (q == nundef && nundef < 600) undef[nundef++] = s; else free(s); }
+                else { char *s = malloc(j - i + 1); memcpy(s, t + i, j - i); s[j-i] = 0; int q = 0; while (q < nundef && strcmp(undef[q], s)) q++; if (q == nundef) { if (nundef == maxundef) { undef = realloc(undef, (maxundef = maxundef * 2 + 200) * sizeof *undef); if (!undef) { fprintf(stderr, "fatal error: out of memory\n"); exit(1); } } undef[nundef++] = s; } else free(s); }
             }
             i = j; continue;
         }
@@ -174,11 +174,11 @@ int main(int argc, char **argv) {
     if (dbg && g_fpu) g_usesfp = true;          /* the debugger shows fp0-fp7 */
     if (g_usesfp) scan("__fp_format", 11);       /* printf needs it only then */
     const bool prints_fp = g_usesfp;            /* library modules compiled below (all of them, with an FPU) may calculate too: that doesn't count */
-    char *asmmod[48]; int nasm = 0;
+    char *asmmod[100]; int nasm = 0;
     if (lib) {
         char p[300]; size_t n; snprintf(p, sizeof p, "%s/index.txt", lib); char *ix = slurp(p, &n); if (!ix) { fprintf(stderr, "fatal error: can't open <%s>\n", p); return 1; }
-        struct { char *file, *syms; bool done; } mod[48]; int nm = 0;
-        for (char *l = strtok(ix, "\r\n"); l; l = strtok(NULL, "\r\n")) { char *c = strchr(l, ':'); if (c && nm < 48) { *c = 0; mod[nm].file = l; mod[nm].syms = c + 1; mod[nm++].done = false; } }
+        struct { char *file, *syms; bool done; } mod[100]; int nm = 0;
+        for (char *l = strtok(ix, "\r\n"); l; l = strtok(NULL, "\r\n")) { char *c = strchr(l, ':'); if (c && nm < 100) { *c = 0; mod[nm].file = l; mod[nm].syms = c + 1; mod[nm++].done = false; } }
         for (bool again = true; again; ) {
             again = false;
             for (int i = 0; i < nm; i++) if (!mod[i].done) {

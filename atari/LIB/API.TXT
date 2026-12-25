@@ -47,6 +47,8 @@ void icon_set_note(CONTROL *c, const char *note);|Gives an icon a text of your o
 void icon_picture(CONTROL *c, const PICTURE *normal, const PICTURE *picked);|Gives an icon another picture.|normal=&pic_disk, &pic_folder, &pic_program, &pic_file, &pic_trash or &pic_trash_full|picked=the one when it is picked; NULL: the same, darker
 void icons_arrange(FORM *f);|Puts all icons in columns, from the top left.
 void desk_fill(FORM *f, int color, int pattern);|Changes how a background is filled.|color=WHITE, BLACK, RED... from DRAW.H, 0 to 15|pattern=0 (none) to 7 (solid)
+void desk_colours(FORM *f, const short (*rgb)[3]);|Gives the screen its colours while the program is in front.|rgb=red, green and blue for 16 pens, 0 to 1000 each; NULL: those of the system
+int desk_picture(FORM *f, const char *path, int how);|Puts an .IMG picture behind the icons of a background.|path="" for none|how=DESK_TILED, DESK_CENTRED or DESK_STRETCHED; + DESK_COLOURS: with its colours|=0 if it cannot be read
 @Drag and drop|DRAG.H
 const char *drop_text(void);|In a Drop routine: what was dropped, a line for each thing. For files it is the whole path, for icons their note.|=lines with \n between them
 CONTROL *drop_from(void);|In a Drop routine: where it comes from.|=the object, or NULL
@@ -61,15 +63,19 @@ int table_add(CONTROL *c, const char *cells, int color, long tag);|Adds a row. A
 void table_delete(CONTROL *c, int row);|Takes a row away.
 void table_clear(CONTROL *c);|Takes all rows away.
 int table_rows(CONTROL *c);|Tells how many rows there are.|=the number
+int table_at(CONTROL *c, int x, int y);|Tells which row is at a place, such as where something is dropped.|x=f->x in a Drop routine|y=f->y|=the row, -1 if there is none
 char *table_cell(CONTROL *c, int row, int column, char *buf, int size);|Copies the text of a cell.|buf=where to|size=how long buf is|=buf
 void table_set_cell(CONTROL *c, int row, int column, const char *text);|Changes the text of a cell.|text=the new one
 long table_tag(CONTROL *c, int row);|Gives back a row's own number. It stays with the row when the table is sorted.|=the tag from table_add
+char *table_swatch(char *cell, int color, int pattern);|Begins a cell with a coloured box.|cell=where the cell's text is made|color=RED, BLUE...|pattern=0 solid, or 1 to 8|=where the text goes on
 void table_color(CONTROL *c, int row, int color);|Changes the pen of a row.|color=BLACK, RED... from DRAW.H
 void table_icon(CONTROL *c, int row, const PICTURE *picture);|Gives a row the picture that table_view(c, 1) shows.|picture=&pic_file, &pic_folder...
 int table_picked(CONTROL *c, int after);|Goes through the picked rows: for (i = table_picked(c, -1); i >= 0; i = table_picked(c, i)).|after=the one before, -1 for the first|=the row, -1 at the end
 void table_pick(CONTROL *c, int row, int on);|Picks a row, or not.|row=-1 for all|on=1 or 0
 void table_sort(CONTROL *c, int column, int down);|Sorts the rows, as a click on a column's head does.|down=1: the largest first
+int table_sorted(CONTROL *c, int *down);|By which column is it sorted?|down=gets 1 if it is the other way round; or NULL|=the column from 0, or -1
 void table_view(CONTROL *c, int icons);|Shows the rows as icons or as text.|icons=1 or 0
+int table_icons(CONTROL *c);|Tells whether a table shows icons.|=1 or 0
 @Folders and files|FOLDER.H
 +c=the Files object: &FORM_NAME, or the c of an event's routine
 +f=one entry of the list from folder_read
@@ -99,10 +105,96 @@ int program_run(const char *path, const char *tail);|Starts a program: beside th
 void files_show(CONTROL *c, const char *path);|Shows a folder in a Files object.|path="C:\\" or "C:\\TEXTS\\*.TXT"
 void files_refresh(CONTROL *c);|Reads the folder again.
 void files_up(CONTROL *c);|Goes to the folder that this one is in.
+void files_disks(CONTROL *c);|Shows a list of the disks.
 const char *files_folder(CONTROL *c);|Tells which folder is shown.|=its path with a \ at the end
 char *files_path(CONTROL *c, int row, char *buf);|Tells the whole path of a row.|row=ctl_value(c) in a Click routine|buf=where to: 140 letters|=buf
 const char *files_picked(CONTROL *c);|Tells the paths of all files that are picked.|=a line for each, "" if there are none; good until the next call
 void files_view(CONTROL *c, int icons);|Shows the files as icons or with their sizes and dates.|icons=1 or 0
+@Working with other programs|SHARE.H
++kind=TXT, CSV, GEM, IMG, WAV...
+int clip_clear(void);|Empties the clipboard, before something is put in.|=0 if there is none
+int clip_put(const char *kind, const void *data, long size);|Puts something into the clipboard. The same thing can be there in several kinds.|data=what|size=how many bytes|=1 if it worked
+char *clip_get(const char *kind, long *size);|Takes something out of the clipboard.|size=gets how many bytes; NULL: not needed|=what was there, to be freed, or NULL
+int clip_has(const char *kind);|Is there something of this kind in the clipboard?|=1 for yes
+char *clip_path(const char *kind, char *buf);|Gives the path of the clipboard's file.|buf=140 letters|=buf
+void share_files(void (*open)(const char *path));|Opens the files that the program is started with, and those that other programs send later.|open=your routine, void open(const char *path)
+void share_listen(void (*open)(const char *path));|Opens the files that other programs send later. For programs with documents.|open=your routine, void open(const char *path)
+int share_open(const char *program, const char *file);|Opens a file in another program, and starts it if it is not running.|program=its name, FSHEET, or a whole path|file=the file's path|=0 if there is no such program
+void share_changed(const char *path);|Tells the desktop that files have changed, so that its windows show it.|path=one of them
+int share_running(const char *program);|Is this program running?|program=its name|=its number, or -1
+const char *drop_kind(void);|In a Drop routine: what is it?|="" from this program, ARGS files, .TXT, .CSV... the thing itself
+
+@Drawings in files|META.H
++m=the drawing, from meta_load
++w=width
++h=height
+int meta_begin(const char *path, int w, int h);|From now on drawing goes into a GEM metafile.|path=the file|w=how wide it is, in dots|h=how high|=0 if it cannot be written
+void meta_size(int w, int h);|Before meta_begin: how big the drawing is on paper.|w=width in tenths of a millimetre|h=height in tenths of a millimetre
+int meta_end(void);|Ends the file.|=1 if it was written
+META *meta_load(const char *path);|Reads a drawing, a GEM metafile.|path=the file|=the drawing, or NULL
+META *meta_make(const void *file, long size);|Makes a drawing from a GEM metafile that is in memory.|file=its bytes|size=how many|=the drawing, or NULL
+void meta_free(META *m);|Gives a drawing's memory back.
+void meta_draw(META *m, int x, int y, int w, int h);|In a Draw routine: shows a drawing, at any size.|x=left|y=top
+int meta_next(META *m, long *at, METAITEM *i);|Gives the parts of a drawing, one after another.|at=0 for the first one; it counts by itself|i=gets it|=0: that was all
+
+@Charts|CHART.H
++t=remembers where things are, for chart_at; or NULL
++w=how wide there is room, in dots
++h=how high
++text=char *name(long value, int brief, char *buf): writes a value; or NULL
+void chart_pie(CHART *t, int w, int h, const CHARTITEM *i, int n, CHARTTEXT text);|Draws a pie with a list beside or below it, in a Draw routine.|i=the items: name, value, colour and pattern|n=how many
+void chart_bars(CHART *t, int w, int h, const CHARTITEM *i, int n, CHARTTEXT text);|Draws bars below each other, with a red mark for a limit.|i=the items; mark is the limit, or 0|n=how many
+void chart_columns(CHART *t, int w, int h, const CHARTITEM *i, int n, int columns, long (*value)(int item, int column), char *(*label)(int column, char *buf), const long *line, const char *line_name, CHARTTEXT text);|Draws columns that are made of items, such as months.|i=the items|n=how many|columns=how many columns|value=tells how much of an item is in a column|label=writes what stands below a column|line=a value for each column, for a line through them, or NULL|line_name=what the line is
+int chart_at(CHART *t, int x, int y);|Which item or column is at a place, such as f->x, f->y?|x=the place|y=the place|=its number from 0, or -1
+void chart_color(int i, short *color, short *pattern);|Gives a colour that differs from its neighbours, or a pattern if there are few colours.|i=the number of the item|color=gets it|pattern=gets it
+void chart_swatch(int x, int y, int w, int h, int color, int pattern);|Draws a coloured box.|x=its left side|y=its top|color=RED, BLUE...|pattern=0 solid, or 1 to 8
+
+@Addresses|CONTACT.H
+char *contact_address(void);|Asks the user whose address, and gets it from FContact, the address book.|=the name, the street and so on, a line each; free it. NULL if there is none
+char *contact_ask(const char *question, const char *what);|The same for something else that FContact knows.|question=such as "Whose number?"|what=PHONE, MAIL, NAME, FIELD Birthday...|=the answer; free it. NULL if there is none
+
+@Themes|THEME.H
+void theme_choose(FORM *f, CONTROL *c);|A window in which the user chooses the colours and the look of the buttons, for all programs. Give it to a menu entry as its Click routine: then the program has themes.|f=not used: NULL|c=not used: NULL
+int theme_set(const char *name, int look);|Chooses a theme.|name="Atari", "Dune", "Lagoon"... as EdWord has them|look=0 the system's, 1 bevelled, 2 flat, 3 round, -1 as it is|=0 if there is no such theme
+const char *theme_name(void);|Which theme is it?|=its name
+
+@Sounds|SOUND.H
++s=the sound, from sound_load or sound_new
++rate=so many frames are a second: 12517, 25033, 44100...
+SOUND *sound_new(long frames, long rate, int bits, int channels);|Makes a silent sound.|frames=how long it is|bits=8 or 16|channels=1, or 2 for stereo|=the sound, or NULL
+SOUND *sound_load(const char *path);|Reads a sound: .WAV, .AVR or .AU.|path=the file|=the sound, or NULL
+SOUND *sound_make(const void *file, long size);|Makes a sound from such a file in memory.|file=its bytes|size=how many|=the sound, or NULL
+int sound_save(const SOUND *s, const char *path);|Writes a sound.|path=the file; its ending says how: .AVR, .AU, .RAW, or .WAV|=1 if it was written
+void sound_free(SOUND *s);|Gives a sound's memory back.
+int sound_get(const SOUND *s, long frame, int channel);|Gives one value of a sound.|frame=which one, from 0|channel=0 left, 1 right|=-32768 to 32767, also for 8 bits
+void sound_set(SOUND *s, long frame, int channel, int value);|Changes one value of a sound.|frame=which one, from 0|channel=0 left, 1 right|value=-32768 to 32767
+int sound_can(void);|Can this machine play sounds?|=0 no, 1 with 8 bits (STE, TT), 2 with 16 bits (Falcon)
+int sound_play(const SOUND *s, long from, long to, int again);|Plays a sound, while the program goes on.|from=the first frame|to=the frame after the last one|again=1: over and over|=0 if that is not possible
+long sound_at(void);|Which frame is heard now? Call it every 100 ms or so: it gives the sound chip what comes next.|=the frame, or -1: it has ended
+void sound_stop(void);|Ends playing.
+
+@Grids|GRID.H
++c=the Grid object: &FORM_NAME, or the c of an event's routine
++row=a row, from 0; -1 is the head
++col=a column, from 0; -1 is the head
++row0=first row
++col0=first column
++row1=last row
++col1=last column
+void grid_source(CONTROL *c, GRID_GET get, GRID_PUT put);|Says where the cells come from, and where changed ones go.|get=void get(CONTROL *c, int row, int col, GRIDCELL *g) fills in g->text, align, color, paper, style|put=int put(CONTROL *c, int row, int col, const char *text) stores it, 0: not allowed; NULL: nothing can be changed
+void grid_size(CONTROL *c, int rows, int cols);|Sets the number of rows and columns.|rows=how many rows|cols=how many columns
+void grid_set_width(CONTROL *c, int col, int letters);|Makes a column wider or narrower.|letters=how many letters fit
+int grid_width(CONTROL *c, int col);|Tells how wide a column is.|=in letters
+void grid_goto(CONTROL *c, int row, int col);|Chooses a cell, and scrolls until it can be seen.
+void grid_select(CONTROL *c, int row0, int col0, int row1, int col1);|Chooses a range of cells.
+void grid_where(CONTROL *c, int *row, int *col);|Tells which cell is chosen.|row=gets its row|col=gets its column
+void grid_range(CONTROL *c, int *row0, int *col0, int *row1, int *col1);|Tells which range is chosen.
+int grid_at(CONTROL *c, int x, int y, int *row, int *col);|Tells which cell is at a place.|x=such as f->x|y=such as f->y|row=gets the row|col=gets the column|=1 if there is one
+void grid_redraw(CONTROL *c, int row0, int col0, int row1, int col1);|Draws some cells again, after they have changed.
+int grid_edit(CONTROL *c, const char *text);|Starts typing into the chosen cell.|text=what it begins with; NULL: what is in the cell|=1 if it can be changed
+const char *grid_typed(CONTROL *c);|Gives what is being typed.|=the text, or NULL
+int grid_stop(CONTROL *c, int keep);|Ends typing.|keep=1: store it, 0: leave the cell as it was|=0 if it was not allowed
+
 @Dates|DATE.H
 +c=the Date object: &FORM_NAME, or the c of an event's routine
 +day=a day, as date_today and date_make give it: a plain number, one more for each day
@@ -129,7 +221,13 @@ long calendar_at(CONTROL *c);|In a Click or Drop routine: tells which day is bel
 +c=the tool bar: &FORM_NAME, or the c of an event's routine
 +button=which one, from 0; gaps count too
 int toolbar_choice(CONTROL *c);|In its Click routine: which entry of a button's menu was chosen. ctl_value(c) is the button.|=the entry, from 0; -1 for a plain button
+void toolbar_colour(CONTROL *c, int button, int ink, int paper);|Gives a button of a tool bar colours.|ink=of the letters: BLACK, RED... from DRAW.H|paper=what is behind them; -1: as usual
+void toolbar_mark(CONTROL *c, int button, int color);|Puts a dot on a button, for example if what it stands for is running.|color=of the dot, 0 for none
+void toolbar_small(CONTROL *c, int on);|Shows the pictures of a tool bar at half their size, without captions.|on=1 or 0
+int toolbar_width(CONTROL *c, int most);|Tells how wide a tool bar has to be for all its buttons.|most=how wide it can be|=in pixels
 int toolbar_down(CONTROL *c, int button);|Tells whether a button with ! or ? is pressed.|=1 or 0
+int toolbar_at(CONTROL *c, int x, int y);|Tells which button is at a place, such as where something is dropped.|x=f->x in a Drop routine|y=f->y|=the button, -1 if there is none
+void toolbar_set(CONTROL *c, const char *lines, const PICTURE *const *icons);|Gives a tool bar other buttons.|lines=as in the designer, with \n between them|icons=a picture for each line, or NULL
 void toolbar_press(CONTROL *c, int button, int down);|Presses a button with ! or ?, or lets it go. Its Click does not run.|down=1 or 0
 void toolbar_enable(CONTROL *c, int button, int on);|Makes a button usable, or grey.|on=1 or 0
 @Messages and questions|FORM.H
@@ -154,7 +252,7 @@ void ctl_enable(CONTROL *c, int on);|Greys an object, or makes it usable again.|
 void ctl_hide(CONTROL *c, int hide);|Hides an object, or shows it again.|hide=1 hides it
 void ctl_move(CONTROL *c, int x, int y);|Moves an object. c->x and c->y tell where it is.|x,y=the place in the form, as in the designer: 8 x 16 is a letter
 void ctl_size(CONTROL *c, int w, int h);|Gives an object another size. c->w and c->h tell it.|w,h=the size, as in the designer: 8 x 16 is a letter
-void ctl_focus(CONTROL *c);|Puts the cursor into an edit field.
+void ctl_focus(CONTROL *c);|Puts the cursor into an edit field, or gives the keys to a grid.
 void ctl_redraw(CONTROL *c);|Draws an object again: for a canvas, its Draw routine is called.
 char *ctl_line(CONTROL *c, char *buf, int size);|Copies the chosen line of a list or combo box.|buf=gets the line, "" if there is none|size=how many bytes buf has room for|=buf
 void ctl_rect(CONTROL *c, GRECT *r);|Tells where an object is on the screen.|r=gets x, y, w and h
@@ -164,6 +262,7 @@ void ctl_press(CONTROL *c);|Acts as if an object had been clicked.
 +m=the entry: &menu_ROUTINE, or &menu_FORM if it only opens a form
 void menu_enable(MENUITEM *m, int on);|Greys a menu entry, or makes it usable again.|on=0 greys it
 void menu_check(MENUITEM *m, int on);|Puts a tick before a menu entry, or removes it.|on=1 for the tick
+void menu_label(MENUITEM *m, const char *text);|Changes the text of a menu entry.|text=perhaps with a shortcut: "Save\t^S" or "Save\tF5"; "" leaves the entry out
 int menu_run(MENUITEM *m, int go);|Chooses a menu entry.|go=0 only asks whether it could be chosen|=0 if it could not
 @Text on the screen|FORM.H
 void app_text(int x, int y, const char *s, int w);|Writes in the system's font, anywhere on the screen. In a Draw routine draw_text is simpler.|x,y=the top left corner on the screen|s=the text|w=at most so many pixels
@@ -177,6 +276,9 @@ void draw_width(int pixels);|Sets how thick lines are.|pixels=1, 3, 5...
 void draw_pattern(int p);|Sets how areas are filled.|p=SOLID, or 1 (light) to 8 (dark)
 void draw_style(int s);|Sets the style of text.|s=PLAIN, or BOLD, LIGHT, ITALIC and UNDERLINED added
 void draw_font(int font);|Chooses the font.|font=SYSTEM_FONT, or FIXED_FONT where all letters are as wide
+void draw_size(int pixels);|Sets how big letters are.|pixels=how high; 0: as usual
+void draw_dash(int kind);|Sets how lines look.|kind=0 as usual, 1 long dashes, 2 dots, 3 dash and dot, 4 dashes
+void draw_slice(int x, int y, int w, int h, int from, int to);|Draws a filled part of an oval, as in a pie chart.|from=where it begins, in degrees clockwise from the top|to=where it ends
 void draw_line(int x0, int y0, int x1, int y1);|Draws a line.|x0,y0=where it starts|x1,y1=where it ends
 void draw_frame(int x, int y, int w, int h);|Draws the outline of a box.
 void draw_box(int x, int y, int w, int h);|Draws a filled box.
@@ -197,7 +299,12 @@ int draw_colours(void);|Tells how many colours the screen has.|=2, 4, 16...
 +im=the picture, from image_load
 IMAGE *image_load(const char *path);|Reads a picture, a GEM .IMG file. An Image object in a form needs no code.|path=the file|=the picture, or NULL
 IMAGE *image_make(const void *file, long size);|Makes a picture from an .IMG file that is in memory.|file=its bytes|size=how many|=the picture, or NULL
+IMAGE *image_flat(const IMAGE *im);|Makes a version of a picture that is only half as high, for ST medium.|=NULL if there is no memory
+IMAGE *image_half(const IMAGE *im);|Makes a small version of a picture, half as wide and high.|=NULL if there is no memory
 void image_free(IMAGE *im);|Gives a picture's memory back.
+char *image_read(const char *path, int *w, int *h);|Reads a picture as dots, to change it.|path=the file|w=gets its width|h=gets its height|=a colour for each dot, line after line; free it; or NULL
+int image_write(const char *path, const char *dots, int w, int h);|Writes dots as a picture, a GEM .IMG file.|path=the file|dots=a colour, 0 to 15, for each|w=width|h=height|=0: it can't be written
+IMAGE *image_scaled(const char *path, int w, int h);|Reads a picture and makes it bigger or smaller.|path=the file|w=how wide it shall be, in pixels|h=how high|=the picture, or NULL
 int image_width(IMAGE *im);|Tells how wide a picture is.|=pixels, 0 for NULL
 int image_height(IMAGE *im);|Tells how high a picture is.|=pixels, 0 for NULL
 void draw_image(int x, int y, IMAGE *im);|Draws a picture, in a Draw routine.|x,y=the top left corner
@@ -237,6 +344,11 @@ const char *setting_text(const char *name, const char *otherwise);|Gives a setti
 long setting_number(const char *name, long otherwise);|Gives a setting that is a number.|=the number
 int set_setting_text(const char *name, const char *value);|Keeps a setting.|value=up to 199 letters|=1 if it was written
 int set_setting_number(const char *name, long value);|Keeps a setting that is a number.|value=the number|=1 if it was written
+@Background programs|TASK.H
++t=a TASK of your own, one for each program
+int task_start(TASK *t, const char *program, const char *args, const char *more);|Starts a program beside this one and keeps what it prints. MiNT only.|program=its whole path|args=its command line|more=NAME=value for its environment, or NULL|=0 if it could not be started
+int task_read(TASK *t, char *buf, int size);|Gives what the program has printed since the last call.|buf=where to|size=how long buf is|=how many letters; 0: nothing now; -1: it has ended, see t->code
+void task_stop(TASK *t);|Asks the program to end.
 @Text that grows|TEXT.H
 +t=the address of a Text that starts as NULL: &name
 +s=any string, or NULL
@@ -268,6 +380,7 @@ long strex_fail(const char *why);|Says that a command did not work.|why=the reas
 void strex_later(void (*f)(char *arg), const char *arg);|Calls a routine once the script has its answer.|f=the routine|arg=is handed to it
 void *strex_hold(void);|For long work: return STREX_HELD, and call strex_answer at the end.|=what strex_answer wants
 void strex_answer(void *held, long rc, const char *result);|Answers a command that was held.|held=from strex_hold|rc=0 if it worked|result=for RESULT, or NULL
+int strex_ask(const char *program, const char *command, char **result);|Asks another program something through its STREX port, and waits for the answer.|program=such as "FCONTACT"; it is started if necessary|command=such as "ADDRESS Ann"|result=gets the answer, or NULL; free it|=its return code: 0 if it worked, -1 if there is no such program
 @GEM: the AES|GEM.H
 +w=the window's handle, from wind_create
 +t=the object tree
@@ -430,6 +543,10 @@ long Ssystem(int mode, long a, long b);|Asks about the system (MiNT).|mode=the q
 long Tgetdate(void);|Gives the date.|=day, month * 32, (year - 1980) * 512
 long Tgettime(void);|Gives the time.|=seconds / 2, minute * 32, hour * 2048
 long Setexc(int number, void *vector);|Reads or changes an exception vector.|number=address / 4|vector=the new one, or -1 only asks|=the old one
+long Finstat(int h);|Tells how many letters can be read from a pipe or terminal now. MiNT only.|h=the file handle|=how many letters
+long Pkill(int pid, int signal);|Sends a signal to a process; a negative pid: to a process group. MiNT only.|pid=the process; below 0: a group|signal=15 asks it to end, 9 ends it|=0 if it worked
+long Psetpgrp(int pid, int group);|Puts a process into a process group. MiNT only.|pid=the process, 0 is this one|group=its new group, 0 for its own number|=the group
+long Psignal(int signal, void (*handler)(long signal));|Gives this program a routine for a signal. MiNT only.|signal=which one, 13 for a pipe without a reader|handler=your routine; 0: as usual; 1: nothing|=the old one
 @TOS: picture and sound|TOS.H
 void *Physbase(void);|Tells where the picture on the monitor is.|=its address
 void *Logbase(void);|Tells where the system draws.|=its address
@@ -487,7 +604,9 @@ char *strncat(char *d, const char *s, size_t n);|Puts at most n letters behind a
 int strcmp(const char *a, const char *b);|Compares two strings.|a,b=the strings|=0 if they are the same, below 0 if a comes first
 int strncmp(const char *a, const char *b, size_t n);|Compares the first letters of two strings.|a,b=the strings|=0 if they are the same
 int stricmp(const char *a, const char *b);|Compares two strings; large and small letters are the same.|a,b=the strings|=0 if they are the same
+int strnicmp(const char *a, const char *b, size_t n);|Compares the first letters of two strings; large and small letters are the same.|a,b=the strings|n=how many letters|=0 if they are the same
 char *strchr(const char *s, int c);|Looks for a character.|=where it is, or NULL
+void *memchr(const void *m, int c, size_t n);|Finds a byte in memory.|m=where|c=the byte|n=how many bytes are looked at|=its place, or NULL
 char *strrchr(const char *s, int c);|Looks for the last such character.|=where it is, or NULL
 char *strstr(const char *s, const char *f);|Looks for a string in another.|f=what to look for|=where it is, or NULL
 size_t strspn(const char *s, const char *set);|Counts the letters at the start that are in a set.|set=the letters|=how many
@@ -520,6 +639,7 @@ int rand(void);|Gives a random number.|=0 to RAND_MAX
 void srand(unsigned seed);|Starts the random numbers.|seed=the same number gives the same ones
 void qsort(void *base, size_t n, size_t size, int (*cmp)(const void *, const void *));|Sorts an array.|base=the array|n,size=how many, and how big one is|cmp=int name(const void *a, const void *b): below 0 if a comes first
 void *bsearch(const void *key, const void *base, size_t n, size_t size, int (*cmp)(const void *, const void *));|Looks for something in a sorted array.|key=what to look for|base=the array|n,size=how many, and how big one is|cmp=as in qsort|=where it is, or NULL
+char *getenv(const char *name);|Gives a variable of the environment.|name=such as PATH|=its value, or NULL
 @C: letters|CTYPE.H
 int toupper(int c);|Makes a letter large.|c=the letter|=the large one
 int tolower(int c);|Makes a letter small.|c=the letter|=the small one

@@ -28,7 +28,7 @@ void *strex_hold(void) { if (held) return NULL; return held = now; }
 void strex_answer(void *h, long rc, const char *s) { if (!h || h != held) return; held = NULL; reply(h, rc, s); }
 
 /* ---- the commands every program has ---- */
-static const char *const kinds[] = { "button", "check", "radio", "label", "edit", "box", "list", "canvas", "combo", "spin", "slider", "progress", "tabs" };
+static const char *const kinds[] = { "button", "check", "radio", "label", "edit", "box", "list", "canvas", "combo", "spin", "slider", "progress", "tabs", "image", "icon", "table", "files", "toolbar", "date", "grid", "pages" };
 static FORM *front(void) { FORM *f = form_top(), *g; if (f) return f; for (g = form_next(NULL); g; g = form_next(g)) if (g->win) return g; return NULL; }
 static FORM *form_of(const char *s) { FORM *f; for (f = form_next(NULL); f; f = form_next(f)) if (f->win && !stricmp(f->name, s)) return f; return NULL; }
 static CONTROL *in_form(FORM *f, const char *s) {
@@ -80,6 +80,7 @@ static long common(char *c, char *a) {
     CONTROL *q; FORM *f, *g; char *b, *p; int i;
     if (!strcmp(c, "VERSION")) { strex_result(app_name); return 0; }
     if (!strcmp(c, "ERROR")) { strex_result(why); return 0; }
+    if (theme_hook && !strcmp(c, "THEME")) { if (!*a) { strex_result((char *)theme_hook(TH_NAME, NULL, NULL)); return 0; } return theme_hook(TH_SET, a, NULL) ? 0 : strex_fail("There is no such theme."); }
     if (!strcmp(c, "QUIT")) { strex_later(do_quit, ""); return 0; }
     if (!strcmp(c, "FORMS")) { char t[400]; t[0] = 0; f = front(); if (f) strcpy(t, f->name); for (g = form_next(NULL); g; g = form_next(g)) if (g->win && g != f && strlen(t) < 360) { strcat(t, "\n"); strcat(t, g->name); } strex_result(t); return 0; }
     if (!strcmp(c, "CONTROLS")) {
@@ -102,6 +103,7 @@ static void command(Msg *m) {
     if (rc != STREX_HELD) reply(m, rc, answer); free(answer); answer = NULL;
     if (todo) { void (*f)(char *) = todo; char *t = todo_arg; todo = NULL; todo_arg = NULL; f(t ? t : ""); free(t); }
 }
+static int (*before)(short *m); static void (*after)(void);             /* the program's own hooks */
 static int message(short *m) {
     char *p = (char *)((unsigned long)(unsigned short)m[3] << 16 | (unsigned short)m[4]); int i;
     switch (m[0]) {
@@ -111,13 +113,14 @@ static int message(short *m) {
     case FREE: for (i = 0; i < 16; i++) if (given[i] == p) { Mfree(p); given[i] = NULL; break; } return 1;
     case REPLY: case PORT: return 1;
     }
-    return 0;
+    return before ? before(m) : 0;
 }
 static void finish(void) {
+    if (after) after();
     int r, i, n; short m[8], d; if (held) strex_answer(held, STREX_UNKNOWN, NULL); if (name[0] && (r = rexxd()) >= 0) post(r, UNREGISTER, NULL, name);
     for (n = 0; n < 10; n++) { for (i = 0; i < 16 && !given[i]; i++) ; if (i == 16) return; if (evnt_multi(MU_MESAG | MU_TIMER, 0, 0, 0, 0, NULL, 0, NULL, m, 100, &d, &d, &d, &d, &d, &d) & MU_MESAG && m[0] == FREE) message(m); }      /* the script may still be reading a result */
 }
 int strex_open(const char *b, STREX_HANDLER f) {
-    char *e = NULL; if (aes_count == 1 || hook_first) return 0; shel_envrn(&e, "STREX="); if (e && !stricmp(e, "OFF")) return 0;
-    strncpy(base, b, 8); own = f; hook_first = message; hook_end = finish; enrol(); return 1;
+    char *e = NULL; if (aes_count == 1 || hook_first == message) return 0; shel_envrn(&e, "STREX="); if (e && !stricmp(e, "OFF")) return 0;
+    strncpy(base, b, 8); own = f; before = hook_first; after = hook_end; hook_first = message; hook_end = finish; enrol(); return 1;
 }
