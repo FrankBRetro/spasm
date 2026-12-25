@@ -350,7 +350,22 @@ static int key(int h, int k, int ks) {
     if (sc == 0x44) { insp_show(); return 1; } if (sc == 0x62) { if (ks & 3) act_insert(); else if (w && w->kind == W_EDIT) api_look(); else help_show(); return 1; } if (!w) return 0; if (sc == 0x61) { edit_mundo(); return 1; }
     if (w->kind == W_FORM) design_key(w, k, ks); else if (w->kind == W_PROJ && (a == 127 || a == 8)) prj_remove(); else edit_key(w, k, ks); return 1;
 }
+extern char *_argv[];                           /* the words of the command line, from start.s */
+/* a project or files that were dropped on SpIDE's icon */
+static void open_given(void)
+{
+    char p[140], *a; int i;
+    for (i = 1; (a = _argv[i]) != NULL; i++)
+    {
+        if (strlen(a) + strlen(tool_dir) > 126) continue;
+        if (a[0] == '\\') sprintf(p, "%c:%s", tool_dir[0], a);
+        else sprintf(p, "%s%s", a[1] == ':' ? "" : tool_dir, a);
+        if (exists(p)) ide_open(p);
+        else cannot(leaf(p), "The file cannot be opened.");
+    }
+}
 void ide_init(void) {
     int n; long d; wind_rect(0, WF_WORKXYWH, &desk); mint = Pgetpid() > 0; multi = aes_count != 1; d = Dgetdrv(); tool_dir[0] = 'A' + d; tool_dir[1] = ':'; Dgetpath(tool_dir + 2, 0); n = strlen(tool_dir); if (tool_dir[n-1] != '\\') strcat(tool_dir, "\\");
     hook_message = message; hook_button = button; hook_key = key; hook_timer = timer; menus(); menu_enable(&menu_colours_toggle, app_colours >= 4); prefs_read(); rexx_open(); if (setting_number("insp.open", 0)) insp_show();
+    open_given();
 }

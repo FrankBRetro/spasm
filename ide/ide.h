@@ -78,7 +78,7 @@ typedef struct Win {                            /* a window of ours */
 } Win;
 /* text in lines: editor, output, project list */
 typedef struct Step { long y; int oldn, newn; char **old; long cy; short cx; struct Step *next; } Step;
-typedef struct Doc { char **l; long n, cap; long cy; short cx; short sel; long ay; short ax; short dirty, readonly, tabs; char path[130]; Step *undo; short typing; char *st; long stn, stcap; } Doc;       /* st: is line n inside a C comment? known for stn lines */
+typedef struct Doc { char **l; long n, cap; long cy; short cx; short sel; long ay; short ax; short dirty, readonly, tabs, lf; char path[130]; Step *undo; short typing; char *st; long stn, stcap; } Doc;       /* st: is line n inside a C comment? known for stn lines. lf: the file's lines end with LF alone */
 typedef struct Design { Form f; char at[MAXCTL];          /* the page that shows, of tabs and pages */ short dirty, sel, tool; char path[130]; Form *undo; } Design;
 
 extern Win *wins; extern Proj prj; extern int have_prj, prj_dirty; extern char prj_path[130], prj_dir[130], tool_dir[130]; extern GRECT desk;

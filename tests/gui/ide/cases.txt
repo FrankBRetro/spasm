@@ -1,0 +1,47 @@
+menu File|New project
+type SW
+clicktext Text program
+key Return
+fsel C:\P\SW.PRJ
+expect main
+key ^A
+key Delete
+type int f(int n)
+key Return
+type {
+key Return
+type switch (n)
+key Return
+type {
+key Return
+type case 0:
+key Return
+type n++;
+key Return
+type break;
+key Return
+type case ':':
+key Return
+type if (n)
+key Return
+type {
+key Return
+type n = 1 ? 2 : 3;
+key Return
+type }
+key Return
+type break;
+key Return
+type case 5: n = 4; break;
+key Return
+type default:
+key Return
+type n = 0;
+key Return
+type }
+key Return
+type return n;
+key Return
+type }
+key ^S
+key ^Q

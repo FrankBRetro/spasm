@@ -43,7 +43,7 @@ forms.
 | `LIB` | the library and its headers |
 | `SPIDE.TXT` | a short help text, which the Help key shows |
 
-Start `SPIDE.PRG` from that folder: it looks for the other files in the current one.
+Start `SPIDE.PRG` from that folder: it looks for the other files in the current one. A project or source files dropped on its icon are opened.
 
 **On a Hatari drive, from a Mac:**
 
@@ -124,6 +124,8 @@ Removing leaves the file on the disk.
 File selectors look like this when SpIDE runs under a multitasking system. The sign at the left marks folders.
 
 ![The file selector](images/file-selector.png)
+
+You can also type where to go in *Name*: a folder (`TEXT`, `..`), a file with its path (`TEXT\TEXT.PRJ`, `D:\WORK\A.C`), or a mask (`*.S`).
 
 Under plain TOS SpIDE uses the system's own file selector and alerts.
 
@@ -527,6 +529,9 @@ Control-J and Control-Y know C, assembler, headers and forms. The list from Cont
 double-click a line to go there. With 4 colours or more, comments, strings, words of the language, directives and numbers
 have their own colours; *Window > Syntax colours* turns that off.
 
+After a `{` and after `case` the next line goes further in; the `}` and the next `case` come back out. A file keeps the line ends it has, CR LF or LF alone;
+new ones get CR LF.
+
 Copy and paste use the GEM clipboard, so text can go to and from other programs.
 
 ### Looking things up
@@ -725,6 +730,9 @@ In a *Click* routine `f->x` and `f->y` are the place. `while (form_drag(f)) ...`
 Programs that would rather call the VDI themselves include `<formlow.h>`, which has the handle, `app_vdi`.
 
 ### Documents
+
+Files that the program is started with are opened: that happens when somebody drops them on its icon, or gives their names on a command line.
+Without any it begins with an empty document. A program with a single document takes the first. If the project has a routine of its own *at start*, `form_show(&frm_main)` in it (`main.show` in BASIC) does this.
 
 A form of the kind *Document* is a pattern: every open file gets a window that is copied from it, with scroll bars. New
 project makes a complete example, a small text program. The library does the scrolling, sizing, titles, file selectors and

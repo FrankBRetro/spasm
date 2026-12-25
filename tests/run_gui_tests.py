@@ -23,14 +23,14 @@ class Gui(unittest.TestCase):
     def setUpClass(cls):
         tool('SPCC.TTP', 'cc'); tool('SPASM.TTP', 'src')
         upper(os.path.join(TOP, 'ide', '*'), os.path.join(WORK, 'ide')); project(os.path.join(WORK, 'ide'), 'SPIDE.PRJ', 'SPIDE.PRG', '-nosym', '-DSTACK=24576', '-tos-flags=7')
-    def ide(self, script, files=(), choice='', folder='P', tools=2, code='', mode='', **env):
+    def ide(self, script, files=(), choice='', folder='P', tools=2, code='', mode='', args=(), **env):
         d = tempfile.mkdtemp(dir=WORK); p = os.path.join(d, 'P'); os.mkdir(p); os.mkdir(os.path.join(d, 'CLIPBRD'))
         shutil.copytree(LIB, os.path.join(d, 'LIB')); os.mkdir(os.path.join(d, 'My own projects'))
         for f in ('SPCC.TTP', 'SPASM.TTP', 'ide/SPIDE.PRG'): shutil.copy(os.path.join(WORK, f), d)
         if script == 'image.txt': p = os.path.join(p, 'PIC'); os.mkdir(p)
         for f in files: shutil.copy(os.path.join(HERE, 'gui', 'ide', f), p)
         with open(os.path.join(HERE, 'gui', 'ide', script)) as h: write(d, 'script', re.sub(r'(?m)^at (\d+) (\d+)$', lambda m: 'near %d %s Select' % (int(m[1]) + 10 * tools, m[2]), h.read()).replace('clicktext CHOICE', 'click 356 145' if choice == '68030' else 'clicktext CHOICE').replace('CHOICE', choice).replace('CODE', code).replace('clicktext MODE\n', 'clicktext %s\n' % mode if mode else ''))
-        r = run([EMU, '-max', 60000, '-gem', 'script', 'SPIDE.PRG'], d, **env)
+        r = run([EMU, '-max', 60000, '-gem', 'script', 'SPIDE.PRG', *args], d, **env)
         self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1')); self.assertNotIn(b'left open', r.stdout)
         p = os.path.normpath(os.path.join(d, folder)); own = [q for q in os.listdir(p) if os.path.exists(os.path.join(p, q, q + '.PRJ'))]          # a new project has made its own folder
         if own: p = os.path.join(p, own[0])
@@ -66,6 +66,25 @@ class Gui(unittest.TestCase):
             self.script(d, 'expect Untitled\ntype Hello there\nexpect *Untitled\nkey ^O\ntype F.TXT\nkey Return\nexpect F.TXT\nexpect Line 1 of\nkey Down\nabsent Line 1 of\nexpect Line 2 of\nkey ShiftHome\nexpect Line 500 of\nkey Home\nexpect Line 1 of\nmenu File|Save as\nkey Esc\ntype N.TXT\nkey Return\nexpect N.TXT\nkey ^U\nexpect Hello there\nkey ^Q\nexpect Save the changes\nclicktext Cancel\nexpect Hello\nkey ^Q\nclicktext Discard\n', **env)
             with open(os.path.join(d, 'F.TXT'), 'rb') as a, open(os.path.join(d, 'N.TXT'), 'rb') as b: self.assertEqual(a.read(), b.read())
             os.remove(os.path.join(d, 'N.TXT'))
+    def start(self, d, script, *args):          # started with file names, as when they are dropped on its icon
+        write(d, 'script', script); r = run([EMU, '-max', 4000, '-gem', 'script', 'X.PRG', *args], d, EMU_MULTI='1'); self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1'))
+    def test_files_given_at_start(self):
+        with open(os.path.join(LIB, 'newdocb.txt')) as h: basic = h.read()
+        form = 'form main "Notes" document 480 256 open=main_open key=main_key draw=main_draw load=main_load save=main_save\n'
+        for kind in 'documents', 'document':
+            for start in '', 'init begin\n':     # the project's own start routine shows the form: the same
+                d = tempfile.mkdtemp(dir=WORK); write(d, 'MAIN.FRM', form); write(d, 'N.BAS', basic + ('PROCEDURE begin\n  main.show\nRETURN\n' if start else '')); os.mkdir(os.path.join(d, 'SUB'))
+                write(d, 'N.PRJ', 'project "N"\ntype basic\nforms 1\nkind %s\nmultitask 1\n%sfile "N.BAS"\nfile "MAIN.FRM"\nmenu "File"\n item "New\\t^N" click=doc_menu_new\n item "Quit\\t^Q" click=app_quit\n' % (kind, start)); project(d, 'N.PRJ', 'X.PRG')
+                write(d, 'A.TXT', 'Alpha\r\n'); write(d, 'SUB/B.TXT', 'Beta\r\n')
+                with self.subTest((kind, start)):
+                    self.start(d, 'expect Untitled\nkey ^Q\n'); self.start(d, 'expect A.TXT\nexpect Alpha\nabsent Untitled\nkey ^Q\n', 'A.TXT')
+                    self.start(d, 'expect B.TXT\nexpect Beta\nabsent Untitled\nkey ^Q\n', 'C:\\SUB\\B.TXT')
+                    self.start(d, 'expect cannot be opened\nkey Return\nexpect Untitled\nkey ^Q\n', 'NONE.TXT')
+                    if kind == 'documents': self.start(d, 'expect A.TXT\nexpect B.TXT\nexpect Beta\nabsent Untitled\nkey ^N\nexpect Untitled\nkey ^Q\n', 'A.TXT', '\\SUB\\B.TXT')
+                    else: self.start(d, 'expect A.TXT\nabsent B.TXT\nkey ^Q\n', 'A.TXT', '\\SUB\\B.TXT')
+    def test_shortcut_without_window(self):     # the last window is gone, the program still runs: its menu's keys must work
+        d = self.built('docs', 'DOCS.PRJ')
+        for env in {}, {'EMU_MULTI': '1'}: self.script(d, 'expect Untitled\nclose\nabsent Untitled\nkey ^N\nexpect Untitled\nclose\nabsent Untitled\nkey ^Q\n', **env)
     def test_single_document(self):
         d = self.built('docs', 'DOCS.PRJ', lambda s: s.replace('kind documents', 'kind document')); write(d, 'F.TXT', 'One\r\nTwo')
         self.script(d, 'type abc\nkey ^O\ntype F.TXT\nkey Return\nexpect Save the changes\nclicktext Cancel\nexpect *Untitled\nabsent F.TXT\nkey ^O\ntype F.TXT\nkey Return\nclicktext Discard\nexpect F.TXT\nabsent Untitled\nkey ^O\ntype NONE.TXT\nkey Return\nexpect be read\nclicktext OK\nexpect Two\ntype !\nclose\nexpect Save the changes\nclicktext Save\n', EMU_MULTI='1')
@@ -156,6 +175,25 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
                 self.ide('tut%d.txt' % i)
                 for n, keys, out in (1, b'7\n', b'10 times 7 is 70'), (7, b'', b'Hello Atari, twice 21 is 42.'):         # text programs: what they write
                     if n == i: self.assertIn(out, subprocess.run([EMU, [f for f in os.listdir(self.where) if f.endswith('.TOS')][0]], cwd=self.where, input=keys, stdout=subprocess.PIPE, timeout=60).stdout)
+    def test_number_fields(self):               # and a dialog that is opened again starts in its first field
+        f = self.ide('checks.txt'); m = f('MAIN.FRM'); self.assertRegex(m, r'label title 16 40 120 16 "Label1" tag=7\n'); self.assertRegex(m, r'form main "NUM" window 304 \d\d')
+    def files(self, script, **env):             # with some files in P to open
+        t = {'UNIX.C': 'int a;\nint a2;\n', 'DOS.C': 'int b;\r\nint b2;\r\n', 'ASM.S': '\tnop\n', 'SUB/IN.C': 'int c;\n'}; keep = shutil.copytree
+        def copy(a, b, **k):
+            r = keep(a, b, **k); p = os.path.join(os.path.dirname(b), 'P'); os.makedirs(os.path.join(p, 'SUB'), exist_ok=True)
+            for n in t: write(p, n, t[n].encode(), 'wb')
+            return r
+        shutil.copytree = copy
+        try: return self.ide(script, **env)
+        finally: shutil.copytree = keep
+    def test_line_ends(self):                   # a file keeps its own
+        self.files('lines.txt'); r = lambda n: open(os.path.join(self.where, n), 'rb').read(); self.assertEqual(r('UNIX.C'), b'/* x */int a;\nint a2;\n'); self.assertEqual(r('DOS.C'), b'/* x */int b;\r\nint b2;\r\n')
+    def test_started_with_files(self):
+        for env in {}, {'EMU_MULTI': '1', 'EMU_MINT': '1'}: self.files('given.txt', args=('P\\UNIX.C', 'C:\\P\\DOS.C'), **env)
+    def test_case_indent(self):
+        f = self.ide('cases.txt'); self.assertEqual(f('SW.C'), "int f(int n)\n{\n    switch (n)\n    {\n        case 0:\n            n++;\n            break;\n        case ':':\n            if (n)\n            {\n                n = 1 ? 2 : 3;\n            }\n            break;\n        case 5: n = 4; break;\n        default:\n            n = 0;\n    }\n    return n;\n}")
+    def test_typed_path(self):                  # in the file selector that is a window
+        for env in {}, {'EMU_FONT': '8x8'}: self.files('path.txt', EMU_MULTI='1', EMU_MINT='1', **env)
     def test_every_action(self):                # LIB/ACTIONS.TXT: all of it has to compile, for every kind of object that it is offered for
         kinds = 'button check radio label edit box list canvas combo spin slider progress tabs image icon table files toolbar date pages'.split(); acts = []
         with open(os.path.join(LIB, 'actions.txt')) as f:

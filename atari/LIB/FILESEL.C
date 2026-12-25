@@ -6,9 +6,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
-static FORM fs; static CONTROL ct[8]; static char dir[130], shown[60]; static void (*tell)(const char *path); static char chosen[260], whole[130], seen[40]; static int ready;            /* a name longer than its field: all of it, and what shows */
+#include <ctype.h>
+static FORM fs; static CONTROL ct[8]; static char dir[130], shown[60], last[20]; static void (*tell)(const char *path); static char chosen[260], whole[130], seen[50]; static int ready;            /* a name longer than its field: all of it, and what shows */
 enum { C_DIR, C_LIST, C_L1, C_NAME, C_L2, C_MASK, C_OK, C_CANCEL };
-#define FIELD 24
+#define FIELD 40
 static void put_name(const char *n) { sprintf(whole, "%.126s", n); sprintf(seen, "%.*s", FIELD, n); ctl_set_text(&ct[C_NAME], seen); }
 static const char *the_name(void) { const char *n = ctl_text(&ct[C_NAME]); return *seen && !strcmp(n, seen) ? whole : n; }
 /* folders first, with the folder sign of the system's font */
@@ -25,10 +26,48 @@ static void enter(const char *n) {              /* into a folder or drive, or ou
     else if (strlen(dir) + strlen(n) < 112) { strcat(dir, n); strcat(dir, "\\"); } fill();
 }
 static void on_list(FORM *f, CONTROL *c) { char b[140]; (void)f; ctl_line(c, b, sizeof b); if (b[0] == 7) enter(b + 1); else if (b[0]) put_name(b + 1); }
-static char last[20]; static int remasked;
+static int remasked;
+/* one step from the folder that is shown; 0: there is no such folder */
+static int step(const char *n)
+{
+    int k = strlen(dir), long_names;
+    if (!*n || !strcmp(n, ".")) return 1;
+    if (!strcmp(n, ".."))
+    {
+        if (k > 3) { dir[--k] = 0; while (dir[k-1] != '\\') k--; dir[k] = 0; }
+        return 1;
+    }
+    if (k + strlen(n) > 112) return 0;
+    long_names = file_name_max(dir) > 12; strcpy(dir + k, n);
+    if (!file_is_folder(dir)) { dir[k] = 0; return 0; }
+    if (!long_names) for (; dir[k]; k++) dir[k] = toupper(dir[k]);
+    strcat(dir, "\\"); return 1;
+}
+/* what was typed has a folder, a drive or a mask in it: goes there. 1: then comes a file, whose name is left in n */
+static int typed(char *n)
+{
+    char was[130], b[80], *s = n, *q; strcpy(was, dir);
+    if (s[0] && s[1] == ':')
+    {
+        int k = toupper(s[0]) - 'A';
+        if (k < 0 || k > 25 || !(Dsetdrv(Dgetdrv()) >> k & 1)) { app_say("There is no such drive."); return 0; }
+        sprintf(dir, "%c:\\", 'A' + k); s += 2;
+    }
+    else if (!dir[0]) { app_say("Choose a drive first."); return 0; }
+    if (*s == '\\') { dir[3] = 0; while (*s == '\\') s++; }
+    while ((q = strchr(s, '\\')) != NULL)
+    {
+        *q = 0;
+        if (!step(s)) { sprintf(b, "There is no folder %.40s.", s); strcpy(dir, was); app_say(b); return 0; }
+        s = q + 1;
+    }
+    if (strchr(s, '*') || strchr(s, '?')) { ctl_set_text(&ct[C_MASK], s); sprintf(last, "%.19s", ctl_text(&ct[C_MASK])); s = ""; }
+    if (step(s)) { put_name(""); fill(); return 0; }        /* a folder, or nothing after the last one */
+    memmove(n, s, strlen(s) + 1); if (strcmp(dir, was)) { fill(); put_name(n); } return 1;
+}
 static void on_ok(FORM *f, CONTROL *c) {
-    const char *n = the_name(); (void)c; if (remasked) { remasked = 0; return; } if (!*n || !dir[0]) return;
-    if (!strcmp(n, "..") || strchr(n, 92) || strchr(n, 42) || strchr(n, 63)) { ctl_set_text(&ct[C_NAME], ""); return; }
+    char n[130]; (void)c; if (remasked) { remasked = 0; return; } sprintf(n, "%.129s", the_name()); if (!*n) return;
+    if (!dir[0] || !strcmp(n, "..") || strchr(n, 92) || strchr(n, 42) || strchr(n, 63) || n[1] == ':') if (!typed(n)) return;
     if (strlen(dir) + strlen(n) > 126) { app_say("The name is too long for this folder."); return; } sprintf(chosen, "%s%s", dir, n); if (file_is_folder(chosen)) { char t[130]; strcpy(t, n); put_name(""); enter(t); return; } file_name_fit(chosen);
     f->result = 1; form_close(f);
 }
@@ -40,9 +79,9 @@ static void set(int i, int type, int x, int y, int w, int h, char *text) { CONTR
 static int prepare(const char *path, const char *title, const char *mask) {
     char *p; char name[130]; if (fs.win) return 0;
     if (!ready) {
-        GRECT d; int h; wind_rect(0, WF_WORKXYWH, &d); h = d.h / app_ch - 10; if (h > 11) h = 11; if (h < 4) h = 4; h *= 16;       /* as many lines as the screen has room for */
-        fs.name = "file"; fs.title = (char *)title; fs.kind = FK_DIALOG; fs.w = 400; fs.h = h + 128; fs.n = 8; fs.ctl = ct; fs.done = on_done; fs.key = on_key;
-        set(C_DIR, CT_LABEL, 16, 8, 368, 16, ""); set(C_LIST, CT_LIST, 16, 32, 368, h, ""); set(C_L1, CT_LABEL, 16, h + 48, 48, 16, "Name:"); set(C_NAME, CT_EDIT, 64, h + 48, FIELD * 8, 16, ""); set(C_L2, CT_LABEL, 264, h + 48, 48, 16, "Mask:"); set(C_MASK, CT_EDIT, 312, h + 48, 72, 16, "*.*"); set(C_OK, CT_BUTTON, 104, h + 88, 80, 16, "OK"); set(C_CANCEL, CT_BUTTON, 216, h + 88, 80, 16, "Cancel");
+        GRECT d; int h; wind_rect(0, WF_WORKXYWH, &d); h = d.h / app_ch - 12; if (h > 11) h = 11; if (h < 4) h = 4; h *= 16;       /* as many lines as the screen has room for */
+        fs.name = "file"; fs.title = (char *)title; fs.kind = FK_DIALOG; fs.w = 400; fs.h = h + 152; fs.n = 8; fs.ctl = ct; fs.done = on_done; fs.key = on_key;
+        set(C_DIR, CT_LABEL, 16, 8, 368, 16, ""); set(C_LIST, CT_LIST, 16, 32, 368, h, ""); set(C_L1, CT_LABEL, 16, h + 48, 48, 16, "Name:"); set(C_NAME, CT_EDIT, 64, h + 48, FIELD * 8, 16, ""); set(C_L2, CT_LABEL, 16, h + 72, 48, 16, "Mask:"); set(C_MASK, CT_EDIT, 64, h + 72, 72, 16, "*.*"); set(C_OK, CT_BUTTON, 104, h + 112, 80, 16, "OK"); set(C_CANCEL, CT_BUTTON, 216, h + 112, 80, 16, "Cancel");
         ct[C_LIST].change = on_list; ct[C_LIST].click = on_twice; ct[C_OK].click = on_ok; ct[C_OK].flags = CF_DEFAULT; ct[C_CANCEL].flags = CF_CANCEL; if (!form_add(&fs)) return 0; ready = 1;
     }
     strncpy(dir, path, 125); p = strrchr(dir, '\\'); name[0] = 0; if (p) { if (!strchr(p, '*')) strcpy(name, p + 1); p[1] = 0; } else { dir[0] = 'A' + Dgetdrv(); dir[1] = ':'; Dgetpath(dir + 2, 0); if (dir[strlen(dir)-1] != '\\') strcat(dir, "\\"); sprintf(name, "%.126s", path); }

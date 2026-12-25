@@ -1,0 +1,72 @@
+menu File|New project
+type NUM
+key Return
+fsel C:\P\NUM.PRJ
+expect Canvas
+clicktext Label
+click 314 82
+# letters in number fields are refused, and what was typed stays
+key Return
+expect Label properties
+key Tab
+key Tab
+key Tab
+key Esc
+type bar
+key Return
+alert 1
+expect bar
+key Esc
+type 40
+key Tab
+key Esc
+type New|
+key Return
+alert 1
+key Esc
+type 120
+key Tab
+key Tab
+key Tab
+key Esc
+type -5
+key Return
+absent Label properties
+# opened again: the cursor is in Name
+key Return
+expect Label properties
+key Esc
+type title
+key Return
+key F10
+expect title: label
+clicktext Width
+key Esc
+type wide
+key Return
+alert 1
+clicktext Tag
+key Esc
+type 7
+key Return
+clicktext title: label
+clicktext main: the form
+clicktext Height
+key Esc
+key Return
+alert 1
+click 320 200
+key Return
+expect Form properties
+key Tab
+key Tab
+key Esc
+type 3x
+key Return
+alert 1
+key Esc
+type 304
+key Return
+expect *MAIN.FRM
+menu File|Save all
+key ^Q

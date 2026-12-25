@@ -173,6 +173,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < nin; i++) if (has_ext(in[i], ".s")) { size_t n; char *b = slurp(in[i], &n); if (!b) { fprintf(stderr, "fatal error: can't open <%s>\n", in[i]); return 1; } scan(b, n); free(b); }
     if (dbg && g_fpu) g_usesfp = true;          /* the debugger shows fp0-fp7 */
     if (g_usesfp) scan("__fp_format", 11);       /* printf needs it only then */
+    const bool prints_fp = g_usesfp;            /* library modules compiled below (all of them, with an FPU) may calculate too: that doesn't count */
     char *asmmod[48]; int nasm = 0;
     if (lib) {
         char p[300]; size_t n; snprintf(p, sizeof p, "%s/index.txt", lib); char *ix = slurp(p, &n); if (!ix) { fprintf(stderr, "fatal error: can't open <%s>\n", p); return 1; }
@@ -193,7 +194,7 @@ int main(int argc, char **argv) {
     FILE *f = o ? fopen(o, "wb") : stdout; if (!f) { fprintf(stderr, "fatal error: can't write <%s>\n", o); return 1; }
     fprintf(f, "; made by spcc\n"); if (acc) fprintf(f, "ACC\tequ\t1\n"); if (g_cpu) fprintf(f, "\tmc680%d\n__CPU\tequ\t%d\n", g_cpu, g_cpu); if (g_fpu) fprintf(f, "%s__FPU\tequ\t1\n", g_cpu == 40 ? "" : "\tmc68882\n");
     fprintf(f, "\tsection\ttext\n");
-    for (int i = 0; i < nundef; i++) if (!strcmp(undef[i], "__fp_hook")) fprintf(f, "\tsection\tdata\n\teven\n__fp_hook:\tdc.l\t%s\n\tsection\ttext\n", g_usesfp ? "__fp_format" : "0");
+    for (int i = 0; i < nundef; i++) if (!strcmp(undef[i], "__fp_hook")) fprintf(f, "\tsection\tdata\n\teven\n__fp_hook:\tdc.l\t%s\n\tsection\ttext\n", prints_fp ? "__fp_format" : "0");
     for (int i = 0; i < nundef; i++) if (!strcmp(undef[i], "__prog_name")) { const char *n = prog ? prog : in[0], *q; for (q = n; *q; q++) if (*q == '/' || *q == '\\' || *q == ':') n = q + 1; fprintf(f, "\tsection\tdata\n__prog_name:\tdc.b\t\""); for (int k = 0; n[k] && n[k] != '.' && k < 8; k++) fputc(toupper((unsigned char)n[k]), f); fprintf(f, "\",0\n\teven\n\tsection\ttext\n"); }
     if (dbg) {                                  /* the debugger starts first; the names keep start.s free of it */
         fprintf(f, "DEBUG\tequ\t1\nDBGSTART\tequ\t_dbg_start\n__text0:%s\n\tsection\tdata\n_dbg_file:\tdc.b\t", startup ? "" : "\tjsr\tDBGSTART");

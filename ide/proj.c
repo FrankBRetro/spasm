@@ -58,12 +58,19 @@ const char *prj_load(Proj *p, const char *path) {
 }
 static void put_str(FILE *f, const char *s) { fputc('"', f); for (; *s; s++) { if (*s == '\n') fputs("\\n", f); else if (*s == '\t') fputs("\\t", f); else { if (*s == '"' || *s == '\\') fputc('\\', f); fputc(*s, f); } } fputc('"', f); }
 static const char *closed(FILE *f) { int e = ferror(f); if (fclose(f) || e) return "The disk is full or write-protected."; return NULL; }
+/* a file whose lines ended with CR LF keeps them so. dos_lines: before it is written; keep_lines: afterwards */
+static int dos_lines(const char *path) { FILE *f = fopen(path, "rb"); int c, was = 0; if (!f) return 0; while ((c = fgetc(f)) != EOF && c != '\n') was = c; fclose(f); return c == '\n' && was == '\r'; }
+static const char *keep_lines(const char *path, int dos, const char *e) {
+    FILE *f; char *b; long n, i; if (e || !dos) return e;
+    f = fopen(path, "rb"); if (!f) return NULL; fseek(f, 0, SEEK_END); n = ftell(f); fseek(f, 0, SEEK_SET); b = malloc(n + 1); if (!b) { fclose(f); return NULL; } n = (long)fread(b, 1, n, f); fclose(f);
+    f = fopen(path, "wb"); if (!f) { free(b); return "The file can't be written."; } for (i = 0; i < n; i++) { if (b[i] == '\n' && (!i || b[i-1] != '\r')) fputc('\r', f); fputc(b[i], f); } free(b); return closed(f);
+}
 const char *prj_save(const Proj *p, const char *path) {
-    static const char *const t[] = { "asm", "c", "mixed", "basic" }; FILE *f = fopen(path, "w"); int i; if (!f) return "The file can't be written.";
+    static const char *const t[] = { "asm", "c", "mixed", "basic" }; int dos = dos_lines(path); FILE *f = fopen(path, "w"); int i; if (!f) return "The file can't be written.";
     fputs("; SpIDE project\nproject ", f); put_str(f, p->name); if (*p->version) { fputs("\nversion ", f); put_str(f, p->version); } if (*p->about) { fputs("\nabout ", f); put_str(f, p->about); } fprintf(f, "\ntype %s\nforms %d\n", t[p->type], p->forms); if (p->kind) fprintf(f, "kind %s\n", kind_name[p->kind]); if (p->multitask) fputs("multitask 1\n", f); if (p->cpu) fprintf(f, "cpu %s\n", cpu_name[p->cpu]); if (*p->init) fprintf(f, "init %s\n", p->init);
     for (i = 0; i < p->nfile; i++) { fputs("file ", f); put_str(f, p->file[i]); fputc('\n', f); }
     for (i = 0; i < p->nmenu; i++) { const Menu *m = &p->menu[i]; if (m->kind == MK_LINE) { fputs(" line\n", f); continue; } fputs(m->kind == MK_TITLE ? "menu " : " item ", f); put_str(f, m->text); if (*m->opens) fprintf(f, " open=%s", m->opens); if (*m->click) fprintf(f, " click=%s", m->click); if (m->flags & CF_DISABLED) fputs(" disabled", f); if (m->flags & CF_CHECKED) fputs(" checked", f); fputc('\n', f); }
-    return closed(f);
+    return keep_lines(path, dos, closed(f));
 }
 static void item(Proj *p, int kind, const char *text, const char *click) { Menu *m = &p->menu[p->nmenu++]; m->kind = (short)kind; strcpy(m->text, text); strcpy(m->click, click); }
 void prj_new(Proj *p, const char *name, int type, int forms, int kind) {
@@ -105,7 +112,7 @@ const char *frm_load(Form *f, const char *path) {
     fclose(h); if (!e && !*f->name) e = "This is not a form file."; return e;
 }
 const char *frm_save(const Form *f, const char *path) {
-    FILE *h = fopen(path, "w"); int i, k; if (!h) return "The file can't be written.";
+    int dos = dos_lines(path); FILE *h = fopen(path, "w"); int i, k; if (!h) return "The file can't be written.";
     fprintf(h, "; SpIDE form\nform %s ", f->name); put_str(h, f->title); fprintf(h, " %s %d %d", form_name[f->kind], f->w, f->h);
     if (f->block) fputs(" modal", h); if (f->sizable) fputs(" sizable", h); if (f->remember & 1) fputs(" remember", h); if (f->remember & 2) fputs(" settings", h); if (*f->done) fprintf(h, " done=%s", f->done); if (*f->open) fprintf(h, " open=%s", f->open); if (*f->close) fprintf(h, " close=%s", f->close); if (*f->key) fprintf(h, " key=%s", f->key); if (*f->draw) fprintf(h, " draw=%s", f->draw); if (*f->click) fprintf(h, " click=%s", f->click); if (*f->load) fprintf(h, " load=%s", f->load); if (*f->save) fprintf(h, " save=%s", f->save); if (*f->drop) fprintf(h, " drop=%s", f->drop); if (*f->resize) fprintf(h, " resize=%s", f->resize); if (*f->move) fprintf(h, " move=%s", f->move); if (*f->front) fprintf(h, " front=%s", f->front); if (*f->iconify) fprintf(h, " iconify=%s", f->iconify); if (*f->files) fprintf(h, " files=%s", f->files); if (f->tool) fputs(" tool", h); if (f->parts & PT_SET) { int first = 1; fputs(" frame=", h); for (i = 0; i < 7; i++) if (f->parts >> i & 1) { fprintf(h, "%s%s", first ? "" : ",", part_name[i]); first = 0; } if (first) fputs("none", h); } if (f->color || f->pattern) fprintf(h, " fill=%d,%d", f->color, f->pattern); if (*f->palette) fprintf(h, " palette=%s", f->palette); fputc('\n', h);
     for (i = 0; i < f->n; i++) {
@@ -113,7 +120,7 @@ const char *frm_save(const Form *f, const char *path) {
         for (k = 0; k < NFLAG; k++) if (c->flags & flagn[k].f) fprintf(h, " %s", flagn[k].s);
         if (c->max) fprintf(h, " max=%d", c->max); if (c->page) fprintf(h, " page=%d", c->page); if (c->tag) fprintf(h, " tag=%ld", c->tag); if (c->layout & 19) fprintf(h, " across=%s", c->layout & 16 ? "share" : across_name[c->layout & 3]); if (c->layout & 44) fprintf(h, " down=%s", c->layout & 32 ? "share" : down_name[c->layout >> 2 & 3]); if (*c->click) fprintf(h, " click=%s", c->click); if (*c->change) fprintf(h, " change=%s", c->change); if (*c->draw) fprintf(h, " draw=%s", c->draw); if (*c->over) fprintf(h, " over=%s", c->over); if (*c->drop) fprintf(h, " drop=%s", c->drop); fputc('\n', h);
     }
-    return closed(h);
+    return keep_lines(path, dos, closed(h));
 }
 void frm_new(Form *f, const char *name, int kind) {
     memset(f, 0, sizeof *f); strncpy(f->name, name, NAMELEN - 1); strncpy(f->title, name, 40); f->title[0] = (char)toupper((unsigned char)f->title[0]); f->kind = (short)kind; f->w = 320; f->h = kind == FM_DIALOG ? 128 : 192; if (kind == FM_DOCUMENT) { f->w = 480; f->h = 256; } if (kind == FM_DESKTOP) { f->w = 640; f->h = 368; }
@@ -240,10 +247,10 @@ int find_handler(const char *path, const char *name) {
     fclose(f); return r;
 }
 const char *add_handler(const char *path, const char *name, const char *about) {
-    FILE *f; const char *t = about ? about : "", *mark = has_ext(path, ".BAS") ? "' " : has_ext(path, ".C") ? "" : "; "; int c = has_ext(path, ".C"), first = 1; if (find_handler(path, name)) return NULL;
+    FILE *f; const char *t = about ? about : "", *mark = has_ext(path, ".BAS") ? "' " : has_ext(path, ".C") ? "" : "; "; int c = has_ext(path, ".C"), first = 1; int dos = dos_lines(path); if (find_handler(path, name)) return NULL;
     f = fopen(path, "a"); if (!f) return "The source file can't be written.";
     fputc('\n', f); while (*t) { int n = (int)strcspn(t, "\n"); fprintf(f, "%s%s%.*s", c ? first ? "/* " : "   " : "", mark, n, t); t += n; if (*t) t++; fputs(c && !*t ? " */\n" : "\n", f); first = 0; }
     if (has_ext(path, ".BAS")) fprintf(f, "PROCEDURE %s\n  \nRETURN\n", name);
     else if (has_ext(path, ".C")) fprintf(f, "void %s(FORM *f, CONTROL *c)\n{\n    \n}\n", name); else fprintf(f, "_%s:\n\t\n\trts\n", name);
-    return closed(f);
+    return keep_lines(path, dos, closed(f));
 }

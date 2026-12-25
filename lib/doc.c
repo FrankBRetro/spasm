@@ -59,8 +59,9 @@ void doc_redraw(FORM *f, long x, long y, long w, long h) {
 static void bury(void) { while (dead) { FORM *f = dead; dead = (FORM *)f->tag; free(f->ctl); free(f->doc); free(f); } }
 static void kill_(FORM *f) { HANDLER h = f->close; f->close = NULL; if (h) h(f, NULL); form_drop(f); f->tag = (long)dead; dead = f; menus(); }
 void doc_error(FORM *f, const char *why) { static char b[200]; char t[90]; int i; f->doc->failed = 1; strncpy(t, why, 80); t[80] = 0; for (i = 0; t[i]; i++) if (t[i] == '[' || t[i] == ']' || t[i] == '|') t[i] = ' '; if (i > 34) { int k = 34; while (k && t[k] != ' ') k--; if (k) t[k] = '|'; if (i - k > 38) t[k + 38] = 0; } sprintf(b, "[3][%.30s:|%s][ OK ]", *f->doc->path ? leaf(f->doc->path) : "Untitled", t); app_alert(1, b); }
+static int begun; extern char *_argv[];         /* the words of the command line, from start.s */
 static FORM *make(FORM *kind, const char *path) {
-    FORM *f, *old = doc_next(NULL); struct DOC *d; int i; HANDLER h; if (!asking) bury();
+    FORM *f, *old = doc_next(NULL); struct DOC *d; int i; HANDLER h; begun = 1; if (!asking) bury();
     if (app_multidoc) { old = path ? doc_top() : NULL; if (old && (old->doc->dirty || *old->doc->path)) old = NULL; }        /* an untouched new one makes room */
     if (!kind) { for (i = 0; app_forms[i] && app_forms[i]->kind != FK_DOCUMENT; i++) ; kind = app_forms[i]; if (!kind) return NULL; }
     f = malloc(sizeof(FORM)); d = calloc(1, sizeof(struct DOC)); if (f) { *f = *kind; f->ctl = malloc(f->n * sizeof(CONTROL) + 1); } if (!f || !d || !f->ctl) { app_alert(1, "[3][There is not enough memory|for this document.][Cancel]"); return NULL; }
@@ -75,10 +76,27 @@ static FORM *make(FORM *kind, const char *path) {
 FORM *doc_new(FORM *kind) { return make(kind, NULL); }
 FORM *doc_open(FORM *kind, const char *path) { FORM *f; for (f = doc_next(NULL); f; f = doc_next(f)) if (!stricmp(f->doc->path, path)) { form_show(f); return f; } return make(kind, path); }
 
-/* ---- saving and closing ---- */
 static void ask_path(char *p, const char *old, const char *name) { if (*old) { strcpy(p, old); if (!name) *(char *)leaf(p) = 0; return; } p[0] = 'A' + Dgetdrv(); p[1] = ':'; Dgetpath(p + 2, 0); if (p[strlen(p)-1] != '\\') strcat(p, "\\"); if (name) strcat(p, name); }
-static const char *mask(FORM *f) { return f && f->files && *f->files ? f->files : "*.*"; }
 static int there(const char *p) { long h = Fopen(p, 0); if (h < 0) return 0; Fclose(h); return 1; }
+/* the files whose names the program was started with: the desktop gives them when they are dropped on its icon. 0: none could be opened */
+static int given(FORM *kind)
+{
+    char p[140], b[120], *a; int i, k, n = 0;
+    for (i = 1; (a = _argv[i]) != NULL && (app_multidoc || !n); i++)
+    {
+        p[0] = 0;
+        if (a[0] != '\\' && a[1] != ':') ask_path(p, "", "");         /* from the current folder */
+        else if (a[1] != ':') sprintf(p, "%c:", 'A' + Dgetdrv());
+        k = strlen(p); if (k + strlen(a) > 126) continue;
+        strcpy(p + k, a);
+        if (there(p)) n += doc_open(kind, p) != NULL;
+        else { sprintf(b, "[1][%.30s|cannot be opened.][ OK ]", leaf(p)); app_alert(1, b); }
+    }
+    return n;
+}
+
+/* ---- saving and closing ---- */
+static const char *mask(FORM *f) { return f && f->files && *f->files ? f->files : "*.*"; }
 int doc_save(FORM *f) {
     struct DOC *d = f->doc; if (!*d->path) return doc_save_as(f); if (!f->save) return 1;
     d->failed = 0; graf_mouse(BUSYBEE, NULL); f->save(f, NULL); graf_mouse(ARROW, NULL); if (d->failed) return 0; d->dirty = 0; title(f); return 1;
@@ -117,7 +135,7 @@ static int message(FORM *f, short *m) {
 int _doc_event(int what, FORM *f, void *p) {
     struct DOC *d = f ? f->doc : NULL; GRECT r, *q; short m[8];
     switch (what) {
-    case DOC_NEW: return doc_new(f) != NULL;
+    case DOC_NEW: if (!begun) { begun = 1; if (given(f)) return 1; } return doc_new(f) != NULL;
     case DOC_OPENED: { long l = d->left, t = d->top; d->left = d->top = 0; fit(f); scroll(f, l, t); return 1; }
     case DOC_DRAW: view(f, &r); q = p; { GRECT c; c = r; if (!rc_intersect(q, &c)) return 1; _draw_begin(r.x, r.y, &c); draw_color(WHITE); draw_box(0, 0, r.w, r.h); if (f->draw) { _draw_begin(r.x - d->left, r.y - d->top, &c); f->draw(f, NULL); } _draw_end(); } return 1;
     case DOC_WHERE: {                           /* the mouse is dragged: 1 if the document scrolled because it is outside */

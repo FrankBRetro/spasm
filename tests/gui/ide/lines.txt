@@ -1,0 +1,11 @@
+menu File|Open
+fsel C:\P\UNIX.C
+expect a;
+type /* x */
+key ^S
+menu File|Open
+fsel C:\P\DOS.C
+expect b;
+type /* x */
+key ^S
+key ^Q

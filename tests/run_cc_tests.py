@@ -183,6 +183,8 @@ regs:	dc.l	$11111111,$22222222,$33333333,$44444444,$55555555,$66666666,$77777770
     def test_unused_left_out(self): self.build('int used(void){return 1;} int unused(void){return 2;} int main(void){return used();}'); t = open(os.path.join(TMP, 't.s')).read(); self.assertIn('_used:', t); self.assertNotIn('_unused:', t); self.assertNotIn('_printf', t)
     def test_debug_lines(self): self.build('int main(void)\n{\n return 5;\n}', '-g'); self.assertIn('dbgline\t"t.c",3', open(os.path.join(TMP, 't.s')).read())
 
+    def test_library_calculates(self):          # table.c uses doubles, the program itself doesn't: printf must not ask for them
+        self.build('#include <stdio.h>\n#include <table.h>\nint main(int c, char **v){ if (c > 5) table_sort(NULL, 0, 0); printf("%d", c); return 0; }')
 class Errors(Base):
     def test_messages(self):
         for s, t in [('int main(void){ return x; }', 'x is not declared'), ('int main(void){ return (int)atof("1"); }', 'atof needs #include <stdlib.h>'), ('int main(void){ int Xa = 1; return xA; }', 'xA is not declared. Did you mean Xa?'), ('int main(void){ return frm_a; }', 'no form called a'), ('int main(void){ int a; int a; }', 'already declared'), ('int main(void){ return 1 }', "';' expected"), ('int f(int a){return a;} int main(void){ return f(); }', 'not enough arguments'), ('int f(int a){return a;} int main(void){ return f(1,2); }', 'too many arguments'),

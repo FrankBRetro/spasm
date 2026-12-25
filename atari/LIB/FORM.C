@@ -209,13 +209,13 @@ int form_show(FORM *f) {
     if (f->remember && place_hook) place_hook(f, &o, 1);
     f->win = wind_create(kind, f->doc || f->sizable || SCROLLS(f) ? &desk : &o); if (f->win < 0) { f->win = 0; app_alert(1, "[3][There are no more windows.|Please close one that you|do not need.][OK]"); return 0; }
     wind_str(f->win, WF_NAME, f->title); f->iconified = 0; f->result = 0; f->wide = f->high = f->in_front = f->was = f->scroll_x = f->scroll_y = 0; { EACH(g) if (g->win && g != f && g->tree) cursor(g, 0); }
-    if (f->edit) f->idx = strlen(((TEDINFO *)f->tree[f->edit].ob_spec)->te_ptext);
+    if (!f->edit) pages(f); if (f->edit) f->idx = strlen(((TEDINFO *)f->tree[f->edit].ob_spec)->te_ptext);
     f->fulled = 0; if (f->tool) wind_set(f->win, WF_BEVENT, 1, 0, 0, 0); wind_open(f->win, &o); sized(f); place(f); if (f->doc) doc_hook(DOC_OPENED, f, NULL); if (f->open) f->open(f, NULL); cursor(f, 1); return 1;
 }
 void form_close(FORM *f) {
     int w = f->win; if (f->kind == FK_DESKTOP && f == _desk_form) { desk_hook(DESK_CLOSE, f, NULL, NULL); return; } if (!w) return;
     if (is_top(f)) cursor(f, 0); if (f->remember && place_hook) { GRECT r; place_hook(f, &r, 0); }
-    f->win = 0; wind_close(w); wind_delete(w); if (modal == f) modal = NULL;
+    f->win = 0; wind_close(w); wind_delete(w); if (modal == f) modal = NULL; if (f->kind == FK_DIALOG) f->edit = 0;          /* opened again, a dialog starts in its first field */
     if (!f->modal && f->done && !quit) f->done(f, NULL); if (f->copy) f->copy = 2;
 }
 static void ask_close(FORM *f) { if (f->doc) { doc_hook(DOC_CLOSE, f, NULL); return; } f->result = 0; if (f->close) { f->tag = 0; f->close(f, NULL); if (f->tag == -1) return; } form_close(f); }      /* a close handler can refuse with f->tag = -1 */
@@ -394,7 +394,7 @@ static int windows_changed(void) {              /* 1: a routine has run, and may
 }
 static FORM *top_form(void) { short w, d; wind_get(0, WF_TOP, &w, &d, &d, &d); return by_window(w); }
 FORM *_form_window(int w) { return by_window(w); }
-void app_key(int key, int ks) { FORM *f = modal ? modal : top_form(); if (!f && _desk_form && !shortcut(key, ks)) { f = _desk_form; f->keycode = key; if (f->key) f->key(f, NULL); if (f->keycode) desk_hook(DESK_RUN, f, NULL, NULL); return; } if (f || !hook_key || shortcut(key, ks)) { if (f) keypress(f, key, ks); } else { short w, d; wind_get(0, WF_TOP, &w, &d, &d, &d); hook_key(w, key, ks); } }
+void app_key(int key, int ks) { FORM *f = modal ? modal : top_form(); if (!f && _desk_form) { if (shortcut(key, ks)) return; f = _desk_form; f->keycode = key; if (f->key) f->key(f, NULL); if (f->keycode) desk_hook(DESK_RUN, f, NULL, NULL); return; } if (f) keypress(f, key, ks); else if (!shortcut(key, ks) && hook_key) { short w, d; wind_get(0, WF_TOP, &w, &d, &d, &d); hook_key(w, key, ks); } }
 /* what a program driven by a script needs (strex.c) */
 FORM *form_waiting(void) { return modal; }
 FORM *form_top(void) { return modal ? modal : top_form(); }

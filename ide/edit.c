@@ -14,17 +14,17 @@ static int splice(Doc *d, long y, long m, char **s, long n) {
 }
 void doc_add(Doc *d, const char *s) { char *p = dup_n(s, strlen(s)); if (p) splice(d, d->n, 0, &p, 1); }
 const char *doc_load(Doc *d, const char *path) {
-    int h = Fopen(path, 0); long n, i, at; char *b; if (h < 0) return "The file cannot be opened.";
+    int h = Fopen(path, 0); long n, i, at, unix_ = 0, dos = 0; char *b; if (h < 0) return "The file cannot be opened.";
     n = Fseek(0, h, 2); Fseek(0, h, 0); b = malloc(n + 1); if (!b) { Fclose(h); return "There is not enough memory."; }
     n = Fread(h, n, b); Fclose(h); if (n < 0) { free(b); return "The file cannot be read."; }
     while (d->undo) { Step *t = d->undo; d->undo = t->next; step_free(t); }
     for (i = 0; i < d->n; i++) free(d->l[i]); d->n = 0; d->sel = d->typing = 0; d->cy = 0; d->cx = 0; if (n && b[n-1] == 26) n--;
-    for (i = at = 0; i < n; i++) if (b[i] == '\n') { char *p = dup_n(b + at, (i > at && b[i-1] == '\r' ? i - 1 : i) - at); if (!p || !splice(d, d->n, 0, &p, 1)) { free(b); return "There is not enough memory."; } at = i + 1; }
-    { char *p = dup_n(b + at, n - at); if (p) splice(d, d->n, 0, &p, 1); } free(b); strcpy(d->path, path); d->dirty = 0; return NULL;
+    for (i = at = 0; i < n; i++) if (b[i] == '\n') { char *p; if (i > at && b[i-1] == '\r') dos++; else unix_++; p = dup_n(b + at, (i > at && b[i-1] == '\r' ? i - 1 : i) - at); if (!p || !splice(d, d->n, 0, &p, 1)) { free(b); return "There is not enough memory."; } at = i + 1; }
+    { char *p = dup_n(b + at, n - at); if (p) splice(d, d->n, 0, &p, 1); } free(b); strcpy(d->path, path); d->lf = unix_ > dos; d->dirty = 0; return NULL;
 }
 const char *doc_save(Doc *d) {
     FILE *f = fopen(d->path, "w"); long i; if (!f) return "The file cannot be written.";
-    for (i = 0; i < d->n; i++) { fputs(d->l[i], f); if (i < d->n - 1) fputs("\r\n", f); }
+    for (i = 0; i < d->n; i++) { fputs(d->l[i], f); if (i < d->n - 1) fputs(d->lf ? "\n" : "\r\n", f); }           /* as they were */
     if (ferror(f) | fclose(f)) return "The disk is full."; d->dirty = 0; return NULL;
 }
 
@@ -142,10 +142,43 @@ static int partner(Doc *d, char *b) {
     return 0;
 }
 static int blank(const char *s, int n) { while (n--) if (s[n] != ' ' && s[n] != '\t') return 0; return 1; }
+/* a line that begins with a case or default of a switch */
+static int is_case(const char *s) { while (*s == ' ' || *s == '\t') s++; return (!strncmp(s, "case", 4) && !wordch(s[4])) || (!strncmp(s, "default", 7) && !wordch(s[7])); }
+/* the indent of the case before the one at the cursor, in the same switch; 0: there is none */
+static int sibling(Doc *d, char *b) {
+    static char ks[600]; long y; int depth = 0, i, k;
+    for (y = d->cy - 1; y >= 0 && d->cy - y < 4000; y--)
+    {
+        const char *s = d->l[y];
+        if (strchr(s, '{') || strchr(s, '}'))
+        {
+            classify(s, 1, state(d, y), ks, sizeof ks); i = strlen(s); if (i > sizeof ks) i = sizeof ks;
+            while (--i >= 0) if (ks[i] == S_TEXT)
+            {
+                if (s[i] == '}') depth++;
+                else if (s[i] == '{' && !depth--) return 0;
+            }
+        }
+        if (!depth && is_case(s) && !state(d, y))
+        {
+            for (k = 0; k < 70 && (s[k] == ' ' || s[k] == '\t'); k++) b[k] = s[k];
+            b[k] = 0; return 1;
+        }
+    }
+    return 0;
+}
 static void type_(Win *w, int c) {
     Doc *d = w->d; char b[2], *p; int was; del_sel(w); was = next_state(d); b[0] = c; b[1] = 0;
     if (c == '}' && align_braces && is_source(d->path) == 1 && blank(d->l[d->cy], d->cx) && !state(d, d->cy)) { char in[80]; if (partner(d, in)) { strcat(in, "}"); p = join(in, strlen(in), "", 0, d->l[d->cy] + d->cx); if (!p) return; replace(w, d->cy, 1, &p, 1, 1); d->cx = strlen(in); one_line(w, was); return; } }
-    p = join(d->l[d->cy], d->cx, b, 1, d->l[d->cy] + d->cx); if (!p) return; replace(w, d->cy, 1, &p, 1, 1); d->cx++; one_line(w, was); }
+    p = join(d->l[d->cy], d->cx, b, 1, d->l[d->cy] + d->cx); if (!p) return; replace(w, d->cy, 1, &p, 1, 1); d->cx++;
+    /* a case goes under the one before it */
+    if (c == ':' && align_braces && is_source(d->path) == 1 && is_case(p) && !p[d->cx] && !state(d, d->cy))
+    {
+        char in[80], *q; int k = strspn(p, " \t");
+        if (sibling(d, in) && col_of(in, strlen(in)) < col_of(p, k) && (q = join(in, strlen(in), "", 0, p + k)) != NULL) { d->cx += strlen(in) - k; replace(w, d->cy, 1, &q, 1, 1); }
+    }
+    one_line(w, was);
+}
 static void newline(Win *w) {                   /* keeps the indent; after a { it goes further in, and the { to a line of its own if that is the style */
     Doc *d = w->d; char b[90], *t; int i = 0, e, com; const char *l; del_sel(w); l = d->l[d->cy]; b[0] = '\n'; while (i < d->cx && i < 70 && (l[i] == ' ' || l[i] == '\t')) { b[i+1] = l[i]; i++; }
     if (align_braces && is_source(d->path) == 1 && !(com = state(d, d->cy)) && l[i] != '#' && (t = join(l, d->cx, "", 0, "")) != NULL) {
@@ -154,6 +187,7 @@ static void newline(Win *w) {                   /* keeps the indent; after a { i
             if (q) { char *v[3]; v[0] = dup_n(o, q - o); v[1] = dup_n(q + 1, strlen(q + 1)); v[2] = dup_n(b + 1, i); if (v[0] && v[1] && v[2] && !strchr(v[0], '\n')) { replace(w, d->cy, 1, v, 3, 0); d->cy += 2; d->cx = i; free(o); free(t); edit_view(w); return; } }
             free(o);
         }
+        else if (!com && e && t[e-1] == ':' && is_case(t)) { int tab = i && b[1] == '\t'; memcpy(b + 1 + i, tab ? "\t" : "    ", 4); i += tab ? 1 : 4; }          /* what belongs to a case goes further in */
         free(t);
     }
     insert(w, b, i + 1);
