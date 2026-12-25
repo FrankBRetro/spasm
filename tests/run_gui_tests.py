@@ -117,6 +117,12 @@ void main_button1_click(FORM *f, CONTROL *c)
         f = self.ide('image.txt', ('../image/SUN.IMG', '../image/MONO.IMG')); m = f('MAIN.FRM'); self.assertIn('sizable', m); self.assertIn('image image1 16 8 64 48 "SUN.IMG\\nMONO.IMG" tag=7 across=right down=middle click=main_image1_click', m)
     def test_project_folders(self):             # each new project gets one, beside the last
         self.ide('folders.txt', folder='.', EMU_MULTI='1', EMU_MINT='1'); d = os.path.dirname(self.where); self.assertTrue(all(os.path.exists(os.path.join(d, n, n + '.PRJ')) for n in ('ONE', 'TWO')), os.listdir(d)); self.assertFalse(os.path.exists(os.path.join(d, 'ONE', 'TWO')))
+    def test_containers_and_scrolling(self):
+        d = self.built('views', 'V.PRJ')
+        self.script(d, 'expect At the top\nkey Tab\nabsent At the top\ntype !\nexpect last!\nshot w0.ppm\nclick 487 371\nexpect At the end\nkey Tab\nexpect first\nclose\nexpect 136 136 144\ndrag 490 299 591 349\nexpect 181 181 192\nshot w1.ppm\nclicktext Hide\nabsent Three\nabsent Two\nclicktext Hide\nexpect Three\nshot w2.ppm\n', EMU_MULTI='1')
+    def test_window_events(self):
+        d = self.built('winev', 'EV.PRJ')
+        for env in {'EMU_MULTI': '1'}, {}: self.script(d, 'expect Other 200 x 80\nexpect Other front 1\ndrag 345 175 420 60\nclick 220 250\nexpect Front 1\nexpect Other front 0\nexpect 240 x 128\ndrag 270 135 240 235\nexpect Moves 1\ndrag 420 384 440 394\nexpect 260 x 138, 2\nshot v0.ppm\n' + ('message 34 10 300 72 72\nmessage 35 100 200 330 180\nexpect Icons 2, now 0\nexpect , 3\nshot v1.ppm\n' if env else ''), **env)
     def test_long_names(self):                  # as under a MiNT with the new AES; D: has 8.3 names
         d = self.built('docs', 'DOCS.PRJ'); L = {'EMU_MULTI': '1', 'EMU_MINT': '1', 'EMU_LONG': '1'}; write(d, 'My first long file name.txt', 'Hello\r\nthere\r\n'); os.mkdir(os.path.join(d, 'A folder of mine'))
         self.script(d, 'key ^O\nexpect A folder of mine\nclicktext My first long file name.txt\nshot l0.ppm\nkey Return\nexpect My first long file name.txt\nexpect Hello\ntype X\nkey ^S\nmenu File|Save as\nkey Esc\ntype Another long name.page\nkey Return\nexpect Another long name.page\nmenu File|Save as\nkey Esc\nclicktext ..\nclicktext D:\nkey Esc\ntype My report v1.2.text\nkey Return\nexpect Myreport.tex\nshot l1.ppm\nkey ^Q\n', **L)
@@ -137,7 +143,38 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
         for env, names, last in ({'EMU_LONG': '1'}, 'Some folder;A.TXT;My first long file name.txt;page.html;', 'My report v1.2.text'), ({}, 'A.TXT;', 'Myreport.tex'):
             r = run([EMU, '-max', 4000, 'B.TOS'], d, **env); self.assertEqual(r.stdout.decode('latin-1').replace('\r', '').split('\n')[:6], ['[My first file.txt][two]', '[one][t w o][xy]', names, 'D:\\Myreport.tex', 'C:\\' + last, 'D:\\A.TXT'])
     def test_window_and_background(self):
-        for lang in 'Kind of program', 'BASIC', 'Assembler', 'Mixed': f = self.ide('back.txt', choice=lang, EMU_KB='2100'); self.assertIn('background 640 368\nicon icon1', f('BACK.FRM')); self.assertIn('kind background', f('BAK.PRJ'))
+        for lang in 'Kind of program', 'BASIC', 'Assembler', 'Mixed': f = self.ide('back.txt', choice=lang, EMU_KB='2200'); self.assertIn('background 640 368\nicon icon1', f('BACK.FRM')); self.assertIn('kind background', f('BAK.PRJ'))
+    def test_actions(self):
+        for lang in 'Kind of program', 'BASIC':
+            f = self.ide('actions.txt', choice=lang, code='key Help\ntype form_show\nexpect &frm_back\nshot t9.ppm\nkey Return\nexpect form_show(f);\nkey Undo' if lang[0] == 'K' else 'key Help\nclicktext Close'); t = f('ACT.C' if lang[0] == 'K' else 'ACT.BAS')
+            for x in ('form_show(&frm_main);', '    if (app_yes("Really?"))\n    {\n        \n    }', '#include <draw.h>', '    draw_line(10, 10, 100, 60);') if lang[0] == 'K' else ('  main.show', '  IF YES("Really?")\n    \n  ENDIF', '  LINE 10,10,100,60'): self.assertIn(x, t)
+    def test_inspector(self):
+        f = self.ide('inspect.txt'); m = f('MAIN.FRM'); self.assertIn('sizable resize=main_resize frame=title,close,full,size,icon,right', m); self.assertRegex(m, r'files right .* hidden across=share'); self.assertIn('void main_resize(', f('INS.C'))
+    def test_tutorial(self):                    # docs/TUTORIAL.md, step by step
+        for i in range(1, 9):
+            with self.subTest(i):
+                self.ide('tut%d.txt' % i)
+                for n, keys, out in (1, b'7\n', b'10 times 7 is 70'), (7, b'', b'Hello Atari, twice 21 is 42.'):         # text programs: what they write
+                    if n == i: self.assertIn(out, subprocess.run([EMU, [f for f in os.listdir(self.where) if f.endswith('.TOS')][0]], cwd=self.where, input=keys, stdout=subprocess.PIPE, timeout=60).stdout)
+    def test_every_action(self):                # LIB/ACTIONS.TXT: all of it has to compile, for every kind of object that it is offered for
+        kinds = 'button check radio label edit box list canvas combo spin slider progress tabs image icon table files toolbar date pages'.split(); acts = []
+        with open(os.path.join(LIB, 'actions.txt')) as f:
+            for l in f.read().split('\n'):
+                if l[:1] == '*': acts.append({'title': l[1:], '@': '', '#': [], 'C': [], 'B': [], 'A': []})
+                elif l[:1] == '@': acts[-1]['@'] = l[1:]
+                elif l[:1] == '#': acts[-1]['#'].append(l[1:])
+                elif l[1:2] == ':': acts[-1][l[0]].append(l[2:])
+                elif l and l[0] not in ';?!': self.fail(l)
+        c, b, a, inc = '', '', '\tsection\ttext\n', set(); n = 0; self.assertGreater(len(acts), 35)
+        for x in acts:
+            ks = x['@'].split(',') if x['@'] else ['']; self.assertLess(len(x['title']), 36, x['title']); self.assertTrue(x['C'], x['title']); inc |= set(x['#'])
+            for k in kinds if ks == ['any'] else ks:
+                name = {'': '', 'form': 'other', 'dialog': 'ask', 'window': 'other'}.get(k, 'main_' + k); n += 1; fill = lambda ls: '\n'.join(q.replace('%s', name).replace('%w', 'main').replace('~', '') for q in ls); self.assertTrue(k in ('', 'form', 'dialog', 'window') or k in kinds, k)
+                c += 'void c%d(FORM *f, CONTROL *c)\n{\n%s\n}\n' % (n, fill(x['C'])); b += 'PROCEDURE b%d\n%s\nRETURN\n' % (n, fill(x['B'])) if x['B'] else ''; a += '_a%d:\n%s\n\trts\n' % (n, fill(x['A'])) if x['A'] else ''
+        d = tempfile.mkdtemp(dir=WORK); write(d, 'T.C', '#include "FORMS.H"\n' + ''.join('#include <%s>\n' % i for i in sorted(inc)) + c + 'void main_open(FORM *f, CONTROL *c)\n{\n' + ''.join('c%d(f, c);\n' % (i + 1) for i in range(n)) + '}\n'); write(d, 'T.BAS', b); write(d, 'T.S', a)
+        write(d, 'MAIN.FRM', 'form main "Main" window 400 300 open=main_open\n' + ''.join('%s %s 0 %d 100 16 "%s"\n' % (k, k, 16 * i, 'A' if k not in ('spin', 'slider', 'progress', 'image', 'icon', 'files', 'date', 'canvas') else 'A\\n*file' if k == 'icon' else '*file' if k == 'image' else '') for i, k in enumerate(kinds)))
+        write(d, 'OTHER.FRM', 'form other "Other" window 100 100\n'); write(d, 'ASK.FRM', 'form ask "Ask" dialog 100 100\nbutton ok 8 8 80 16 "OK" default close\n'); write(d, 'T.PRJ', 'project "T"\ntype mixed\nforms 1\n' + ''.join('file "%s"\n' % i for i in ('T.C', 'T.BAS', 'T.S', 'MAIN.FRM', 'OTHER.FRM', 'ASK.FRM')))
+        project(d, 'T.PRJ', 'T.PRG')
     def test_desktop(self):                     # examples/desktop
         d = self.built('../../examples/desktop', 'DESKTOP.PRJ'); os.mkdir(os.path.join(d, 'CLIPBRD')); os.mkdir(os.path.join(d, 'LIB')); os.mkdir(os.path.join(d, 'P'))
         with open(os.path.join(HERE, 'gui', 'desktop.txt')) as h: self.script(d, h.read())
@@ -208,7 +245,7 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
     def test_processors(self):
         for choice, cpu, want in ('Every Atari', '68000', None), ('68030', '68030', 'cpu 68030\n'), ('68030 + 68882', '68030fpu', 'cpu 68030+68882\n'), ('68040', '68040', 'cpu 68040\n'):
             with self.subTest(choice): p = self.ide('cpu.txt', choice=choice, EMU_CPU=cpu)('CPU.PRJ'); self.assertIn(want, p) if want else self.assertNotIn('\ncpu', p)
-    def test_little_memory(self): self.ide('form.txt', EMU_KB='1600')
+    def test_little_memory(self): self.ide('form.txt', EMU_KB='1700')
     def test_background_build(self): self.ide('mint.txt', EMU_MINT='1')
     def test_debugger(self): self.ide('debug.txt')
     def test_assembler_and_mixed(self): self.ide('asm.txt')

@@ -2,6 +2,7 @@
 #include "cc.h"
 #include <stdio.h>
 #include <string.h>
+#include <ctype.h>
 
 static Type t_void = { TY_VOID, 1, 1 }, t_char = { TY_CHAR, 1, 1 }, t_uchar = { TY_CHAR, 1, 1, true }, t_short = { TY_SHORT, 2, 2 }, t_ushort = { TY_SHORT, 2, 2, true },
     t_int = { TY_INT, 4, 2 }, t_uint = { TY_INT, 4, 2, true }, t_ll = { TY_LL, 8, 2 }, t_ull = { TY_LL, 8, 2, true }, t_bool = { TY_CHAR, 1, 1, true }, t_float = { TY_FLOAT, 4, 2 }, t_double = { TY_DOUBLE, 8, 2 };
@@ -27,6 +28,18 @@ static Type *ptr(Type *b) { return newt(TY_PTR, 4, b); }
 static bool isint(Type *t) { return t->k == TY_CHAR || t->k == TY_SHORT || t->k == TY_INT || t->k == TY_LL; }
 static bool isscalar(Type *t) { return isint(t) || isfl(t) || t->k == TY_PTR; }
 static Sym *find(const char *n) { for (Scope *s = scope; s; s = s->up) for (Sym *y = s->syms; y; y = y->next) if (y->name == n) return y; return NULL; }
+/* the same name with other capitals: people mix them up */
+/* the header of a well-known library function, for messages. *real: it returns a number with a fraction, so that taking it for an int would give nonsense */
+static const char *header_of(const char *n, bool *real) {
+    static const char *const t[] = {
+        "*math.h", " fabs sqrt floor ceil trunc round fmod modf frexp ldexp sin cos tan asin acos atan atan2 sinh cosh tanh exp log log10 log2 pow hypot ", "*stdlib.h", " atof strtod ",
+        "stdlib.h", " malloc calloc realloc free atoi atol strtol strtoul abs labs rand srand qsort bsearch exit ", "string.h", " strlen strcpy strncpy strcat strncat strcmp strncmp strchr strrchr strstr strtok memcpy memmove memset memcmp ",
+        "stdio.h", " printf sprintf snprintf fprintf puts putchar getchar fopen fclose fread fwrite fgets fputs fseek ftell ", "ctype.h", " toupper tolower isalpha isdigit isalnum isspace isupper islower ", NULL };
+    char b[80]; *real = false; if (strlen(n) > 70) return NULL; sprintf(b, " %s ", n);
+    for (int i = 0; t[i]; i += 2) if (strstr(t[i+1], b)) { *real = t[i][0] == '*'; return t[i] + *real; }
+    return NULL;
+}
+static const char *twin(const char *n) { for (Scope *s = scope; s; s = s->up) for (Sym *y = s->syms; y; y = y->next) { const char *a = n, *b = y->name; while (*a && tolower((unsigned char)*a) == tolower((unsigned char)*b)) a++, b++; if (!*a && !*b) return y->name; } return NULL; }
 static Sym *addsym(const char *n, int k, Type *t) { Sym *s = cmalloc(sizeof *s); memset(s, 0, sizeof *s); s->name = n; s->k = k; s->t = t; s->next = scope->syms; scope->syms = s; return s; }
 static void enter(void) { Scope *s = cmalloc(sizeof *s); memset(s, 0, sizeof *s); s->up = scope; scope = s; }
 static void leave(void) { scope = scope->up; }
@@ -214,8 +227,10 @@ static Node *postfix(void) {
     else if (tk.k == T_ID) {
         const char *id = tk.s; Sym *s = find(id); next();
         if (!s) {
-            if (!is('(')) die("%s is not declared", id);
-            cwarn("%s is not declared: taken as a function returning int", id);
+            const char *t = twin(id);
+            if (!is('(')) { if (t) die("%s is not declared. Did you mean %s? Capitals count", id, t); if (!strncmp(id, "frm_", 4)) die("%s is not declared: the project has no form called %s", id, id + 4); die("%s is not declared", id); }
+            { bool real; const char *h = header_of(id, &real); if (h && real) die("%s needs #include <%s>", id, h); if (h) cwarn("%s needs #include <%s>", id, h);
+            else if (t) cwarn("%s is not declared. Did you mean %s? Capitals count", id, t); else cwarn("%s is not declared: taken as a function returning int", id); }
             Type *ft = newt(TY_FUNC, 1, &t_int); ft->old = true; Scope *sv = scope; scope = gscope; s = addsym(id, S_FUNC, ft); scope = sv; char b[200]; snprintf(b, sizeof b, "_%s", id); s->lab = intern(b, (int)strlen(b));
         }
         if (s->k == S_TYPEDEF) die("%s is a type", id);

@@ -10,7 +10,7 @@
 struct FORM; struct CONTROL;
 typedef void (*HANDLER)(struct FORM *f, struct CONTROL *c);
 enum { CT_BUTTON, CT_CHECK, CT_RADIO, CT_LABEL, CT_EDIT, CT_BOX, CT_LIST, CT_CANVAS, CT_COMBO, CT_SPIN, CT_SLIDER, CT_PROGRESS, CT_TABS, CT_IMAGE, CT_ICON, CT_TABLE, CT_FILES, CT_TOOLBAR, CT_DATE, CT_PAGES };
-enum { AT_LEFT, AT_CENTRE, AT_RIGHT, WIDER, AT_TOP = 0, AT_MIDDLE = 4, AT_BOTTOM = 8, HIGHER = 12 };       /* layout: one of the first four and one of the others, added */
+enum { AT_LEFT, AT_CENTRE, AT_RIGHT, WIDER, AT_TOP = 0, AT_MIDDLE = 4, AT_BOTTOM = 8, HIGHER = 12, SHARE_ACROSS = 16, SHARE_DOWN = 32 };       /* layout: one of the first four and one of the others, added. It holds for what the object lies in: a box, tabs, pages, or the form. Share: it takes its part of the new room, beside others that do so too */
 enum { CF_DEFAULT = 1, CF_CANCEL = 2, CF_DISABLED = 4, CF_HIDDEN = 8, CF_CHECKED = 16, CF_CLOSE = 32, CF_PICKED = 64 };       /* picked: an icon */
 typedef struct CONTROL {
     short type, x, y, w, h, flags, max;         /* pixels for 8 x 16 characters; scaled to the screen's */
@@ -38,7 +38,13 @@ typedef struct FORM {
     short sizable, ex, ey, fulled;              /* can the user size it? By how much it is bigger than it was drawn, in pixels */
     HANDLER drop; short color, pattern;         /* what it is filled with; 0, 0: as usual */
     const void *palette; short over, copy, tool;      /* an .IMG file whose colours are the screen's while the program is in front (backgrounds). tool: clicks work without bringing the window to the front */
+    HANDLER resize, move, front, iconify;       /* something has happened to the window; resize also comes once when it opens */
+    short wide, high;                           /* in a Resize routine: the room inside the window, in pixels, without borders and sliders */
+    short parts;                                /* what the window has: WP_..., added; 0: the usual */
+    short scroll_x, scroll_y;                   /* how far it is scrolled, in pixels: form_scroll changes it */
+    short in_front, left, top, was;             /* in_front: 1 while it is the top window. The others are for the library */
 } FORM;
+enum { WP_TITLE = 1, WP_CLOSE = 2, WP_FULL = 4, WP_SIZE = 8, WP_ICON = 16, WP_RIGHT = 32, WP_BOTTOM = 64, WP_SET = 128 };         /* title bar, boxes to close, enlarge, size and iconify, scroll bars; set: these and no others */
 enum { FK_WINDOW, FK_DIALOG, FK_DOCUMENT, FK_DESKTOP };
 typedef struct MENUITEM { short kind; char *text; HANDLER click; short ob; FORM *opens; short flags; } MENUITEM;     /* 0 title, 1 item, 2 line, 3 end; flags: CF_DISABLED, CF_CHECKED at the start */
 enum { MK_TITLE, MK_ITEM, MK_LINE, MK_END };
@@ -47,6 +53,7 @@ extern FORM *app_forms[]; extern MENUITEM app_menu[]; extern const char app_name
 int app_run(void);                              /* opens the first form and handles events until app_quit */
 void app_quit(void);
 void app_suspend(void); void app_resume(void);    /* around Pexec under single-tasking TOS; not with windows open */
+void form_scroll(FORM *f, int x, int y);        /* a form that is bigger than its window: what is at its top left corner, in pixels */
 int form_show(FORM *f);                         /* opens it, or brings it to the front */
 int form_modal(FORM *f);                        /* opens it and waits until it is closed; returns f->result: 0 cancelled, or the
                                                    number of the button from 1. Other programs carry on, this one's other

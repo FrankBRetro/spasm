@@ -1,0 +1,66 @@
+menu File|New project
+type MILES
+key Return
+fsel C:\P\MILES.PRJ
+expect Canvas
+clicktext Label
+click 314 82
+clicktext Edit
+click 314 114
+clicktext Button
+click 314 146
+clicktext Label
+click 314 186
+shot b0.ppm
+click 320 90
+key F10
+expect label1: label
+shot b1.ppm
+clicktext Text
+key Esc
+type Miles:
+key Return
+click 320 154
+key F10
+expect button1: button
+clicktext Text
+key Esc
+type Convert
+key Return
+click 320 194
+key F10
+expect label2: label
+clicktext Text
+key Esc
+type ?
+key Return
+shot b2.ppm
+click 320 154
+clicktext Convert 2
+expect main_button1_click
+type char b[40];
+key Return
+type double km = atof(ctl_text(&main_edit1)) * 1.609;
+key Return
+type sprintf(b, "%.1f km", km);
+key Return
+type ctl_set_text(&main_label2, b);
+key ^T
+expect atof needs #include <stdlib.h>
+shot b4.ppm
+clicktext atof needs 2
+key Home
+key Return
+key Up
+type #include <stdio.h>
+key Return
+type #include <stdlib.h>
+shot b5.ppm
+key ^T
+expect Convert
+type 26
+clicktext Convert
+expect 41.8 km
+shot b6.ppm
+key ^Q
+key ^Q

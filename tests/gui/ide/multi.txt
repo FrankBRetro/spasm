@@ -8,10 +8,10 @@ key Return
 expect Canvas
 # tabs with a combo box on the second page
 clicktext Tabs
-at 4 1
+at 4 2
 clicktext Two
 clicktext Combo
-at 6 4
+at 6 5
 key Return
 expect Combo properties
 key Tab
@@ -22,11 +22,11 @@ expect Red
 clicktext One
 absent Combo properties
 clicktext Slider
-at 6 6
+at 6 7
 clicktext Progress
-at 1 0
+at 1 1
 clicktext Spin box
-at 6 4
+at 6 5
 # a routine for the spin box
 near 1 0 0 100
 key Return

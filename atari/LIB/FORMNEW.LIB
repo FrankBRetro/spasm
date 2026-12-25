@@ -46,7 +46,7 @@ _form_new:
 	link	a6,#-12
 	movem.l	d3/a2-a4,-(sp)
 	move.l	8(a6),a4
-	move.l	#146,-(sp)
+	move.l	#180,-(sp)
 	jsr	_malloc
 	add.l	#4,sp
 	move.l	d0,a3
@@ -60,10 +60,9 @@ _form_new:
 	move.l	a0,d0
 	move.l	d0,a1
 	lea	(a3),a0
-	move.w	#35,d1
+	move.w	#44,d1
 .l11:	move.l	(a1)+,(a0)+
 	dbra	d1,.l11
-	move.w	(a1)+,(a0)+
 	move.w	14(a4),d0
 	ext.l	d0
 	muls.w	#90,d0

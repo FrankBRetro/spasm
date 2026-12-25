@@ -11,6 +11,8 @@ file "DESIGN.C"
 file "PROJ.C"
 file "LOOKUP.C"
 file "API.C"
+file "ACTION.C"
+file "INSPECT.C"
 file "BRACES.C"
 file "REXX.C"
 file "NEWPRJ.FRM"
@@ -24,6 +26,9 @@ file "REPL.FRM"
 file "GOLINE.FRM"
 file "EVENTS.FRM"
 file "API.FRM"
+file "ACTIONS.FRM"
+file "TREE.FRM"
+file "INSPECT.FRM"
 file "PREFS.FRM"
 file "ABOUT.FRM"
 menu "File"
@@ -49,6 +54,8 @@ menu "Edit"
  item "Delete" click=edit_mdelete
  line
  item "Select all\t^A" click=edit_mall
+ line
+ item "Insert action...\tShift-Help" click=act_insert
  item "Apply brace style" click=edit_mbraces
 menu "Search"
  item "Find...\t^F" click=edit_mfind
@@ -63,6 +70,7 @@ menu "Project"
  item "Menu bar..." click=menu_editor
  item "Properties...\t^E" click=form_mprops
  item "Events..." click=form_mevents
+ item "Structure..." click=form_mtree
  item "Code\t^K" click=form_mcode
  item "About box..." click=about_edit
  line
@@ -82,6 +90,7 @@ menu "Window"
  line
  item "Project" click=win_mproject
  item "Output" click=win_moutput
+ item "Inspector\tF10" click=insp_show
  line
  item "Syntax colours" click=colours_toggle
 menu "Help"

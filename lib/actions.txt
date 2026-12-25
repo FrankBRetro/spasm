@@ -1,0 +1,273 @@
+; What a routine can do: shown by SpIDE's "Insert action" (Shift-Help). Lines can be added.
+; *title  @what it is for: form, dialog, window, any (object), or kinds of objects; nothing: it needs none
+; !Draw only in routines of that event   ?explanation   #header that C needs
+; C:, B: and A: the code in C, BASIC and assembler; an action without one is not shown there
+; In the code %s is what it is for, %w the routine's own form, and ~ is where the cursor goes.
+*Show a form
+@form
+?Opens the form in its window. If it is open already, it comes to the front.
+C:form_show(&frm_%s);
+B:%s.show
+A:	move.l	#_frm_%s,-(sp)
+A:	jsr	_form_show
+A:	addq.l	#4,sp
+*Show a dialog and wait
+@dialog
+?Opens the dialog and waits until it is closed. What you write inside is only done if it was not cancelled.
+C:if (form_modal(&frm_%s))
+C:{
+C:    ~
+C:}
+B:IF %s.ask
+B:  ~
+B:ENDIF
+*Open another window like a form
+@window
+?Each call opens one more window. In the form's routines use f, c and form_control(f, "name").
+C:{
+C:    FORM *w = form_new(&frm_%s);
+C:    if (w)
+C:    {
+C:        form_show(w);
+C:    }
+C:}
+*Close this form
+?Closes the window that this routine belongs to.
+C:form_close(f);
+B:%w.close
+A:	move.l	4(sp),-(sp)		; f
+A:	jsr	_form_close
+A:	addq.l	#4,sp
+*Close another form
+@form
+?Closes the form's window. What is in it stays.
+C:form_close(&frm_%s);
+B:%s.close
+A:	move.l	#_frm_%s,-(sp)
+A:	jsr	_form_close
+A:	addq.l	#4,sp
+*Change a window's title
+@form
+?Writes something else at the top of the window.
+C:form_title(&frm_%s, "New title");
+B:%s.title$="New title"
+*Show a message
+?Shows a text with an OK button.
+C:app_say("Something to say.");
+B:SAY "Something to say."
+*Ask yes or no
+?What you write inside is only done after Yes.
+C:if (app_yes("Really?"))
+C:{
+C:    ~
+C:}
+B:IF YES("Really?")
+B:  ~
+B:ENDIF
+*Ask for a line of text
+?answer is what was typed.
+C:{
+C:    char answer[41] = "";
+C:    if (app_ask("What is your name?", answer, 41))
+C:    {
+C:        ~
+C:    }
+C:}
+B:answer$=ASKTEXT$("What is your name?")
+B:IF answer$<>""
+B:  ~
+B:ENDIF
+*Let the user choose a file
+?path is the file that was chosen, with its folder.
+C:{
+C:    char path[140] = "";
+C:    if (file_pick(path, "Open", "*.*"))
+C:    {
+C:        ~
+C:    }
+C:}
+B:FILESELECT #"Open","*.*","",path$
+B:IF path$<>""
+B:  ~
+B:ENDIF
+*Change the text of an object
+@button,check,radio,label,edit,box,list,combo,icon
+?Shows another text. In a list each line ends with \n (CHR$(10) in BASIC).
+C:ctl_set_text(&%s, "New text");
+B:%s.text$="New text"
+*Get the text of an object
+@edit,combo,label,button,list,date
+?text is what is in it, for example what the user has typed.
+C:{
+C:    const char *text = ctl_text(&%s);
+C:    ~
+C:}
+B:text$=%s.text$
+*Is it ticked or chosen?
+@check,radio
+?What you write inside is only done if it is.
+C:if (ctl_value(&%s))
+C:{
+C:    ~
+C:}
+B:IF %s.value%
+B:  ~
+B:ENDIF
+*Tick or choose it
+@check,radio
+?1 ticks it, 0 clears it.
+C:ctl_set(&%s, 1);
+B:%s.value%=1
+A:	move.l	#1,-(sp)		; 0 clears it
+A:	move.l	#_%s,-(sp)
+A:	jsr	_ctl_set
+A:	addq.l	#8,sp
+*Which line is chosen?
+@list,combo,table,files
+?line is its number, counted from 0; -1 if there is none.
+C:{
+C:    int line = ctl_value(&%s);
+C:    ~
+C:}
+B:line%=%s.value%
+*Set a number
+@spin,slider,progress
+?Changes the number that it shows.
+C:ctl_set(&%s, 50);
+B:%s.value%=50
+A:	move.l	#50,-(sp)
+A:	move.l	#_%s,-(sp)
+A:	jsr	_ctl_set
+A:	addq.l	#8,sp
+*Get its number
+@spin,slider,progress
+?number is what it shows now.
+C:{
+C:    long number = ctl_value(&%s);
+C:    ~
+C:}
+B:number%=%s.value%
+*Show another page or picture
+@tabs,pages,image,icon
+?They are counted from 0: this is the second one.
+C:ctl_set(&%s, 1);
+B:%s.value%=1
+A:	move.l	#1,-(sp)
+A:	move.l	#_%s,-(sp)
+A:	jsr	_ctl_set
+A:	addq.l	#8,sp
+*Hide an object
+@any
+?It disappears until you show it again.
+C:ctl_hide(&%s, 1);
+B:%s.visible!=FALSE
+A:	move.l	#1,-(sp)		; 0 shows it
+A:	move.l	#_%s,-(sp)
+A:	jsr	_ctl_hide
+A:	addq.l	#8,sp
+*Show a hidden object
+@any
+?Shows it again, or for the first time if it is Hidden in its properties.
+C:ctl_hide(&%s, 0);
+B:%s.visible!=TRUE
+*Grey out an object
+@button,check,radio,edit,list,combo,spin,slider,toolbar,date
+?It can be seen but not used. 1 (TRUE in BASIC) makes it usable again.
+C:ctl_enable(&%s, 0);
+B:%s.enabled!=FALSE
+*Move an object
+@any
+?The place is counted as in the designer, where a letter is 8 wide and 16 high.
+C:ctl_move(&%s, 16, 16);
+B:%s.x%=16
+B:%s.y%=16
+*Put the cursor into a field
+@edit,combo
+?What the user types next goes there.
+C:ctl_focus(&%s);
+B:%s.focus
+*Draw an object again
+@canvas,table,date,icon
+?Its Draw routine is called. Do this when something has changed that it shows.
+C:ctl_redraw(&%s);
+B:%s.redraw
+A:	move.l	#_%s,-(sp)
+A:	jsr	_ctl_redraw
+A:	addq.l	#4,sp
+*Add a row to a table
+@table
+?The cells have \t between them. Then come the pen and a number of your own.
+#draw.h
+#table.h
+C:table_add(&%s, "First\tSecond", BLACK, 0);
+C:ctl_redraw(&%s);
+*Show a folder
+@files
+?Shows the files of another folder.
+#folder.h
+C:files_show(&%s, "C:\\");
+B:%s.text$="C:\"
+*Make another icon
+@icon
+?Puts one more icon like it on the background, in the next free place, with a caption of its own.
+#icon.h
+C:icon_add(&%s, "Name", -1, -1);
+*Write on a day
+@date
+?The day is a number: date_today() + 1 is tomorrow.
+#date.h
+#draw.h
+C:calendar_note(&%s, date_today(), "Something to do", RED);
+C:ctl_redraw(&%s);
+*Start a program
+?Starts it beside this one, if the system can do that. The second text is its command line.
+#folder.h
+C:program_run("C:\\PROGRAM.PRG", "");
+*Remember something for next time
+?It is kept in a file beside the program. "Get what was remembered" reads it again.
+#easy.h
+C:set_setting_text("name", "Something");
+B:SETTING "name","Something"
+*Get what was remembered
+?The second text is what you get if there is nothing yet.
+#easy.h
+C:{
+C:    const char *text = setting_text("name", "");
+C:    ~
+C:}
+B:text$=SETTING$("name","")
+*End the program
+?Asks first if there are documents that are not saved.
+C:app_quit();
+B:QUIT
+A:	jsr	_app_quit
+*Choose a colour
+!Draw
+?Holds for what is drawn after it. BLACK, WHITE, RED, GREEN, BLUE, CYAN, YELLOW, MAGENTA...
+#draw.h
+C:draw_color(RED);
+B:COLOR RED
+*Draw a line
+!Draw
+?From one point to another: across, down, across, down.
+#draw.h
+C:draw_line(10, 10, 100, 60);
+B:LINE 10,10,100,60
+*Draw a box
+!Draw
+?Filled: the place, then how wide and high (in BASIC: the opposite corner). draw_frame and BOX draw the outline.
+#draw.h
+C:draw_box(10, 10, 90, 50);
+B:PBOX 10,10,100,60
+*Draw a circle
+!Draw
+?Filled, inside a box of that place and size (in BASIC: the middle and the radius). draw_ring and CIRCLE draw the outline.
+#draw.h
+C:draw_oval(10, 10, 60, 60);
+B:PCIRCLE 40,40,30
+*Write a text
+!Draw
+?The place is the text's top left corner.
+#draw.h
+C:draw_text(10, 10, "Hello");
+B:TEXT 10,10,"Hello"

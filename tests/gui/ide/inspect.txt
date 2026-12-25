@@ -1,0 +1,47 @@
+menu File|New project
+type INS
+key Return
+fsel C:\P\INS.PRJ
+expect Canvas
+clicktext Box
+drag 312 90 560 220
+clicktext Files
+drag 320 110 430 210
+clicktext Files
+drag 440 110 550 210
+key F10
+expect files2: files
+shot i0.ppm
+clicktext Across
+clicktext Across 2
+clicktext share
+expect share
+shot i1.ppm
+clicktext Hidden 2
+expect yes
+clicktext Name
+key Esc
+type right
+key Return
+expect right: files
+key F10
+near 28 0 right: files
+clicktext main: the form
+expect Can be sized
+clicktext Can be sized 2
+clicktext Scrolls down 2
+shot i1.ppm
+clicktext Events
+expect Resize
+clicktext Resize 2
+expect main_resize
+key F10
+shot i2.ppm
+menu Project|Structure
+expect right (files)
+shot i3.ppm
+clicktext files1 (files)
+key Return
+expect files1: files
+menu File|Save all
+key ^Q

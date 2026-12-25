@@ -5,7 +5,7 @@ key Return
 fsel C:\P\PIC.PRJ
 expect Tabs
 clicktext Image
-click 320 60
+click 320 76
 fsel C:\P\PIC\SUN.IMG
 shot p1.ppm
 menu Project|Events
@@ -25,10 +25,11 @@ expect Files:
 key Tab
 key Esc
 type SUN.IMG|MONO.IMG
-near 10 0 Across:
-clicktext Right
-near 8 0 Down:
-clicktext Middle
+near 10 2 Anchors
+near 1 2 Anchors
+expect Stays at the right
+near 5 1 Anchors
+expect Stays halfway down
 key Tab
 key Tab
 key Tab

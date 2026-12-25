@@ -60,7 +60,7 @@ spcc also compiles BASIC in the style of GFA-BASIC, with forms and documents (ne
 
 ## SpIDE
 
-[docs/MANUAL.md](docs/MANUAL.md) is its manual, with pictures; `ide/SPIDE.TXT` is the short one that comes with it. Projects are assembler, C or both, each with or without forms. Project (`.PRJ`) and form
+[docs/TUTORIAL.md](docs/TUTORIAL.md) walks through a small program of every kind, [docs/MANUAL.md](docs/MANUAL.md) is the manual, with pictures; `ide/SPIDE.TXT` is the short one that comes with it. Projects are assembler, C or both, each with or without forms. Project (`.PRJ`) and form
 (`.FRM`) files are plain text, and `spform` turns them into program source on the Mac too:
 
     make project PRJ=tests/gui/DEMO.PRJ       # with DEBUG=1 for the debugger; or step by step:
@@ -96,10 +96,10 @@ editor, and a build in the background, during which SpIDE answered within half a
 Atari:** the debugger's exception handling (above all with memory protection and on a 68030 or 68040), system fonts other than
 8 x 16, the 4-colour screen, 4 MB or less with MultiTOS, and programs with the FPU. Nor the look-up, the list of
 events, the brace styles, About and Preferences as forms, menu entries that open forms, pictures, forms that can be sized, and everything about
-backgrounds, icons, tables, folders, tool bars, dates and tool windows, and long file names: those are newer than that run.
+backgrounds, icons, tables, folders, tool bars, dates and tool windows, long file names, the Inspector, *Insert action*, window events, and forms that scroll: those are newer than that run.
 
 The widget demo in `tests/gui/widgets` takes about 250 million instructions to build, four fifths of them in the assembler:
-two minutes on that 32 MHz machine, so some eight minutes on an 8 MHz ST (estimated). It needs about 1.6 MB. `examples/desktop`
+two minutes on that 32 MHz machine, so some eight minutes on an 8 MHz ST (estimated). It needs about 1.7 MB. `examples/desktop`
 needs 3 MB to build.
 
 ## Licence

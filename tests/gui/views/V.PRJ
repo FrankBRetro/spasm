@@ -1,0 +1,6 @@
+project "Views"
+type c
+forms 1
+file "V.C"
+file "MAIN.FRM"
+file "LONG.FRM"

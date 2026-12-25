@@ -89,7 +89,7 @@ int doc_save_as(FORM *f) {
     strcpy(old, d->path); strcpy(d->path, p); if (doc_save(f)) return 1; strcpy(d->path, old); title(f); return 0;
 }
 static int settle(FORM *f) {                    /* 0: stay */
-    char b[120]; int r; if (!f->doc->dirty) return 1; form_show(f); asking++; sprintf(b, "[2][Save the changes to|%.26s?][Save|Discard|Cancel]", *f->doc->path ? leaf(f->doc->path) : "Untitled"); r = app_alert(1, b); r = r == 2 || (r == 1 && doc_save(f)); asking--; return r;
+    char b[120]; int r; if (!f->doc->dirty) return 1; if (form_top() != f) { form_show(f); form_redraw(f); } asking++; sprintf(b, "[2][Save the changes to|%.26s?][Save|Discard|Cancel]", *f->doc->path ? leaf(f->doc->path) : "Untitled"); r = app_alert(1, b); r = r == 2 || (r == 1 && doc_save(f)); asking--; return r;
 }
 int doc_close(FORM *f) { if (!settle(f)) return 0; kill_(f); return 1; }
 void doc_menu_new(FORM *f, CONTROL *c) { (void)f; (void)c; doc_new(NULL); }

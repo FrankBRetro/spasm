@@ -1,4 +1,4 @@
-form prop "Properties" dialog 480 288
+form prop "Properties" dialog 480 336
 label l1 16 16 56 16 "Name:"
 edit name 80 16 248 16 "" max=31
 label l2 16 40 56 16 "Text:"
@@ -17,6 +17,12 @@ label l11 320 256 40 16 "Page:"
 edit page 368 256 16 16 "" max=2
 label l14 392 256 32 16 "Tag:"
 edit tag 424 256 40 16 "" max=5
+box an 16 208 288 80 "Anchors: click a side"
+canvas anchor 32 220 96 60 "" draw=anchor_draw click=anchor_click
+label a1 136 218 160 16 ""
+check sharex 136 234 160 16 "Shares the width" click=anchor_share
+label a2 136 252 160 16 ""
+check sharey 136 268 160 16 "Shares the height" click=anchor_share
 box ev 16 112 288 88 "Routines"
 label l8 24 128 64 16 "Click:"
 edit click 88 128 208 16 "" max=26
@@ -30,10 +36,6 @@ check clo 320 160 152 16 "Closes form"
 check dis 320 184 152 16 "Disabled"
 check hid 320 208 152 16 "Hidden"
 check chk 320 232 152 16 "Checked"
-button ok 40 256 80 16 "OK" default close
-button cancel 152 256 80 16 "Cancel" cancel
-label l12 16 208 56 16 "Across:"
-combo across 80 208 88 16 "Left\nCentre\nRight\nStretch"
-label l13 176 208 40 16 "Down:"
-combo down 224 208 80 16 "Top\nMiddle\nBottom\nStretch"
-button events 176 232 128 16 "Events..." close
+button ok 64 304 80 16 "OK" default close
+button cancel 160 304 80 16 "Cancel" cancel
+button events 256 304 128 16 "Events..." close

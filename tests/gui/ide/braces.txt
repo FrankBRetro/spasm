@@ -4,7 +4,7 @@ key Return
 fsel C:\P\BRA.PRJ
 expect ABOUT.FRM
 clicktext Button
-click 320 60
+click 320 76
 # the events of a button, and the comment above its new routine
 menu Project|Events
 expect it is pressed

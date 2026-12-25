@@ -1,4 +1,4 @@
-spcc1 3744
+spcc1 3881
 00_b_form_say
 _b_form_say:
 	link	a6,#-330
@@ -627,34 +627,80 @@ _b_mouse:
 .l62:
 	unlk	a6
 	rts
+00_b_win
+_b_win:
+	link	a6,#0
+	movem.l	d3,-(sp)
+	move.l	8(a6),d3
+	tst.l	_b_form
+	bne	.l68
+	move.l	#0,d0
+	bra	.l69
+.l68:
+	tst.l	d3
+	bne	.l70
+	move.l	_b_form,a0
+	lea	162(a0),a0
+	move.w	(a0),d0
+	ext.l	d0
+	bra	.l71
+.l70:
+	cmp.l	#1,d3
+	bne	.l72
+	move.l	_b_form,a0
+	lea	164(a0),a0
+	move.w	(a0),d0
+	ext.l	d0
+	bra	.l73
+.l72:
+	cmp.l	#2,d3
+	bne	.l74
+	move.l	_b_form,a0
+	lea	172(a0),a0
+	move.w	(a0),d0
+	ext.l	d0
+	bra	.l75
+.l74:
+	move.l	_b_form,a0
+	lea	56(a0),a0
+	move.w	(a0),d0
+	ext.l	d0
+.l75:
+.l73:
+.l71:
+.l69:
+.l67:
+	movem.l	(sp)+,d3
+	unlk	a6
+	rts
 00_b_clicks
 _b_clicks:
 	tst.l	_b_form
-	beq	.l68
+	beq	.l77
 	move.l	_b_form,a0
 	lea	48(a0),a0
 	move.w	(a0),d0
 	ext.l	d0
-	bra	.l69
-.l68:
+	bra	.l78
+.l77:
 	move.l	#0,d0
-.l69:
-.l67:
+.l78:
+.l76:
 	rts
 00_b_keycode
 _b_keycode:
 	tst.l	_b_form
-	beq	.l71
+	beq	.l80
 	move.l	_b_form,a0
 	lea	50(a0),a0
 	move.w	(a0),d0
 	ext.l	d0
 	and.l	#65535,d0
-	bra	.l72
-.l71:
+	bra	.l81
+.l80:
 	move.l	#0,d0
-.l72:
-.l70:
+.l81:
+.l79:
 	rts
 00_b_key
 _b_key:
@@ -665,118 +711,74 @@ _b_key:
 	move.l	d3,d0
 	and.l	#255,d0
 	tst.l	d0
-	beq	.l74
+	beq	.l83
 	move.l	d3,d0
 	and.l	#255,d0
 	move.l	d0,-(sp)
 	jsr	_b_chr
 	add.l	#4,sp
-	bra	.l75
-.l74:
+	bra	.l84
+.l83:
 	move.l	#0,d0
-.l75:
-.l73:
+.l84:
+.l82:
 	movem.l	(sp)+,d3
 	unlk	a6
 	rts
 00_b_keyused
 _b_keyused:
 	tst.l	_b_form
-	beq	.l77
+	beq	.l86
 	move.l	_b_form,a0
 	lea	50(a0),a0
 	move.w	#0,(a0)
-.l77:
-.l76:
+.l86:
+.l85:
 	rts
 00_b_dragging
 _b_dragging:
 	tst.l	_b_form
-	beq	.l79
+	beq	.l88
 	move.l	_b_form,-(sp)
 	jsr	_form_drag
 	add.l	#4,sp
 	tst.l	d0
-	beq	.l79
+	beq	.l88
 	move.l	#-1,d0
-	bra	.l80
-.l79:
+	bra	.l89
+.l88:
 	move.l	#0,d0
-.l80:
-.l78:
+.l89:
+.l87:
 	rts
 00_b_textwidth
 _b_textwidth:
 	link	a6,#0
 	tst.l	8(a6)
-	beq	.l82
+	beq	.l91
 	move.l	8(a6),-(sp)
 	jsr	_draw_text_width
 	add.l	#4,sp
-	bra	.l83
-.l82:
+	bra	.l92
+.l91:
 	move.l	#0,d0
-.l83:
-.l81:
+.l92:
+.l90:
 	unlk	a6
 	rts
 00_b_redraw
 _b_redraw:
 	tst.l	_b_form
-	beq	.l85
+	beq	.l94
 	move.l	_b_form,-(sp)
 	jsr	_form_redraw
 	add.l	#4,sp
-.l85:
-.l84:
+.l94:
+.l93:
 	rts
 00_b_say_
 _b_say_:
 	link	a6,#0
-	tst.l	8(a6)
-	beq	.l87
-	move.l	8(a6),d0
-	bra	.l88
-.l87:
-	move.l	#S830_8,d0
-.l88:
-	move.l	d0,-(sp)
-	jsr	_app_say
-	add.l	#4,sp
-.l86:
-	unlk	a6
-	rts
-00_b_yes
-_b_yes:
-	link	a6,#0
-	tst.l	8(a6)
-	beq	.l90
-	move.l	8(a6),d0
-	bra	.l91
-.l90:
-	move.l	#S830_8,d0
-.l91:
-	move.l	d0,-(sp)
-	jsr	_app_yes
-	add.l	#4,sp
-	neg.l	d0
-.l89:
-	unlk	a6
-	rts
-00_b_asktext
-_b_asktext:
-	link	a6,#-42
-	move.b	#0,-42(a6)
-	tst.l	12(a6)
-	beq	.l93
-	move.l	#40,-(sp)
-	move.l	12(a6),-(sp)
-	pea	-42(a6)
-	jsr	_strncat
-	add.l	#12,sp
-.l93:
-	move.l	#42,-(sp)
-	pea	-42(a6)
 	tst.l	8(a6)
 	beq	.l96
 	move.l	8(a6),d0
@@ -785,18 +787,62 @@ _b_asktext:
 	move.l	#S830_8,d0
 .l97:
 	move.l	d0,-(sp)
+	jsr	_app_say
+	add.l	#4,sp
+.l95:
+	unlk	a6
+	rts
+00_b_yes
+_b_yes:
+	link	a6,#0
+	tst.l	8(a6)
+	beq	.l99
+	move.l	8(a6),d0
+	bra	.l100
+.l99:
+	move.l	#S830_8,d0
+.l100:
+	move.l	d0,-(sp)
+	jsr	_app_yes
+	add.l	#4,sp
+	neg.l	d0
+.l98:
+	unlk	a6
+	rts
+00_b_asktext
+_b_asktext:
+	link	a6,#-42
+	move.b	#0,-42(a6)
+	tst.l	12(a6)
+	beq	.l102
+	move.l	#40,-(sp)
+	move.l	12(a6),-(sp)
+	pea	-42(a6)
+	jsr	_strncat
+	add.l	#12,sp
+.l102:
+	move.l	#42,-(sp)
+	pea	-42(a6)
+	tst.l	8(a6)
+	beq	.l105
+	move.l	8(a6),d0
+	bra	.l106
+.l105:
+	move.l	#S830_8,d0
+.l106:
+	move.l	d0,-(sp)
 	jsr	_app_ask
 	add.l	#12,sp
 	tst.l	d0
-	beq	.l94
+	beq	.l103
 	pea	-42(a6)
 	jsr	_b_new
 	add.l	#4,sp
-	bra	.l95
-.l94:
+	bra	.l104
+.l103:
 	move.l	#0,d0
-.l95:
-.l92:
+.l104:
+.l101:
 	unlk	a6
 	rts
 20_b_ctl

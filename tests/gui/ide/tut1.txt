@@ -1,0 +1,20 @@
+menu File|New project
+type TABLE
+clicktext Text program
+clicktext BASIC
+key Return
+fsel C:\P\TABLE.PRJ
+expect "Hello!"
+key ^A
+key Delete
+type INPUT "Which table";n%
+key Return
+type FOR i%=1 TO 10
+key Return
+type PRINT i%;" times ";n%;" is ";i%*n%
+key Return
+type NEXT i%
+shot a1.ppm
+key ^B
+expect Done
+key ^Q

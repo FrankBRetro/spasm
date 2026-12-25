@@ -1,0 +1,57 @@
+menu File|New project
+type NOTES
+clicktext Single document
+key Return
+fsel C:\P\NOTES.PRJ
+expect NOTES.C
+key ^T
+expect Untitled
+type Milk
+key Return
+type Bread
+shot c1.ppm
+key ^S
+fsel C:\P\LIST.TXT
+expect LIST.TXT
+key ^Q
+menu Project|Menu bar
+clicktext Save as...
+key Esc
+type Count lines
+key Tab
+key Esc
+type ^L
+key Tab
+key Esc
+type count_lines
+clicktext Add
+expect Count lines ^L
+shot c2.ppm
+clicktext Code...
+expect count_lines
+type FORM *d = doc_top();
+key Return
+type char b[40];
+key Return
+type if (!d) return;
+key Return
+type sprintf(b, "%ld lines", lines(d->data));
+key Return
+type app_say(b);
+shot c3.ppm
+key Home
+key Return
+key Up
+type #include <stdio.h>
+key ^T
+expect Untitled
+type Milk
+key Return
+type Bread
+key ^L
+expect 2 lines
+shot c4.ppm
+key Return
+key ^Q
+alert 2
+key ^Q

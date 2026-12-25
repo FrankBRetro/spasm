@@ -1,7 +1,7 @@
 /* Look up: what the routines of the library, of GEM, TOS, C and BASIC do and want, from LIB\API.TXT. And calls of them,
  * written into the program with their parameters explained. */
 #include "ide.h"
-static char *text, *names; static char **at; static const char *group, *dflt; static int nat, nshown, sel = -1, lang; static char word[42]; static short *shown;
+static char *text, *names; static char **at; static const char *group, *dflt; static int nat, nshown, sel = -1, lang; static int into; static char word[42], mine[400]; static short *shown;
 #define ALL 700
 static char *next_line(char *p) { p += strlen(p); return p + 1; }
 static char *bar(char *p) { p = strchr(p, '|'); return p; }                      /* the next part; a | in the text is written &#124; */
@@ -49,11 +49,16 @@ static int yy, cols;
 static void wrap(const char *s, int in, int in2) {              /* writes a text folded; the first line at in, the others at in2 */
     while (*s) { int n = strlen(s), w = cols - in, k; if (n > w) { for (k = w; k > 0 && s[k] != ' '; k--) ; n = k > 0 ? k : w; } draw_textn(in * app_tw + 4, yy, s, n); yy += app_th; s += n; while (*s == ' ') s++; in = in2; }
 }
+/* for others: a text folded into a canvas, from y on; how far it went */
+int api_wrap(CONTROL *c, const char *s, int bold, int y) { GRECT r; (void)bold; ctl_rect(c, &r); cols = r.w / app_tw - 1; yy = y ? y : 2; draw_font(FIXED_FONT); wrap(s, 0, 0); return yy; }
 void api_draw(FORM *f, CONTROL *c) {
     char b[400], n[42]; const char *e, *m, *last = NULL; GRECT r; int k, wide, l; (void)f; ctl_rect(c, &r); cols = r.w / app_tw - 1; yy = 2; draw_font(FIXED_FONT);
     if (sel < 0) { wrap("Nothing here has that name.", 0, 0); yy += app_th / 2; wrap("For a routine of your own, put the cursor on its name and press Control-J.", 0, 0); return; }
     e = at[sel]; surround(e); part(b, e, sizeof b); draw_style(BOLD); wrap(b, 0, 4); draw_style(PLAIN); yy += app_th / 2; part(b, bar((char *)e) + 1, sizeof b); wrap(b, 0, 0); yy += app_th / 2;
     for (k = 0; param(e, k, n, &wide); k++) { m = meaning(e, n); if (!m || m == last) continue; last = m; l = strcspn(m, "="); memcpy(b, m, l); b[l] = ':'; b[l+1] = ' '; part(b + l + 2, m + l + 1, sizeof b - l - 2); draw_color(BLACK); wrap(b, 1, 3); }
+    if (lang != 2 && *mine && strstr(meaning(e, "f") ? meaning(e, "f") : meaning(e, "pattern") ? meaning(e, "pattern") : "", "&frm_") && param(e, 0, n, &wide)) {      /* which forms there are */
+        const char *q = mine; int o = sprintf(b, "This project's forms: "); while (*q && o < 340) { l = strcspn(q, "\n"); if (q > mine) o += sprintf(b + o, ", "); o += sprintf(b + o, lang ? "_frm_%.*s" : "&frm_%.*s", l, q); q += l; if (*q) q++; } yy += app_th / 2; draw_color(BLUE); wrap(b, 0, 2); draw_color(BLACK);
+    }
     m = result(e); if (m) { strcpy(b, "Result: "); part(b + 8, m, sizeof b - 8); yy += app_th / 2; wrap(b, 0, 2); }
     if (lang != 2) { sprintf(b, "In LIB\\%s", bar((char *)group) + 1); yy += app_th / 2; wrap(b, 0, 0); }
 }
@@ -64,7 +69,7 @@ void api_find(FORM *f, CONTROL *c) {                            /* names that st
         const char *s = name_in(at[i], &l), *d = bar(at[i]) + 1; int first = l >= n && same(s, w, n), in = first || inside(s, s + l, w, n);
         if (pass == 0 ? !first : pass == 1 ? !in || first : in || !inside(d, d + strcspn(d, "|"), w, n)) continue; if (q - names > ALL * 20L - 40) break; memcpy(q, s, l); q += l; *q++ = '\n'; shown[nshown++] = i;
     }
-    if (q > names) q--; *q = 0; ctl_set_text(&api_names, names); sel = nshown ? shown[0] : -1; if (nshown) ctl_set(&api_names, 0); ctl_enable(&api_insert, sel >= 0 && win_top_edit() != NULL); ctl_enable(&api_header, sel >= 0 && lang != 2); ctl_redraw(&api_view);
+    if (q > names) q--; *q = 0; ctl_set_text(&api_names, names); sel = nshown ? shown[0] : -1; if (nshown) ctl_set(&api_names, 0); ctl_enable(&api_insert, sel >= 0 && into); ctl_enable(&api_header, sel >= 0 && lang != 2); ctl_redraw(&api_view);
 }
 void api_pick(FORM *f, CONTROL *c) { int i = ctl_value(&api_names); (void)f; (void)c; if (i < 0 || i >= nshown) return; sel = shown[i]; ctl_redraw(&api_view); }
 /* the cursor keys go through the list */
@@ -89,9 +94,9 @@ static void write_call(Win *w, int on_name) {
 }
 /* w: the name at its cursor, or the one that is marked, is looked up */
 void api_look(void) {
-    Win *w = win_top_edit(); int r, on = 0; char p[140]; *word = 0; lang = 0;
+    Win *w = win_top_edit(); int r, on = 0; char p[140]; into = w != NULL && !((Doc *)w->d)->readonly; *word = 0; lang = 0;
     if (w) { int s = is_source(((Doc *)w->d)->path); lang = s == 3 ? 2 : s == 2 ? 1 : 0; on = edit_word(w, word, sizeof word); if (lang == 1 && *word == '_') memmove(word, word + 1, strlen(word)); } else if (have_prj) lang = prj.type == PT_BASIC ? 2 : prj.type == PT_ASM ? 1 : 0;
-    graf_mouse(BUSYBEE, NULL); r = load(); graf_mouse(ARROW, NULL); if (!r) { unload(); return; }
+    graf_mouse(BUSYBEE, NULL); r = load(); form_names(mine, sizeof mine); graf_mouse(ARROW, NULL); if (!r) { unload(); return; }
     ctl_set_text(&api_text, word); api_find(NULL, NULL); if (*word && !nshown) { ctl_set_text(&api_text, ""); api_find(NULL, NULL); sel = -1; ctl_set(&api_names, -1); ctl_enable(&api_insert, 0); ctl_enable(&api_header, 0); }
     r = form_modal(&frm_api); if (!r || sel < 0) { unload(); return; } if (r == &api_header - frm_api.ctl + 1) { int l; const char *s = name_in(at[sel], &l); surround(at[sel]); sprintf(p, "%sLIB\\%s", tool_dir, bar((char *)group) + 1); memcpy(word, s, l); word[l] = 0; open_file(p, 0); w = win_top_edit(); if (w) { ((Doc *)w->d)->readonly = 1; edit_goto(w, 1); edit_find(w, word, 1, 1); } }
     else if (w) { int l; const char *s = name_in(at[sel], &l); int z = l == strlen(word) && same(s, word, l); if (z && on == 1) edit_drop_word(w); write_call(w, z && on == 2); }

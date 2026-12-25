@@ -15,6 +15,7 @@ FORM *form_new(FORM *pattern);|Makes another form like one from the designer, fo
 void form_drop(FORM *f);|Forgets a form that form_add has added, and closes it.
 void form_close(FORM *f);|Closes a form's window. Its contents stay.
 void form_redraw(FORM *f);|Draws the whole form again.
+void form_scroll(FORM *f, int x, int y);|Scrolls a form that is bigger than its window. The user does it with the sliders, if the form has any: see its properties.|x,y=what is to be at the top left corner, in pixels
 void form_title(FORM *f, const char *title);|Changes the window's title.|title=the new text
 void form_where(FORM *f, GRECT *r);|Tells where a window is on the screen.|r=gets x, y, w and h of the whole window
 void form_place(FORM *f, int x, int y, int w, int h);|Moves a window. Only documents change their size.|x,y=the top left corner on the screen|w,h=the size with its borders
@@ -667,6 +668,10 @@ AREAH|Tells which part has to be drawn: its height.|=pixels
 MOUSEX|In a Click procedure: where the mouse is.|=pixels from the left
 MOUSEY|In a Click procedure: where the mouse is.|=pixels from the top
 CLICKS|In a Click procedure: how often it was clicked.|=1 or 2
+WINWIDTH|In a Resize procedure: how wide the window is inside.|=pixels
+WINHEIGHT|In a Resize procedure: how high the window is inside.|=pixels
+WINFRONT|In a Front procedure: has it come to the front?|=1, or 0 if another window did
+WINICON|In an Iconify procedure: is the window an icon now?|=1 or 0
 DRAGGING|In a Click procedure: WHILE DRAGGING ... WEND follows the mouse.|=FALSE when the button is let go
 @Documents|BASIC
 +x,y=the top left corner in the document, in pixels

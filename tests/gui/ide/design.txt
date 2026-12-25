@@ -3,9 +3,9 @@ type DES
 key Return
 fsel C:\P\DES.PRJ
 clicktext List
-click 320 60
+click 320 76
 clicktext Check
-click 480 60
+click 480 76
 # move the check box by one grid step to the right, copy it, delete the list, undo that
 key ^Right
 key ^C
@@ -35,7 +35,7 @@ expect ASK.FRM
 menu Project|Menu bar
 clicktext Quit
 expect app_quit
-click 520 78
+click 520 94
 key Esc
 type Ask
 clicktext Entry

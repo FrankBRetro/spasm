@@ -1,4 +1,4 @@
-spcc1 6711
+spcc1 6762
 00__alert_fold
 __alert_fold:
 	link	a6,#-16
@@ -1107,37 +1107,49 @@ __place_form:
 	move.w	4(a4),d1
 	ext.l	d1
 	cmp.l	d1,d0
-	blt	.l127
+	bge	.l130
+	move.w	166(a3),d0
+	ext.l	d0
+	and.l	#64,d0
+	tst.l	d0
+	beq	.l127
+.l130:
 	move.l	-64(a6),d0
 	move.w	6(a4),d1
 	ext.l	d1
 	cmp.l	d1,d0
-	blt	.l127
+	bge	.l131
+	move.w	166(a3),d0
+	ext.l	d0
+	and.l	#32,d0
+	tst.l	d0
+	beq	.l127
+.l131:
 .l128:
 	move.l	-68(a6),d0
 	move.w	-52(a6),d1
 	ext.l	d1
 	cmp.l	d1,d0
-	ble	.l130
+	ble	.l132
 	move.w	-52(a6),d0
 	ext.l	d0
-	bra	.l131
-.l130:
+	bra	.l133
+.l132:
 	move.l	-68(a6),d0
-.l131:
+.l133:
 	ext.l	d0
 	move.w	d0,4(a4)
 	move.l	-64(a6),d0
 	move.w	-50(a6),d1
 	ext.l	d1
 	cmp.l	d1,d0
-	ble	.l132
+	ble	.l134
 	move.w	-50(a6),d0
 	ext.l	d0
-	bra	.l133
-.l132:
+	bra	.l135
+.l134:
 	move.l	-64(a6),d0
-.l133:
+.l135:
 	ext.l	d0
 	move.w	d0,6(a4)
 .l127:
@@ -1159,7 +1171,7 @@ __place_form:
 	ext.l	d1
 	add.l	d1,d0
 	cmp.l	(sp)+,d0
-	ble	.l134
+	ble	.l136
 	move.w	-56(a6),d0
 	ext.l	d0
 	move.w	-52(a6),d1
@@ -1170,15 +1182,15 @@ __place_form:
 	sub.l	d1,d0
 	ext.l	d0
 	move.w	d0,(a4)
-.l134:
+.l136:
 	move.w	(a4),d0
 	ext.l	d0
 	move.w	-56(a6),d1
 	ext.l	d1
 	cmp.l	d1,d0
-	bge	.l135
+	bge	.l137
 	move.w	-56(a6),(a4)
-.l135:
+.l137:
 	move.w	-54(a6),d0
 	ext.l	d0
 	move.w	-50(a6),d1
@@ -1191,7 +1203,7 @@ __place_form:
 	ext.l	d1
 	add.l	d1,d0
 	cmp.l	(sp)+,d0
-	ble	.l136
+	ble	.l138
 	move.w	-54(a6),d0
 	ext.l	d0
 	move.w	-50(a6),d1
@@ -1202,20 +1214,20 @@ __place_form:
 	sub.l	d1,d0
 	ext.l	d0
 	move.w	d0,2(a4)
-.l136:
+.l138:
 	move.w	2(a4),d0
 	ext.l	d0
 	move.w	-54(a6),d1
 	ext.l	d1
 	cmp.l	d1,d0
-	bge	.l137
+	bge	.l139
 	move.w	-54(a6),2(a4)
-.l137:
+.l139:
 	move.l	#1,d0
 	bra	.l116
 .l123:
 	tst.w	56(a3)
-	bne	.l138
+	bne	.l140
 	move.l	a4,-(sp)
 	move.l	a3,-(sp)
 	jsr	_form_where
@@ -1240,7 +1252,7 @@ __place_form:
 	pea	-44(a6)
 	jsr	_set_setting_text
 	add.l	#8,sp
-.l138:
+.l140:
 	move.l	#1,d0
 .l116:
 	movem.l	(sp)+,d3-d4/a2-a5
@@ -1253,44 +1265,44 @@ S1068_17:	dc.b	37,100,32,37,100,32,37,100,32,37,100,0
 00_timer_s1068
 _timer_s1068:
 	tst.l	_tick_s1068
-	beq	.l140
+	beq	.l142
 	move.l	#0,-(sp)
 	move.l	#0,-(sp)
 	move.l	_tick_s1068,d0
 	move.l	d0,a0
 	jsr	(a0)
 	add.l	#8,sp
-.l140:
-.l139:
+.l142:
+.l141:
 	rts
 00_app_every
 _app_every:
 	link	a6,#0
 	tst.l	8(a6)
-	ble	.l142
+	ble	.l144
 	move.l	12(a6),d0
-	bra	.l143
-.l142:
-	move.l	#0,d0
-.l143:
-	move.l	d0,_tick_s1068
-	tst.l	_tick_s1068
-	beq	.l144
-	move.l	#_timer_s1068,d0
 	bra	.l145
 .l144:
 	move.l	#0,d0
 .l145:
-	move.l	d0,_hook_timer
+	move.l	d0,_tick_s1068
 	tst.l	_tick_s1068
 	beq	.l146
-	move.l	8(a6),d0
+	move.l	#_timer_s1068,d0
 	bra	.l147
 .l146:
 	move.l	#0,d0
 .l147:
+	move.l	d0,_hook_timer
+	tst.l	_tick_s1068
+	beq	.l148
+	move.l	8(a6),d0
+	bra	.l149
+.l148:
+	move.l	#0,d0
+.l149:
 	move.l	d0,_hook_ms
-.l141:
+.l143:
 	unlk	a6
 	rts
 20_tick_s1068
@@ -1301,4 +1313,4 @@ _tick_s1068:	ds.b	4
 _ac_s1068:	ds.b	360
 20_af_s1068
 	even
-_af_s1068:	ds.b	146
+_af_s1068:	ds.b	180

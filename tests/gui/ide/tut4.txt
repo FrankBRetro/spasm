@@ -1,0 +1,17 @@
+menu File|New project
+type PADS
+clicktext Several documents
+clicktext BASIC
+key Return
+fsel C:\P\PADS.PRJ
+expect DOCUMENT
+key ^T
+expect Untitled
+type The first one
+key ^N
+type The second one
+shot h1.ppm
+key ^Q
+alert 2
+alert 2
+key ^Q

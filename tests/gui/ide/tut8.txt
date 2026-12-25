@@ -1,0 +1,13 @@
+menu File|New project
+type BYHAND
+clicktext GEM by hand
+key Return
+fsel C:\P\BYHAND.PRJ
+expect BYHAND.C
+key ^T
+expect Clicked 0 times
+click 320 200
+expect Clicked 1 times
+shot g1.ppm
+close
+key ^Q

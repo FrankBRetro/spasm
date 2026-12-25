@@ -4,14 +4,14 @@ key Return
 fsel C:\P\OBS.PRJ
 expect Toolbar
 clicktext Pages
-click 320 120
+click 320 136
 clicktext Table
-click 325 130
+click 325 146
 expect Name
 clicktext Toolbar
-click 340 60
+click 340 76
 clicktext Date
-drag 480 80 560 96
+drag 480 96 560 112
 shot q1.ppm
 key Return
 shot q2.ppm
@@ -32,7 +32,7 @@ type back
 clicktext Background
 key Return
 clicktext Files
-click 340 120
+click 340 136
 alert 1
 menu Project|Events
 shot q6.ppm

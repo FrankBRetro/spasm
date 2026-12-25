@@ -4,6 +4,15 @@
 #define PROJ_H
 #include <stdio.h>
 #define NAMELEN 32
+/* what a window has, as WP_... in FORM.H; without PT_SET it is the usual: title, close, icon, and with sizable full and size */
+#define PT_TITLE 1
+#define PT_CLOSE 2
+#define PT_FULL 4
+#define PT_SIZE 8
+#define PT_ICON 16
+#define PT_RIGHT 32
+#define PT_BOTTOM 64
+#define PT_SET 128
 #define MAXCTL 60
 #define MAXFILE 40
 #define MAXMENU 80
@@ -15,7 +24,7 @@ enum { PK_FORM, PK_DOCUMENT, PK_DOCUMENTS, PK_ACCESSORY, PK_GEM, PK_BACKGROUND, 
 enum { FM_WINDOW, FM_DIALOG, FM_DOCUMENT, FM_DESKTOP, FM_KINDS };        /* the last is a background */
 enum { CPU_68000, CPU_68030, CPU_68882, CPU_68040, CPU_KINDS };         /* 68882: with a 68030 */
 typedef struct { short type, x, y, w, h, flags, max, page, layout /* 0-3 left, centre, right, stretch; + 4 * top, middle, bottom, stretch */; long tag; char name[NAMELEN], text[80], click[NAMELEN], change[NAMELEN], draw[NAMELEN], over[NAMELEN], drop[NAMELEN]; } Ctl;
-typedef struct { char name[NAMELEN], title[64], open[NAMELEN], close[NAMELEN], key[NAMELEN], done[NAMELEN], draw[NAMELEN], click[NAMELEN], load[NAMELEN], save[NAMELEN], drop[NAMELEN], files[14], palette[14]; short color, pattern, tool; short block, sizable, remember /* 1 its place, 2 its contents */, kind, w, h, n; Ctl c[MAXCTL]; } Form;
+typedef struct { char name[NAMELEN], title[64], open[NAMELEN], close[NAMELEN], key[NAMELEN], done[NAMELEN], draw[NAMELEN], click[NAMELEN], load[NAMELEN], save[NAMELEN], drop[NAMELEN], resize[NAMELEN], move[NAMELEN], front[NAMELEN], iconify[NAMELEN], files[14], palette[14]; short color, pattern, tool, parts; short block, sizable, remember /* 1 its place, 2 its contents */, kind, w, h, n; Ctl c[MAXCTL]; } Form;
 typedef struct { short kind; char text[40], click[NAMELEN], opens[NAMELEN]; short flags; } Menu;      /* opens: a form; flags: CF_DISABLED, CF_CHECKED at the start */
 typedef struct { char name[NAMELEN], version[14], about[160], init[NAMELEN]; short type, forms, kind, cpu, multitask; short nfile; char file[MAXFILE][64]; short nmenu; Menu menu[MAXMENU]; } Proj;
 extern const char *const ct_name[CT_KINDS];
@@ -30,6 +39,7 @@ void frm_new(Form *f, const char *name, int kind);
 void about_form(Form *f, const Proj *p);                 /* the About box: from the text of older projects, or a new one */
 void prefs_form(Form *f);                                /* a dialog whose contents are settings */
 void tool_form(Form *f, const char *name);         /* a tool window */
+int form_parts(const Form *f);          /* PT_..., also if they are the usual ones */
 int menu_add(Proj *p, const char *text, const char *opens);     /* an entry that opens a form, before Quit; 0: no room or no menu */
 int is_name(const char *s);                             /* fit for a C and assembler name? */
 int has_ext(const char *file, const char *ext);

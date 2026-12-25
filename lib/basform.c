@@ -26,6 +26,7 @@ void b_text(int x, int y, const char *s) { if (s) draw_text(x, y, s); }
 void b_plot(int x, int y) { draw_box(x, y, 1, 1); }
 int b_area(int n) { int a[4]; draw_area(a, a + 1, a + 2, a + 3); return a[n]; }
 int b_mouse(int n) { return !b_form ? 0 : n ? b_form->y : b_form->x; }
+int b_win(int n) { return !b_form ? 0 : n == 0 ? b_form->wide : n == 1 ? b_form->high : n == 2 ? b_form->in_front : b_form->iconified; }
 int b_clicks(void) { return b_form ? b_form->clicks : 0; }
 int b_keycode(void) { return b_form ? b_form->keycode & 0xffff : 0; }
 char *b_key(void) { int k = b_keycode(); return k & 255 ? b_chr(k & 255) : NULL; }

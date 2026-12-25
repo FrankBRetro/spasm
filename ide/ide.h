@@ -97,6 +97,10 @@ void edit_cut(Win *w, int copy_only); void edit_paste(Win *w); void edit_undo(Wi
 int scrap_write(const char *s, long n); char *scrap_read(void);
 Win *win_top_edit(void); const char *edit_indent(Win *w); int edit_word(Win *w, char *b, int max); void edit_drop_word(Win *w); void edit_put(Win *w, const char *text, int stay); int edit_braces(Win *w); int edit_rename(Win *w, const char *from, const char *to);
 /* braces.c */
+int api_wrap(CONTROL *c, const char *s, int bold, int y); void act_insert(void); int form_names(char *all, int max);
+/* inspect.c, and what design.c does for it: line i of a page (0 properties, 1 events). 0: not for this object, below 0: no more */
+enum { IP_TEXT = 1, IP_NUMBER, IP_YES, IP_CHOICE, IP_EVENT, IP_FILE };
+void insp_refresh(Win *w); Win *insp_window(void); void insp_show(void); int design_get(Win *w, int page, int i, char *value, const char **name); void design_set(Win *w, int page, int i, const char *s); void design_choices(Win *w, int i, char *list); void design_items(Win *w, char *b, int max); void design_go(Win *w, int i); int pick_image(char *name); void design_tree(Win *w); void form_mcode(void); void api_look(void); int design_event(const Form *f, const char *routine, int basic, char *text, char *event);          /* action.c, and what it needs */
 extern int kr_braces, align_braces; char *braces(const char *s, int kr, int com); int code_end(const char *s, int *com);
 /* ide.c: what is written above a new routine */
 int pick_image(char *name); extern int describe; void form_names(char *b, int max); void about_edit(void);

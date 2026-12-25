@@ -30,7 +30,7 @@ clicktext Mixed
 key Return
 fsel C:\LIB\ASKS.PRJ
 clicktext Button
-drag 320 160 420 185
+drag 320 176 420 201
 clicktext Button1 2
 alert 3
 shot m.ppm

@@ -1,0 +1,7 @@
+project "Events"
+type mixed
+forms 1
+file "EV.C"
+file "EV.BAS"
+file "MAIN.FRM"
+file "OTHER.FRM"

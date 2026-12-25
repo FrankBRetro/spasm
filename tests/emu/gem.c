@@ -148,7 +148,7 @@ static bool peek(void) { if (held) return true; while (sc && fgets(line, sizeof 
 static bool cmd(const char *c, char **arg) { size_t l = strlen(c); if (!peek() || strncmp(line, c, l) || (line[l] && line[l] != ' ')) return false; *arg = line + l + (line[l] == ' '); return true; }
 static void stop(const char *why) { fflush(stdout); fprintf(stderr, "GEM script line %d: %s: %s\n", lineno, why, line); shot("fail.ppm"); exit(96); }
 static int keycode(const char *s) {
-    static const struct { const char *n; int k; } t[] = { {"Return",0x1c0d},{"Esc",0x011b},{"Tab",0x0f09},{"Undo",0x6100},{"Help",0x6200},{"Backspace",0x0e08},{"Delete",0x537f},{"Up",0x4800},{"Down",0x5000},{"Left",0x4b00},{"Right",0x4d00},{"Home",0x4700},{"End",0x4737},{"Space",0x3920},{"PgUp",0x4838},{"PgDn",0x5032},{"F1",0x3b00},{"F2",0x3c00},{"F5",0x3f00},{"F7",0x4100},{"F8",0x4200},{"F9",0x4300},{"F10",0x4400} };
+    static const struct { const char *n; int k; } t[] = { {"Return",0x1c0d},{"Esc",0x011b},{"Tab",0x0f09},{"Undo",0x6100},{"Help",0x6200},{"ShiftHelp",0x6200},{"Backspace",0x0e08},{"Delete",0x537f},{"Up",0x4800},{"Down",0x5000},{"Left",0x4b00},{"Right",0x4d00},{"Home",0x4700},{"End",0x4737},{"Space",0x3920},{"PgUp",0x4838},{"PgDn",0x5032},{"F1",0x3b00},{"F2",0x3c00},{"F5",0x3f00},{"F7",0x4100},{"F8",0x4200},{"F9",0x4300},{"F10",0x4400} };
     static const char rows[] = "1234567890-= qwertyuiop[]  asdfghjkl;'  \\zxcvbnm,./"; mk_ = 0;
     if (*s == '^' && s[1]) { mk_ = 4; if (s[1] == '^') { mk_ = 5; s++; } int c = tolower(s[1]); const char *p = strchr(rows, c); int sn = p ? (int)(p - rows) + (p - rows < 13 ? 2 : 3) : 0; if (strlen(s) > 2) { for (size_t i = 0; i < sizeof t / sizeof *t; i++) if (!strcmp(s + 1, t[i].n)) return t[i].k; } return sn << 8 | (c & 31); }
     if (!strncmp(s, "Shift", 5)) { mk_ = 1; s += 5; } if (!strncmp(s, "Alt", 3)) { mk_ = 8; s += 3; const char *p = strchr(rows, tolower(*s)); return (p ? (int)(p - rows) + 2 : 0) << 8; }
@@ -252,7 +252,7 @@ static int multi(void) {
         if (f & 32 && !ms) { ev |= 32; break; }          /* just looking */
         if (common()) continue;
         if (cmd("menu", &a)) { domenu(a); continue; } if (cmd("close", &a)) { if (!nz_) stop("no window"); held = false; msg(22, z[0], 0, 0, 0, 0); continue; } if (cmd("message", &a)) { if (atoi(a) == 41) while (nz_) { int w_ = z[0]; rez(w_); win[w_].open = win[w_].used = false; redraw((Rc){ 0, 0, W, H }); }        /* AC_CLOSE: the AES has taken the windows away */
-            msg(atoi(a), nz_ ? z[0] : 0, 0, 0, 0, 0); held = false; continue; }
+            int n_ = 0, q_[4] = { 0, 0, 0, 0 }; sscanf(a, "%d %d %d %d %d", &n_, q_, q_ + 1, q_ + 2, q_ + 3); msg(n_, nz_ ? z[0] : 0, q_[0], q_[1], q_[2], q_[3]); held = false; continue; }
         if (cmd("idle", &a)) { idle = atoi(a); held = false; if (!(f & 32)) idle = 0; continue; }
         if (cmd("until", &a)) { bool on = false; for (int i = 0; i < ntxt && !on; i++) on = strstr(txt[i].s, a); if (on) { held = false; s0 = 0; continue; } if (!s0) s0 = steps; if (steps - s0 > 3000000000u) stop("never appeared"); if (f & 32) { ev |= 32; break; } stop("waiting without a timer"); }
         if (cmd("key", &a) && f & 1) { key = keycode(a); held = false; ev |= 1; break; }

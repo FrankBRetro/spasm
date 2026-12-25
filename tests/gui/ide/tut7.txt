@@ -1,0 +1,11 @@
+menu File|New project
+type TEAM
+clicktext Text program
+clicktext Mixed: all of them
+key Return
+fsel C:\P\TEAM.PRJ
+expect ROUTINES.S
+shot f0.ppm
+key ^T
+shot f1.ppm
+key ^Q

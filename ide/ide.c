@@ -26,7 +26,7 @@ void set_text(CONTROL *c, const char *s) { ctl_set_text(c, s); }
 
 /* ---- windows ---- */
 Win *win_find(int h) { Win *w; for (w = wins; w; w = w->next) if (w->h == h) return w; return NULL; }
-Win *win_top(void) { short h, d; wind_get(0, WF_TOP, &h, &d, &d, &d); return h > 0 ? win_find(h) : NULL; }
+Win *win_top(void) { short h, d; wind_get(0, WF_TOP, &h, &d, &d, &d); { Win *w = h > 0 ? win_find(h) : NULL; return w ? w : insp_window(); } }
 static int dirty(Win *w) { return w->kind == W_EDIT ? ((Doc *)w->d)->dirty : w->kind == W_FORM ? ((Design *)w->d)->dirty : w->kind == W_PROJ ? prj_dirty : 0; }
 static char *path_in(Win *w) { return w->kind == W_EDIT ? ((Doc *)w->d)->path : w->kind == W_FORM ? ((Design *)w->d)->path : w->kind == W_PROJ ? prj_path : w->name; }
 void win_title(Win *w) { char *p = path_in(w); sprintf(w->name, "%s%s%.60s ", dirty(w) ? "*" : " ", w->kind == W_PROJ ? "Project " : "", w->kind == W_OUT ? "Output" : *p ? leaf(p) : "UNTITLED"); if (w->h) wind_str(w->h, WF_NAME, w->name); }
@@ -40,7 +40,7 @@ void win_area(Win *w, GRECT *a) {
     while (r.w && r.h) { if (rc_intersect(&desk, &r) && rc_intersect(a, &r) && rc_intersect(&w->work, &r)) { vs_clip(app_vdi, 1, &r); if (w->icon) { vswr_mode(app_vdi, 1); vsf_interior(app_vdi, 0); vr_recfl(app_vdi, &w->work); app_text(w->work.x + 2, w->work.y + w->work.h / 2 - app_ch / 2, w->name, w->work.w - 2); } else if (w->kind == W_FORM) design_draw(w, &r); else edit_draw(w, &r); vs_clip(app_vdi, 0, &r); } wind_rect(w->h, WF_NEXTXYWH, &r); }
     graf_mouse(M_ON, NULL); wind_update(END_UPDATE);
 }
-void win_redraw(Win *w) { GRECT r = w->work; win_area(w, &r); }
+void win_redraw(Win *w) { GRECT r = w->work; win_area(w, &r); if (w->kind == W_FORM) insp_refresh(w); }
 static int win_make(Win *w, const GRECT *r) { int k = KIND; if (aes_version >= 0x410) k |= SMALLER; w->h = wind_create(k, &desk); if (w->h < 0) { w->h = 0; return 0; } win_title(w); wind_open(w->h, r); measure(w); win_sliders(w); return 1; }
 Win *win_open(int kind, const char *name, void *d, const GRECT *r) {
     Win *w = calloc(1, sizeof(Win)), *o = win_top(); GRECT q; (void)name; if (!w) return NULL; w->kind = kind; w->d = d;
@@ -112,6 +112,7 @@ static int form_file(const char *name, char *b, char *all, int max) {
     for (i = 0; i < prj.nfile; i++) if (has_ext(prj.file[i], ".FRM")) { Design *d; const char *is; path_of(p, prj.file[i]); d = design_of(p); if (d) is = d->f.name; else if (frm_load(f, p)) continue; else is = f->name; if (all && strlen(all) + strlen(is) < max - 2) { if (n) strcat(all, "\n"); strcat(all, is); } n++; if (name && !strcmp(is, name)) { strcpy(b, prj.file[i]); free(f); return 1; } }
     free(f); return !name && n;
 }
+int form_names(char *all, int max) { char b[70]; *all = 0; return have_prj && form_file(NULL, b, all, max); }
 static int write_form(const char *file, const Form *f) { char p[140]; path_of(p, file); if (!exists(p) && frm_save(f, p)) { cannot("the form cannot be written", "The disk is full or write-protected."); return 0; } return 1; }
 static int about_make(void) { Form *f; int ok; char b[70]; if (form_file("about", b, NULL, 0)) return 1; f = malloc(sizeof(Form)); if (!f) return 0; about_form(f, &prj); ok = write_form("ABOUT.FRM", f) && prj_add("ABOUT.FRM"); free(f); if (ok) { prj.about[0] = 0; prj_dirty = 1; } return ok; }
 void about_edit(void) { char b[70], p[140]; if (!have_prj || !prj.forms || prj.kind == PK_ACCESSORY) { app_alert(1, "[1][The About box belongs to the|menu bar, which this program|does not have.][ OK ]"); return; } if (!about_make()) return; prj_changed(); if (form_file("about", b, NULL, 0)) { path_of(p, b); open_file(p, 0); } }
@@ -251,12 +252,13 @@ static int build(int dbg) {
     path_of(p, "ASM.RSP"); f = fopen(p, "w"); if (!f) { cannot("ASM.RSP cannot be written", "The disk is full or write-protected."); return 0; } fprintf(f, "-quiet -align -Ftos -o \"%s\"\n", prg); if (dbg) fprintf(f, "\"-dbg=%sBUILD.DBG\"\n", prj_dir); fprintf(f, "\"%sBUILD.S\"\n", prj_dir); fclose(f);
     stage = 1; menus(); start_tool(); return 1;
 }
+void _form_windows(int open);                   /* lib/form.c: closes all windows of forms, here the inspector's, and opens them again */
 static void run(int dbg) {
     char tail[2], dir[130]; long r; Win *w; (void)dbg; tail[0] = tail[1] = 0; if (!exists(prg)) return; Dgetpath(dir, 0); if (!*dir) strcpy(dir, "\\"); Dsetdrv(toupper(prg[0]) - 'A'); { char d[130]; strcpy(d, prj_dir); if (strlen(d) > 3) d[strlen(d) - 1] = 0; Dsetpath(d[1] == ':' ? d + 2 : d); }
     if (multi) { if (!shel_write(prj.kind == PK_ACCESSORY ? 3 : 1, prj.forms || prj.kind == PK_GEM, 100, prg, tail)) app_alert(1, "[3][The program could not be|started.][ OK ]"); }
     else {
         struct { Win *w; GRECT r; } o[24]; int n = 0; for (w = wins; w && n < 24; w = w->next) { o[n].w = w; wind_rect(w->h, WF_CURRXYWH, &o[n++].r); wind_close(w->h); wind_delete(w->h); w->h = 0; }
-        app_suspend(); if (!prj.forms && prj.kind != PK_GEM) { graf_mouse(M_OFF, NULL); Cconws("\033E\033e"); } r = Pexec(0, prg, tail, NULL); if (!prj.forms && prj.kind != PK_GEM) { Cconws("\r\nPress a key."); Cnecin(); Cconws("\033f"); graf_mouse(M_ON, NULL); } app_resume();
+        _form_windows(0); app_suspend(); if (!prj.forms && prj.kind != PK_GEM) { graf_mouse(M_OFF, NULL); Cconws("\033E\033e"); } r = Pexec(0, prg, tail, NULL); if (!prj.forms && prj.kind != PK_GEM) { Cconws("\r\nPress a key."); Cnecin(); Cconws("\033f"); graf_mouse(M_ON, NULL); } app_resume(); _form_windows(1);
         while (n--) { win_make(o[n].w, &o[n].r); } if (r) { char t[60]; sprintf(t, "The program ended with %ld.", r); output(t); }
     }
     Dsetdrv(toupper(tool_dir[0]) - 'A'); Dsetpath(dir);
@@ -302,6 +304,7 @@ void edit_mbraces(void) { Win *w = win_top_edit(); if (w && !edit_braces(w)) app
 void colours_toggle(void) { Win *w; coloured = !coloured; set_setting_number("prefs.colours", coloured); menu_check(&menu_colours_toggle, coloured); for (w = wins; w; w = w->next) if (w->kind == W_EDIT) win_redraw(w); }
 void form_mprops(void) DO((void)0, design_props(w))
 void form_mevents(void) DO((void)0, design_events(w))
+void form_mtree(void) DO((void)0, design_tree(w))
 void form_mcode(void) DO((void)0, design_code(w))
 void win_mproject(void) { Win *w = by_kind(W_PROJ); if (w) to_top(w); else prj_changed(); }
 void win_moutput(void) { Win *w = out_win(); if (w) to_top(w); }
@@ -311,8 +314,8 @@ void menus(void) {
     Win *w = win_top(); int e = w && w->kind == W_EDIT, f = w && w->kind == W_FORM, s = f && ((Design *)w->d)->sel >= 0, idle = have_prj && !stage;
     menu_enable(&menu_file_save, w && w->kind != W_OUT); menu_enable(&menu_file_saveas, e); menu_enable(&menu_file_saveall, wins != NULL); menu_enable(&menu_file_close, w != NULL);
     menu_enable(&menu_edit_mundo, e || f); menu_enable(&menu_edit_mcut, e || s); menu_enable(&menu_edit_mcopy, e || s); menu_enable(&menu_edit_mpaste, e || f); menu_enable(&menu_edit_mdelete, e || s); menu_enable(&menu_edit_mall, e); menu_enable(&menu_edit_mfind, e); menu_enable(&menu_edit_mnext, e && *find_what); menu_enable(&menu_edit_mreplace, e); menu_enable(&menu_edit_mgoto, e);
-    menu_enable(&menu_look_declared, e); menu_enable(&menu_look_used, e);
-    menu_enable(&menu_form_new_, have_prj); menu_enable(&menu_form_mprops, f); menu_enable(&menu_form_mcode, f && have_prj); menu_enable(&menu_form_mevents, f && have_prj); menu_enable(&menu_about_edit, have_prj && prj.forms && prj.kind != PK_ACCESSORY); menu_enable(&menu_edit_mbraces, e && is_source(path_in(w)) == 1); menu_enable(&menu_menu_editor, have_prj && prj.forms); menu_enable(&menu_prj_addfile, have_prj); menu_enable(&menu_prj_remove, have_prj && prj.nfile); menu_enable(&menu_prj_props, have_prj);
+    menu_enable(&menu_act_insert, have_prj && (e || f)); menu_enable(&menu_look_declared, e); menu_enable(&menu_look_used, e);
+    menu_enable(&menu_form_new_, have_prj); menu_enable(&menu_form_mprops, f); menu_enable(&menu_form_mcode, f && have_prj); menu_enable(&menu_form_mevents, f && have_prj); menu_enable(&menu_form_mtree, f); menu_enable(&menu_about_edit, have_prj && prj.forms && prj.kind != PK_ACCESSORY); menu_enable(&menu_edit_mbraces, e && is_source(path_in(w)) == 1); menu_enable(&menu_menu_editor, have_prj && prj.forms); menu_enable(&menu_prj_addfile, have_prj); menu_enable(&menu_prj_remove, have_prj && prj.nfile); menu_enable(&menu_prj_props, have_prj);
     menu_enable(&menu_build_only, idle); menu_enable(&menu_build_run, idle); menu_enable(&menu_build_debug, idle); menu_enable(&menu_bp_menu, e); menu_enable(&menu_bp_clear, e); menu_enable(&menu_win_mproject, have_prj); menu_enable(&menu_win_mcycle, wins != NULL);
 }
 
@@ -327,7 +330,8 @@ static int message(short *m) {
     w = win_find(m[3]); if (!w) return 0; r.x = m[4]; r.y = m[5]; r.w = m[6]; r.h = m[7];
     switch (m[0]) {
     case WM_REDRAW: win_area(w, &r); break;
-    case WM_TOPPED: to_top(w); break; case WM_BOTTOMED: wind_set(w->h, WF_BOTTOM, 0, 0, 0, 0); menus(); break; case WM_NEWTOP: case WM_ONTOP: case WM_UNTOPPED: win_redraw(w); menus(); break;
+    case WM_TOPPED: { int along = w->kind == W_FORM && w == insp_window(); short x, y, b, k; to_top(w); if (!along) break; graf_mkstate(&x, &y, &b, &k); if (wind_find(x, y) == w->h && x >= w->work.x && y >= w->work.y && x < w->work.x + w->work.w && y < w->work.y + w->work.h) design_click(w, x, y, 1, k); break; }          /* from the inspector: the click that brings the form also chooses the object */
+    case WM_BOTTOMED: wind_set(w->h, WF_BOTTOM, 0, 0, 0, 0); menus(); break; case WM_NEWTOP: case WM_ONTOP: case WM_UNTOPPED: win_redraw(w); menus(); break;
     case WM_CLOSED: win_close(w); break;
     case WM_FULLED: if (w->fulled) wind_rect(w->h, WF_PREVXYWH, &r); else wind_rect(w->h, WF_FULLXYWH, &r); w->fulled = !w->fulled; wind_set(w->h, WF_CURRXYWH, r.x, r.y, r.w, r.h); measure(w); win_sliders(w); break;
     case WM_SIZED: if (r.w < 20 * app_cw) r.w = 20 * app_cw; if (r.h < 7 * app_ch) r.h = 7 * app_ch; w->fulled = 0; /* fall through */
@@ -343,10 +347,10 @@ static int message(short *m) {
 static int button(int h, int x, int y, int n, int ks) { Win *w = win_find(h); if (!w || w->icon) return 0; if (w != win_top()) { to_top(w); return 1; } if (w->kind == W_FORM) design_click(w, x, y, n, ks); else edit_click(w, x, y, n, ks); return 1; }
 static int key(int h, int k, int ks) {
     Win *w = win_find(h); int sc = k >> 8 & 255, a = k & 255;
-    if (sc == 0x62) { if (w && w->kind == W_EDIT) api_look(); else help_show(); return 1; } if (!w) return 0; if (sc == 0x61) { edit_mundo(); return 1; }
+    if (sc == 0x44) { insp_show(); return 1; } if (sc == 0x62) { if (ks & 3) act_insert(); else if (w && w->kind == W_EDIT) api_look(); else help_show(); return 1; } if (!w) return 0; if (sc == 0x61) { edit_mundo(); return 1; }
     if (w->kind == W_FORM) design_key(w, k, ks); else if (w->kind == W_PROJ && (a == 127 || a == 8)) prj_remove(); else edit_key(w, k, ks); return 1;
 }
 void ide_init(void) {
     int n; long d; wind_rect(0, WF_WORKXYWH, &desk); mint = Pgetpid() > 0; multi = aes_count != 1; d = Dgetdrv(); tool_dir[0] = 'A' + d; tool_dir[1] = ':'; Dgetpath(tool_dir + 2, 0); n = strlen(tool_dir); if (tool_dir[n-1] != '\\') strcat(tool_dir, "\\");
-    hook_message = message; hook_button = button; hook_key = key; hook_timer = timer; menus(); menu_enable(&menu_colours_toggle, app_colours >= 4); prefs_read(); rexx_open();
+    hook_message = message; hook_button = button; hook_key = key; hook_timer = timer; menus(); menu_enable(&menu_colours_toggle, app_colours >= 4); prefs_read(); rexx_open(); if (setting_number("insp.open", 0)) insp_show();
 }

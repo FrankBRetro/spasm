@@ -8,6 +8,8 @@ better, under MultiTOS.
 
 *The widget demo that comes with SpIDE, running under MultiTOS.*
 
+New to it? The [tutorial](TUTORIAL.md) makes a small program of every kind, step by step. This manual explains the rest.
+
 **Contents**
 
 1. [Installing](#1-installing)
@@ -28,7 +30,7 @@ arrows a little differently.*
 
 ## 1. Installing
 
-SpIDE needs 80 columns (ST medium or high resolution, or better) and about 1.6 MB of free memory (2 MB with a background, 3 MB for `examples/desktop`) to build a program with
+SpIDE needs 80 columns (ST medium or high resolution, or better) and about 1.7 MB of free memory (2.2 MB with a background, 3 MB for `examples/desktop`) to build a program with
 forms.
 
 **On an Atari:** copy the `atari` folder to the hard disk, under any name. These belong together:
@@ -192,6 +194,27 @@ The folder `examples` has whole projects to look into and to start from:
 Positions snap to a grid of 8. Sizes are for a letter of 8 x 16 and follow the system's font: a bigger font gives a bigger
 form.
 
+### The Inspector
+
+*Window > Inspector*, or F10, opens a window beside the form that shows whatever you click in it, as in Delphi. Leave it open: SpIDE remembers it.
+
+![The Inspector (simulated)](images/inspector.png)
+
+*(simulated)*
+
+- At the top you can choose the form or any of its objects. A click on an object in the form does the same; on a small screen F10 brings the Inspector back to the front.
+- **Properties**: click a line, type the new value below the list and press Return. With *yes* and *no* or a few choices a double-click is enough. The form
+  changes at once, and Undo takes it back.
+- **Events**: double-click one to go to its routine; it is made if there is none yet. You can also type the name of a routine that is there
+  already, so that several objects share it.
+
+### Containers
+
+A form contains objects, and a box, tabs or pages contain what you put inside them. SpIDE goes by the place: an object that is completely inside a box
+belongs to it. If you move the box, everything in it goes along, and `ctl_hide` and `ctl_move` in a program do the same. *Project > Structure* shows what lies in what:
+
+![Structure (simulated)](images/structure.png)
+
 ### Properties
 
 ![Properties of an image (simulated)](images/properties.png)
@@ -207,7 +230,7 @@ form.
 - **Max.**: the most letters in a text field; in a combo box, anything above 0 lets the user type in it.
 - **Page**: which page of the tabs it is on, from 1; 0 means all of them.
 - **Hidden**, **Disabled**: how it starts. The program can change both.
-- **Across**, **Down**: what it does when the window is made bigger, see [below](#layout).
+- **Anchors**: click the sides that it keeps to, see [below](#layout).
 - **Tag**: a number of your own. Several objects can share one routine, and the tag tells them apart.
 
 ### Events
@@ -232,6 +255,27 @@ void main_button1_click(FORM *f, CONTROL *c)
 **Its routine in** chooses the language, for each event on its own: C, assembler or BASIC. If the project has no file in that
 language, it gets one. If the routine is there in another language, SpIDE offers to write it anew: the old one stays, as
 `NAME_old`, until you delete it. *As it is* goes to a routine wherever it is.
+
+### What can a routine do?
+
+*Edit > Insert action*, or Shift-Help, answers that in plain words: *Show a form*, *Ask yes or no*, *Hide an object*, *Change the text of an
+object* and some forty more.
+
+![Insert action (simulated)](images/actions.png)
+
+*(simulated)*
+
+- At the top it says when the routine at the cursor is called, and what it finds there: here the icon's note.
+- **Find** looks for a word, such as `show` or `file`. Things that only make sense in this event come first: in a Draw routine
+  that is drawing.
+- **For** is the form or object that it is about; those of the routine's own form come first.
+- At the right you see the code. **Insert** writes it at the cursor, in the language of the file, with the `#include` it needs. Where there is something
+  to fill in, the cursor waits there.
+
+In the form designer Shift-Help goes to the routine of the chosen object's main event first. So to open a window with an icon: click the icon, press Shift-Help,
+*Show a form*, choose the form, *Insert*.
+
+The actions are in `LIB\ACTIONS.TXT`, and you can add your own. *Look up* (Help) knows every routine; this is the short way to the most common ones.
 
 ### The objects
 
@@ -402,27 +446,56 @@ app_every(500, blink);
 
 ### Layout
 
-With *Can be sized* in the form's properties the user can make its window bigger, but never smaller than you drew it. Each object's
-**Across** and **Down** say what happens to it then:
+When a window gets bigger, the **Anchors** of each object say what happens to it. In its properties you see it in the middle of what contains it: the form, or the
+box, tabs or pages that it lies in. Click a side to tie it to that side, or to let it go:
 
-| Across | Down | |
-|---|---|---|
-| Left | Top | it stays where it is |
-| Centre | Middle | it stays in the middle of the new room |
-| Right | Bottom | it keeps its distance from that side |
-| Stretch | Stretch | it grows |
+| Tied to | |
+|---|---|
+| left, or top | it stays where it is |
+| right, or bottom | it keeps its distance from that side |
+| both sides | it grows |
+| neither | it stays in the middle |
 
-A list that stretches both ways, a text field that stretches across and buttons at the bottom right make a typical window. With *Remember
-its place* the size is remembered too. Documents can always be sized; *Across* works for the objects at their top.
+**Shares the width** and **Shares the height** are for objects beside each other that all grow: each takes its part. Two file views in a box:
+the box is tied to all four sides, and both views share the width and are tied to top and bottom.
+
+In the Inspector the same is called *Across* and *Down*: left, centre, right, stretch or share. The designer shows a dotted line from the chosen object to each
+side that it is tied to, once it is not the usual left and top.
 
 ### Windows and dialogs
 
 A form is a window, a dialog, a document or a [background](#backgrounds-icons-and-folders); *Project > New form* asks which, and has a tool window, an About box and preferences ready made. The form's properties add:
 
 - **Modal**: while it is open, the program's other windows do not answer. Without it, it is a window beside the others.
+- **Window**: which parts it has. The designer draws them around the form.
+  - *Title bar*, *Close box*, *Full box*, *Icon box*.
+  - *Can be sized*: the user can change its size, but never make it smaller than you drew it.
+  - *Scrolls down*, *Scrolls across*: scroll bars. Then the window can also be smaller than the form, and a form that is bigger than the screen
+    can be used. The cursor keys scroll if there is no text field, and the Tab key brings the next field into view.
 - **Tool**: a small window with tools beside the others. It answers to the first click without coming to the front, if the system
   can do that, as MultiTOS can.
 - **Open**, **Close**, **Key**, **Done**: routines for the whole form. *Done* is called after it has closed.
+
+*Project > Events* has more for windows and documents. They come however it happened: by the mouse, by the system or by your program.
+
+| Event | When | What the routine finds |
+|---|---|---|
+| *Resize* | once when the window opens, then each time its size changes | `f->wide`, `f->high`: the room inside it, in pixels |
+| *Move* | the window has been moved | `form_where(f, &r)` tells where it is |
+| *Front* | it comes to the front, or another window does | `f->in_front` is 1 or 0 |
+| *Iconify* | it becomes an icon, or a window again | `f->iconified` is 1 or 0 |
+
+In BASIC these are `WINWIDTH`, `WINHEIGHT`, `WINFRONT` and `WINICON`. For most windows *Across* and *Down* do the work and no Resize routine is
+needed. The user can only change the size with *Can be sized*, or if it is a document. For something of your own, for example an
+object that only shows when there is room for it:
+
+```c
+void main_resize(FORM *f, CONTROL *c)
+{
+    ctl_hide(&main_list1, f->wide < 300);
+}
+```
+
 
 ![A dialog beside its window](images/dialog.png)
 
@@ -754,6 +827,12 @@ An event's routine gets `f` at `4(sp)` and `c` at `8(sp)`.
 
 It is C99 without bit-fields, variable-length arrays and designated initialisers. `int` is 32 bits. The calls of GEM and TOS
 are in `LIB\GEM.H` and `LIB\TOS.H`.
+
+### Names of forms and objects
+
+The form `info` is the global `frm_info` in C, so other routines say `form_show(&frm_info)`. Its object `button1` is `info_button1`. Capitals count: a form
+called `CDRIVE` is `frm_CDRIVE`. All of them are declared in `FORMS.H`, which SpIDE writes anew at each build; every C file of the
+project needs `#include "FORMS.H"`, and no other header for that.
 
 ## 9. Scripts: the STREX port
 

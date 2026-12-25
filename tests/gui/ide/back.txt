@@ -6,13 +6,13 @@ key Return
 fsel C:\P\BAK.PRJ
 expect BACK.FRM
 clicktext Label
-drag 330 80 460 96
+drag 330 96 460 112
 clicktext BACK.FRM
 clicktext BACK.FRM 2
 clicktext Icon
-click 340 120
+click 340 136
 clicktext Label
-drag 330 200 460 216
+drag 330 216 460 232
 key ^T
 absent Select
 shot k0.ppm

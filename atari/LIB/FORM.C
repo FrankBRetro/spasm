@@ -43,16 +43,27 @@ static int fob(CONTROL *c) { return c->type == CT_COMBO ? c->ob + 1 : c->ob; }
 static char *etext(CONTROL *c) { return c->type == CT_COMBO ? c->str : c->text; }
 /* the tabs or pages that an object lies on: the smallest ones around it */
 static CONTROL *holder(CONTROL *c) { FORM *f = c->form; CONTROL *h = NULL, *t; int i; for (i = 0; i < f->n; i++) { t = &f->ctl[i]; if ((t->type == CT_TABS || t->type == CT_PAGES) && t != c && c->x >= t->x && c->y >= t->y && c->x + c->w <= t->x + t->w && c->y + c->h <= t->y + t->h && (c->type != t->type || c->w < t->w || c->h < t->h || c->page) && (!h || t->w < h->w || t->h < h->h)) h = t; } return h; }
-static int away(CONTROL *c) { int deep = 0; if (c->flags & CF_HIDDEN) return 1; while (c && c->page && deep++ < 8) { CONTROL *h = holder(c); if (h && h->value + 1 != c->page) return 1; if (h && h->flags & CF_HIDDEN) return 1; c = h; } return 0; }
+#define HOLDS(t) ((t)->type == CT_BOX || (t)->type == CT_TABS || (t)->type == CT_PAGES)
+static int lies_in(CONTROL *c, CONTROL *t) { return c != t && HOLDS(t) && (long)t->w * t->h > (long)c->w * c->h && c->x >= t->x && c->y >= t->y && c->x + c->w <= t->x + t->w && c->y + c->h <= t->y + t->h; }
+static int away(CONTROL *c) { int deep = 0, i; FORM *f = c->form; if (c->flags & CF_HIDDEN) return 1; for (i = 0; i < f->n; i++) if (f->ctl[i].flags & CF_HIDDEN && lies_in(c, &f->ctl[i])) return 1;         /* what is in a hidden box is hidden too */
+    while (c && c->page && deep++ < 8) { CONTROL *h = holder(c); if (h && h->value + 1 != c->page) return 1; if (h && h->flags & CF_HIDDEN) return 1; c = h; } return 0; }
 static void pages(FORM *f) {                    /* what is on another page of the tabs is hidden */
     int i; CONTROL *c; for (i = 0; i < f->n; i++) { OBJECT *o = &f->tree[f->ctl[i].ob]; if (away(&f->ctl[i])) o->ob_flags |= OF_HIDETREE; else o->ob_flags &= ~OF_HIDETREE; }
     if (f->edit && !away(&f->ctl[f->owner[f->edit]])) return;
     for (i = f->edit = 0; i < f->n; i++) { c = &f->ctl[i]; if (field(c) && !away(c) && !(c->flags & CF_DISABLED)) { f->edit = fob(c); f->idx = strlen(etext(c)); break; } }
 }
+/* the box, tabs or pages that an object lies in: the smallest one that is bigger than it */
+static CONTROL *around_it(CONTROL *c) { FORM *f = c->form; CONTROL *h = NULL, *t; int i; long size = (long)c->w * c->h, best = 0; for (i = 0; i < f->n; i++) { long z; t = &f->ctl[i]; z = (long)t->w * t->h; if ((t->type == CT_BOX || t->type == CT_TABS || t->type == CT_PAGES) && z > size && c->x >= t->x && c->y >= t->y && c->x + c->w <= t->x + t->w && c->y + c->h <= t->y + t->h && (!h || z < best)) { h = t; best = z; } } return h; }
+/* how far it moves and grows with what it lies in: the window is bigger than the form was drawn */
+static void more_room(CONTROL *c, int *dx, int *dw, int *dy, int *dh) {
+    CONTROL *h = around_it(c); int x = 0, w = c->form->ex, y = 0, v = c->form->ey, l = c->layout; if (h) more_room(h, &x, &w, &y, &v);
+    *dx = x; *dw = 0; *dy = y; *dh = 0; switch (l & 3) { case AT_CENTRE: *dx += w / 2; break; case AT_RIGHT: *dx += w; break; case WIDER: *dw = w; } switch (l & 12) { case AT_MIDDLE: *dy += v / 2; break; case AT_BOTTOM: *dy += v; break; case HIGHER: *dh = v; }
+    if (l & SHARE_ACROSS) { int x0 = h ? h->x : 0, w0 = h ? h->w : c->form->w; *dx = x + (long)w * (c->x - x0) / w0; *dw = (long)w * (c->x - x0 + c->w) / w0 - (*dx - x); }
+    if (l & SHARE_DOWN) { int y0 = h ? h->y : 0, h0 = h ? h->h : c->form->h; *dy = y + (long)v * (c->y - y0) / h0; *dh = (long)v * (c->y - y0 + c->h) / h0 - (*dy - y); }
+}
 /* where an object is, in pixels, in a window that is bigger than the form was drawn */
 static void spot(CONTROL *c, int *x, int *y, int *w, int *h) {
-    FORM *f = c->form; int l = c->layout; *x = sx(c->x); *y = sy(c->y); *w = sx(c->w); *h = sy(c->h);
-    switch (l & 3) { case AT_CENTRE: *x += f->ex / 2; break; case AT_RIGHT: *x += f->ex; break; case WIDER: *w += f->ex; } switch (l & 12) { case AT_MIDDLE: *y += f->ey / 2; break; case AT_BOTTOM: *y += f->ey; break; case HIGHER: *h += f->ey; }
+    int dx = 0, dw = 0, dy = 0, dh = 0; if (c->form->ex || c->form->ey) more_room(c, &dx, &dw, &dy, &dh); *x = sx(c->x) + dx; *y = sy(c->y) + dy; *w = sx(c->w) + dw; *h = sy(c->h) + dh;
 }
 static void slot(FORM *f, TEDINFO *e, int k) { if (k > 78) k = 78; if (k < e->te_txtlen - 1) k = e->te_txtlen - 1; e->te_ptmplt = f->tmpl + 80 - k; e->te_tmplen = k + 1; }        /* the line under a text to edit */
 static void put_there(CONTROL *c) {             /* the tree is as spot says */
@@ -65,7 +76,7 @@ static void put_there(CONTROL *c) {             /* the tree is as spot says */
     }
 }
 void _form_layout(FORM *f, int ex, int ey) {
-    int i; if (!f->tree) return; f->ex = ex > 0 ? ex : 0; f->ey = ey > 0 ? ey : 0; f->tree->ob_width = sx(f->w) + f->ex; if (!f->doc) f->tree->ob_height = sy(f->h) + f->ey; for (i = 0; i < f->n; i++) if (f->ctl[i].layout) put_there(&f->ctl[i]);
+    int i; if (!f->tree) return; f->ex = ex > 0 ? ex : 0; f->ey = ey > 0 ? ey : 0; f->tree->ob_width = sx(f->w) + f->ex; if (!f->doc) f->tree->ob_height = sy(f->h) + f->ey; for (i = 0; i < f->n; i++) put_there(&f->ctl[i]);
 }
 static int state_of(CONTROL *c) { int s = c->flags & CF_DISABLED ? OS_DISABLED : 0; if (c->value && c->type == CT_RADIO) s |= OS_SELECTED; return s; }
 static int build(FORM *f) {
@@ -127,6 +138,7 @@ static int is_top(FORM *f) { short w, d; wind_get(0, WF_TOP, &w, &d, &d, &d); re
 static int cursor_on;
 static void cursor(FORM *f, int on) {           /* the edit field's cursor: only in the top window, since the AES does not clip it */
     if (!f->edit || on == cursor_on || (on && (!is_top(f) || (modal && modal != f)))) return;
+    if (on && f->parts & (WP_RIGHT | WP_BOTTOM)) { GRECT r, q; short x, y; wind_rect(f->win, WF_WORKXYWH, &r); objc_offset(f->tree, f->edit, &x, &y); q.x = x; q.y = y - 3; q.w = f->tree[f->edit].ob_width; q.h = f->tree[f->edit].ob_height + 6; if (q.x < r.x || q.y < r.y || q.x + q.w > r.x + r.w || q.y + q.h > r.y + r.h) return; }          /* scrolled away */
     cursor_on = on; objc_edit(f->tree, f->edit, 0, &f->idx, on ? ED_INIT : ED_END);
 }
 void _form_paint(FORM *f, const GRECT *area) {
@@ -153,6 +165,7 @@ static void around(CONTROL *c, GRECT *r) { ctl_rect(c, r); r->x -= 4; r->y -= 4;
 void ctl_redraw(CONTROL *c) { GRECT r; if (c->form && c->form->kind == FK_DESKTOP) { if (c->form == _desk_form) desk_hook(DESK_CHANGED, c->form, c, NULL); return; } if (!c->form || !c->form->win) return; around(c, &r); _form_paint(c->form, &r); }
 static void moved(CONTROL *c, int x, int y, int w, int h) {
     FORM *f = c->form; GRECT r; int on; if (w < 1) w = 1; if (h < 1) h = 1; if (x == c->x && y == c->y && w == c->w && h == c->h) return; on = f && f->tree && f->kind != FK_DESKTOP && f->win && cursor_on && is_top(f); if (f && f->tree && f->kind != FK_DESKTOP) around(c, &r); if (on) cursor(f, 0);
+    if (f && HOLDS(c) && (x != c->x || y != c->y)) { int i; CONTROL was = *c; for (i = 0; i < f->n; i++) { CONTROL *t = &f->ctl[i]; if (t != c && lies_in(t, &was)) { t->x += x - was.x; t->y += y - was.y; } } c->x = x; c->y = y; c->w = w; c->h = h; if (f->tree) for (i = 0; i < f->n; i++) put_there(&f->ctl[i]); }          /* it takes what is in it along */
     c->x = x; c->y = y; c->w = w; c->h = h; if (f && f->kind == FK_DESKTOP) { ctl_redraw(c); return; } if (f && f->tree) { put_there(c); if (f->win) { _form_paint(f, &r); ctl_redraw(c); } } if (on) cursor(f, 1);
 }
 void ctl_move(CONTROL *c, int x, int y) { moved(c, x, y, c->w, c->h); }
@@ -163,11 +176,27 @@ void app_quit(void) { if (_isacc) { EACH(f) if (f->win) { f->modal = 0; form_clo
 int app_alert(int b, const char *s) { int r; if (alert_hook && app_multitask && aes_count != 1 && app_vdi && !quit) return alert_hook(b, s); graf_mouse(ARROW, NULL); wind_update(BEG_UPDATE); r = form_alert(b, s); wind_update(END_UPDATE); return r; }
 static int parts(FORM *f) {                     /* a modal dialog has no closer */
     int kind = f->modal ? NAME | MOVER : NAME | CLOSER | MOVER; if (aes_version >= 0x410 && !f->modal) kind |= SMALLER; if (f->sizable) kind |= FULLER | SIZER;
+    if (f->parts && !f->doc) {
+        int p = f->parts; kind = p & WP_TITLE ? NAME | MOVER : 0; if (p & WP_CLOSE && !f->modal) kind |= CLOSER; if (p & WP_FULL) kind |= FULLER; if (p & WP_SIZE) kind |= SIZER; if (p & WP_ICON && !f->modal && aes_version >= 0x410) kind |= SMALLER;
+        if (p & WP_RIGHT) kind |= UPARROW | DNARROW | VSLIDE; if (p & WP_BOTTOM) kind |= LFARROW | RTARROW | HSLIDE;
+    }
     if (f->doc) kind |= FULLER | SIZER | UPARROW | DNARROW | VSLIDE | LFARROW | RTARROW | HSLIDE; return kind;
 }
 /* after the window has got another size */
-static void sized(FORM *f) { GRECT r; if (!f->sizable || f->doc) return; wind_rect(f->win, WF_WORKXYWH, &r); _form_layout(f, r.w - sx(f->w), r.h - sy(f->h)); }
-static void place(FORM *f) { GRECT r; wind_rect(f->win, WF_WORKXYWH, &r); f->tree->ob_x = r.x; f->tree->ob_y = r.y; }
+#define SCROLLS(f) ((f)->parts & (WP_RIGHT | WP_BOTTOM) && !(f)->doc)
+static void place(FORM *f) { GRECT r; wind_rect(f->win, WF_WORKXYWH, &r); f->tree->ob_x = r.x - (f->iconified ? 0 : f->scroll_x); f->tree->ob_y = r.y - (f->iconified ? 0 : f->scroll_y); }
+/* scrolls as far as there is something, and tells the sliders. 1: it has moved */
+static int scroll_to(FORM *f, long x, long y) {
+    GRECT r; long w = f->tree->ob_width, h = f->tree->ob_height; int moved; wind_rect(f->win, WF_WORKXYWH, &r); if (x > w - r.w || !(f->parts & WP_BOTTOM)) x = f->parts & WP_BOTTOM ? w - r.w : 0; if (y > h - r.h || !(f->parts & WP_RIGHT)) y = f->parts & WP_RIGHT ? h - r.h : 0; if (x < 0) x = 0; if (y < 0) y = 0; moved = x != f->scroll_x || y != f->scroll_y; f->scroll_x = x; f->scroll_y = y;
+    if (f->parts & WP_RIGHT) { wind_set(f->win, WF_VSLSIZE, h > r.h ? r.h * 1000L / h + 1 : 1000, 0, 0, 0); wind_set(f->win, WF_VSLIDE, h > r.h ? y * 1000 / (h - r.h) : 0, 0, 0, 0); }
+    if (f->parts & WP_BOTTOM) { wind_set(f->win, WF_HSLSIZE, w > r.w ? r.w * 1000L / w + 1 : 1000, 0, 0, 0); wind_set(f->win, WF_HSLIDE, w > r.w ? x * 1000 / (w - r.w) : 0, 0, 0, 0); }
+    return moved;
+}
+void form_scroll(FORM *f, int x, int y) { if (!f->win || f->iconified || !SCROLLS(f)) return; { int on = cursor_on && is_top(f); if (on) cursor(f, 0); if (scroll_to(f, x, y)) { place(f); form_redraw(f); } cursor(f, 1); } }
+/* scrolls until an object can be seen */
+static void into_view(FORM *f, CONTROL *c) { GRECT r, q; int x = f->scroll_x, y = f->scroll_y; if (!f->win || !SCROLLS(f) || f->iconified) return; wind_rect(f->win, WF_WORKXYWH, &r); ctl_rect(c, &q); q.x -= 8; q.y -= 8; q.w += 16; q.h += 16; if (q.x + q.w > r.x + r.w) x += q.x + q.w - r.x - r.w; if (q.x < r.x) x -= r.x - q.x; if (q.y + q.h > r.y + r.h) y += q.y + q.h - r.y - r.h; if (q.y < r.y) y -= r.y - q.y; form_scroll(f, x, y); }
+/* after the window has got another size */
+static void sized(FORM *f) { GRECT r; if ((!f->sizable && !SCROLLS(f)) || f->doc) return; wind_rect(f->win, WF_WORKXYWH, &r); _form_layout(f, r.w - sx(f->w), r.h - sy(f->h)); if (SCROLLS(f)) scroll_to(f, f->scroll_x, f->scroll_y); }
 int form_show(FORM *f) {
     GRECT r, o; int kind = parts(f);
     if (f->win) { wind_set(f->win, WF_TOP, f->win, 0, 0, 0); return 1; }
@@ -176,10 +205,10 @@ int form_show(FORM *f) {
     if (f->block && !f->modal) return form_modal(f);
     if (!build(f)) return 0;
     r.w = f->tree->ob_width; r.h = f->doc ? sy(f->h) : f->tree->ob_height; r.x = desk.x + (desk.w - r.w) / 2 + nforms * 2 * app_cw; r.y = desk.y + (desk.h - r.h) / 2 + nforms * app_ch;
-    wind_calc(WC_BORDER, kind, &r, &o); if (o.y < desk.y) o.y = desk.y; if (o.x < desk.x) o.x = desk.x; if (f->doc) { if (o.x + o.w > desk.x + desk.w) o.x = desk.x; if (o.w > desk.w) o.w = desk.w; if (o.y + o.h > desk.y + desk.h) o.y = desk.y; if (o.h > desk.h) o.h = desk.h; } if (f->kind != FK_DIALOG) nforms = (nforms + 1) % 5;
+    wind_calc(WC_BORDER, kind, &r, &o); if (o.y < desk.y) o.y = desk.y; if (o.x < desk.x) o.x = desk.x; if (f->doc || SCROLLS(f)) { if (o.x + o.w > desk.x + desk.w) o.x = desk.x; if (o.w > desk.w) o.w = desk.w; if (o.y + o.h > desk.y + desk.h) o.y = desk.y; if (o.h > desk.h) o.h = desk.h; } if (f->kind != FK_DIALOG) nforms = (nforms + 1) % 5;
     if (f->remember && place_hook) place_hook(f, &o, 1);
-    f->win = wind_create(kind, f->doc || f->sizable ? &desk : &o); if (f->win < 0) { f->win = 0; app_alert(1, "[3][There are no more windows.|Please close one that you|do not need.][OK]"); return 0; }
-    wind_str(f->win, WF_NAME, f->title); f->iconified = 0; f->result = 0; { EACH(g) if (g->win && g != f && g->tree) cursor(g, 0); }
+    f->win = wind_create(kind, f->doc || f->sizable || SCROLLS(f) ? &desk : &o); if (f->win < 0) { f->win = 0; app_alert(1, "[3][There are no more windows.|Please close one that you|do not need.][OK]"); return 0; }
+    wind_str(f->win, WF_NAME, f->title); f->iconified = 0; f->result = 0; f->wide = f->high = f->in_front = f->was = f->scroll_x = f->scroll_y = 0; { EACH(g) if (g->win && g != f && g->tree) cursor(g, 0); }
     if (f->edit) f->idx = strlen(((TEDINFO *)f->tree[f->edit].ob_spec)->te_ptext);
     f->fulled = 0; if (f->tool) wind_set(f->win, WF_BEVENT, 1, 0, 0, 0); wind_open(f->win, &o); sized(f); place(f); if (f->doc) doc_hook(DOC_OPENED, f, NULL); if (f->open) f->open(f, NULL); cursor(f, 1); return 1;
 }
@@ -223,7 +252,7 @@ void ctl_set(CONTROL *c, long v) {
 char *ctl_line(CONTROL *c, char *b, int size) { char *s = field(c) ? etext(c) : c->value < 0 && c->type != CT_DATE ? NULL : c->type == CT_FILES && CLASS(c) ? (char *)CLASS(c)(c, O_GET, c) : nth(ctl_text(c), c->type == CT_DATE ? 0 : c->value); int n = s ? strcspn(s, "\n") : 0; if (n > size - 1) n = size - 1; if (n) memcpy(b, s, n); b[n] = 0; return b; }
 void ctl_enable(CONTROL *c, int on) { FORM *f = c->form; if (on) c->flags &= ~CF_DISABLED; else c->flags |= CF_DISABLED; if (f && f->tree) { OBJECT *o = &f->tree[c->ob]; if (c->type == CT_CHECK || c->type == CT_RADIO) { o[1].ob_state = state_of(c); o[2].ob_state = on ? 0 : OS_DISABLED; } else if (c->type == CT_COMBO && c->max) o[1].ob_state = state_of(c); else if (c->type < CT_COMBO) o->ob_state = state_of(c); ctl_redraw(c); } }
 void ctl_hide(CONTROL *c, int h) { FORM *f = c->form; if (h) c->flags |= CF_HIDDEN; else c->flags &= ~CF_HIDDEN; if (f && f->kind == FK_DESKTOP) { ctl_redraw(c); return; } if (f && f->tree) { int on = f->win && cursor_on; if (on) cursor(f, 0); pages(f); ctl_redraw(c); if (on) cursor(f, 1); } }
-void ctl_focus(CONTROL *c) { FORM *f = c->form; if (!build(f) || !field(c) || c->flags & CF_DISABLED || away(c)) return; if (f->win) cursor(f, 0); f->edit = fob(c); f->idx = strlen(etext(c)); if (f->win) cursor(f, 1); }
+void ctl_focus(CONTROL *c) { FORM *f = c->form; if (!build(f) || !field(c) || c->flags & CF_DISABLED || away(c)) return; if (f->win) cursor(f, 0); f->edit = fob(c); f->idx = strlen(etext(c)); if (f->win) { into_view(f, c); cursor(f, 1); } }
 void menu_enable(MENUITEM *m, int on) { if (menu_tree) menu_ienable(menu_tree, m->ob, on); }
 void menu_check(MENUITEM *m, int on) { if (menu_tree) menu_icheck(menu_tree, m->ob, on); }
 
@@ -314,8 +343,9 @@ static void keypress(FORM *f, int key, int ks) {
     if (a == 13 && (c = flagged(f, CF_DEFAULT)) != NULL) { press(f, c); return; } if (a == 13 && f->edit) return;
     if (k == 0x61) { if ((c = flagged(f, CF_CANCEL)) != NULL) press(f, c); return; }
     if (!f->edit && !(ks & (K_CTRL | K_ALT))) { int i; for (i = 0; i < f->n; i++) { c = &f->ctl[i]; if ((c->type == CT_TABLE || c->type == CT_FILES || c->type == CT_DATE) && !away(c) && CLASS(c)) { CLASS(c)(c, O_KEY, &ks); return; } } }
+    if (!f->edit && SCROLLS(f) && (k == 0x48 || k == 0x50 || k == 0x4b || k == 0x4d || k == 0x47)) { GRECT w; int x = f->scroll_x, y = f->scroll_y; wind_rect(f->win, WF_WORKXYWH, &w); if (k == 0x47) x = y = 0; else if (k == 0x48) y -= ks & 3 ? w.h - app_ch : app_ch; else if (k == 0x50) y += ks & 3 ? w.h - app_ch : app_ch; else x += k == 0x4b ? -2 * app_cw : 2 * app_cw; form_scroll(f, x, y); return; }
     if (!f->edit || !is_top(f)) return;
-    if (a == 9 || k == 0x50 || k == 0x48) { int o = next_edit(f, f->edit, k == 0x48 || ks & 3 ? -1 : 1); cursor(f, 0); f->edit = o; f->idx = strlen(etext(&f->ctl[f->owner[o]])); cursor(f, 1); return; }
+    if (a == 9 || k == 0x50 || k == 0x48) { int o = next_edit(f, f->edit, k == 0x48 || ks & 3 ? -1 : 1); cursor(f, 0); f->edit = o; f->idx = strlen(etext(&f->ctl[f->owner[o]])); into_view(f, &f->ctl[f->owner[o]]); cursor(f, 1); return; }
     if (ks & (K_CTRL | K_ALT)) return;
     graf_mouse(M_OFF, NULL); objc_edit(f->tree, f->edit, key, &f->idx, ED_CHAR); graf_mouse(M_ON, NULL);
     c = &f->ctl[f->owner[f->edit]]; if (c->change && (a >= 32 || a == 8 || a == 27 || a == 127)) c->change(f, c);
@@ -339,11 +369,28 @@ void _form_message(short *m) {
     case WM_MOVED: { int on = cursor_on && is_top(f); if (on) cursor(f, 0); wind_set(f->win, WF_CURRXYWH, r.x, r.y, r.w, r.h); place(f); if (on) cursor(f, 1); break; }
     case WM_SIZED: case WM_FULLED:
         if (!f->sizable) break; cursor(f, 0); if (m[0] == WM_FULLED) { wind_rect(f->win, f->fulled ? WF_PREVXYWH : WF_FULLXYWH, &r); f->fulled = !f->fulled; } else f->fulled = 0;
-        { GRECT i, o; i.x = i.y = 0; i.w = sx(f->w); i.h = sy(f->h); wind_calc(WC_BORDER, parts(f), &i, &o); if (r.w < o.w) r.w = o.w; if (r.h < o.h) r.h = o.h; }          /* never smaller than it was drawn */
+        { GRECT i, o; i.x = i.y = 0; i.w = sx(f->w); i.h = sy(f->h); if (f->parts & WP_BOTTOM) i.w = 12 * app_cw; if (f->parts & WP_RIGHT) i.h = 4 * app_ch; wind_calc(WC_BORDER, parts(f), &i, &o); if (r.w < o.w) r.w = o.w; if (r.h < o.h) r.h = o.h; }          /* never smaller than it was drawn, unless it can scroll */
         wind_set(f->win, WF_CURRXYWH, r.x, r.y, r.w, r.h); sized(f); place(f); form_redraw(f); cursor(f, 1); break;
+    case WM_ARROWED: { int x = f->scroll_x, y = f->scroll_y, dx = r.x; wind_rect(f->win, WF_WORKXYWH, &r); switch (dx) { case 0: y -= r.h - app_ch; break; case 1: y += r.h - app_ch; break; case 2: y -= app_ch; break; case 3: y += app_ch; break; case 4: x -= r.w - 4 * app_cw; break; case 5: x += r.w - 4 * app_cw; break; case 6: x -= 2 * app_cw; break; case 7: x += 2 * app_cw; } form_scroll(f, x, y); break; }
+    case WM_VSLID: case WM_HSLID: { int at = r.x; wind_rect(f->win, WF_WORKXYWH, &r); if (m[0] == WM_VSLID) form_scroll(f, f->scroll_x, (int)((long)(f->tree->ob_height - r.h) * at / 1000)); else form_scroll(f, (int)((long)(f->tree->ob_width - r.w) * at / 1000), f->scroll_y); break; }
     case WM_ICONIFY: cursor(f, 0); f->iconified = 1; wind_set(f->win, WF_ICONIFY, r.x, r.y, r.w, r.h); place(f); break;
-    case WM_UNICONIFY: f->iconified = 0; wind_set(f->win, WF_UNICONIFY, r.x, r.y, r.w, r.h); place(f); cursor(f, 1); break;
+    case WM_UNICONIFY: f->iconified = 0; wind_set(f->win, WF_UNICONIFY, r.x, r.y, r.w, r.h); sized(f); place(f); if (f->sizable) form_redraw(f); cursor(f, 1); break;
     }
+}
+/* the window events. Looking at what has become of the windows, instead of at messages, finds everything: also what the program itself has done */
+static int windows_changed(void) {              /* 1: a routine has run, and may have opened or closed windows */
+    EACH(f) if (f->win && (f->resize || f->move || f->front || f->iconify)) {
+        GRECT r; HANDLER h = NULL; int top;
+        if (f->was != f->iconified) { f->was = f->iconified; h = f->iconify; }
+        else if (!f->iconified) {
+            wind_rect(f->win, WF_WORKXYWH, &r);
+            if (r.w != f->wide || r.h != f->high) { if (!f->wide) { f->left = r.x; f->top = r.y; } f->wide = r.w; f->high = r.h; h = f->resize; }
+            else if (r.x != f->left || r.y != f->top) { f->left = r.x; f->top = r.y; h = f->move; }
+        }
+        if (!h && f->front && (top = is_top(f)) != f->in_front) { f->in_front = top; h = f->front; }
+        if (h) { h(f, NULL); return 1; }
+    }
+    return 0;
 }
 static FORM *top_form(void) { short w, d; wind_get(0, WF_TOP, &w, &d, &d, &d); return by_window(w); }
 FORM *_form_window(int w) { return by_window(w); }
@@ -371,6 +418,7 @@ void _form_windows(int open) {
 }
 short _click_x, _click_y;                       /* where the last click was: dragging starts there */
 static int event(int poll) {
+    { int n_ = 0; while (!quit && windows_changed() && ++n_ < 20) ; if (quit) return 0; }          /* not for ever, if a routine always moves its window */
     static long waited; int seen = 0; short m[8], x, y, b, ks, key, n; int e; if (_desk_form) desk_hook(DESK_RUN, _desk_form, NULL, NULL); e = evnt_multi(MU_MESAG | MU_BUTTON | MU_KEYBD | (hook_ms || poll || (seen = wants_over()) || (_desk_form && _desk_form->palette) ? MU_TIMER : 0), 2, 1, 1, 0, NULL, 0, NULL, m, poll ? 0 : seen && (!hook_ms || hook_ms > 100) ? 100 : hook_ms ? hook_ms : 1000, &x, &y, &b, &ks, &key, &n);
     if (e & MU_TIMER && !poll) { int go = !seen || hook_ms <= 100; if (!go) { waited += 100; if (waited >= hook_ms) { waited = 0; go = 1; } } if (go && hook_timer && hook_ms) hook_timer(); }
     if (seen && !quit) { look_over(x, y); if (e & MU_TIMER && e == MU_TIMER) { if (_bury) _bury(); } }

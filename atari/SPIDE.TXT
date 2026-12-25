@@ -3,8 +3,8 @@ SpIDE - a visual development environment for the Atari
 
 SPIDE.PRG, SPASM.TTP (assembler), SPCC.TTP (C compiler) and the folder
 LIB belong in one folder. Start SpIDE from there. It needs 80 columns
-(ST medium or high resolution, or better) and about 1.6 MB to build a
-program with forms, 2 MB with a background.
+(ST medium or high resolution, or better) and about 1.7 MB to build a
+program with forms, 2.2 MB with a background.
 
 A first program
   1. Project, File > New project. Give a name, choose assembler, C or both.
@@ -40,9 +40,15 @@ Combo boxes, spin boxes, sliders, progress bars and tabs
 Pictures and layout
   Image     asks for an .IMG file. Files: A.IMG|B.IMG has two pictures;
             ctl_set(&main_led, 1) shows the second one.
-  Form properties, "Can be sized"; then Across and Down of each object
-  say whether it stays, stays in the middle, keeps to the other side or
-  grows with the window.
+  Inspector (F10): the properties and events of what you click, in a
+  window beside the form. Choose a line and type, or double-click it.
+  Containers: what is inside a box, tabs or pages belongs to it and moves
+  with it. Project, Structure shows what lies in what.
+  Anchors (properties): click the sides that an object is tied to when
+  the window grows; both: it grows too. "Shares the width": two objects
+  beside each other both grow.
+  Form properties, Window: title bar, close, full and icon box, "Can be
+  sized", and scroll bars for a form that is bigger than its window.
   By code: ctl_hide, ctl_move, ctl_size, ctl_set; c is the object that
   the event is about, and c->tag the number you gave it.
 
@@ -66,6 +72,19 @@ Backgrounds, icons, tables and tool bars
   Drop      an event of every object: drop_text() has a line for each
             thing, a file's path. Over: the mouse comes or goes.
   form_new(&frm_lister) makes another window like that form.
+
+What can a routine do?
+  Edit, Insert action (Shift-Help): show a form, ask yes or no, hide an
+  object... Choose what to do and for which form or object, and Insert
+  writes it in the language of the file. At the top it says what the
+  event gives you. In the designer Shift-Help goes to the routine of the
+  chosen object first. LIB\ACTIONS.TXT has the actions; add your own.
+
+Windows
+  A window is a form: New form, then form_show(&frm_name), or an entry of
+  the menu bar opens it. Its events, in Project, Events: Resize (also
+  once when it opens; f->wide, f->high), Move, Front (f->in_front),
+  Iconify (f->iconified). In BASIC WINWIDTH, WINHEIGHT, WINFRONT, WINICON.
 
 Drawing (LIB\DRAW.H)
   A Draw routine only draws: 0,0 is the top left corner, and other

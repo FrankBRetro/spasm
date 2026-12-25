@@ -1,0 +1,44 @@
+menu File|New project
+type ACT
+clicktext CHOICE
+clicktext Window + background
+key Return
+fsel C:\P\ACT.PRJ
+expect BACK.FRM
+clicktext List
+drag 330 96 460 156
+clicktext BACK.FRM
+clicktext BACK.FRM 2
+clicktext Icon
+click 340 136
+menu Project|Events
+clicktext it is double-clicked
+key ShiftHelp
+expect icon1
+expect is double-clicked
+shot t0.ppm
+key Return
+shot t1.ppm
+CODE
+key ShiftHelp
+type draw
+shot t2.ppm
+clicktext Close
+key ShiftHelp
+type yes
+key Return
+shot t3.ppm
+menu Window|Project
+clicktext BACK.FRM 2
+key Esc
+menu Project|Events
+clicktext it has to be drawn
+key ShiftHelp
+expect Choose a colour
+shot t4.ppm
+key Down
+key Return
+shot t5.ppm
+key ^B
+expect Done
+key ^Q

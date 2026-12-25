@@ -101,6 +101,7 @@ These belong in the Draw procedure of a canvas or document. 0,0 is its top left 
 - `PLOT x,y`, `LINE x0,y0,x1,y1`, `BOX x0,y0,x1,y1`, `CIRCLE x,y,r`, `ELLIPSE x,y,rx,ry`; filled: `PBOX PCIRCLE PELLIPSE`
 - `TEXT x,y,a$` (x,y is the top left corner), `INVERT x,y,w,h`; `TEXTWIDTH(a$)`, `TEXTHEIGHT`
 - `AREAX AREAY AREAW AREAH`: the part that is needed now
+- In a window's Resize, Front and Iconify procedures: `WINWIDTH` and `WINHEIGHT` (the room inside, in pixels), `WINFRONT`, `WINICON`
 - In a Click procedure: `MOUSEX`, `MOUSEY`, `CLICKS`, and `WHILE DRAGGING ... WEND` until the button is let go
 
 ### Documents

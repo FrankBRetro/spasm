@@ -1,0 +1,27 @@
+menu File|New project
+type TODAY
+clicktext Desk accessory
+clicktext BASIC
+key Return
+fsel C:\P\TODAY.PRJ
+expect Canvas
+clicktext Label
+drag 314 82 480 98
+clicktext Button
+click 314 114
+key Return
+expect Button properties
+key Tab
+key Esc
+type Now
+key Return
+shot e0.ppm
+clicktext Now 2
+expect main_button1_click
+type main_label1.text$=DATE$+"  "+TIME$
+shot e1.ppm
+key ^T
+clicktext Now
+shot e2.ppm
+close
+key ^Q

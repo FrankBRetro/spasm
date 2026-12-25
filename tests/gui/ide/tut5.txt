@@ -1,0 +1,38 @@
+menu File|New project
+type BOARD
+clicktext Window + background
+clicktext BASIC
+key Return
+fsel C:\P\BOARD.PRJ
+expect BACK.FRM
+clicktext Label
+drag 314 82 440 98
+key Return
+expect Label properties
+shot d0.ppm
+key Tab
+key Esc
+type Buy some milk
+key Return
+clicktext BACK.FRM
+clicktext BACK.FRM 2
+clicktext Icon
+click 340 136
+shot d1.ppm
+menu Project|Events
+clicktext it is double-clicked
+key ShiftHelp
+expect Show a form
+shot d2.ppm
+key Return
+expect main.show
+shot d3.ppm
+key ^T
+expect Buy some milk
+shot d4.ppm
+close
+absent Buy some milk
+click 68 96 2
+expect Buy some milk
+key ^Q
+key ^Q
