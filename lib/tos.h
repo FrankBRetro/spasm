@@ -45,6 +45,7 @@ long Kbshift(int a);
 void *Physbase(void);
 void *Logbase(void);
 long Getrez(void);
+long Keytbl(void);                              /* where the three tables are that tell which letter a key has: plain, with Shift, with Caps Lock */
 long Setscreen(void *log, void *phys, int rez);
 long Setpalette(const short *pal);
 long Setcolor(int a, int b);
@@ -62,7 +63,7 @@ long Fdatime(void *t, int h, int set);
 long Ssystem(int mode, long a, long b);
 long Cconrs(char *buf);
 /* only MiNT and the like have these; elsewhere they return -32 */
-long Finstat(int h); long Pkill(int pid, int signal); long Psetpgrp(int pid, int group); long Psignal(int signal, void (*handler)(long signal));          /* background programs: see task.h */
+long Finstat(int h); long Pkill(int pid, int signal); long Prenice(int pid, int by); long Psetpgrp(int pid, int group); long Psignal(int signal, void (*handler)(long signal)); long Syield(void);          /* background programs: see task.h */
 long Dopendir(const char *path, int mode); long Dreaddir(int size, long handle, char *buf); long Dclosedir(long handle);          /* long names: folder_read is easier */
 long Fxattr(int link, const char *path, void *attributes); long Dpathconf(const char *path, int what);
 typedef struct { char reserved[21]; char d_attrib; unsigned short d_time, d_date; long d_length; char d_fname[14]; } DTA;

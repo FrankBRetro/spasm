@@ -33,12 +33,17 @@ double fmod(double x, double y) {               /* exact: the remainder of a lon
 #ifdef __HAVE_FPU__
 double sqrt(double x) { asm("\tfsqrt.d\t8(a6),fp0"); }
 #else
-double sqrt(double x) {                         /* bit by bit, correctly rounded */
-    V v; int e, i; U m, r = 0, q = 0, b; v.d = x; if (v.u << 1 == 0 || x != x || v.u == (U)0x7ff << 52) return x; if (v.u >> 63) return (x - x) / (x - x);
+/* 15 bits with whole numbers, two of Newton's steps with doubles, and then the last bit is put right: the difference of the squares is small enough for 64 bits */
+double sqrt(double x) {
+    V v, y; int e; U m, q; unsigned int h, s; long long d; v.d = x;
+    if (v.u << 1 == 0 || x != x || v.u == (U)0x7ff << 52) return x; if (v.u >> 63) return (x - x) / (x - x);
     e = EXPO(v.u); m = v.u & (((U)1 << 52) - 1); if (e) m |= (U)1 << 52; else { e = 1; while (!(m >> 52)) { m <<= 1; e--; } }
-    e -= 1023; if (e & 1) m <<= 1; e >>= 1; m <<= 1;
-    for (b = (U)1 << 53, i = 0; i < 54; i++, b >>= 1) { U t = r + b; if (t <= m) { r = t + b; m -= t; q += b; } m <<= 1; }
-    if (m) q += q & 1; v.u = (q >> 1) + ((U)(e + 1022) << 52); return v.d;
+    e -= 1023; v.u = (m & (((U)1 << 52) - 1)) | (U)(1023 + (e & 1)) << 52; if (e & 1) m <<= 1; e >>= 1;                /* 1 to 4, and its root is 1 to 2 */
+    h = (unsigned int)(m >> 24); s = 8192 + (h >> 15); s = (s + h / s) >> 1; s = (s + h / s) >> 1; s = (s + h / s) >> 1;
+    y.d = (double)(int)s; y.u -= (U)14 << 52; y.d = y.d + v.d / y.d; y.u -= (U)1 << 52; y.d = y.d + v.d / y.d; y.u -= (U)1 << 52;
+    q = y.u >> 52 >= 1024 ? ((U)1 << 53) - 1 : (y.u & (((U)1 << 52) - 1)) | (U)1 << 52; m <<= 52;
+    for (;;) { d = (long long)(m - q * q); if (d > (long long)q) q++; else if (d <= -(long long)q) q--; else break; }
+    v.u = q + ((U)(e + 1022) << 52); return v.d;
 }
 #endif
 double hypot(double x, double y) { double t; x = fabs(x); y = fabs(y); if (isinf(x) || isinf(y)) return HUGE_VAL; if (x < y) { t = x; x = y; y = t; } if (x == 0) return 0; t = y / x; return x * sqrt(1 + t * t); }

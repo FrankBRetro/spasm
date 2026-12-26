@@ -5,6 +5,10 @@
 #   make atari           the Atari programs only; or one of them: make spide, make spasm-ttp, make spcc-ttp
 #   make atari CPU=68030 the same for another processor, in atari-68030/ (68030, 68882 or 68040)
 #   make project PRJ=dir/NAME.PRJ [DEBUG=1]     any SpIDE project, as Build in SpIDE does it: dir/NAME.PRG or .TOS
+#   WITH=keyboard,looks WITHOUT=themes   with spide or project: parts of the form library that go into the program, or not, whatever the
+#                        project says (hints, keyboard, themes, looks, glass)
+#   make spide-mac       SpIDE for SpriNTtoMac, in atari-mac/: for the 68030, with keyboard control and the looks of other systems,
+#                        which would be too much for a small ST. The sources are the same
 #   make test            all the tests (needs python3)
 #   make install         copies the tools and the library below PREFIX (/usr/local)
 #   make clean
@@ -24,6 +28,7 @@ $(error CPU is 68000, 68030, 68882 or 68040)
 endif
 OUT := atari$(if $(filter-out 68000,$(CPU)),-$(CPU))
 TMP := build/$(CPU)
+PARTS := $(if $(WITH),-with=$(WITH)) $(if $(WITHOUT),-without=$(WITHOUT))
 
 SPASM_C := $(wildcard src/*.c)
 SPCC_C  := $(wildcard cc/*.c)
@@ -35,7 +40,7 @@ IDE_ALL := $(wildcard ide/*)
 LIBDIR  := $(CURDIR)/lib
 TOS     := bin/spasm -quiet -nosym -Ftos -tos-flags=7
 
-.PHONY: all tools library atari spide spasm-ttp spcc-ttp atari-files project test install clean
+.PHONY: all tools library atari spide spide-mac spasm-ttp spcc-ttp atari-files project test install clean
 all: tools atari
 
 # ---- for this computer ----
@@ -58,6 +63,8 @@ lib/%.lib: lib/%.c bin/spcc $(wildcard lib/*.h)
 # ---- the Atari programs ----
 atari: spide spasm-ttp spcc-ttp atari-files
 spide: $(OUT)/SPIDE.PRG
+spide-mac:
+	$(MAKE) spide atari-files CPU=68030 WITH=hints,keyboard,themes,looks,glass OUT=atari-mac TMP=build/mac
 spasm-ttp: $(OUT)/SPASM.TTP
 spcc-ttp: $(OUT)/SPCC.TTP
 $(OUT)/SPASM.TTP: $(SPASM_C) $(wildcard src/*.h) $(LIB_ALL) bin/spasm bin/spcc
@@ -69,12 +76,16 @@ $(OUT)/SPCC.TTP: $(SPCC_C) cc/cc.h $(LIB_ALL) bin/spasm bin/spcc
 	bin/spcc -quiet -Llib $(CPUFLAGS) -o $(TMP)/spcc.s $(SPCC_C)
 	$(TOS) -DSTACK=49152 -o $@ $(TMP)/spcc.s
 # SpIDE is a SpIDE project: a copy with the file names an Atari would show
-$(OUT)/SPIDE.PRG: $(IDE_ALL) $(LIB_ALL) bin/spasm bin/spcc bin/spform
+$(OUT)/SPIDE.PRG: $(IDE_ALL) $(LIB_ALL) bin/spasm bin/spcc bin/spform $(TMP)/parts
 	@mkdir -p $(OUT) $(TMP)/ide
 	@for f in ide/*; do n=$$(basename $$f); case $$n in *.c) n=$$(echo $$n | tr a-z A-Z);; esac; cp $$f $(TMP)/ide/$$n; done
-	bin/spform "-L$(LIBDIR)" $(TMP)/ide/SPIDE.PRJ
+	bin/spform "-L$(LIBDIR)" $(PARTS) $(TMP)/ide/SPIDE.PRJ
 	bin/spcc $(CPUFLAGS) @$(TMP)/ide/BUILD.RSP
 	$(TOS) -DSTACK=24576 -o $@ $(TMP)/ide/BUILD.S
+# changes when other parts are wanted
+$(TMP)/parts: FORCE
+	@mkdir -p $(TMP); echo "$(PARTS)" | cmp -s - $@ || echo "$(PARTS)" > $@
+FORCE:
 atari-files: $(LIB_ALL)
 	@mkdir -p $(OUT)/LIB
 	@cp ide/SPIDE.TXT LICENSE $(OUT)/
@@ -85,7 +96,7 @@ PRJDIR := $(dir $(PRJ))
 PRJOUT = $(basename $(PRJ)).$(shell grep -q "^kind accessory" "$(PRJ)" && echo ACC || { grep -q "^forms 1" "$(PRJ)" && echo PRG || echo TOS; })
 project: tools $(LIB_ALL)
 	@test -f "$(PRJ)" || { echo 'usage: make project PRJ=dir/NAME.PRJ [DEBUG=1]'; exit 1; }
-	bin/spform "-L$(LIBDIR)" $(if $(DEBUG),-g) "$(PRJ)"
+	bin/spform "-L$(LIBDIR)" $(PARTS) $(if $(DEBUG),-g) "$(PRJ)"
 	bin/spcc "@$(PRJDIR)BUILD.RSP"
 	bin/spasm -quiet -align -Ftos $(if $(DEBUG),"-dbg=$(PRJDIR)BUILD.DBG") -o "$(PRJOUT)" "$(PRJDIR)BUILD.S"
 	@ls -l "$(PRJOUT)"

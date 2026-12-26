@@ -173,7 +173,7 @@ static Val primary(char **pp) {
     Sym *s = lookup(id);
     if (s->pass >= g_pass - 1 && s->kind != K_NONE && s->pass > 0) {
         if (s->kind == K_EQUR || s->kind == K_REG) { error("register symbol <%s> in an expression", id); return num(0); }
-        if (s->kind == K_FEQU) return num(ext_to_int(s->f));
+        if (s->kind == K_FEQU) return num(ext_to_int(*s->f));
         Val v = s->val;
         if (s->pass != g_pass) v.fwd = true;
         return v;

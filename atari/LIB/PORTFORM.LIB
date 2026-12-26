@@ -1,0 +1,190 @@
+spcc1 1720
+00_portform_fsel
+_portform_fsel:
+	link	a6,#-304
+	movem.l	a2-a3,-(sp)
+	move.l	8(a6),a3
+	move.l	#92,-(sp)
+	move.l	a3,-(sp)
+	jsr	_strrchr
+	add.l	#8,sp
+	move.l	d0,a2
+	move.b	#0,-300(a6)
+	move.b	#0,-260(a6)
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l2
+	move.l	#39,-(sp)
+	pea	1(a2)
+	pea	-300(a6)
+	jsr	_strncat
+	add.l	#12,sp
+	move.l	a2,d0
+	add.l	#1,d0
+	sub.l	a3,d0
+	move.l	d0,-(sp)
+	move.l	a3,-(sp)
+	pea	-260(a6)
+	jsr	_strncat
+	add.l	#12,sp
+.l2:
+	move.l	#128,-(sp)
+	move.l	12(a6),-(sp)
+	pea	-260(a6)
+	jsr	_strncat
+	add.l	#12,sp
+	pea	-300(a6)
+	move.l	20(a6),-(sp)
+	pea	-260(a6)
+	jsr	_file_pick
+	add.l	#12,sp
+	ext.l	d0
+	move.l	16(a6),a0
+	move.w	d0,(a0)
+	move.l	16(a6),a0
+	move.w	(a0),d0
+	ext.l	d0
+	tst.l	d0
+	beq	.l3
+	move.l	#92,-(sp)
+	pea	-260(a6)
+	jsr	_strrchr
+	add.l	#8,sp
+	move.l	d0,a2
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l4
+	move.l	a2,d0
+	add.l	#1,d0
+	bra	.l5
+.l4:
+	lea	-260(a6),a0
+	move.l	a0,d0
+.l5:
+	move.l	d0,-(sp)
+	move.l	12(a6),-(sp)
+	jsr	_strcpy
+	add.l	#8,sp
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l6
+	move.b	#0,1(a2)
+	pea	-260(a6)
+	move.l	a3,-(sp)
+	jsr	_strcpy
+	add.l	#8,sp
+	pea	-300(a6)
+	move.l	a3,-(sp)
+	jsr	_strcat
+	add.l	#8,sp
+.l6:
+.l3:
+	move.l	#1,d0
+.l1:
+	movem.l	(sp)+,a2-a3
+	unlk	a6
+	rts
+00_portform_evnt_multi
+_portform_evnt_multi:
+	link	a6,#-20
+	movem.l	d3/a2,-(sp)
+	move.l	64(a6),a2
+	move.l	28(a6),d0
+	ext.l	d0
+	move.w	d0,-8(a6)
+	move.l	32(a6),d0
+	ext.l	d0
+	move.w	d0,-6(a6)
+	move.l	36(a6),d0
+	ext.l	d0
+	move.w	d0,-4(a6)
+	move.l	40(a6),d0
+	ext.l	d0
+	move.w	d0,-2(a6)
+	move.l	48(a6),d0
+	ext.l	d0
+	move.w	d0,-16(a6)
+	move.l	52(a6),d0
+	ext.l	d0
+	move.w	d0,-14(a6)
+	move.l	56(a6),d0
+	ext.l	d0
+	move.w	d0,-12(a6)
+	move.l	60(a6),d0
+	ext.l	d0
+	move.w	d0,-10(a6)
+	move.l	92(a6),-(sp)
+	move.l	88(a6),-(sp)
+	move.l	84(a6),-(sp)
+	move.l	80(a6),-(sp)
+	move.l	76(a6),-(sp)
+	move.l	72(a6),-(sp)
+	move.l	68(a6),-(sp)
+	move.l	a2,-(sp)
+	pea	-16(a6)
+	move.l	44(a6),-(sp)
+	pea	-8(a6)
+	move.l	24(a6),-(sp)
+	move.l	20(a6),-(sp)
+	move.l	16(a6),-(sp)
+	move.l	12(a6),-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_evnt_multi
+	add.l	#64,sp
+	move.l	d0,d3
+	move.l	d3,d0
+	and.l	#16,d0
+	tst.l	d0
+	beq	.l8
+	tst.l	_hook_first
+	beq	.l9
+	move.l	a2,-(sp)
+	move.l	_hook_first,d0
+	move.l	d0,a0
+	jsr	(a0)
+	add.l	#4,sp
+	tst.l	d0
+	beq	.l9
+	move.w	#0,(a2)
+	bra	.l10
+.l9:
+	cmp.w	#50,(a2)
+	beq	.l12
+	cmp.w	#10,(a2)
+	beq	.l12
+	cmp.w	#20,(a2)
+	blt	.l11
+	cmp.w	#40,(a2)
+	bge	.l11
+	tst.l	_portform_own
+	beq	.l13
+	move.w	6(a2),d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	move.l	_portform_own,d0
+	move.l	d0,a0
+	jsr	(a0)
+	add.l	#4,sp
+	tst.l	d0
+	bne	.l11
+.l13:
+.l12:
+	move.l	a2,-(sp)
+	jsr	__form_message
+	add.l	#4,sp
+	cmp.w	#50,(a2)
+	beq	.l14
+	move.w	#0,(a2)
+.l14:
+.l11:
+.l10:
+.l8:
+	move.l	d3,d0
+	ext.l	d0
+.l7:
+	movem.l	(sp)+,d3/a2
+	unlk	a6
+	rts
+20_portform_own
+	even
+_portform_own:	ds.b	4

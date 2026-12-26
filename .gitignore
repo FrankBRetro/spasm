@@ -14,3 +14,4 @@ FORMS.H
 tests/gui/*.PRG
 lib/*.lib
 EXPORTS.H
+atari-mac/

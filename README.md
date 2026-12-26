@@ -12,6 +12,7 @@ welcome (AI-WELCOME.md).
     make                  builds bin/ (Mac or Linux) and atari/ (copy that folder to the Atari)
     make spide            one Atari program: spide, spasm-ttp or spcc-ttp
     make atari CPU=68030  the Atari programs for another processor, in atari-68030/
+    make spide-mac        SpIDE for SpriNTtoMac: keyboard control, other systems' looks and see-through windows, in atari-mac/
     make project PRJ=dir/NAME.PRJ    any project made with SpIDE, without SpIDE
     make test             runs all the tests (needs python3)
     make install          copies the tools to /usr/local/bin

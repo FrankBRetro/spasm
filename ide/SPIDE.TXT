@@ -77,6 +77,14 @@ Backgrounds, icons, tables and tool bars
   form_new(&frm_lister) makes another window like that form.
   Pictures: Project > Picture... draws them.
   Themes: a menu entry with  click=theme_choose  is all it takes.
+  Hint, in the Inspector: a few words that show when the mouse rests on
+  the object. Project > Settings also has Keyboard for all (Tab, Space,
+  underlined letters, F10 for the menus) and Other systems' looks:
+  Haiku, Windows 95, Amiga, Mac, NeXTSTEP, RISC OS, for fast machines.
+  Old C sources for gcc and gemlib: a file with  #include <port.h>  and
+  then  #include "OLD.C"  uses them as they are. See PORT.H.
+  See-through windows are for SpriNTtoMac: See-through in the Inspector
+  says for each object whether its background is.
 
 What can a routine do?
   Edit, Insert action (Shift-Help): show a form, ask yes or no, hide an

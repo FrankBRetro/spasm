@@ -1,0 +1,13 @@
+project "Look"
+type c
+forms 1
+multitask 1
+with hints keyboard looks
+file "MAIN.FRM"
+file "LOOKS.C"
+menu "File"
+ item "Open..." click=open_it
+ item "Theme..." click=theme_choose
+ line
+ item "Show hints" click=hints_menu
+ item "Quit\t^Q" click=app_quit

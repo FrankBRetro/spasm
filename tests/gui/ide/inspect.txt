@@ -17,6 +17,16 @@ clicktext Across 2
 clicktext share
 expect share
 shot i1.ppm
+clicktext See-through
+clicktext See-through 2
+clicktext yes
+expect yes
+shot i4.ppm
+click 606 292
+click 606 292
+click 606 292
+clicktext Hidden
+expect no
 clicktext Hidden 2
 expect yes
 clicktext Name

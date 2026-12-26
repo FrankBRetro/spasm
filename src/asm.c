@@ -57,7 +57,7 @@ int ci_cmp(const char *a, const char *b) {
  * label, no macro; the bytes too, if it mentions no symbol; 3: only a label; 4: data without symbols. */
 static bool no_known;
 typedef struct { uint8_t st, sz, off, n; union { struct { int16_t id; uint8_t sig, b[9]; } i; struct { Sym *s; char *scope; } l; struct { uint8_t *d; int32_t len; } p; } u; } Known;
-typedef struct { char *name; char **line; int n; Known *known; int pass; } File;
+typedef struct { char *name; char *text; char **line; int n; Known *known; int pass; } File;
 typedef struct Macro { char *name; char **line; int n; struct Macro *next; } Macro;
 enum { FR_FILE, FR_MACRO, FR_REPT };
 #define MAXARG 36
@@ -171,7 +171,7 @@ static File *load(const char *name) {
     if (ferror(h)) { fclose(h); free(b); return NULL; }
     fclose(h);
     add_dep(path);
-    File *f = xmalloc(sizeof *f); f->name = path; f->n = 0; f->line = NULL; f->known = NULL; f->pass = 0;
+    File *f = xmalloc(sizeof *f); f->name = path; f->text = b; f->n = 0; f->line = NULL; f->known = NULL; f->pass = 0;
     int cap = 1; for (size_t i = 0; i < len; i++) if (b[i] == '\n' || b[i] == '\r' || !b[i]) cap++;
     f->line = xmalloc(sizeof(char *) * (size_t)cap);
     for (char *p = b, *e = b + len; p < e;) {
@@ -394,7 +394,7 @@ void emit_space(int64_t n, int fill) {
 }
 static void add_reloc(Val v, int size, bool pcrel, int adj) {
     if (cur->type >= S_BSS) { error("data in a BSS section"); return; }
-    if (cur->nrel == cur->crel) cur->rel = xrealloc(cur->rel, sizeof(Reloc) * (cur->crel = cur->crel ? cur->crel * 2 : 256));
+    if (cur->nrel == cur->crel) cur->rel = xrealloc(cur->rel, sizeof(Reloc) * (cur->crel = cur->crel < 4096 ? cur->crel * 2 + 256 : cur->crel + cur->crel / 4));
     Reloc *r = &cur->rel[cur->nrel++];
     r->off = (uint32_t)cur->size; r->size = (uint8_t)size; r->pcrel = pcrel; r->pcadj = (int8_t)adj;
     r->sect = v.ext ? NULL : v.base; r->ext = v.ext; r->add = v.v; r->line = g_line(); r->file = g_file();
@@ -823,7 +823,7 @@ static void directive(const Dir *d, char sz, char *p, char *label, bool global) 
         return;
     case D_FEQU: fequ: {
         if (!label) { error("missing symbol name"); return; }
-        Ext f = fexpr(&p); check_end(p); Sym *s = define(label, K_FEQU, abs_val(0)); s->f = f; return; }
+        Ext f = fexpr(&p); check_end(p); Sym *s = define(label, K_FEQU, abs_val(0)); if (!s->f) s->f = xmalloc(sizeof f); *s->f = f; return; }
     case D_EQUR: {
         if (!label) { error("missing symbol name"); return; }
         int r = parse_reg(&p); if (r < 0) error("register expected"); define(label, K_EQUR, abs_val(r))->reg = r; return; }
@@ -936,6 +936,10 @@ static Known *learn;
 static bool forget_known(void) {
     bool r = false; for (int i = 0; i < nfiles; i++) if (files[i]->known) { free(files[i]->known); files[i]->known = NULL; r = true; }
     for (Frame *f = fr; f; f = f->up) f->known = NULL; if (r) no_known = true; return r;
+}
+/* after the last pass, before the output is made: its room comes from this */
+void forget_sources(void) {
+    forget_known(); for (int i = 0; i < nfiles; i++) { free(files[i]->text); files[i]->text = NULL; free(files[i]->line); files[i]->line = NULL; files[i]->n = 0; }
 }
 static uint8_t opt_sig(void) { return (uint8_t)(O.cpu ^ O.cpu >> 7 ^ O.cpu >> 14 ^ (unsigned)O.opt << 7); }
 static void insn(int id, char sz, char *p, Known *k) {

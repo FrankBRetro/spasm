@@ -343,10 +343,12 @@ _b_c:
 	move.l	a2,d0
 	move.l	(sp)+,d1
 	sub.l	d1,d0
-	move.l	#90,d1
+	move.l	#96,d1
 	jsr	__divsi
-	move.l	#90,d1
-	jsr	__mulsi
+	move.l	d0,d1
+	lsl.l	#1,d0
+	add.l	d1,d0
+	lsl.l	#5,d0
 	move.l	d0,-(sp)
 	move.l	_b_form,a0
 	lea	16(a0),a0

@@ -4,6 +4,7 @@ int gemtrap(void *pb, int which);
 static short _global[15], _intin[132], _intout[132], _ptsin[260], _ptsout[24];     /* nobody else needs to see them. The AES has arrays of its own, since it may call us back to draw */
 static short _aesin[132], _aesout[34], acontrol[5];
 int aes_info(int n) { return _global[n]; }
+short *_aes_array(void) { return _global; }
 static short control[12]; static long addrin[4], addrout[2];
 static void *aespb[6] = { acontrol, _global, _aesin, _aesout, addrin, addrout }, *vdipb[5] = { control, _intin, _ptsin, _intout, _ptsout };
 #define I _aesin

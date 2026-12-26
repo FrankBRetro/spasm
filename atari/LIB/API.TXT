@@ -158,6 +158,12 @@ void theme_choose(FORM *f, CONTROL *c);|A window in which the user chooses the c
 int theme_set(const char *name, int look);|Chooses a theme.|name="Atari", "Dune", "Lagoon"... as EdWord has them|look=0 the system's, 1 bevelled, 2 flat, 3 round, -1 as it is|=0 if there is no such theme
 const char *theme_name(void);|Which theme is it?|=its name
 
+@Hints|HINT.H
+void hints_menu(FORM *f, CONTROL *c);|Turns the hints on or off, with a tick, and remembers it. Give it to a menu entry as its Click routine.|f=not used: NULL|c=not used: NULL
+void hints_show(int on);|Turns the hints on or off. The Help key shows them in any case.|on=1 on, 0 off
+int hints_shown(void);|Are the hints on?|=1 if they are
+void ctl_hint(CONTROL *c, const char *text);|Gives an object another hint while the program runs.|c=the object, such as &main_name|text=a few words; they are not copied. NULL: none
+
 @Sounds|SOUND.H
 +s=the sound, from sound_load or sound_new
 +rate=so many frames are a second: 12517, 25033, 44100...
@@ -253,6 +259,7 @@ void ctl_hide(CONTROL *c, int hide);|Hides an object, or shows it again.|hide=1 
 void ctl_move(CONTROL *c, int x, int y);|Moves an object. c->x and c->y tell where it is.|x,y=the place in the form, as in the designer: 8 x 16 is a letter
 void ctl_size(CONTROL *c, int w, int h);|Gives an object another size. c->w and c->h tell it.|w,h=the size, as in the designer: 8 x 16 is a letter
 void ctl_focus(CONTROL *c);|Puts the cursor into an edit field, or gives the keys to a grid.
+void ctl_glass(CONTROL *c, int how);|Makes the background of an object see-through on SpriNTtoMac, or solid. Only in projects with the option "See-through windows".|c=the object, such as &main_name|how=GLASS_YES, GLASS_NO or GLASS_USUAL
 void ctl_redraw(CONTROL *c);|Draws an object again: for a canvas, its Draw routine is called.
 char *ctl_line(CONTROL *c, char *buf, int size);|Copies the chosen line of a list or combo box.|buf=gets the line, "" if there is none|size=how many bytes buf has room for|=buf
 void ctl_rect(CONTROL *c, GRECT *r);|Tells where an object is on the screen.|r=gets x, y, w and h
@@ -544,12 +551,15 @@ long Tgetdate(void);|Gives the date.|=day, month * 32, (year - 1980) * 512
 long Tgettime(void);|Gives the time.|=seconds / 2, minute * 32, hour * 2048
 long Setexc(int number, void *vector);|Reads or changes an exception vector.|number=address / 4|vector=the new one, or -1 only asks|=the old one
 long Finstat(int h);|Tells how many letters can be read from a pipe or terminal now. MiNT only.|h=the file handle|=how many letters
+long Syield(void);|Lets the other programs run, and comes back when it is this one's turn again. MiNT only.|=0
+long Prenice(int pid, int by);|Changes how nice a process is: the nicer, the less of the processor it gets while others want it. MiNT only.|pid=the process|by=added to what it is: -20 to 20; 0 only tells|=what it is now, or below -20: an error
 long Pkill(int pid, int signal);|Sends a signal to a process; a negative pid: to a process group. MiNT only.|pid=the process; below 0: a group|signal=15 asks it to end, 9 ends it|=0 if it worked
 long Psetpgrp(int pid, int group);|Puts a process into a process group. MiNT only.|pid=the process, 0 is this one|group=its new group, 0 for its own number|=the group
 long Psignal(int signal, void (*handler)(long signal));|Gives this program a routine for a signal. MiNT only.|signal=which one, 13 for a pipe without a reader|handler=your routine; 0: as usual; 1: nothing|=the old one
 @TOS: picture and sound|TOS.H
 void *Physbase(void);|Tells where the picture on the monitor is.|=its address
 void *Logbase(void);|Tells where the system draws.|=its address
+long Keytbl(void);|Tells where the keyboard tables are.|=the address of three pointers: plain, with Shift, with Caps Lock
 long Getrez(void);|Gives the resolution. Prefer to ask the VDI.|=0 low, 1 medium, 2 high
 long Setscreen(void *log, void *phys, int rez);|Changes the picture's address or the resolution.|log=where the system draws, -1 as it is|phys=what the monitor shows, -1 as it is|rez=the resolution, -1 as it is|=nothing
 long Setpalette(const short *pal);|Sets the 16 colours of the ST at the next picture.|pal=16 words, 0x0RGB; keep them|=nothing

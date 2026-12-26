@@ -1,0 +1,9 @@
+project "Port"
+type c
+forms 1
+multitask 1
+file "MAIN.FRM"
+file "NEW.C"
+file "BRIDGE.C"
+menu "File"
+ item "Quit\t^Q" click=app_quit

@@ -4,6 +4,15 @@
 #ifndef FP_API
 #define FP_API
 #endif
+#ifdef __SPCC__
+/* on an Atari fpfast.s has the usual cases of these, and calls them for the others */
+#define _fp_add _fp_add_c
+#define _fp_sub _fp_sub_c
+#define _fp_mul _fp_mul_c
+#define _fp_div _fp_div_c
+#define _fp_cmpl _fp_cmpl_c
+#define _fp_cmpg _fp_cmpg_c
+#endif
 typedef unsigned long long FP; typedef unsigned int FU;
 #define FP_SIGN ((FP)1 << 63)
 #define FP_INF ((FP)0x7ff << 52)

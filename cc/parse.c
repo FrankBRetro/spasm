@@ -218,6 +218,7 @@ static Node *member(Node *n, bool arrow) {
     }
     die("there is no member %s", tk.s); return n;
 }
+static Node *postfix_of(Node *n);
 static Node *postfix(void) {
     Node *n;
     if (tk.k == T_NUM && tk.fl) { n = node(N_NUM, tk.fl == 2 ? &t_float : &t_double, NULL, NULL); n->v = tk.v; n->hi = tk.hi; next(); }
@@ -236,6 +237,9 @@ static Node *postfix(void) {
         if (s->k == S_TYPEDEF) die("%s is a type", id);
         n = s->k == S_ENUMC ? num(s->v, &t_int) : var(s);
     } else { die("expression expected before '%s'", tk.k == T_EOF ? "end of file" : tk.s); return NULL; }
+    return postfix_of(n);
+}
+static Node *postfix_of(Node *n) {              /* what follows a value */
     for (;;) {
         if (accept('[')) { Node *i = expr(); expect(']'); n = binary(N_ADD, n, i); if (n->t->k != TY_PTR) die("this is not an array"); n = deref(n); }
         else if (accept('(')) n = call(n);
@@ -268,7 +272,7 @@ static Node *unary(void) {
     }
     if (accept(K_SIZEOF)) {
         Type *t;
-        if (is('(')) { next(); if (is_type()) { t = type_name(); expect(')'); } else { Node *n = expr(); expect(')'); t = n->t; if (is(P_ARROW) || is('.') || is('[')) die("put the whole operand of sizeof in brackets"); } }
+        if (is('(')) { next(); if (is_type()) { t = type_name(); expect(')'); } else { Node *n = expr(); expect(')'); t = postfix_of(n)->t; } }
         else t = unary()->t;
         if (t->open || t->k == TY_FUNC || (t->k == TY_ARRAY && !t->size)) die("the size is not known");
         return num(t->size, &t_uint);
@@ -422,6 +426,13 @@ done:
     if (!any) die("a type is expected before '%s'", tk.k == T_EOF ? "end of file" : tk.k == T_STR ? "string" : tk.s);
     return size == 1 ? (u ? &t_uchar : &t_char) : size == 2 ? (u ? &t_ushort : &t_short) : size == 8 ? (u ? &t_ull : &t_ll) : u ? &t_uint : &t_int;
 }
+/* gcc's assembler in C sources: __asm__("d0") behind a name, or __asm__ volatile ("..." : ...). It is read over */
+static bool skip_asm(void) {
+    int deep = 0; if (tk.k != T_ID || strcmp(tk.s, "__asm__")) return false;
+    next(); accept(K_VOLATILE); if (!is('(')) die("( expected after __asm__");
+    do { if (tk.k == T_EOF) die(") expected before the end of the file"); if (is('(')) deep++; if (is(')')) deep--; next(); } while (deep);
+    return true;
+}
 static Type *suffix(Type *t) {
     if (accept('[')) {
         int32_t n = -1; if (!is(']')) { n = const_int(); if (n < 0) die("negative array size"); }
@@ -520,12 +531,14 @@ static void init_value(Type *t) {
 static Node *stmt(void);
 static Node *seq(Node *a, Node *b) { if (!a) return b; if (!b) return a; return node(N_BLOCK, &t_void, a, b); }
 static Node *estmt(Node *e) { return node(N_EXPR, &t_void, e, NULL); }
+#define UNKNOWN 0x40000000                      /* the size of a local array until its list has been read */
 static Node *local_init(Node *lv);
 static Node *local_list(Node *lv, bool brace) {
     Node *r = NULL; Type *t = lv->t; int32_t n = 0;
     if (t->k == TY_ARRAY) {
         int32_t max = t->size / t->base->size;
         while (n < max && !is('}')) { r = seq(r, local_init(deref(binary(N_ADD, lv, num(n, &t_int))))); n++; if (brace || n < max) { if (!accept(',')) break; } }
+        if (t->size == UNKNOWN) t->size = n * t->base->size;
     } else { bool first = true; for (Member *m = t->mem; m && !is('}'); m = m->next) {
         if (!first && !accept(',')) break;
         if (is('}')) break;
@@ -554,7 +567,7 @@ static Node *local_decl(void) {
     int sc; Type *b = declspec(&sc); Node *r = NULL;
     if (accept(';')) return NULL;
     do {
-        const char *n = NULL; Type *t = declarator(b, &n); if (!n) die("name expected");
+        const char *n = NULL; Type *t = declarator(b, &n); if (!n) die("name expected"); skip_asm();
         for (Sym *y = scope->syms; y; y = y->next) if (y->name == n) die("%s is already declared here", n);
         if (sc == K_TYPEDEF) { addsym(n, S_TYPEDEF, t); continue; }
         if (t->k == TY_FUNC || sc == K_EXTERN) { Sym *s = addsym(n, t->k == TY_FUNC ? S_FUNC : S_GLOBAL, t); s->lab = mklab("_%s", n, 0); continue; }
@@ -562,8 +575,13 @@ static Node *local_decl(void) {
         if (t->k == TY_VOID || (t->open && t->k != TY_ARRAY)) die("%s has no size", n);
         Sym *s = addsym(n, S_LOCAL, t);
         if (t->open) { if (!is('=')) die("the size of %s is not known", n); 
-            next(); if (tk.k != T_STR || t->base->k != TY_CHAR) die("give the size of %s", n);
-            Type *c = cmalloc(sizeof *c); *c = *t; c->open = false; c->size = tk.len + 1; s->t = t = c;
+            next(); Type *c = cmalloc(sizeof *c); *c = *t; c->open = false; s->t = t = c;
+            if (tk.k != T_STR || t->base->k != TY_CHAR) {       /* as big as its list */
+                if (!is('{')) die("give the size of %s", n);
+                c->size = UNKNOWN; Node *z = node(N_ASM, t, NULL, NULL); z->s = s; s->addr = true; Node *v = local_init(var(s)); if (c->size == UNKNOWN) c->size = c->base->size;
+                frame += (c->size + 1) & ~1; s->v = -frame; s->link = locals; locals = s; r = seq(r, seq(z, v)); continue;
+            }
+            c->size = tk.len + 1;
             frame += (t->size + 1) & ~1; s->v = -frame; s->addr = true; s->link = locals; locals = s;
             Node *z = node(N_ASSIGN, &t_char, deref(binary(N_ADD, var(s), num(tk.len, &t_int))), num(0, &t_char)); r = seq(r, seq(estmt(z), local_init(var(s)))); continue; }
         frame += (t->size + 1) & ~1; s->v = -frame; s->link = locals; locals = s; if (t->k == TY_ARRAY || t->k == TY_STRUCT) s->addr = true;
@@ -588,6 +606,7 @@ static Node *loop_body(int *brk, int *cont) { int b = ctx.brk, c = ctx.cont; *br
 
 static Node *stmt1(void) {
     Node *n; int brk, cont;
+    if (skip_asm()) { cwarn("the assembler of gcc is left out here"); accept(';'); return NULL; }
     if (accept('{')) return block();
     if (accept(';')) return NULL;
     if (tk.k == T_ID && peek_is(':')) { Lab *l = label(tk.s); if (l->def) die("label %s is already defined", tk.s); l->def = true; next(); next(); return seq(jump(N_LABEL, l->n), is('}') ? NULL : stmt()); }

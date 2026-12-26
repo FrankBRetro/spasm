@@ -1,0 +1,9 @@
+menu Project|Settings
+expect Also in the program
+clicktext See-through
+shot p1.ppm
+key Return
+key ^B
+until Done
+absent Stopped
+key ^Q

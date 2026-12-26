@@ -6,6 +6,7 @@ void add_incdir(const char *d);
 void add_define(const char *s);
 bool assemble(const char *name);
 void write_listing(FILE *f);
+void forget_sources(void);
 void write_dbg(FILE *f);
 void write_deps(FILE *f);
 void flush_messages(void);

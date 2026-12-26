@@ -109,8 +109,11 @@ void design_draw(Win *w, const GRECT *clip) {
     vswr_mode(app_vdi, 1);
 }
 void design_size(Win *w) { Design *d = w->d; int c = toolw(w) + 5 + px(d->f.w) / app_cw - w->work.w / app_cw, r = 4 + py(d->f.h) / app_ch - w->work.h / app_ch; if (c < 0) c = 0; if (r < 0) r = 0; if (w->left > c) w->left = c; if (w->top > r) w->top = r; }
-static void before(Win *w) { Design *d = w->d; if (!d->undo) d->undo = malloc(sizeof(Form)); if (d->undo) *d->undo = d->f; if (!d->dirty) { d->dirty = 1; win_title(w); } menus(); }
-void design_undo(Win *w) { Design *d = w->d; Form *t; if (!d->undo || (t = malloc(sizeof(Form))) == NULL) return; *t = d->f; d->f = *d->undo; free(d->undo); d->undo = t; if (d->sel >= d->f.n) d->sel = -1; d->dirty = 1; win_title(w); win_redraw(w); }
+/* a copy of a form that has only the room it needs */
+#define USED(f) (sizeof(Form) - (MAXCTL - (f)->n) * sizeof(Ctl))
+static Form *copy_of(const Form *f) { Form *t = malloc(USED(f)); if (t) memcpy(t, f, USED(f)); return t; }
+static void before(Win *w) { Design *d = w->d; free(d->undo); d->undo = copy_of(&d->f); if (!d->dirty) { d->dirty = 1; win_title(w); } menus(); }
+void design_undo(Win *w) { Design *d = w->d; Form *t; if (!d->undo || (t = copy_of(&d->f)) == NULL) return; memcpy(&d->f, d->undo, USED(d->undo)); free(d->undo); d->undo = t; if (d->sel >= d->f.n) d->sel = -1; d->dirty = 1; win_title(w); win_redraw(w); }
 static int named(const Form *f, const char *n, int but) { int i; for (i = 0; i < f->n; i++) if (i != but && !strcmp(f->c[i].name, n)) return 1; return 0; }
 static void new_name(const Form *f, const char *stem, char *b) { int k = 1; do sprintf(b, "%.20s%d", stem, k++); while (named(f, b, -1)); }
 static int add_ctl(Win *w, const Ctl *c) { Design *d = w->d; if (d->f.n == MAXCTL) { cannot("the object cannot be added", "A form has room for 60 objects."); return 0; } before(w); d->f.c[d->f.n] = *c; d->sel = d->f.n++; win_redraw(w); menus(); return 1; }
@@ -291,11 +294,12 @@ void design_tree(Win *w) {
 }
 
 /* ---- for the Inspector ---- */
-enum { PR_NAME, PR_TEXT, PR_X, PR_Y, PR_W, PR_H, PR_ACROSS, PR_DOWN, PR_TAG, PR_PAGE, PR_MAX, PR_DEFAULT, PR_CANCEL, PR_CLOSE, PR_DISABLED, PR_HIDDEN, PR_CHECKED, PR_BAR, PR_SMALL, PR_N };
-static const char *const pr_name[] = { "Name", "Text", "X", "Y", "Width", "Height", "Across", "Down", "Tag", "Page", "Max. letters", "Default", "Cancel", "Closes form", "Disabled", "Hidden", "Checked", "Window's bar", "Small pictures" };
-enum { FR_NAME, FR_TITLE, FR_W, FR_H, FR_KIND, FR_TITLEBAR, FR_CLOSER, FR_FULL, FR_SIZE, FR_ICON, FR_RIGHT, FR_BOTTOM, FR_MODAL, FR_TOOL, FR_PLACE, FR_KEEP, FR_FILL, FR_PALETTE, FR_FILES, FR_N };
-static const char *const fr_name[] = { "Name", "Title", "Width", "Height", "Kind", "Title bar", "Close box", "Full box", "Can be sized", "Icon box", "Scrolls down", "Scrolls across", "Modal", "Tool window", "Keeps place", "Keeps contents", "Fill", "Palette", "Files" };
-static const char *const kinds[] = { "window", "dialog", "document", "background" }, *const across_[] = { "left", "centre", "right", "stretch", "share" }, *const down_[] = { "top", "middle", "bottom", "stretch", "share" };
+enum { PR_NAME, PR_TEXT, PR_HINT, PR_GLASS, PR_X, PR_Y, PR_W, PR_H, PR_ACROSS, PR_DOWN, PR_TAG, PR_PAGE, PR_MAX, PR_DEFAULT, PR_CANCEL, PR_CLOSE, PR_DISABLED, PR_HIDDEN, PR_CHECKED, PR_BAR, PR_SMALL, PR_N };
+static const char *const pr_name[] = { "Name", "Text", "Hint", "See-through", "X", "Y", "Width", "Height", "Across", "Down", "Tag", "Page", "Max. letters", "Default", "Cancel", "Closes form", "Disabled", "Hidden", "Checked", "Window's bar", "Small pictures" };
+enum { FR_NAME, FR_TITLE, FR_W, FR_H, FR_KIND, FR_TITLEBAR, FR_CLOSER, FR_FULL, FR_SIZE, FR_ICON, FR_RIGHT, FR_BOTTOM, FR_MODAL, FR_TOOL, FR_PLACE, FR_KEEP, FR_FILL, FR_PALETTE, FR_FILES, FR_GLASS, FR_N };
+static const char *const fr_name[] = { "Name", "Title", "Width", "Height", "Kind", "Title bar", "Close box", "Full box", "Can be sized", "Icon box", "Scrolls down", "Scrolls across", "Modal", "Tool window", "Keeps place", "Keeps contents", "Fill", "Palette", "Files", "See-through" };
+static const char *const kinds[] = { "window", "dialog", "document", "background" }, *const across_[] = { "left", "centre", "right", "stretch", "share" }, *const glass_[] = { "as usual", "yes", "no", "85 %", "70 %", "55 %", "40 %" }, *const down_[] = { "top", "middle", "bottom", "stretch", "share" };
+static void see_through(int g, char *b) { if (g) { glass_say(g, b); if (g >= 10) strcat(b, " %"); } else strcpy(b, "as usual"); }
 static int yes(char *v, int on) { strcpy(v, on ? "yes" : "no"); return IP_YES; }
 int design_get(Win *w, int page, int i, char *v, const char **name) {
     Design *d = w->d; Form *f = &d->f; Ctl *c = d->sel < 0 ? NULL : &f->c[d->sel]; int ty = c ? c->type : 0; const char *dummy; if (!name) name = &dummy; *v = 0; if (i < 0) return 0;
@@ -306,20 +310,21 @@ int design_get(Win *w, int page, int i, char *v, const char **name) {
         case FR_NAME: strcpy(v, f->name); return IP_TEXT; case FR_TITLE: strcpy(v, f->title); return f->kind == FM_DESKTOP ? 0 : IP_TEXT; case FR_W: sprintf(v, "%d", f->w); return IP_NUMBER; case FR_H: sprintf(v, "%d", f->h); return IP_NUMBER; case FR_KIND: strcpy(v, kinds[f->kind]); return IP_CHOICE;
         case FR_TITLEBAR: case FR_CLOSER: case FR_FULL: case FR_SIZE: case FR_ICON: case FR_RIGHT: case FR_BOTTOM: yes(v, p >> (i - FR_TITLEBAR) & 1); return win ? IP_YES : 0;
         case FR_MODAL: yes(v, f->block); return win ? IP_YES : 0; case FR_TOOL: yes(v, f->tool); return win ? IP_YES : 0; case FR_PLACE: yes(v, f->remember & 1); return f->kind == FM_DESKTOP ? 0 : IP_YES; case FR_KEEP: yes(v, f->remember & 2); return win ? IP_YES : 0;
-        case FR_FILL: if (f->color || f->pattern) sprintf(v, "%d,%d", f->color, f->pattern); return IP_TEXT; case FR_PALETTE: strcpy(v, f->palette); return IP_TEXT; default: strcpy(v, f->files); return f->kind == FM_DOCUMENT ? IP_TEXT : 0;
+        case FR_FILL: if (f->color || f->pattern) sprintf(v, "%d,%d", f->color, f->pattern); return IP_TEXT; case FR_PALETTE: strcpy(v, f->palette); return IP_TEXT; case FR_GLASS: see_through(f->glass, v); return f->kind == FM_DESKTOP ? 0 : IP_CHOICE; default: strcpy(v, f->files); return f->kind == FM_DOCUMENT ? IP_TEXT : 0;
         }
     }
     if (i >= PR_N) return -1; *name = pr_name[i];
     switch (i) {
-    case PR_NAME: strcpy(v, c->name); return IP_TEXT; case PR_TEXT: sprintf(v, "%.90s", c->text); bars(v, '\n', '|'); if (ty == P_IMAGE) { *name = "Files"; return IP_FILE; } return IP_TEXT; case PR_X: sprintf(v, "%d", c->x); return IP_NUMBER; case PR_Y: sprintf(v, "%d", c->y); return IP_NUMBER; case PR_W: sprintf(v, "%d", c->w); return IP_NUMBER; case PR_H: sprintf(v, "%d", c->h); return IP_NUMBER;
+    case PR_NAME: strcpy(v, c->name); return IP_TEXT; case PR_TEXT: sprintf(v, "%.90s", c->text); bars(v, '\n', '|'); if (ty == P_IMAGE) { *name = "Files"; return IP_FILE; } return IP_TEXT; case PR_HINT: strcpy(v, c->hint); return ty == P_BOX || ty == P_PAGES ? 0 : IP_TEXT; case PR_GLASS: see_through(c->glass, v); return ty == P_PAGES ? 0 : IP_CHOICE; case PR_X: sprintf(v, "%d", c->x); return IP_NUMBER; case PR_Y: sprintf(v, "%d", c->y); return IP_NUMBER; case PR_W: sprintf(v, "%d", c->w); return IP_NUMBER; case PR_H: sprintf(v, "%d", c->h); return IP_NUMBER;
     case PR_ACROSS: strcpy(v, across_[c->layout & 16 ? 4 : c->layout & 3]); return IP_CHOICE; case PR_DOWN: strcpy(v, down_[c->layout & 32 ? 4 : c->layout >> 2 & 3]); return IP_CHOICE; case PR_TAG: sprintf(v, "%ld", c->tag); return IP_NUMBER;
     case PR_PAGE: sprintf(v, "%d", c->page); return holder(f, c) >= 0 ? IP_NUMBER : 0; case PR_MAX: sprintf(v, "%d", c->max); if (ty == P_TOOLBAR) *name = "Columns"; return ty == P_EDIT || ty == P_COMBO || ty == P_TOOLBAR ? IP_NUMBER : 0;
     case PR_DEFAULT: yes(v, c->flags & P_DEFAULT); return ty == P_BUTTON ? IP_YES : 0; case PR_CANCEL: yes(v, c->flags & P_CANCEL); return ty == P_BUTTON ? IP_YES : 0; case PR_CLOSE: yes(v, c->flags & P_CLOSE); return ty == P_BUTTON ? IP_YES : 0;
     case PR_DISABLED: return yes(v, c->flags & P_DISABLED); case PR_HIDDEN: return yes(v, c->flags & P_HIDDEN); case PR_BAR: yes(v, c->flags & P_BAR); return ty == P_TABLE || ty == P_FILES || ty == P_GRID ? IP_YES : 0; case PR_SMALL: yes(v, c->flags & P_SMALL); return ty == P_TOOLBAR ? IP_YES : 0; default: yes(v, c->flags & P_CHECKED); return ty == P_CHECK || ty == P_RADIO ? IP_YES : 0;
     }
 }
-void design_choices(Win *w, int i, char *b) { const char *const *l = ((Design *)w->d)->sel < 0 ? kinds : i == PR_ACROSS ? across_ : down_; int k, n = l == kinds ? 4 : 5; *b = 0; for (k = 0; k < n; k++) { if (k) strcat(b, "\n"); strcat(b, l[k]); } }
+void design_choices(Win *w, int i, char *b) { const char *const *l = ((Design *)w->d)->sel < 0 ? i == FR_GLASS ? glass_ : kinds : i == PR_GLASS ? glass_ : i == PR_ACROSS ? across_ : down_; int k, n = l == kinds ? 4 : l == glass_ ? 7 : 5; *b = 0; for (k = 0; k < n; k++) { if (k) strcat(b, "\n"); strcat(b, l[k]); } }
 static int which(const char *const *l, int n, const char *s) { int i; for (i = 0; i < n && strcmp(l[i], s); i++) ; return i < n ? i : 0; }
+static void wants_glass(int g) { if (g && !(prj_has(&prj) & OP_GLASS)) { prj_want(&prj, OP_THEMES, 1); prj_want(&prj, OP_GLASS, 1); prj_dirty = 1; } }
 static int wrong_name(void) { app_alert(1, "[1][A name is made of letters,|digits and _ and starts with|a letter.][ OK ]"); return 1; }
 void design_set(Win *w, int page, int i, const char *s) {
     Design *d = w->d; Form *f = &d->f; Ctl *c = d->sel < 0 ? NULL : &f->c[d->sel]; char old[100]; int k = design_get(w, page, i, old, NULL), n = atoi(s), on = !strcmp(s, "yes"), z; if (k <= 0 || !strcmp(old, s)) return; if (n < 0) n = 0; if (n > 2000) n = 2000;
@@ -332,9 +337,11 @@ void design_set(Win *w, int page, int i, const char *s) {
     case FR_NAME: sprintf(f->name, "%.8s", s); break; case FR_TITLE: sprintf(f->title, "%.39s", s); break; case FR_W: f->w = snap(n < 48 ? 48 : n); for (z = 0; z < f->n; z++) inside(f, &f->c[z]); break; case FR_H: f->h = snap(n < 32 ? 32 : n); for (z = 0; z < f->n; z++) inside(f, &f->c[z]); break;
     case FR_KIND: f->kind = which(kinds, 4, s); if (f->kind > FM_DIALOG) f->parts = f->block = 0; break; case FR_TITLEBAR: case FR_CLOSER: case FR_FULL: case FR_SIZE: case FR_ICON: case FR_RIGHT: case FR_BOTTOM: { int p = form_parts(f), bit = 1 << (i - FR_TITLEBAR); if (bit == PT_SIZE) bit |= PT_FULL; p = on ? p | bit : p & ~bit; if (bit == PT_TITLE && !on) p &= ~(PT_CLOSE | PT_FULL | PT_ICON); if (p & (PT_CLOSE | PT_FULL | PT_ICON)) p |= PT_TITLE; f->sizable = (p & PT_SIZE) != 0; f->parts = 0; if (p != form_parts(f)) f->parts = p | PT_SET; break; }
     case FR_MODAL: f->block = on; break; case FR_TOOL: f->tool = on; break; case FR_PLACE: f->remember = (f->remember & 2) | on; break; case FR_KEEP: f->remember = (f->remember & 1) | on << 1; break;
-    case FR_FILL: { const char *q = strchr(s, ','); f->color = n & 15; f->pattern = q ? atoi(q + 1) & 7 : *s ? 7 : 0; break; } case FR_PALETTE: sprintf(f->palette, "%.13s", s); break; case FR_FILES: sprintf(f->files, "%.13s", s); break;
+    case FR_FILL: { const char *q = strchr(s, ','); f->color = n & 15; f->pattern = q ? atoi(q + 1) & 7 : *s ? 7 : 0; break; } case FR_PALETTE: sprintf(f->palette, "%.13s", s); break; case FR_FILES: sprintf(f->files, "%.13s", s); break; case FR_GLASS: f->glass = glass_of(s); wants_glass(f->glass); break;
     } else switch (i) {
     case PR_NAME: strcpy(c->name, s); break; case PR_TEXT: if (strlen(c->text) > 78) { app_say("This text is longer than there is room for here. Please change it in the .FRM file, with another editor."); break; } sprintf(c->text, "%.78s", s); if (c->type == P_LIST || c->type == P_COMBO || PAGED(c->type) || c->type >= P_IMAGE) bars(c->text, '|', '\n'); if (c->type == P_IMAGE) forget(); break;
+    case PR_GLASS: c->glass = glass_of(s); wants_glass(c->glass); break;
+    case PR_HINT: sprintf(c->hint, "%.90s", s); if (*s && !(prj_has(&prj) & OP_HINTS)) { prj_want(&prj, OP_HINTS, 1); prj_dirty = 1; } break;
     case PR_X: shift(d, d->sel, n, c->y); break; case PR_Y: shift(d, d->sel, c->x, n); break; case PR_W: c->w = n < 8 ? 8 : n; inside(f, c); break; case PR_H: c->h = n < 8 ? 8 : n; inside(f, c); break;
     case PR_ACROSS: z = which(across_, 5, s); c->layout = (c->layout & 44) | (z == 4 ? 16 : z); break; case PR_DOWN: z = which(down_, 5, s); c->layout = (c->layout & 19) | (z == 4 ? 32 : z << 2); break; case PR_TAG: c->tag = atol(s); break; case PR_PAGE: c->page = n; break; case PR_MAX: c->max = n; break;
     default: { static const short bit[] = { P_DEFAULT, P_CANCEL, P_CLOSE, P_DISABLED, P_HIDDEN, P_CHECKED, P_BAR, P_SMALL }; int b = bit[i - PR_DEFAULT]; if (b == P_DEFAULT && on) for (z = 0; z < f->n; z++) f->c[z].flags &= ~P_DEFAULT; c->flags = on ? c->flags | b : c->flags & ~b; }

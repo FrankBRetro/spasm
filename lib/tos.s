@@ -1,7 +1,7 @@
 ; TOS calls for spcc and assembly programs: arguments are longs on the stack, as C passes them
 	section	text
 	xdef	_Cconrs
-	xdef	_Finstat,_Pkill,_Psetpgrp,_Psignal
+	xdef	_Finstat,_Pkill,_Prenice,_Psetpgrp,_Psignal,_Syield
 	xdef	_Ssystem
 	xdef	_Fdatime
 	xdef	_Pgetpid
@@ -13,7 +13,7 @@
 	xdef	_Dfree,_Dcreate,_Ddelete,_Dsetpath,_Fcreate,_Fopen,_Fclose,_Fread
 	xdef	_Fwrite,_Fdelete,_Fseek,_Fattrib,_Mxalloc,_Dgetpath,_Malloc,_Mfree
 	xdef	_Pexec,_Fsfirst,_Fsnext,_Frename,_Bconstat,_Bconin,_Bconout,_Setexc
-	xdef	_Kbshift,_Physbase,_Logbase,_Getrez,_Setscreen,_Setpalette,_Setcolor,_Random
+	xdef	_Kbshift,_Physbase,_Logbase,_Getrez,_Keytbl,_Setscreen,_Setpalette,_Setcolor,_Random
 	xdef	_Giaccess,_Dosound,_Vsync,_Supexec,_Blitmode
 ; TOS changes d0-d2/a0-a2; d2 and a2 are kept for the caller
 _Pterm0:
@@ -375,6 +375,16 @@ _Getrez:
 	lea	2(sp),sp
 	movem.l	(sp)+,d2/a2
 	rts
+_Keytbl:
+	movem.l	d2/a2,-(sp)
+	pea	-1
+	pea	-1
+	pea	-1
+	move.w	#16,-(sp)
+	trap	#14
+	lea	14(sp),sp
+	movem.l	(sp)+,d2/a2
+	rts
 _Setscreen:
 	movem.l	d2/a2,-(sp)
 	move.w	22(sp),-(sp)
@@ -570,6 +580,22 @@ _Pkill:
 	move.w	18(sp),-(sp)
 	move.w	16(sp),-(sp)
 	move.w	#273,-(sp)
+	trap	#1
+	lea	6(sp),sp
+	movem.l	(sp)+,d2/a2
+	rts
+_Syield:
+	movem.l	d2/a2,-(sp)
+	move.w	#255,-(sp)
+	trap	#1
+	addq.l	#2,sp
+	movem.l	(sp)+,d2/a2
+	rts
+_Prenice:
+	movem.l	d2/a2,-(sp)
+	move.w	18(sp),-(sp)
+	move.w	16(sp),-(sp)
+	move.w	#295,-(sp)
 	trap	#1
 	lea	6(sp),sp
 	movem.l	(sp)+,d2/a2

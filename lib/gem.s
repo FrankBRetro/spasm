@@ -19,3 +19,10 @@ _vq_gdos:
 .no:	move.l	d1,d0
 	movem.l	(sp)+,d2/a2
 	rts
+; which GDOS: -2 none, _FSM, _SPD, _FNT or another number
+_vq_vgdos:
+	movem.l	d2/a2,-(sp)
+	moveq	#-2,d0
+	trap	#2
+	movem.l	(sp)+,d2/a2
+	rts

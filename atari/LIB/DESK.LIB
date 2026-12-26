@@ -11,7 +11,7 @@ _of_more_s767:
 	move.l	8(a6),a3
 	bra	.l5
 .l4:
-	move.l	90(a2),a2
+	move.l	96(a2),a2
 .l2:
 .l5:
 	move.l	a2,d0
@@ -63,7 +63,7 @@ _after_s767:
 	blo	.l13
 	move.w	14(a2),d0
 	ext.l	d0
-	muls.w	#90,d0
+	muls.w	#96,d0
 	move.l	16(a2),d1
 	add.l	d1,d0
 	move.l	d0,-(sp)
@@ -72,16 +72,16 @@ _after_s767:
 	bhs	.l13
 	move.w	14(a2),d0
 	ext.l	d0
-	muls.w	#90,d0
+	muls.w	#96,d0
 	move.l	16(a2),d1
 	add.l	d1,d0
 	move.l	d0,-(sp)
 	move.l	a3,d0
-	add.l	#90,d0
+	add.l	#96,d0
 	cmp.l	(sp)+,d0
 	bhs	.l14
 	move.l	a3,d0
-	add.l	#90,d0
+	add.l	#96,d0
 	bra	.l15
 .l14:
 	move.l	_more_s767,-(sp)
@@ -91,7 +91,7 @@ _after_s767:
 .l15:
 	bra	.l12
 .l13:
-	move.l	90(a3),-(sp)
+	move.l	96(a3),-(sp)
 	move.l	a2,-(sp)
 	jsr	_of_more_s767
 	add.l	#8,sp
@@ -5069,7 +5069,7 @@ _icon_add:
 	link	a6,#-12
 	movem.l	a2-a5,-(sp)
 	move.l	8(a6),a5
-	move.l	#94,-(sp)
+	move.l	#100,-(sp)
 	move.l	#1,-(sp)
 	jsr	_calloc
 	add.l	#8,sp
@@ -5085,10 +5085,9 @@ _icon_add:
 	move.l	a0,d0
 	move.l	d0,a1
 	lea	(a3),a0
-	move.w	#21,d1
+	move.w	#23,d1
 .l528:	move.l	(a1)+,(a0)+
 	dbra	d1,.l528
-	move.w	(a1)+,(a0)+
 	and.w	#-73,10(a3)
 	and.w	#16383,10(a3)
 	move.w	#0,64(a3)
@@ -5151,7 +5150,7 @@ _icon_add:
 .l533:
 .l525:
 	move.l	(a2),d0
-	add.l	#90,d0
+	add.l	#96,d0
 	move.l	d0,a2
 .l534:
 	tst.l	(a2)
@@ -5176,7 +5175,7 @@ _icon_remove:
 .l538:
 .l536:
 	move.l	a2,d0
-	add.l	#90,d0
+	add.l	#96,d0
 	move.l	d0,a3
 .l539:
 	move.l	(a3),d0
@@ -5199,7 +5198,7 @@ _icon_remove:
 	move.l	a4,-(sp)
 	jsr	_changed_s767
 	add.l	#4,sp
-	move.l	90(a2),(a3)
+	move.l	96(a2),(a3)
 	tst.l	_tree_s767
 	beq	.l542
 	tst.l	_who_s767

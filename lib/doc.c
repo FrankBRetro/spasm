@@ -137,7 +137,7 @@ int _doc_event(int what, FORM *f, void *p) {
     switch (what) {
     case DOC_NEW: if (!begun) { begun = 1; if (given(f)) return 1; } return doc_new(f) != NULL;
     case DOC_OPENED: { long l = d->left, t = d->top; d->left = d->top = 0; fit(f); scroll(f, l, t); return 1; }
-    case DOC_DRAW: view(f, &r); q = p; { GRECT c; c = r; if (!rc_intersect(q, &c)) return 1; _draw_begin(r.x, r.y, &c); draw_color(WHITE); draw_box(0, 0, r.w, r.h); if (f->draw) { _draw_begin(r.x - d->left, r.y - d->top, &c); f->draw(f, NULL); } _draw_end(); } return 1;
+    case DOC_DRAW: view(f, &r); q = p; { GRECT c; c = r; if (!rc_intersect(q, &c)) return 1; _draw_begin(r.x, r.y, &c); draw_color(f->glass == GLASS_YES && glass_hook && glass_hook(GL_ON, NULL) ? 245 : WHITE); draw_box(0, 0, r.w, r.h); if (f->draw) { _draw_begin(r.x - d->left, r.y - d->top, &c); f->draw(f, NULL); } _draw_end(); } return 1;
     case DOC_WHERE: {                           /* the mouse is dragged: 1 if the document scrolled because it is outside */
         int dx, dy, moved = 0; view(f, &r); dx = f->x < r.x ? -d->sx : f->x >= r.x + r.w ? d->sx : 0; dy = f->y < r.y ? -d->sy : f->y >= r.y + r.h ? d->sy : 0; if (dx || dy) moved = scroll(f, d->left + dx, d->top + dy);
         f->x += d->left - r.x; f->y += d->top - r.y; return moved; }

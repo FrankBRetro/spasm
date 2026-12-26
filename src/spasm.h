@@ -59,7 +59,7 @@ struct Sym {
     char *name;
     int kind;
     Val val;
-    Ext f;
+    Ext *f;                     /* only K_FEQU */
     long reg;                   /* K_EQUR: 0-15, 16-23 fp; K_REG: mask (bit 16 up: fp) */
     int pass;                   /* last pass that defined it */
     bool xdef, xref, weak, internal, used;

@@ -67,21 +67,21 @@ static void window_bar(CONTROL *c, int vis, int all) {
     if (size != t->bar_size) { t->bar_size = size; wind_set(win, WF_VSLSIZE, size, 0, 0, 0); } if (at != t->bar_at) { t->bar_at = at; wind_set(win, WF_VSLIDE, at, 0, 0, 0); }
 }
 static void draw(CONTROL *c, const GRECT *clip) {
-    TABLE *t = T(c); GRECT r, o, q; int high, wide, across, i, k, vis, all, x, head = app_ch + 1; if (!t) return; hold(c); ctl_rect(c, &o); inside(c, &r, &high, &wide, &across); all = lines_of(t, across); vis = r.h / high; fill(o.x, o.y, o.w, o.h, 0, 0);
-    if (!t->icons && t->ncol) { if (app_face) fill(o.x + 1, o.y + 1, o.w - 2, head - 1, app_face, 0); vswr_mode(V, 2); vst_color(V, 1); for (x = r.x, k = 0; k < t->ncol; k++) { int w = t->col[k].width * app_cw + app_cw, last = k == t->ncol - 1; if (last && !t->col[k].right && x + w < r.x + r.w) w = r.x + r.w - x; if (x + w > r.x + r.w) w = r.x + r.w - x; if (w <= 0) break; vst_effects(V, t->sort == k ? 8 : 0); text(x + app_cw / 2, o.y + 1, t->col[k].name, strlen(t->col[k].name), w - app_cw, t->col[k].right); vst_effects(V, 0); x += w; line(x - 1, o.y + 1, x - 1, o.y + head - 1); vswr_mode(V, 2); } line(o.x, o.y + head, o.x + o.w - 1, o.y + head); }
+    TABLE *t = T(c); GRECT r, o, q; int high, wide, across, i, k, vis, all, x, head = app_ch + 1, lined = 1; if (!t) return; hold(c); ctl_rect(c, &o); inside(c, &r, &high, &wide, &across); all = lines_of(t, across); vis = r.h / high; fill(o.x, o.y, o.w, o.h, app_paper, 0);
+    if (!t->icons && t->ncol) { if (!PART(PT_HEAD, o.x + 1, o.y + 1, o.w - 2, head - 1, PS_FLAT) && app_face) fill(o.x + 1, o.y + 1, o.w - 2, head - 1, app_face, 0); vswr_mode(V, 2); vst_color(V, app_ink); for (x = r.x, k = 0; k < t->ncol; k++) { int w = t->col[k].width * app_cw + app_cw, last = k == t->ncol - 1; if (last && !t->col[k].right && x + w < r.x + r.w) w = r.x + r.w - x; if (x + w > r.x + r.w) w = r.x + r.w - x; if (w <= 0) break; if (PART(PT_HEAD, x, o.y + 1, w, head - 1, t->sort == k ? PS_ON : 0)) { lined = 0; vswr_mode(V, 2); vst_color(V, app_ink); } vst_effects(V, t->sort == k ? 8 : 0); text(x + app_cw / 2, o.y + 1, t->col[k].name, strlen(t->col[k].name), w - app_cw, t->col[k].right); vst_effects(V, 0); x += w; if (lined) line(x - 1, o.y + 1, x - 1, o.y + head - 1); vswr_mode(V, 2); } line(o.x, o.y + head, o.x + o.w - 1, o.y + head); }
     q = r; if (rc_intersect(clip, &q)) {
         vs_clip(V, 1, &q);
         for (i = t->first * across; i < t->n && (i / across - t->first) * high < r.h; i++) {
             ROW *w = &t->row[i]; int y = r.y + (i / across - t->first) * high; if (y + high <= q.y || y >= q.y + q.h) continue; 
             if (t->icons) { IMAGE *im = w->picture ? _picture(w->picture) : NULL; int n = strcspn(w->text, "\t"); x = r.x + i % across * wide; if (im) { _image_outline(im); _image_icon(im, x + (wide - im->w) / 2, y + 2 + (32 - im->h) / 2, w->picked); } caption(w->text, n, x, y + 36, wide, t->tall ? 2 : 1, w->color, w->picked); continue; }
-            if (w->picked) fill(r.x, y, r.w, high, 1, 0); vswr_mode(V, 2); vst_color(V, w->picked ? 0 : w->color ? w->color : 1);
+            if (w->picked) fill(r.x, y, r.w, high, app_pick, 0); vswr_mode(V, 2); vst_color(V, w->picked ? app_pickink : w->color ? w->color : 1);
             if (!t->ncol) { text(r.x + app_cw / 2, y, w->text, strcspn(w->text, "\t"), r.w - app_cw, 0); continue; }
-            { const char *s = w->text; for (x = r.x, k = 0; k < t->ncol && x < r.x + r.w; k++) { int m = strcspn(s, "\t"), cw = t->col[k].width * app_cw, in = 0, put = -1; if (*s == 1 && m >= 3) { put = s[1] & 15; in = 2 * app_cw; } if (k == t->ncol - 1 && !t->col[k].right) cw = r.x + r.w - x - app_cw; if (cw > r.x + r.w - x - app_cw) cw = r.x + r.w - x - app_cw; if (put >= 0) { int st = s[2] & 15, left = x + app_cw / 2; fill(left, y + 1, app_cw + app_cw / 2, high - 2, 1, 0); fill(left + 1, y + 2, app_cw + app_cw / 2 - 2, high - 4, 0, 0); fill(left + 1, y + 2, app_cw + app_cw / 2 - 2, high - 4, put, st); vswr_mode(V, 2); vst_color(V, w->picked ? 0 : w->color ? w->color : 1); s += 3; m -= 3; } text(x + app_cw / 2 + in, y, s, m, cw - in, t->col[k].right); x += cw + app_cw; s += m; if (*s) s++; } }
+            { const char *s = w->text; for (x = r.x, k = 0; k < t->ncol && x < r.x + r.w; k++) { int m = strcspn(s, "\t"), cw = t->col[k].width * app_cw, in = 0, put = -1; if (*s == 1 && m >= 3) { put = s[1] & 15; in = 2 * app_cw; } if (k == t->ncol - 1 && !t->col[k].right) cw = r.x + r.w - x - app_cw; if (cw > r.x + r.w - x - app_cw) cw = r.x + r.w - x - app_cw; if (put >= 0) { int st = s[2] & 15, left = x + app_cw / 2; fill(left, y + 1, app_cw + app_cw / 2, high - 2, 1, 0); fill(left + 1, y + 2, app_cw + app_cw / 2 - 2, high - 4, 0, 0); fill(left + 1, y + 2, app_cw + app_cw / 2 - 2, high - 4, put, st); vswr_mode(V, 2); vst_color(V, w->picked ? app_pickink : w->color ? w->color : 1); s += 3; m -= 3; } text(x + app_cw / 2 + in, y, s, m, cw - in, t->col[k].right); x += cw + app_cw; s += m; if (*s) s++; } }
         }
         vst_color(V, 1); vs_clip(V, 1, clip);
     }
     if (c->flags & CF_BAR) { line(o.x, o.y, o.x + o.w - 1, o.y); return; }
-    x = o.x + o.w - 2 * app_cw; line(x, o.y, x, o.y + o.h - 1); arrow(x, o.y + 1, 1); arrow(x, o.y + o.h - app_ch - 1, 0); { int y = o.y + app_ch + 1, h = o.h - 2 * app_ch - 2, a = all > vis ? h * t->first / all : 0, b = all > vis ? h * vis / all : h; if (b < 6) b = 6; line(x, y, o.x + o.w - 1, y); line(x, y + h, o.x + o.w - 1, y + h); if (all > vis) fill(x + 1, y + 1 + a, 2 * app_cw - 2, b - 1, 1, 4); }
+    x = o.x + o.w - 2 * app_cw; if (_theme_bar(x, o.y, 2 * app_cw, o.h, t->first, vis, all)) { arrow(x, o.y + 1, 1); arrow(x, o.y + o.h - app_ch - 1, 0); } else { line(x, o.y, x, o.y + o.h - 1); arrow(x, o.y + 1, 1); arrow(x, o.y + o.h - app_ch - 1, 0); int y = o.y + app_ch + 1, h = o.h - 2 * app_ch - 2, a = all > vis ? h * t->first / all : 0, b = all > vis ? h * vis / all : h; if (b < 6) b = 6; line(x, y, o.x + o.w - 1, y); line(x, y + h, o.x + o.w - 1, y + h); if (all > vis) fill(x + 1, y + 1 + a, 2 * app_cw - 2, b - 1, 1, 4); }
     line(o.x, o.y, o.x + o.w - 1, o.y); line(o.x, o.y + o.h - 1, o.x + o.w - 1, o.y + o.h - 1); line(o.x, o.y, o.x, o.y + o.h - 1); line(o.x + o.w - 1, o.y, o.x + o.w - 1, o.y + o.h - 1);
 }
 
@@ -101,8 +101,8 @@ static void caption(const char *s, int n, int x, int y, int w, int lines, int co
         memcpy(b, s, m > 158 ? 158 : m); if (m > 158) m = 158; b[m] = 0;
         if (m < n && !lines && m > 4) strcpy(b + m - 2, "..");
         s += m; n -= m; k = strlen(b); while (k > 1 && b[k-1] == ' ') k--;
-        l = vqt_width(V, b, k); if (picked) fill(x + (w - l) / 2 - 2, y, l + 4, app_ch, 1, 0);
-        vswr_mode(V, 2); vst_color(V, picked ? 0 : color ? color : 1); v_gtextn(V, x + (w - l) / 2, y, b, k); y += app_ch;
+        l = vqt_width(V, b, k); if (picked) fill(x + (w - l) / 2 - 2, y, l + 4, app_ch, app_pick, 0);
+        vswr_mode(V, 2); vst_color(V, picked ? app_pickink : color ? color : 1); v_gtextn(V, x + (w - l) / 2, y, b, k); y += app_ch;
     }
 }
 
@@ -131,7 +131,7 @@ static int begins(const char *s) { while (*s == ' ' || *s == 7) s++; return toup
 static void key(CONTROL *c, int ks) {
     TABLE *t = T(c); FORM *f = c->form; GRECT r; int h, w, a, k = f->keycode >> 8 & 255, ch = f->keycode & 255, i = c->value, page; if (!t || !t->n) return; inside(c, &r, &h, &w, &a); page = r.h / h * a; if (page < 1) page = 1;
     if (ch == 13) { if (i >= 0) { if (t->open && t->open(c, i)) return; if (c->click) c->click(f, c); } return; }
-    if (k == 0x48) i = i < 0 ? t->n - 1 : i - (ks & 3 ? page : a); else if (k == 0x50) i = i < 0 ? 0 : i + (ks & 3 ? page : a); else if (k == 0x4b && t->icons) i--; else if (k == 0x4d && t->icons) i++; else if (k == 0x47) i = ks & 3 || ch ? t->n - 1 : 0;
+    if (k == 0x48) i = i < 0 ? t->n - 1 : i - (ks & 3 ? page : a); else if (k == 0x50) i = i < 0 ? 0 : i + (ks & 3 ? page : a); else if (k == 0x4b && t->icons) i--; else if (k == 0x4d && t->icons) i++; else if (k == 0x47) i = ks & 3 || ch ? t->n - 1 : 0; else if (!ch && k >= 0x78 && k <= 0x80 && k - 0x78 < t->ncol && !t->icons) { k -= 0x78; table_sort(c, k, t->sort == k && !t->down); if (c->value >= 0) show(c, c->value); ctl_redraw(c); return; }
     else if (ch > 32 && ch < 127) { int j, from = i; for (j = 1; j <= t->n; j++) if (begins(t->row[(from + j) % t->n].text) == toupper_(ch)) break; if (j > t->n) return; i = (from + j) % t->n; } else return;
     if (i < 0) i = 0; if (i >= t->n) i = t->n - 1; table_pick(c, -1, 0); table_pick(c, i, 1); t->last = i; show(c, i); ctl_redraw(c); if (c->change) c->change(f, c);
 }

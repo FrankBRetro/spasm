@@ -67,6 +67,7 @@ static void include(const char *n, bool sys) {
     if (depth > 30) die("#include nested too deeply");
     if (!sys && src) { snprintf(p, sizeof p, "%s%s", src->dir, n); b = readfile(p); }
     for (int i = 0; !b && i < nincd; i++) { snprintf(p, sizeof p, "%s/%s", incd[i], n); b = readfile(p); }
+    if (!b && sys && strchr(n, '/')) for (int i = 0; !b && i < nincd; i++) { snprintf(p, sizeof p, "%s/%s", incd[i], strrchr(n, '/') + 1); b = readfile(p); }         /* <sys/stat.h> is stat.h */
     if (!b) { if (!src) { fprintf(stderr, "fatal error: can't open <%s>\n", n); exit(1); } die("can't open <%s>", n); }
     open_src(b, p);
 }

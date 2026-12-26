@@ -192,7 +192,7 @@ static Ext fprim(char **pp) {
     if (is_ident1((unsigned char)**pp)) {
         char *save = *pp, *id = read_ident(pp);
         Sym *s = id ? lookup(id) : NULL;
-        if (s && s->kind == K_FEQU) return s->f;
+        if (s && s->kind == K_FEQU) return *s->f;
         *pp = save;
     }
     if (**pp == '$') warn("hexadecimal value converted to floating point as a number, not as a bit pattern");

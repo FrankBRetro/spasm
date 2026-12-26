@@ -179,6 +179,61 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
         out = self.script(d, 'expect Go\nmenu File|Theme\nexpect Colours\nkey Undo\nrexx 0 THEME\nresult =Atari\nrexx 0 THEME Lagoon 2\nrexx 0 THEME\nresult =Lagoon\nrexx 10 THEME Pink\nkey ^Q\n', EMU_MULTI='1', EMU_FONT='10x20', EMU_REXX='1', EMU_COLOURS='256')
         self.assertEqual(open(inf).read().split(), ['Lagoon', '2']); self.assertIn('SHEL_WRITE 7', out); self.assertIn('COLOUR 250 = 690 815 815', out)
         self.script(d, 'expect Go\nmessage %d 0\nidle\nkey ^Q\n' % 0x5448, EMU_MULTI='1', EMU_COLOURS='256')
+    NAMES = 'Haiku', 'Windows 95', 'Amiga 1.3', 'Amiga 3', 'Macintosh', 'Platinum', 'Aqua', 'NeXTSTEP', 'RISC OS', 'MagiC'
+    def test_hints_and_keys(self):              # what an object is for; Tab, Space, the cursor keys, underlined letters and the menus
+        d = self.built('looks', 'LOOKS.PRJ')
+        for env in {}, {'EMU_MONO': '1'}, {'EMU_FONT': '8x8'}, {'EMU_FONT': '10x20'}, {'EMU_FONT': 'prop'}:
+            self.script(d, 'expect Clair de lune\nabsent What the piece\nover 3 0 Clair de lune\nidle 9\nexpect What the piece\nkey a\nidle\nabsent What the piece\nkey Backspace\nkey Help\nexpect What the piece\nkey Tab\nabsent What the piece\nkey Down\nexpect Jazz\n'
+                + 'key Space\nkey r\nkey Return\nexpect Rock\nkey AltK\nkey Up\nexpect Jazz\nkey Tab\nkey Down\nkey Tab\nkey Space\nkey Tab\nkey Tab\nkey Up\nkey Up\nkey Tab\nkey ShiftUp\nkey Tab\nkey Down\nkey Alt2\nkey Tab\nkey Right\nabsent Piano\nkey Left\nexpect Piano\nkey ShiftTab\nkey Tab\nkey Tab\nkey Home\n'
+                + 'shot k1.ppm\nkey F10\nexpect Show hints\nkey Down\nkey Down\nkey Down\nkey Return\nover 3 0 Clair de lune\nidle 12\nabsent What the piece\nkey F10\nkey Left\nexpect About\nkey Esc\nkey AltP\nexpect Played\nmenu File|Show hints\nkey ^Q\n', EMU_MULTI='1', EMU_COLOURS='16', **env)
+        self.script(d, 'expect Clair de lune\nkey Tab\nkey Tab\nkey Tab\nkey Tab\nkey Tab\nkey Tab\nkey Tab\nkey Down\nkey Undo\nabsent Clair de lune\n', EMU_MULTI='1')         # a table lets Undo through
+        self.assertIn('hints 1', open(os.path.join(d, 'LOOK.INF')).read().replace('=', ' ').lower())
+    def test_looks(self):                       # each on every kind of screen, and its file window with the mouse and the keyboard
+        d = self.built('looks', 'LOOKS.PRJ'); os.makedirs(os.path.join(d, 'DEMO', 'LETTERS')); write(d, 'DEMO/ONE.TXT', ''); write(d, 'DEMO/LETTERS/TWO.TXT', '')
+        for look in self.NAMES:
+            write(d, 'THEME.INF', look + ' 0\r\n')
+            for env in {'EMU_COLOURS': '256'}, {}, {'EMU_MONO': '1'}, {'EMU_FONT': '8x8', 'EMU_COLOURS': '256'}:
+                with self.subTest(look=look, **env):
+                    out = self.script(d, 'expect Clair de lune\nclicktext Better\nclicktext Loop\nclicktext Violin\nclicktext Cover\nidle\nexpect On page 2\nshot l.ppm\nkey ^Q\n', EMU_MULTI='1', **env); self.assertEqual('COLOUR 249' in out, 'EMU_COLOURS' in env)
+            both = look in ('Aqua', 'NeXTSTEP')
+            self.script(d, 'menu File|Open\nexpect ONE.TXT\nclicktext LETTERS%s\nexpect TWO.TXT\nclicktext TWO.TXT 2\nexpect LETTERS\\TWO.TXT\nkey Return\nmenu File|Open\nexpect TWO.TXT\nkey ShiftTab\nkey Home\nkey Down\nkey Return\nexpect LETTERS\\TWO.TXT\nkey Return\nmenu File|Open\nkey ShiftTab\nkey Home\nkey Return\nexpect ONE.TXT\nkey Undo\nkey ^Q\n' % ('' if both else ' 2'), EMU_MULTI='1', EMU_COLOURS='256')
+    def test_parts_on_the_atari(self):         # SpIDE itself builds a program with all of them, and it is the same one as from the command line
+        L = ['../looks/' + f for f in os.listdir(os.path.join(HERE, 'gui', 'looks'))]
+        self.ide('parts.txt', L, args=('P\\LOOKS.PRJ',), EMU_KB=os.environ.get('KB', '4096')); d = tempfile.mkdtemp(dir=WORK); shutil.copy(os.path.join(self.where, 'LOOKS.PRG'), os.path.join(d, 'X.PRG'))
+        write(d, 'THEME.INF', 'Aqua 0\r\nglass 70 1\r\n'); out = self.script(d, 'expect Clair de lune\nkey Tab\nkey Down\nexpect Jazz\nover 3 0 Clair de lune\nidle 9\nexpect What the piece\nmenu File|Open\nexpect From:\nkey Undo\nkey ^Q\n', EMU_MULTI='1', EMU_COLOURS='256'); self.assertIn('COLOUR 249', out); self.assertIn('GLASS 70 1 232 232 232', out)
+    def test_parts(self):                       # what a program gets of the library, from the project and from the command line
+        d = self.built('looks', 'LOOKS.PRJ'); size = lambda: os.path.getsize(os.path.join(d, 'X.PRG')); full = size()
+        def again(*o): must([SPFORM, '-L' + LIB, *o, 'LOOKS.PRJ'], d); must([SPCC, '@BUILD.RSP'], d); must([SPASM, '-quiet', '-align', '-Ftos', '-o', 'X.PRG', 'BUILD.S'], d); return size()
+        self.assertLess(again('-without=looks') + 9000, full); self.script(d, 'menu File|Theme\nexpect Colours\nkey Undo\nkey ^Q\n', EMU_MULTI='1')
+        self.assertLess(again('-without=themes,hints,keyboard') + 25000, full); s = open(os.path.join(d, 'FORMS.S')).read(); self.assertNotIn('theme_choose', s); self.assertNotIn('hints_menu', s); self.assertIn('_keys_hook:\tdc.l\t0', s)
+        self.script(d, 'expect Clair de lune\nkey Tab\nmenu File|Quit\n', EMU_MULTI='1')
+    def test_glass(self):                       # what the program tells SpriNTtoMac, what has the see-through colour, and the user's choice in THEME.INF
+        d = self.built('looks', 'LOOKS.PRJ'); m = open(os.path.join(d, 'MAIN.FRM')).read(); told = lambda o: re.findall(r'GLASS (\d+) (\d) (\d+) (\d+) (\d+)', o)
+        go = 'expect Clair de lune\nidle\nshot g.ppm\nkey ^Q\n'; env = dict(EMU_MULTI='1', EMU_COLOURS='256'); write(d, 'THEME.INF', 'Haiku 0\r\nglass 75 1\r\n')
+        def again(text, *o): write(d, 'MAIN.FRM', text); must([SPFORM, '-L' + LIB, *o, 'LOOKS.PRJ'], d); must([SPCC, '@BUILD.RSP'], d); must([SPASM, '-quiet', '-align', '-Ftos', '-o', 'X.PRG', 'BUILD.S'], d)
+        def seen():                             # how many pixels have the see-through colour
+            t = told(self.script(d, go, **env))[-1]; self.assertEqual(t[:2], ('75', '1')); s = open(os.path.join(d, 'g.ppm'), 'rb').read(); c = bytes(map(int, t[2:])); s = s[len(s) - len(s) // 3 * 3:]
+            return sum(max(abs(s[i + k] - c[k]) for k in (0, 1, 2)) <= 2 for i in range(0, len(s), 3))
+        self.assertEqual(told(self.script(d, go, **env)), []); again(m, '-with=glass'); usual = seen(); self.assertGreater(usual, 30000)
+        tag = lambda line, how: re.sub(r'(?m)^(%s .*)$' % line, r'\1 glass=' + how, m)
+        again(tag('table words', 'yes'), '-with=glass'); self.assertGreater(seen(), usual + 5000); again(tag('label l2', 'no'), '-with=glass'); self.assertLess(seen(), usual - 300)
+        again(tag('form main', 'no'), '-with=glass'); self.assertEqual({t[0] for t in told(self.script(d, go, **env))}, {'100'})
+        again(m, '-with=glass'); write(d, 'THEME.INF', 'Haiku 0\r\n'); self.assertEqual({t[0] for t in told(self.script(d, go, **env))}, {'100'}); self.assertEqual({t[0] for t in told(self.script(d, go, EMU_MULTI='1'))}, {'100'})
+        out = self.script(d, 'menu File|Theme\nexpect Solid:\nkey Tab\nkey Tab\nshot h.ppm\nkey Left\nkey Left\nkey Left\nkey Left\nkey Return\nidle\nkey ^Q\n', **env); self.assertEqual(told(out)[-1][:2], ('80', '1')); self.assertIn('glass 80 1', open(os.path.join(d, 'THEME.INF')).read())
+        out = self.script(d, 'menu File|Theme\nexpect Solid:\nkey Tab\nkey Tab\nkey Left\nidle\nkey Undo\nidle\nkey ^Q\n', **env); self.assertEqual(told(out)[-1][0], '80')
+        p = tag('list li', '40'); m, keep = p, m; p = tag('edit name', '50'); m = p; p = tag('button go', '30'); m = keep; again(p, '-with=glass'); write(d, 'THEME.INF', 'Aqua 0\r\nglass 70 1\r\n')        # degrees of their own
+        out = self.script(d, 'expect Clair de lune\nclicktext Violin\nidle\nclicktext Cover\nidle\nclicktext Notes\nidle\nkey ^Q\n', **env); parts = [x.split() for x in out.split('\n') if x.startswith('PART')]
+        self.assertEqual([x[1] for x in parts if x[0] == 'PARTS'], ['3', '2', '3']); self.assertEqual([x[5:] for x in parts[1:4]], [['50', '1', '255', '-1'], ['40', '1', '251', str((251 << 8 | 251) - 65536)], ['30', '1', '232', str((232 << 8 | 232) - 65536)]])      # the list is on the first page
+        again(tag('form main', '55'), '-with=glass'); self.assertEqual(told(self.script(d, go, **env))[-1][0], '55')
+        again(m, '-with=glass'); write(d, 'THEME.INF', 'Haiku 0\r\n'); live = dict(env, EMU_GLASS='85'); say = lambda t: self.script(d, t, **live); inf = lambda: open(os.path.join(d, 'THEME.INF')).read()     # as SpriNTtoMac says, also when it changes
+        self.assertEqual(told(say(go))[-1][:2], ('85', '1')); self.assertEqual([t[0] for t in told(say('expect Clair de lune\nglass 60\nidle\nglass 100\nidle\nkey ^Q\n'))][-2:], ['60', '100'])
+        say('menu File|Theme\nexpect As SpriNTtoMac\nshot h.ppm\nkey Tab\nkey Tab\nkey Left\nkey Return\nidle\nkey ^Q\n'); self.assertIn('glass 80 1', inf()); self.assertEqual({t[0] for t in told(say('expect Clair de lune\nglass 60\nidle\nkey ^Q\n'))}, {'80'})          # his own choice stays
+        out = say('menu File|Theme\nexpect As SpriNTtoMac\nclicktext As SpriNTtoMac\nkey Return\nidle\nkey ^Q\n'); self.assertEqual(told(out)[-1][:2], ('85', '1')); self.assertNotIn('glass', inf()); write(d, 'THEME.INF', 'Haiku 0\r\nglass 80 1\r\n')
+        again(m); self.script(d, 'menu File|Theme\nexpect Colours\nkey Tab\nkey Down\nkey Return\nidle\nkey ^Q\n', **env); self.assertIn('glass 80 1', open(os.path.join(d, 'THEME.INF')).read())     # one without the option keeps the line
+        with open(os.path.join(d, 'MAIN.FRM'), 'w') as f: f.write(tag('list li', 'maybe'))
+        self.assertIn('glass= is yes, no or 10 to 99', subprocess.run([SPFORM, '-L' + LIB, 'LOOKS.PRJ'], cwd=d, capture_output=True, text=True).stderr)
+    def test_port(self):                        # an old source for gemlib and MiNTLib, untouched, in a program with forms
+        d = self.built('port', 'PORT.PRJ'); write(d, 'FILE.TXT', 'abc'); self.script(d, 'clicktext Go\nexpect Shall the old\nshot a.ppm\nclicktext Yes\nidle\nexpect extent 32;3 12 34 blue;3;1;3;101;11100;TOS\nkey ^Q\n', EMU_MULTI='1')
     def test_chart(self):                       # charts whose sums are beyond 32 bits, and coloured boxes in a table that is sorted by money
         d = self.built('chart', 'CHART.PRJ')
         for i, env in enumerate(({}, {'EMU_MONO': '1'}, {'EMU_FONT': '8x8'})):
@@ -194,7 +249,7 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
             f = self.ide('actions.txt', choice=lang, code='key Help\ntype form_show\nexpect &frm_back\nshot t9.ppm\nkey Return\nexpect form_show(f);\nkey Undo' if lang[0] == 'K' else 'key Help\nclicktext Close'); t = f('ACT.C' if lang[0] == 'K' else 'ACT.BAS')
             for x in ('form_show(&frm_main);', '    if (app_yes("Really?"))\n    {\n        \n    }', '#include <draw.h>', '    draw_line(10, 10, 100, 60);') if lang[0] == 'K' else ('  main.show', '  IF YES("Really?")\n    \n  ENDIF', '  LINE 10,10,100,60'): self.assertIn(x, t)
     def test_inspector(self):
-        f = self.ide('inspect.txt'); m = f('MAIN.FRM'); self.assertIn('sizable resize=main_resize frame=title,close,full,size,icon,right', m); self.assertRegex(m, r'files right .* hidden across=share'); self.assertIn('void main_resize(', f('INS.C'))
+        f = self.ide('inspect.txt'); m = f('MAIN.FRM'); self.assertIn('sizable resize=main_resize frame=title,close,full,size,icon,right', m); self.assertRegex(m, r'files right .* hidden across=share glass=yes'); self.assertIn('glass', f('INS.PRJ')); self.assertIn('void main_resize(', f('INS.C'))
     def test_tutorial(self):                    # docs/TUTORIAL.md, step by step
         for i in range(1, 9):
             with self.subTest(i):
@@ -282,7 +337,7 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
             with self.subTest(mode or 'C'):
                 f = self.ide('menus.txt', mode=mode, code=('type char *text = "Hi";\nkey Return\n' if ext == 'C' else '') + look % word); s = f('MEN.' + ext); p = f('MEN.PRJ')
                 for t in want: self.assertIn(t, s)
-                self.assertIn(' item "Preferences..." open=prefs click=menu_preferences checked\n line\n item "Quit', p); self.assertIn('version "1.0.5"', p); self.assertIn('modal settings done=prefs_done', f('PREFS.FRM')); self.assertIn('prefs.name=Fred', f('../../MEN.INF'))
+                self.assertIn(' item "Preferences..." open=prefs click=menu_preferences checked\n line\n item "Quit', p); self.assertIn('version "1.0.5"', p); self.assertIn('modal settings done=prefs_done', f('PREFS.FRM')); self.assertIn('prefs.name=Fred', f('MEN.INF'))
     def test_ide_mixed(self): f = self.ide('mixed.txt'); self.assertIn('twice', f('MORE.BAS')); self.assertIn('kind gem', f('../../CLIPBRD/HAND/HAND.PRJ')); self.assertIn('PROCEDURE main_button1_click', f('../../LIB/ASKS/MORE.BAS')); self.assertIn('const char *greeting(const char *name, int n);', f('EXPORTS.H'))
     def test_accessory(self):                   # opened, closed by the AES, opened again; and as a program
         d = self.built('widgets', 'WIDGET.PRJ', lambda s: re.sub(r'(?m)^(menu| item| line).*\n', '', s).replace('forms 1', 'forms 1\nkind accessory')); s = 'message 40\nexpect Colour:\n'
@@ -343,7 +398,7 @@ class LookUp(unittest.TestCase):                # LIB/API.TXT against the header
             if (head == 'BASIC') == basic: p = l.split('|'); yield head, p[0], p[1:], set(n for q in p[2:] + common if q[0] != '=' for n in q.split('=')[0].split(',')), l
     def test_c(self):
         known = {}
-        for h in ('form', 'draw', 'doc', 'easy', 'text', 'image', 'icon', 'drag', 'table', 'folder', 'toolbar', 'date', 'grid', 'share', 'meta', 'sound', 'theme', 'contact', 'chart', 'task', 'strex', 'gem', 'tos', 'stdio', 'string', 'stdlib', 'ctype', 'math'):
+        for h in ('form', 'draw', 'doc', 'easy', 'text', 'image', 'icon', 'drag', 'table', 'folder', 'toolbar', 'date', 'grid', 'share', 'meta', 'sound', 'theme', 'hint', 'contact', 'chart', 'task', 'strex', 'gem', 'tos', 'stdio', 'string', 'stdlib', 'ctype', 'math'):
             t = open(os.path.join(LIB, h + '.h'), encoding='latin-1').read(); t = re.sub(r'/\*.*?\*/', ' ', t, flags=re.S); t = re.sub(r'(?m)^#.*(?:\\\n.*)*$', '', t); t = re.sub(r'\b(typedef\s+)?(struct|enum)\b\s*\w*\s*\{[^}]*\}[^;]*;', '', t)
             for d in t.split(';'):
                 d = ' '.join(d.split()); m = re.match(r'(?!typedef|extern)[\w ]+?[ *]+(\w+)\(', d)

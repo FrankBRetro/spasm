@@ -21,6 +21,7 @@ typedef struct
 {
     BUTTON b[MAXB];
     int n, choice, w, h;
+    int at;                             /* the button that the keyboard is on */
     int from, more;                     /* if there is no room for all: those from here on are shown, and two arrows */
     char *text;
     const PICTURE_ **icons;
@@ -29,8 +30,6 @@ typedef struct
 #define SMALL(c) ((c)->flags & CF_SMALL)
 
 /* ---- the text ---- */
-
-static void hint(CONTROL *c, int x, int y);
 
 static void drop(BAR *b)
 {
@@ -88,7 +87,6 @@ static void parse(CONTROL *c, char *s)
                     k->hint = k->caption + 1;
                     k->nhint = k->ncap - 1;
                     k->caption = NULL;
-                    _hint_look = hint;
                 }
             }
         }
@@ -365,11 +363,27 @@ static void paint(CONTROL *c, const BUTTON *k, int *ink, int *paper)
     }
 }
 
+static void border(CONTROL *c, const BUTTON *k, int x, int y, int *in)
+{
+    int on = k->down;
+    if (c->max)                                 /* in columns: flat ones, close together */
+    {
+        edge(x, y, k->w, k->h, on ? 1 : 0, on ? 0 : app_colours < 16 ? 1 : app_dark);
+        *in = on;
+        return;
+    }
+    edge(x, y, k->w, k->h, 1, 1);
+    if (app_3d)
+    {
+        edge(x + 1, y + 1, k->w - 2, k->h - 2, on ? app_dark : app_light, on ? app_light : app_dark);
+    }
+}
+
 static void button(CONTROL *c, int i, const GRECT *r)
 {
     BUTTON *k = &B(c)->b[i];
     IMAGE *im = look(c, i);
-    int x = r->x + k->x, y = r->y + k->y, on = k->down, in = on && app_3d, back = on ? app_3d ? 0 : 1 : app_face, ink = on && !app_3d ? 0 : 1, tx, room = k->h - 4;
+    int x = r->x + k->x, y = r->y + k->y, on = k->down, in = on && app_3d, back = on ? app_3d ? 0 : 1 : app_face, ink = on && !app_3d ? 0 : app_ink, tx, room = k->h - 4;
     if (!k->w)
     {
         return;
@@ -386,23 +400,15 @@ static void button(CONTROL *c, int i, const GRECT *r)
     {
         paint(c, k, &ink, &back);
     }
-    box(x, y, k->w, k->h, back);
-    if (c->max)                                 /* in columns: flat ones, close together */
+    if (k->paper < 0 && PART(PT_TOOL, x, y, k->w, k->h, (on ? PS_ON : 0) | (k->grey || c->flags & CF_DISABLED ? PS_OFF : 0) | (c->max ? PS_FLAT : 0)))
     {
-        edge(x, y, k->w, k->h, on ? 1 : 0, on ? 0 : app_colours < 16 ? 1 : app_dark);
         in = on;
-    }
-    else if (_theme_knob && k->paper < 0)
-    {
-        _theme_knob(x, y, k->w, k->h, on);
+        ink = app_ink;
     }
     else
     {
-        edge(x, y, k->w, k->h, 1, 1);
-        if (app_3d)
-        {
-            edge(x + 1, y + 1, k->w - 2, k->h - 2, on ? app_dark : app_light, on ? app_light : app_dark);
-        }
+        box(x, y, k->w, k->h, back);
+        border(c, k, x, y, &in);
     }
     if (k->caption && !SMALL(c))
     {
@@ -461,7 +467,7 @@ static void button(CONTROL *c, int i, const GRECT *r)
     {
         int j, n = app_ch / 4 + 1, ax = tx + app_cw + app_cw / 2, ay = y + (k->h - n) / 2;
         short p[4];
-        vsl_color(V, on && !app_3d ? 0 : 1);
+        vsl_color(V, ink);
         for (j = 0; j < n; j++)
         {
             p[0] = ax - j;
@@ -480,13 +486,16 @@ static void arrows(CONTROL *c, const GRECT *r)
     for (k = 0; k < 2; k++)
     {
         int x = r->x + r->w - (2 - k) * (ARROW + 1) - 1, y = r->y + 2, h = r->h - 4, off = k ? last_seen(b) : !b->from;
-        box(x, y, ARROW, h, app_face);
-        edge(x, y, ARROW, h, 1, 1);
-        if (app_3d)
+        if (!PART(PT_KNOB, x, y, ARROW, h, off ? PS_OFF : 0))
         {
-            edge(x + 1, y + 1, ARROW - 2, h - 2, app_light, app_dark);
+            box(x, y, ARROW, h, app_face);
+            edge(x, y, ARROW, h, 1, 1);
+            if (app_3d)
+            {
+                edge(x + 1, y + 1, ARROW - 2, h - 2, app_light, app_dark);
+            }
         }
-        vsl_color(V, off && app_3d ? app_dark : 1);
+        vsl_color(V, off && app_3d ? app_dark : app_ink);
         for (j = 0; j < n && !(off && !app_3d); j++)
         {
             p[0] = p[2] = x + (ARROW - n) / 2 + (k ? n - 1 - j : j);
@@ -495,73 +504,6 @@ static void arrows(CONTROL *c, const GRECT *r)
             v_pline(V, 2, p);
         }
     }
-}
-
-/* ---- hints ---- what a button is for, when the mouse has been on it for a while. form.c calls this ten times a second, and with NULL when something happens */
-
-static void hint(CONTROL *c, int x, int y)
-{
-    static CONTROL *was;
-    static int button, ticks, shown;
-    static GRECT at;
-    GRECT r;
-    BUTTON *k;
-    int i = -1;
-    if (c && c->type == CT_TOOLBAR && B(c))
-    {
-        ctl_rect(c, &r);
-        i = toolbar_at(c, x - r.x, y - r.y);
-    }
-    if (i < 0 || c != was || i != button)
-    {
-        was = i < 0 ? NULL : c;
-        button = i;
-        ticks = 0;
-        if (shown)
-        {
-            shown = 0;
-            _form_again(&at);
-        }
-        return;
-    }
-    k = &B(c)->b[i];
-    ticks += ticks < 1000;
-    if (shown && ticks > 60)                    /* long enough to read it */
-    {
-        shown = 0;
-        _form_again(&at);
-    }
-    if (ticks != 7 || shown || !k->hint)
-    {
-        return;
-    }
-    wind_rect(0, WF_WORKXYWH, &r);
-    at.w = k->nhint * app_tw + 10;
-    at.h = app_th + 6;
-    {
-        GRECT b;
-        ctl_rect(c, &b);
-        at.x = b.x + k->x;
-        at.y = b.y + k->y + k->h + 3;
-        if (at.y + at.h > r.y + r.h)
-        {
-            at.y = b.y + k->y - at.h - 3;
-        }
-    }
-    at.x = at.x + at.w > r.x + r.w ? r.x + r.w - at.w : at.x;
-    wind_update(BEG_UPDATE);
-    graf_mouse(M_OFF, NULL);
-    vs_clip(V, 1, &at);
-    box(at.x, at.y, at.w, at.h, app_colours >= 16 ? 6 : 0);
-    edge(at.x, at.y, at.w, at.h, 1, 1);
-    vswr_mode(V, 2);
-    vst_color(V, 1);
-    vst_effects(V, 0);
-    v_gtextn(V, at.x + 5, at.y + 3, k->hint, k->nhint);
-    vs_clip(V, 0, &at);
-    graf_mouse(M_ON, NULL);
-    wind_update(END_UPDATE);
-    shown = 1;
 }
 
 /* ---- what programs call ---- */
@@ -707,6 +649,58 @@ static void one_again(CONTROL *c, int i, int down)
     B(c)->b[i].down = old;
 }
 
+/* the button i has done its work: it is down or up now, and the program is told */
+static void chosen(CONTROL *c, int i)
+{
+    BAR *b = B(c);
+    press(c, i, b->b[i].kind == 2 ? 1 : !b->b[i].down);
+    ctl_redraw(c);
+    b->choice = -1;
+    c->value = i;
+    if (c->click)
+    {
+        c->click(c->form, c);
+    }
+}
+
+/* the menu of a button */
+static void pull(CONTROL *c, int i)
+{
+    BAR *b = B(c);
+    BUTTON *k = &b->b[i];
+    char t[400];
+    const char *s = k->menu;
+    int n = strcspn(s, "\n"), j;
+    GRECT r;
+    ctl_rect(c, &r);
+    n = n > 399 ? 399 : n;
+    memcpy(t, s, n);
+    t[n] = 0;
+    for (j = 0; j < n; j++)
+    {
+        if (t[j] == ';')
+        {
+            t[j] = '\n';
+        }
+    }
+    r.x += k->x;
+    r.y += k->y;
+    r.w = k->w;
+    r.h = k->h;
+    j = _popup(&r, t, -1);
+    ctl_redraw(c);
+    if (j < 0)
+    {
+        return;
+    }
+    b->choice = j;
+    c->value = i;
+    if (c->click)
+    {
+        c->click(c->form, c);
+    }
+}
+
 /* goes on as long as the mouse button is down */
 static void scroll(CONTROL *c, int by)
 {
@@ -754,39 +748,12 @@ static void click(CONTROL *c)
     {
         return;
     }
+    b->at = i;
     k = &b->b[i];
     one_again(c, i, 1);
     if (k->kind == 3)
     {
-        char t[400];
-        const char *s = k->menu;
-        int n = strcspn(s, "\n"), j;
-        n = n > 399 ? 399 : n;
-        memcpy(t, s, n);
-        t[n] = 0;
-        for (j = 0; j < n; j++)
-        {
-            if (t[j] == ';')
-            {
-                t[j] = '\n';
-            }
-        }
-        r.x += k->x;
-        r.y += k->y;
-        r.w = k->w;
-        r.h = k->h;
-        j = _popup(&r, t, -1);
-        ctl_redraw(c);
-        if (j < 0)
-        {
-            return;
-        }
-        b->choice = j;
-        c->value = i;
-        if (c->click)
-        {
-            c->click(f, c);
-        }
+        pull(c, i);
         return;
     }
     wind_update(BEG_MCTRL);
@@ -804,19 +771,124 @@ static void click(CONTROL *c)
     wind_update(END_MCTRL);
     if (in)
     {
-        press(c, i, k->kind == 2 ? 1 : !k->down);
+        chosen(c, i);
     }
-    ctl_redraw(c);
-    if (!in)
+    else
     {
-        return;
+        ctl_redraw(c);
     }
-    b->choice = -1;
-    c->value = i;
-    if (c->click)
+}
+
+/* ---- the keyboard ---- */
+
+/* the next one from i that can be pressed; -1: there is none */
+static int usable(BAR *b, int i, int by)
+{
+    for (i += by; i >= 0 && i < b->n; i += by)
     {
-        c->click(f, c);
+        if (b->b[i].kind != 4 && !b->b[i].grey)
+        {
+            return i;
+        }
     }
+    return -1;
+}
+
+/* 1: the key was for the bar */
+static int key(CONTROL *c, int code)
+{
+    BAR *b = B(c);
+    int k = code >> 8 & 255, a = code & 255, i = -1, cols = c->max > 0 ? c->max : 1;
+    if (!b || !b->n)
+    {
+        return 0;
+    }
+    if (b->at >= b->n || b->b[b->at].kind == 4 || b->b[b->at].grey)
+    {
+        b->at = usable(b, -1, 1);
+        if (b->at < 0)
+        {
+            b->at = 0;
+            return 0;
+        }
+    }
+    if (a == 32 || (k == 0x50 && b->b[b->at].kind == 3))
+    {
+        one_again(c, b->at, 1);
+        if (b->b[b->at].kind == 3)
+        {
+            pull(c, b->at);
+        }
+        else
+        {
+            evnt_timer(80);
+            chosen(c, b->at);
+        }
+        return 1;
+    }
+    if (k == 0x4b || k == 0x4d)
+    {
+        i = usable(b, b->at, k == 0x4b ? -1 : 1);
+    }
+    else if (k == 0x48 || k == 0x50)
+    {
+        i = b->at + (k == 0x48 ? -cols : cols);
+        i = i < 0 || i >= b->n || b->b[i].kind == 4 || b->b[i].grey ? usable(b, b->at, k == 0x48 ? -1 : 1) : i;
+    }
+    else if (k == 0x47)
+    {
+        i = usable(b, -1, 1);
+    }
+    else
+    {
+        return 0;
+    }
+    if (i >= 0)
+    {
+        b->at = i;
+        if (!b->b[i].w && b->more)              /* it has to be moved into sight */
+        {
+            GRECT r;
+            ctl_rect(c, &r);
+            do
+            {
+                b->from += i < b->from ? -1 : 1;
+                b->w = -1;
+                place(c, &r);
+            }
+            while (!b->b[i].w && b->from > 0 && b->from < b->n - 1);
+        }
+        ctl_redraw(c);
+    }
+    return 1;
+}
+
+/* the button below the mouse, or the one that the keyboard is on */
+static int part_of(CONTROL *c, struct PARTOF *p)
+{
+    BUTTON *k;
+    GRECT r;
+    int i;
+    if (!B(c))
+    {
+        return 0;
+    }
+    ctl_rect(c, &r);
+    i = p->keys ? B(c)->at : toolbar_at(c, p->r.x - r.x, p->r.y - r.y);
+    if (i < 0 || i >= B(c)->n)
+    {
+        return 0;
+    }
+    place(c, &r);
+    k = &B(c)->b[i];
+    p->n = i;
+    p->r.x = r.x + k->x;
+    p->r.y = r.y + k->y;
+    p->r.w = k->w;
+    p->r.h = k->h;
+    p->hint = k->hint;
+    p->len = k->nhint;
+    return 1;
 }
 
 long _toolbar_object(CONTROL *c, int what, void *p)
@@ -853,8 +925,14 @@ long _toolbar_object(CONTROL *c, int what, void *p)
             }
             ctl_rect(c, &r);
             place(c, &r);
-            box(r.x, r.y, r.w, r.h, app_face);
-            if (!c->max)
+            if (PART(PT_BAR, r.x, r.y, r.w, r.h, c->max ? PS_FLAT : 0))
+            {
+            }
+            else
+            {
+                box(r.x, r.y, r.w, r.h, app_face);
+            }
+            if (!c->max && !_theme_part)
             {
                 edge(r.x, r.y, r.w, r.h, app_3d ? app_light : app_dark, app_dark);
             }
@@ -870,6 +948,10 @@ long _toolbar_object(CONTROL *c, int what, void *p)
         case O_CLICK:
             click(c);
             break;
+        case O_KEY:
+            return key(c, c->form->keycode);
+        case O_PART:
+            return part_of(c, p);
         case O_VALUE:
             press(c, c->value, 1);
             break;

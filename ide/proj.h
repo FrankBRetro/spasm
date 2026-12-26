@@ -23,14 +23,20 @@ enum { PT_ASM, PT_C, PT_MIXED, PT_BASIC };
 enum { PK_FORM, PK_DOCUMENT, PK_DOCUMENTS, PK_ACCESSORY, PK_GEM, PK_BACKGROUND, PK_KINDS };       /* what a program with forms is: a document window, one for each document... */
 enum { FM_WINDOW, FM_DIALOG, FM_DOCUMENT, FM_DESKTOP, FM_KINDS };        /* the last is a background */
 enum { CPU_68000, CPU_68030, CPU_68882, CPU_68040, CPU_KINDS };         /* 68882: with a 68030 */
-typedef struct { short type, x, y, w, h, flags, max, page, layout /* 0-3 left, centre, right, stretch; + 4 * top, middle, bottom, stretch */; long tag; char name[NAMELEN], text[240], click[NAMELEN], change[NAMELEN], draw[NAMELEN], over[NAMELEN], drop[NAMELEN]; } Ctl;
-typedef struct { char name[NAMELEN], title[64], open[NAMELEN], close[NAMELEN], key[NAMELEN], done[NAMELEN], draw[NAMELEN], click[NAMELEN], load[NAMELEN], save[NAMELEN], drop[NAMELEN], resize[NAMELEN], move[NAMELEN], front[NAMELEN], iconify[NAMELEN], files[14], palette[14]; short color, pattern, tool, parts; short block, sizable, remember /* 1 its place, 2 its contents */, kind, w, h, n; Ctl c[MAXCTL]; } Form;
+/* parts of the library that a program can have or not. Themes: also without "with" if the menu has theme_choose; "without" takes that out */
+enum { OP_HINTS = 1, OP_KEYS = 2, OP_THEMES = 4, OP_LOOKS = 8, OP_GLASS = 16, OP_KINDS = 5 };          /* looks and glass need themes */
+typedef struct { short type, x, y, w, h, flags, max, page, layout /* 0-3 left, centre, right, stretch; + 4 * top, middle, bottom, stretch */; long tag; char name[NAMELEN], text[240], click[NAMELEN], change[NAMELEN], draw[NAMELEN], over[NAMELEN], drop[NAMELEN], hint[96]; short glass /* 0 as usual, 1 see-through, 2 solid */; } Ctl;
+typedef struct { char name[NAMELEN], title[64], open[NAMELEN], close[NAMELEN], key[NAMELEN], done[NAMELEN], draw[NAMELEN], click[NAMELEN], load[NAMELEN], save[NAMELEN], drop[NAMELEN], resize[NAMELEN], move[NAMELEN], front[NAMELEN], iconify[NAMELEN], files[14], palette[14]; short color, pattern, tool, parts, glass; short block, sizable, remember /* 1 its place, 2 its contents */, kind, w, h, n; Ctl c[MAXCTL]; } Form;
 typedef struct { short kind; char text[40], click[NAMELEN], opens[NAMELEN]; short flags; } Menu;      /* opens: a form; flags: CF_DISABLED, CF_CHECKED at the start */
-typedef struct { char name[NAMELEN], version[14], about[160], init[NAMELEN]; short type, forms, kind, cpu, multitask; short nfile; char file[MAXFILE][64]; short nmenu; Menu menu[MAXMENU]; } Proj;
+typedef struct { char name[NAMELEN], version[14], about[160], init[NAMELEN]; short type, forms, kind, cpu, multitask, with, without /* OP_... */; short nfile; char file[MAXFILE][64]; short nmenu; Menu menu[MAXMENU]; } Proj;
 extern const char *const ct_name[CT_KINDS];
 const char *prj_load(Proj *p, const char *path);        /* NULL, or what is wrong */
 const char *prj_save(const Proj *p, const char *path);
 void prj_new(Proj *p, const char *name, int type, int forms, int kind);
+int glass_of(const char *s); void glass_say(int g, char *b);     /* yes, no or 70: 1, 2, 70; 0: none of them */
+int prj_options(const char *list);                       /* "hints,themes": OP_..., or -1 */
+int prj_has(const Proj *p);                              /* the ones it gets, OP_... */
+void prj_want(Proj *p, int option, int on);
 const char *prj_ext(const Proj *p);                      /* PRG, TOS or ACC */
 int in_library(const char *click);                       /* a routine for a menu that is there already */
 const char *frm_load(Form *f, const char *path);

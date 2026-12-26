@@ -156,6 +156,20 @@ class Library(Base):
 
 class Assembly(Base):
     """C and assembly in one program"""
+    def test_fast_doubles(self):                # fpfast.s against fp.c, bit by bit: usual numbers and strange ones
+        if FLAGS and '-m68030' != FLAGS[-1]: return
+        self.run_c('''#include <stdio.h>
+typedef unsigned long long U; U _fp_add(U,U), _fp_sub(U,U), _fp_mul(U,U), _fp_div(U,U), _fp_add_c(U,U), _fp_sub_c(U,U), _fp_mul_c(U,U), _fp_div_c(U,U); int _fp_cmpl(U,U), _fp_cmpg(U,U), _fp_cmpl_c(U,U), _fp_cmpg_c(U,U);
+static unsigned long s = 12345; static unsigned long r(void) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
+static U v(void) { unsigned long h = r(), l = r(), k = r() % 16; if (k < 3) l = 0; if (k == 1 || k == 4) h &= 0xfff00000; if (k == 5) { l |= 0xffffff00; h |= 0xfffff; } if (k == 6) l &= 15; if (k == 7) h &= 0x800fffff; else if (k == 8) h |= 0x7ff00000; else if (k == 9) { h &= 0x80000000; l = 0; } else if (k < 14) h = (h & 0x800fffff) | ((1023 + r() % 70 - 35) << 20); return (U)h << 32 | l; }
+int main(void) { int i, bad = 0; for (i = 0; i < 4000; i++) { U a = v(), b = v(); if (r() % 4 == 0) b = a ^ (U)(r() % 5) ^ (r() % 2 ? (U)1 << 63 : 0);
+bad += (_fp_add(a, b) != _fp_add_c(a, b)) + (_fp_sub(a, b) != _fp_sub_c(a, b)) + (_fp_mul(a, b) != _fp_mul_c(a, b)) + (_fp_div(a, b) != _fp_div_c(a, b)) + (_fp_cmpl(a, b) != _fp_cmpl_c(a, b)) + (_fp_cmpg(a, b) != _fp_cmpg_c(a, b)); } printf("%d", bad); return 0; }''', '0')
+
+    def test_roots(self):
+        import math, struct
+        n = [2, 3, 4, 1e-310, 5e-324, 1.7976931348623157e308, 0.1, 1 - 2**-53, 1 + 2**-52, 2 + 2**-51, 4 - 2**-51, 1e15 + 0.5, 1 / 3]; b = [struct.unpack('>Q', struct.pack('>d', x))[0] for x in n]
+        self.run_c('#include <stdio.h>\n#include <math.h>\nstatic const unsigned long long t[] = {%s}; int main(void) { int i; union { unsigned long long u; double d; } v; for (i = 0; i < %d; i++) { v.u = t[i]; v.d = sqrt(v.d); printf("%%08lx%%08lx ", (unsigned long)(v.u >> 32), (unsigned long)v.u); } return 0; }' % (','.join('0x%xULL' % x for x in b), len(b)), ''.join(struct.pack('>d', math.sqrt(x)).hex() + ' ' for x in n))
+
     def test_both_ways(self): self.run_c('#include <stdio.h>\nint half(int n); int twice(int n){ return n*2; }\nint main(void){ printf("%d",half(40)); return 0; }', '25', extra={'x.s': '; d0 = twice(n/4) + 5\n\tsection\ttext\n_half:\tmove.l\t4(sp),d0\n\tlsr.l\t#2,d0\n\tmove.l\td0,-(sp)\n\tjsr\t_twice\n\taddq.l\t#4,sp\n\taddq.l\t#5,d0\n\trts\n'})
     def test_shared_data(self): self.run_c('extern short tab[]; extern int count; int main(void){ int i,t=0; for(i=0;i<count;i++) t+=tab[i]; return t; }', '', rc=60, extra={'x.s': '\tsection\tdata\n_tab:\tdc.w\t10,20,30\n_count:\tdc.l\t3\n'})
     def test_inline(self): self.run_c('int g; int main(void){ asm("\\tmove.l\\t#41,_g\\n\\taddq.l\\t#1,_g"); return g; }', '', rc=42)
@@ -191,6 +205,10 @@ class Errors(Base):
                      ('int main(void){ 5=6; }', 'assigned to'), ('int main(void){ break; }', 'break outside'), ('int main(void){ int a[2]; a=0; }', 'assigned to'), ('struct s {int a;}; int main(void){ struct s x; x.b=1; }', 'no member b'), ('int main(void){ goto z; }', 'z is not defined'), ('int main(void){ return 1.5 % 2; }', 'whole numbers'), ('int main(void){ char *p; p=p+1.0; }', 'do not go together'), ('int a[1.5];', 'whole constant'), ('int x[];', 'size of x'),
                      ('#if 1\nint a;', 'no #endif'), ('#include "none.h"\n', "can't open <none.h>"), ('int main(void){ char *s="abc; }', 'closing quote'), ('int main(void){ return 1/0; }', 'division by zero'), ('int main(void){ switch(1){ case 1: case 1: ; } }', 'there twice'), ('int main(void){ int *p; p*2; }', 'pointer'), ('int main(void){', '} expected')]:
             with self.subTest(s): self.bad(s, t)
+    def test_list_gives_the_size(self): self.run_c(r'''#include <stdio.h>
+struct s { char t[7]; long z; };
+int f(int p) { int a[] = { 0,4,p,2 }, k = 0, i; const char *n[] = { "x", "yy", "zzz" }; short m[][2] = { {1,2},{3,4},{p,6} }; struct s q[2]; for (i = 0; i < (int)(sizeof a / sizeof a[0]); i++) k += a[i]; printf("%d %d %s %d %d %d\n", k, (int)(sizeof n / sizeof *n), n[2], (int)sizeof m, m[2][0], (int)sizeof (q)[0].t - 1); return k; }
+int main(void) { int a = f(5), b = f(7); return a + b != 24; }''', '11 3 zzz 12 5 6\n13 3 zzz 12 7 6\n')
     def test_line_number(self): self.bad('int a;\n\nint main(void) {\n  oops;\n}\n', 'line 4 of "t.c"')
     def test_warnings(self): r = self.build('int main(void){ int a; char *p; short *q; p=5; q=&a; return 0; }'); self.assertIn('a number is used as a pointer', r.stderr); self.assertIn('pointer types differ', r.stderr)
 

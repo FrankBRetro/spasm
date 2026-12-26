@@ -1,4 +1,4 @@
-form pprop "Project settings" dialog 416 304
+form pprop "Project settings" dialog 416 368
 label l1 16 16 96 16 "Name:"
 edit name 120 16 160 16 "" max=20
 label l2 16 40 96 16 "Version:"
@@ -18,5 +18,11 @@ radio p030 232 160 160 16 "68030"
 radio p882 232 184 160 16 "68030 + 68882"
 radio p040 232 208 160 16 "68040"
 check multi 16 240 368 16 "Multitasking: dialogs in windows"
-button ok 112 272 80 16 "OK" default close
-button cancel 224 272 80 16 "Cancel" cancel
+box parts 16 264 384 64 "Also in the program"
+check hints 32 272 160 16 "Hints"
+check keys 216 272 176 16 "Keyboard for all"
+check themes 32 292 160 16 "Themes" click=pprop_themed
+check looks 216 292 176 16 "Other systems' looks"
+check glass 32 310 344 16 "See-through windows, for SpriNTtoMac"
+button ok 112 340 80 16 "OK" default close
+button cancel 224 340 80 16 "Cancel" cancel

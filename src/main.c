@@ -99,6 +99,7 @@ int main(int argc, char **argv) {
         if (!f) { fprintf(stderr, "can't write <%s>\n", O.depfile); return 1; }
         write_deps(f); if (f != stdout) fclose(f); else if (!O.depfile) return 0;
     }
+    if (!O.list && !O.dbgfile) forget_sources();
     write_output();
     if (g_errcount()) return 1;
     if (O.dbgfile) { FILE *f = fopen(O.dbgfile, "w"); if (!f) { fprintf(stderr, "can't write <%s>\n", O.dbgfile); return 1; } write_dbg(f); fclose(f); }

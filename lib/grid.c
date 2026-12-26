@@ -226,11 +226,14 @@ static void ask(CONTROL *c, int row, int col, GRIDCELL *q, int editing)
 
 static void head(const GRECT *r, const GRIDCELL *q, int on)
 {
-    fill(r->x, r->y, r->w, r->h, on ? app_colours >= 16 ? 9 : 1 : app_face);
-    line(r->x + r->w - 1, r->y, r->x + r->w - 1, r->y + r->h - 1, 1);
-    line(r->x, r->y + r->h - 1, r->x + r->w - 1, r->y + r->h - 1, 1);
+    if (on || !PART(PT_HEAD, r->x, r->y, r->w, r->h, 0))
+    {
+        fill(r->x, r->y, r->w, r->h, on ? app_pick != 1 ? app_pick : app_colours >= 16 ? 9 : 1 : app_face);
+        line(r->x + r->w - 1, r->y, r->x + r->w - 1, r->y + r->h - 1, 1);
+        line(r->x, r->y + r->h - 1, r->x + r->w - 1, r->y + r->h - 1, 1);
+    }
     vswr_mode(V, 2);
-    vst_color(V, on ? 0 : q->color);
+    vst_color(V, on ? app_pick != 1 ? app_pickink : 0 : q->color == 1 ? app_ink : q->color);
     text(r->x + app_cw / 2, r->y + (r->h - app_ch) / 2, q->text, r->w - app_cw, q->align);
 }
 
@@ -348,7 +351,7 @@ static void draw(CONTROL *c, const GRECT *clip)
     if (rc_intersect(clip, &q))
     {
         vs_clip(V, 1, &q);
-        fill(q.x, q.y, q.w, q.h, 0);
+        fill(q.x, q.y, q.w, q.h, app_paper);
         for (row = g->top, y = in.y; row < g->rows && y < q.y + q.h; row++, y += ROWH)
         {
             if (y + ROWH <= q.y)

@@ -115,7 +115,8 @@ plain text.
   on a lesser machine, with a message. `float` and `double` work with all four.
 - **Multitasking**: dialogs, alerts and file selectors are ordinary windows, so other programs carry on beside them.
 
-*Project > Settings* changes the language, the processor and *Multitasking* later. It also has the version, a
+*Project > Settings* changes the language, the processor and *Multitasking* later. *Also in the program* there has parts of the library that a program can do without:
+[Hints](#hints), [Keyboard for all](#keyboard-for-all), [Themes](#themes) [Other systems' looks](#the-looks-of-other-systems) and [See-through windows](#see-through-windows-on-sprinttomac). It also has the version, a
 button for the About box, and a routine to call *at start* instead of opening the first form.
 
 The **Project window** lists the files; double-click one to open it. *Project > Add file* and *Remove file* change the list.
@@ -236,6 +237,8 @@ belongs to it. If you move the box, everything in it goes along, and `ctl_hide` 
 - **Page**: which page of the tabs it is on, from 1; 0 means all of them.
 - **Hidden**, **Disabled**: how it starts. The program can change both.
 - **Anchors**: click the sides that it keeps to, see [below](#layout).
+- **See-through** (in the Inspector): whether SpriNTtoMac shows what is below its background, see [See-through windows](#see-through-windows-on-sprinttomac).
+- **Hint** (in the Inspector): a few words that are shown when the mouse rests on it, see [Hints](#hints).
 - **Tag**: a number of your own. Several objects can share one routine, and the tag tells them apart.
 
 ### Events
@@ -865,6 +868,124 @@ every screen. Frames of windows, menus and alerts stay the system's.
 For drawing of your own `THEME.H` has the pens `app_face`, `app_light`, `app_dark` and `app_ink`. They are right with and without a theme. A program grows by
 about 10 KB; one without the menu entry does not grow.
 
+### The looks of other systems
+
+With *Other systems' looks* in the project's settings the *Theme...* window also has Haiku, Windows 95, Amiga 1.3, Amiga 3, the classic Macintosh,
+Platinum (Mac OS 8), Aqua, NeXTSTEP, RISC OS and MagiC. Everything in a form is drawn as it was there: buttons, ticks, scroll bars, tabs, sliders, tool bars.
+
+![One form with the default and ten looks](images/looks.png)
+
+`file_pick` and `file_ask` open a file window like the one of that system. In these windows a double click opens a folder, as it did there; those with two lists open one
+with a single click.
+
+![The file windows](images/looks-files.png)
+
+Haiku, Platinum and Aqua need 256 colours, the Macintosh works in monochrome too, the others need 16. Where there are too few, the program looks as usual. The pens are 246 to 255.
+The looks add about 22 KB to a program and mean more drawing: they are meant for fast machines and SpriNTtoMac. Building with them in SpIDE takes
+memory too: in the simulator our test program needed a machine with 3.4 MB without any options, 3.9 MB with hints, keyboard and themes, and 4 MB with the looks or see-through
+windows as well. On a 4 MB ST, whose system needs some of that, build such programs on a Mac or in SpriNTtoMac. The same project can be built with and without them, see
+[the command line](#10-without-spide-the-command-line).
+
+### Old sources
+
+C sources that were written for gcc with gemlib and MiNTLib can be used as they are, although their calls have other parameters than those here: there `vr_recfl` takes four numbers,
+`wind_create` five, and the specs of objects are a union. Put a file like this one into the project instead of the old one:
+
+```c
+#include <port.h>
+#include "../tests.c"
+```
+
+In this file GEM means gemlib. All other files keep SpIDE's, and both can work on the same windows. `gemx.h`, `osbind.h`, `mintbind.h`, `time.h`, `sys/stat.h`, `dirent.h` and the
+like are there, with what old programs use of them. What is missing gives an error when the program is linked.
+
+Even a whole old program can be the inside of a new one. With `portform.h` its alerts and file selectors are SpIDE's, and the forms are looked after while it waits:
+
+```c
+#include <port.h>
+#include <portform.h>
+#define main old_main
+#include "../fbench.c"
+```
+
+What nothing calls is not linked, so its old menus and windows cost no room. If it has a port made with the STREX kit, leave out `rxsdk.c`: the same calls work on SpIDE's port, and
+its script commands stay. FBench's `spide` folder is an example.
+
+### See-through windows, on SpriNTtoMac
+
+With *See-through windows* in the project's settings, or `WITH=glass`, SpriNTtoMac can blend the backgrounds of the program's windows with what is below them. How
+solid they are is a preference of SpriNTtoMac, and changes at once in all running programs. In the *Theme...* window the user can choose otherwise for the programs made with
+SpIDE: how solid, and whether what is below is blurred. That is kept in `THEME.INF`, and *As SpriNTtoMac* goes back to the preference. As long as SpriNTtoMac has no
+such preference (see below), windows are solid until the user moves the slider.
+
+![Four windows over a landscape](images/see-through.png)
+
+*A composed picture: the windows are from the simulator, and the landscape was put behind them the way SpriNTtoMac's notes describe it.*
+
+Every object has **See-through** in the Inspector, and so has the form itself:
+
+| | |
+|---|---|
+| as usual | the backgrounds of the form, tool bars, boxes and pages are see-through; buttons, fields, lists and texts are solid |
+| yes | the object's own background too, such as the paper of a list, a table or a canvas, or the face of a button |
+| 85 % ... 40 % | the object has a degree of its own; in the form's file any number from 10 to 99. Lists, tables and fields keep their white paper, and one sees through that |
+| no | the object stays solid, with a solid background; for a form, the whole window |
+
+In the form's file that is `glass=yes`, `glass=no` or `glass=70`, and in a program `ctl_glass(&main_list, 70);` or `GLASS_YES`. A form can have a number too, which then
+counts instead of the user's. As long as the user has windows solid (100 %), everything is solid. Choosing it in the Inspector also ticks the option in the project.
+Up to 60 objects of a window can have a degree of their own. Pages of tabs have no such property. Text stays solid, so it can be read.
+
+It needs a screen with 256 colours or more and layers
+turned on in SpriNTtoMac. Elsewhere the program looks as usual. It adds about 3 KB, and uses the pens 244 and 245.
+
+For the AES of SpriNTtoMac: the programs ask for a setting next to those for menus and dialogs, number 6. This is what it needs:
+
+```c
+#define AIS_WINDOWS 6                   /* aesdefs.h: how solid windows are that ask for it, 10 to 100; AIS_COUNT is 7 then */
+
+UBYTE gl_setting[AIS_COUNT] = { 1, 1, 1, 1, 85, 85, 100 };      /* gemwmlib.c */
+
+if (ret == AIS_MENUS || ret == AIS_BOXES || ret == AIS_WINDOWS) /* gemws.c, WSO_SETTING: from 10 to 100, as for the others */
+```
+
+When the user changes it, a message to every program makes them ask again: word 0 is `0x5448`, the others 0. Without the message each program asks when one of its windows
+comes to the top. The programs call `shel_write(0x57, 5, 6 << 8 | 0xff, NULL, NULL)`; only `0x100` + 10 to 100 counts as an answer, so an AES without it changes nothing.
+
+### Hints
+
+Give an object a *Hint* in the Inspector, and a small label shows it when the mouse has rested on the object for a moment. The buttons of a tool bar have theirs in the
+lines of the bar (`=SAVE.IMG ~Save`). Longer hints are folded.
+
+The Help key shows the hint of the object that has the keys, or of the one below the mouse, at once. With a menu entry the user can turn the labels off; the Help key still
+works then:
+
+```
+item "Show hints" click=hints_menu
+```
+
+The entry has a tick, and the choice is kept with the program's settings. `HINT.H` has `ctl_hint` for hints that change while the program runs.
+
+### Keyboard for all
+
+With *Keyboard for all* in the project's settings everything in a form can be done without the mouse. A dotted line shows what has the keys.
+
+| | |
+|---|---|
+| Tab, Shift Tab | to the next object, or back: not only text fields |
+| Space | presses a button or a button of a tool bar, ticks a box, opens the list of a combo box |
+| cursor keys | choose in a list, table, tabs or a group of radio buttons; move a slider; go along a tool bar |
+| a letter | in a list: the next line that begins with it |
+| Alternate and an underlined letter | goes to that object and presses it. The letters are given out by themselves |
+| Alternate 1 to 9 | in a table: sorts it by that column, and the other way round the second time |
+| Control Down | opens the list of a combo box in which one can type |
+| F10 | the menus: with the cursor keys and Return |
+| Return, Undo | the default button and Cancel, as always |
+
+In a grid and in documents Tab is a key like others. There Control Tab goes on to the next object, a tool bar for example, and Esc back to the document. In a form with a
+default button Return presses that one, not the one with the dotted line. If one of your menu entries has F10 as its shortcut, that comes first.
+
+The program needs to do nothing for this. A list or combo box gets its Change event for each line that the cursor keys pass. It adds about 7 KB.
+
 ### Working with other programs
 
 | | |
@@ -1033,6 +1154,10 @@ widget demo this way, and logs what it finds:
 
     make project PRJ=dir/NAME.PRJ             the program appears beside the project
     make project PRJ=dir/NAME.PRJ DEBUG=1     for the debugger
+    make project PRJ=dir/NAME.PRJ WITH=keyboard,looks WITHOUT=hints
+
+In SpIDE on the Atari the same choice is in *Project > Settings*: tick or clear the parts, then *Build*. `WITH` and `WITHOUT` decide about parts of the library, whatever the project says: `hints`, `keyboard`, `themes`, `looks`, `glass`. So one project gives a small program for an ST
+and one with all of them for SpriNTtoMac. Menu entries that need a missing part are left out. `make spide-mac` makes such a SpIDE, in `atari-mac/`.
 
 Or use the tools by themselves:
 

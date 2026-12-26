@@ -23,6 +23,8 @@ typedef struct CONTROL {
     const void *picture; struct IMAGE *image;   /* an Image's files, if they are in the program; one that was loaded later */
     void *data;                                 /* what a table or an icon keeps */
     HANDLER over, drop;                         /* the mouse comes (f->over 1) or goes; something is dropped on it: see drag.h */
+    const char *hint;                           /* what it is for: shown when the mouse rests on it, see hint.h */
+    short glass;                                /* GLASS_...: whether one sees through its background, on SpriNTtoMac */
 } CONTROL;
 typedef struct FORM {
     const char *name; char *title; short kind, w, h, n; CONTROL *ctl; HANDLER open, close, key, done;     /* done: after it is closed, with f->result */
@@ -43,8 +45,11 @@ typedef struct FORM {
     short parts;                                /* what the window has: WP_..., added; 0: the usual */
     short scroll_x, scroll_y;                   /* how far it is scrolled, in pixels: form_scroll changes it */
     short in_front, left, top, was;             /* in_front: 1 while it is the top window. The others are for the library */
+    short glass;                                /* GLASS_NO: solid, also if the user wants see-through windows; GLASS_YES: a document's paper too */
+    short parts_told;                           /* for glass.c */
 } FORM;
 enum { WP_TITLE = 1, WP_CLOSE = 2, WP_FULL = 4, WP_SIZE = 8, WP_ICON = 16, WP_RIGHT = 32, WP_BOTTOM = 64, WP_SET = 128 };         /* title bar, boxes to close, enlarge, size and iconify, scroll bars; set: these and no others */
+enum { GLASS_USUAL, GLASS_YES, GLASS_NO };       /* usual: the backgrounds of forms, tool bars and pages, but not fields, lists and buttons. 10 to 99: see-through with that much of its own */
 enum { FK_WINDOW, FK_DIALOG, FK_DOCUMENT, FK_DESKTOP };
 typedef struct MENUITEM { short kind; char *text; HANDLER click; short ob; FORM *opens; short flags; } MENUITEM;     /* 0 title, 1 item, 2 line, 3 end; flags: CF_DISABLED, CF_CHECKED at the start */
 enum { MK_TITLE, MK_ITEM, MK_LINE, MK_END };
@@ -90,6 +95,7 @@ void ctl_enable(CONTROL *c, int on);
 void ctl_hide(CONTROL *c, int hide);
 void ctl_move(CONTROL *c, int x, int y); void ctl_size(CONTROL *c, int w, int h);         /* as in the designer: 8 x 16 is a letter. c->x, c->y, c->w, c->h tell */
 void ctl_focus(CONTROL *c);
+void ctl_glass(CONTROL *c, int how);            /* GLASS_YES, GLASS_NO, GLASS_USUAL or 10 to 99 per cent; only with the option "glass" */
 void ctl_redraw(CONTROL *c);
 char *ctl_line(CONTROL *c, char *buf, int size);        /* the chosen line of a list or table; of a Files object its path */
 /* for driving a program from outside, as strex.c does */
