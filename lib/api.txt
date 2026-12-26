@@ -385,6 +385,31 @@ int set_setting_number(const char *name, long value);|Keeps a setting that is a 
 int task_start(TASK *t, const char *program, const char *args, const char *more);|Starts a program beside this one and keeps what it prints. MiNT only.|program=its whole path|args=its command line|more=NAME=value for its environment, or NULL|=0 if it could not be started
 int task_read(TASK *t, char *buf, int size);|Gives what the program has printed since the last call.|buf=where to|size=how long buf is|=how many letters; 0: nothing now; -1: it has ended, see t->code
 void task_stop(TASK *t);|Asks the program to end.
+@Long work beside the windows|WORK.H
++w=a WORK of your own, one for each piece of work
+int work_start(WORK *w, long (*work)(WORK *w), void (*show)(WORK *w), void (*ready)(WORK *w), void *data);|Does long work beside the windows: in a thread under SpriNT, elsewhere at once, with work_report looking after the program.|work=your routine; no windows or objects in it. What it returns is w->value|show=called now and then while it works, to show w->percent; or NULL|ready=called once after it; or NULL|data=your own, as w->data|=0 if w is running already
+int work_report(WORK *w, int percent);|In the work: says how far it is. Call it a few times a second.|percent=0 to 100, or any number|=0: stop now, and return
+void work_stop(WORK *w);|Asks the work to end; ready is called with w->stop 1.
+@Threads, only with SpriNT|SPRTHRD.H
++m=a thr_mutex of your own, 0 at the start
++c=a thr_cond of your own, 0 at the start
++s=a thr_sem of your own, 0 at the start
++ms=how long at most, in thousandths of a second; THR_FOREVER
+int thr_there(void);|Are there threads? Only with SpriNT.|=1: yes
+long spr_thread(long (*entry)(void *arg), void *arg, void *stack, long size, long flags);|Starts a thread. work_start is simpler.|entry=where it begins|arg=what it gets|stack=its memory, or NULL|size=of the stack, 4096 at least|flags=0, or THREAD_DETACHED|=its number, or an error below 0
+void spr_thread_exit(long value);|Ends the thread that calls it.|value=for spr_thread_join
+long spr_thread_join(short tid, long *value, long ms);|Waits for the end of a thread.|tid=its number|value=where its value goes, or NULL|=0, or an error below 0
+long spr_thread_self(void);|The number of this thread.|=below 0 where there are none
+long spr_wait(volatile long *addr, long expected, long ms);|Sleeps as long as a number does not change.|addr=where it is|expected=what it is now|=0: look again
+long spr_wakeup(volatile long *addr, long n);|Wakes threads that wait in spr_wait.|addr=where they wait|n=at most so many|=how many it has woken
+void thr_lock(thr_mutex *m);|Only one thread at a time passes; the others wait here.
+void thr_unlock(thr_mutex *m);|Lets the next one pass.
+long thr_wait(thr_cond *c, thr_mutex *m, long ms);|Gives the mutex up and waits for thr_signal.|=0, or THR_ETIMEDOUT
+void thr_signal(thr_cond *c);|Wakes one that waits. With the mutex held.
+void thr_broadcast(thr_cond *c);|Wakes all that wait. With the mutex held.
+void thr_post(thr_sem *s);|Counts one more.
+long thr_take(thr_sem *s, long ms);|Counts one less, or waits until there is one.|=0, or THR_ETIMEDOUT
+short thr_message(short to, const short *msg);|Sends an AES message from any thread.|to=the number that appl_init gave|msg=8 words|=0 if there is no such program
 @Text that grows|TEXT.H
 +t=the address of a Text that starts as NULL: &name
 +s=any string, or NULL

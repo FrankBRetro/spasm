@@ -49,7 +49,7 @@ FPC_API int _fp_digits(FP a, int mode, int n, char *b, int *point) {
         fbits = (-e + 15) >> 4; big_shl(&in, fbits * 16 + e); fr = in; if (fr.n > fbits) fr.n = fbits; while (fr.n && !fr.w[fr.n-1]) fr.n--;
         if (in.n > fbits) { for (i = fbits; i < in.n; i++) in.w[i-fbits] = in.w[i]; in.n -= fbits; } else in.n = 0;
     }
-    { static char t[320]; int c = 0, j; while (in.n) { r = big_div(&in, 10000); for (j = 0; j < 4; j++) { t[c++] = '0' + r % 10; r /= 10; } } while (c && t[c-1] == '0') c--; pt = c; want = mode == 'f' ? pt + n : n; while (c) b[k++] = t[--c]; }
+    { char t[320]; int c = 0, j; while (in.n) { r = big_div(&in, 10000); for (j = 0; j < 4; j++) { t[c++] = '0' + r % 10; r /= 10; } } while (c && t[c-1] == '0') c--; pt = c; want = mode == 'f' ? pt + n : n; while (c) b[k++] = t[--c]; }
     if (k > want) { up = want >= 0 ? b[want] - '5' : -1; if (!up) { for (i = want + 1; i < k; i++) if (b[i] != '0') up = 1; if (fr.n) up = 1; } k = want < 0 ? 0 : want; }
     else {
         while (k < want || (mode == 'f' && !k && pt > -n) || (mode != 'f' && !k)) {

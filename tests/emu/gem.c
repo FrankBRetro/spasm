@@ -265,6 +265,7 @@ static void domenu(char *a) {
     int bar = of(t, 0, HD), act = of(t, bar, HD), scrn = of(t, 0, TL), bx = of(t, scrn, HD);
     for (int c = of(t, act, HD); c >= 0 && c != act; c = of(t, c, NX), bx = of(t, bx, NX)) if (strstr(gstr(spec(t, c)), ti)) { for (int i = of(t, bx, HD); i >= 0 && i != bx; i = of(t, i, NX)) if (strstr(gstr(spec(t, i)), b)) { if (of(t, i, ST) & 8) stop("menu item is disabled"); held = false; os(t, c, ST, of(t, c, ST) | 1); show(t, c); msg(10, c, i, 0, 0, 0); return; } stop("no such menu item"); } stop("no such menu");
 }
+bool gem_later;
 static int multi(void) {
     if (multi_ && locks > (gi(0) & 1 && gi(0) & 32 ? 2 : 0)) stop("the program waits and has the screen locked");       /* a menu or combo box may, for as long as it is down */
     int f = gi(0), ev = 0, key = 0, br = 0; long ms = (uint16_t)gi(14) | (long)gi(15) << 16; char *a; static int idle; static uint64_t s0;
@@ -279,7 +280,7 @@ static int multi(void) {
         if (cmd("glass", &a)) { setenv("EMU_GLASS", a, 1); msg(0x5448, 0, 0, 0, 0, 0); held = false; continue; }         /* the user has changed it in SpriNTtoMac */
         if (cmd("host", &a)) { if (system(a)) stop("that went wrong"); held = false; continue; }          /* a command of this computer: files change while the program runs */
         if (cmd("idle", &a)) { idle = atoi(a); held = false; if (!(f & 32)) idle = 0; continue; }
-        if (cmd("until", &a)) { bool on = false; for (int i = 0; i < ntxt && !on; i++) on = strstr(txt[i].s, a); if (on) { held = false; s0 = 0; continue; } if (!s0) s0 = steps; if (steps - s0 > 3000000000u) stop("never appeared"); if (f & 32) { ev |= 32; break; } stop("waiting without a timer"); }
+        if (cmd("until", &a)) { bool on = false; for (int i = 0; i < ntxt && !on; i++) on = strstr(txt[i].s, a); if (on) { held = false; s0 = 0; continue; } if (!s0) s0 = steps; if (steps - s0 > 3000000000u) stop("never appeared"); if (f & 32) { ev |= 32; break; } if (th_alive()) { gem_later = true; return 0; } stop("waiting without a timer"); }
         if (cmd("key", &a) && f & 1) { key = keycode(a); held = false; ev |= 1; break; }
         if (cmd("type", &a) && f & 1) { if (!*a) { held = false; continue; } char c[2] = { *a, 0 }; key = keycode(*a == ' ' ? "Space" : c); memmove(a, a + 1, strlen(a)); if (!*a) held = false; ev |= 1; break; }
         if (mouse()) { int w = locks > 1 ? 0 : wfind(mx, my); if (w) { Rc k = work(w); if (mx < k.x || my < k.y || mx >= k.x + k.w || my >= k.y + k.h) { int e; wclick(w, &e); continue; } if (z[0] != w && !win[w].bev && !(f & 2 && gi(2) >> 8)) { endpath(); msg(21, w, 0, 0, 0, 0); continue; } } if (!(f & 2)) stop("the program does not want clicks"); if (npath > 1) mb = 1; ev |= 2; br = clicks < gi(1) ? clicks : gi(1) & 255; if (!br) br = 1; break; }

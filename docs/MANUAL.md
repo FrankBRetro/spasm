@@ -742,7 +742,59 @@ question for the version.
 
 ### Long work
 
-Call `app_poll()` often. It redraws windows and handles events, and returns 0 when the program is to end:
+`work_start` does long work without holding the program up. Windows, menus and dialogs answer while it goes on:
+
+```c
+#include <work.h>
+static WORK w;
+
+static long count(WORK *w)                      /* the work */
+{
+    long i, n = 0;
+    for (i = 0; i < 1000000; i++)
+    {
+        n += good(i);
+        if (!(i & 255) && !work_report(w, (int)(i / 10000)))
+        {
+            break;                              /* it is to stop */
+        }
+    }
+    return n;
+}
+static void show(WORK *w)                       /* now and then */
+{
+    ctl_set(&main_bar, w->percent);
+}
+static void ready(WORK *w)                      /* once, after it */
+{
+    if (!w->stop)
+    {
+        app_say(w->value ? "Found" : "Nothing found");
+    }
+}
+
+work_start(&w, count, show, ready, my_data);
+```
+
+`w->data` is what you gave it, `w->value` what the work has returned. `work_stop(&w)` asks it to end; `ready` is called then, too,
+so it is the place to free what the work used. When the program ends, all work is stopped first.
+
+With SpriNT the work is a thread, on an ST as on SpriNTtoMac. MultiTOS and TOS have none: there `work_start` comes back when the work is done,
+and `work_report` looks after the windows about ten times a second. The program is the same for all, if it keeps to three rules:
+
+- The work uses no windows, objects, dialogs or pictures, and calls neither AES nor VDI. `show` and `ready` may.
+- It calls `work_report` a few times a second at least.
+- It does not change what the rest of the program uses at that moment.
+
+`malloc`, `sprintf`, `strtod` and opening files are safe in several threads at once. `strtok` and `rand` are not, and one file belongs to one thread.
+In a program built for the debugger the work is not a thread, so breakpoints in it are found.
+
+Threads of one program share one processor, on SpriNTtoMac as well: they keep a program alive, they do not make it faster.
+`SPRTHRD.H` has SpriNT's own calls, with locks, conditions and semaphores. `examples/primes` is a whole program:
+
+![Counting primes: one can type, or stop it (simulated)](images/primes.png)
+
+For short work a call of `app_poll()` now and then is enough. It redraws windows and handles events, and returns 0 when the program is to end:
 
 ```c
 for (i = 0; i < 1000; i++) { work(i); ctl_set(&main_done, i / 10); if (!app_poll()) return; }

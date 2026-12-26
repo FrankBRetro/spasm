@@ -181,7 +181,21 @@ __sorry:
 	endc
 	even
 	endc
+	xdef	__thread_fpu
+__thread_fpu:				; for work.c: a thread has the same settings
+	ifd	__FPU
+	fmove.l	#$80,fpcr
+	endc
+	rts
 	section	data
+	xdef	__lib_lock,__debugged
+__lib_lock:	dc.l	0		; see stdlib.h
+__debugged:
+	ifd	DEBUG
+	dc.w	1
+	else
+	dc.w	0
+	endc
 __none:	dc.w	0
 __argvn:	dc.b	"ARGV=",0
 	even

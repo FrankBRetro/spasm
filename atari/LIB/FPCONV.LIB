@@ -1,4 +1,4 @@
-spcc1 7142
+spcc1 7135
 00_big_mul_s868
 _big_mul_s868:
 	link	a6,#-4
@@ -876,12 +876,9 @@ _in_L1168:	ds.b	204
 20_fr_L1268
 	even
 _fr_L1268:	ds.b	204
-20_t_L1368
-	even
-_t_L1368:	ds.b	320
 00__fp_digits
 __fp_digits:
-	link	a6,#-48
+	link	a6,#-368
 	movem.l	d3-d7/a2,-(sp)
 	move.l	24(a6),a2
 	move.l	#0,d0
@@ -1078,7 +1075,7 @@ __fp_digits:
 	move.l	d0,-(sp)
 	move.l	d6,d0
 	add.l	#1,d6
-	lea	_t_L1368,a0
+	lea	-360(a6),a0
 	add.l	d0,a0
 	move.l	(sp)+,d0
 	move.b	d0,(a0)
@@ -1106,7 +1103,7 @@ __fp_digits:
 	beq	.l195
 	move.l	d6,d0
 	add.l	#-1,d0
-	lea	_t_L1368,a0
+	lea	-360(a6),a0
 	add.l	d0,a0
 	move.b	(a0),d0
 	ext.w	d0
@@ -1129,7 +1126,7 @@ __fp_digits:
 .l198:
 	sub.l	#1,d6
 	move.l	d6,d0
-	lea	_t_L1368,a0
+	lea	-360(a6),a0
 	add.l	d0,a0
 	move.b	(a0),d0
 	ext.w	d0
@@ -1424,18 +1421,18 @@ __fp_digits:
 	movem.l	(sp)+,d3-d7/a2
 	unlk	a6
 	rts
-20_d_L1468
+20_d_L1368
 	even
-_d_L1468:	ds.b	830
-20_o_L1568
+_d_L1368:	ds.b	830
+20_o_L1468
 	even
-_o_L1568:	ds.b	860
+_o_L1468:	ds.b	860
 00__fp_format
 __fp_format:
 	link	a6,#-28
 	movem.l	d3-d7/a2,-(sp)
 	move.l	20(a6),d6
-	move.l	#_o_L1568,a2
+	move.l	#_o_L1468,a2
 	move.l	#0,-8(a6)
 	cmp.l	#97,16(a6)
 	bge	.l252
@@ -1499,7 +1496,7 @@ __fp_format:
 	ext.l	d0
 	move.l	d0,-(sp)
 	move.l	d3,d0
-	lea	_o_L1568,a0
+	lea	_o_L1468,a0
 	add.l	d0,a0
 	move.l	(sp)+,d0
 	move.b	d0,(a0)
@@ -1509,8 +1506,8 @@ __fp_format:
 	cmp.l	#3,d3
 	blt	.l258
 .l241:
-	move.b	#0,_o_L1568+3
-	move.l	#_o_L1568,d0
+	move.b	#0,_o_L1468+3
+	move.l	#_o_L1468,d0
 	bra	.l251
 .l255:
 	cmp.l	#500,d6
@@ -1525,7 +1522,7 @@ __fp_format:
 .l264:
 	move.l	d6,-8(a6)
 	pea	-16(a6)
-	move.l	#_d_L1468,-(sp)
+	move.l	#_d_L1368,-(sp)
 	move.l	d6,-(sp)
 	move.l	#101,-(sp)
 	movem.l	8(a6),d0-d1
@@ -1562,7 +1559,7 @@ __fp_format:
 	bra	.l270
 .l263:
 	pea	-16(a6)
-	move.l	#_d_L1468,-(sp)
+	move.l	#_d_L1368,-(sp)
 	cmp.l	#101,16(a6)
 	bne	.l271
 	move.l	d6,d0
@@ -1601,7 +1598,7 @@ __fp_format:
 	beq	.l278
 	move.l	d4,d0
 	add.l	#-1,d0
-	lea	_d_L1468,a0
+	lea	_d_L1368,a0
 	add.l	d0,a0
 	move.b	(a0),d0
 	ext.w	d0
@@ -1639,7 +1636,7 @@ __fp_format:
 	bne	.l285
 	tst.l	d4
 	beq	.l286
-	move.b	_d_L1468,d0
+	move.b	_d_L1368,d0
 	ext.w	d0
 	ext.l	d0
 	bra	.l287
@@ -1662,7 +1659,7 @@ __fp_format:
 	cmp.l	d4,d3
 	bge	.l292
 	move.l	d3,d0
-	lea	_d_L1468,a0
+	lea	_d_L1368,a0
 	add.l	d0,a0
 	move.b	(a0),d0
 	ext.w	d0
@@ -1748,7 +1745,7 @@ __fp_format:
 	cmp.l	d4,d3
 	bge	.l306
 	move.l	d3,d0
-	lea	_d_L1468,a0
+	lea	_d_L1368,a0
 	add.l	d0,a0
 	move.b	(a0),d0
 	ext.w	d0
@@ -1787,7 +1784,7 @@ __fp_format:
 	cmp.l	d4,d5
 	bge	.l312
 	move.l	d5,d0
-	lea	_d_L1468,a0
+	lea	_d_L1368,a0
 	add.l	d0,a0
 	move.b	(a0),d0
 	ext.w	d0
@@ -1807,7 +1804,7 @@ __fp_format:
 .l249:
 .l300:
 	move.b	#0,(a2)
-	move.l	#_o_L1568,d0
+	move.l	#_o_L1468,d0
 .l251:
 	movem.l	(sp)+,d3-d7/a2
 	unlk	a6

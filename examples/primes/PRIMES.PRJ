@@ -1,0 +1,9 @@
+project "Primes"
+version "1.0"
+type c
+forms 1
+multitask 1
+file "PRIMES.C"
+file "MAIN.FRM"
+menu "File"
+ item "Quit\t^Q" click=app_quit

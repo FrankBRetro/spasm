@@ -63,10 +63,11 @@ static int32_t load(const char *name, const char *cmd, uint32_t *bp) {     /* -3
     fclose(f); wr(base, base, 4); wr(base + 4, top, 4); wr(base + 8, base + 0x100, 4); wr(base + 12, t, 4); wr(base + 16, base + 0x100 + t, 4); wr(base + 20, d, 4); wr(base + 24, base + 0x100 + t + d, 4); wr(base + 28, b, 4); wr(base + 32, base + 0x80, 4); wr(base + 0x24, basepage, 4);
     size_t cl = strlen(cmd); if (cl > 126) cl = 126; bool av = false; for (uint32_t e = envp; e && rd(e, 1) && !av; e += (uint32_t)strlen(gstr(e)) + 1) av = !strncmp(gstr(e), "ARGV=", 5); mem[base + 0x80] = (uint8_t)cl; memcpy(mem + base + 0x81, cmd, cl); if (av) mem[base + 0x80] = 127; wr(base + 0x2c, envp ? envp : 0x700, 4); envp = 0; brk_ = top; *bp = base; return 0;
 }
+static int nth; static void th_turn(void);
 static int run(uint32_t bp) {
     uint32_t sv[16], spc = pc, su = usp_, ss = ssp_, sb = basepage; uint16_t sr = get_sr(); bool rr = running; memcpy(sv, R, sizeof sv);
     depth++; basepage = bp; set_sr(0x2000); R[15] = 0x8000 + 0x400u * (uint32_t)depth; ssp_ = R[15]; set_sr(0); memset(R, 0, sizeof R); R[15] = rd(bp + 4, 4) - 8; wr(R[15] + 4, bp, 4); wr(R[15], 0, 4); if (depth == 1 && getenv("EMU_ACC")) { R[8] = bp; R[15] = 0x5000; } pc = bp + 0x100; running = true; retcode = 0;
-    while (running) { if (steps > maxsteps) { fflush(stdout); fprintf(stderr, "\nstopped: too many instructions (pc program+$%x)\n", pc - bp - 0x100); exit(98); } step(); }
+    while (running) { if (steps > maxsteps) { fflush(stdout); fprintf(stderr, "\nstopped: too many instructions (pc program+$%x)\n", pc - bp - 0x100); exit(98); } step(); if (nth && steps % 701 == 0) th_turn(); }
     int rc = retcode; depth--; running = rr; set_sr(0x2000); ssp_ = ss; set_sr(sr); memcpy(R, sv, sizeof sv); usp_ = su; pc = spc; basepage = sb; return rc;
 }
 uint64_t maxsteps = 400000000;
@@ -94,7 +95,46 @@ static struct { bool on; char *text; int frame, rez, first; uint32_t phys, log; 
 static void fs_key(void);
 static int fs_idle; static void fs_time(int n) { wr(0x4ba, rd(0x4ba, 4) + (uint32_t)n, 4); fs_idle += n; if (fs_idle > 200 && fs_.text) { char *t = strstr(fs_.text, "idle key "); fs_idle = 0; if (t) { char *q = t + 9, *z; int v; t[0] = '#'; while (*q != '\n' && (v = (int)strtol(q, &z, 16), z != q)) { fs_.in[fs_.nin++] = (uint8_t)v; q = z; if (*q == '\n') break; } fs_key(); } } }          /* idle key HEX...: when no picture has come for a second; one such line each time */
 void fs_workspace(int mode) { if (fs_.on && mode & 0x4000) { fs_.rez = mode & 3; } else if (fs_.on) fs_.rez = 1; }
+/* EMU_THREADS=n: SpriNT's threads (GEMDOS $1f8 to $1fd). They take turns; the first one gets on with its events when the others have had n thousand instructions, or wait */
+enum { T_NONE, T_READY, T_WAIT, T_JOIN, T_ENDED };
+static struct Thread { int state; uint32_t r[16], pc, usp, at, value, to; uint16_t sr; double f[8]; uint64_t until; int who; } th[16];
+static int cur; static uint64_t given, th_share;
+static void th_keep(void) { struct Thread *t = &th[cur]; memcpy(t->r, R, sizeof t->r); memcpy(t->f, F, sizeof t->f); t->pc = pc; t->usp = usp_; t->sr = get_sr(); }
+static void th_take(int n) { struct Thread *t = &th[n]; uint32_t s = ssp_; set_sr(t->sr); memcpy(R, t->r, sizeof t->r); memcpy(F, t->f, sizeof t->f); pc = t->pc; usp_ = t->usp; ssp_ = s; cur = n; }
+static int th_next(int but) {                   /* another one that can go on, or -1 */
+    for (int i = 1; i <= 16; i++) { int n = (cur + i) & 15; struct Thread *t = &th[n];
+        if ((t->state == T_WAIT || t->state == T_JOIN) && t->until && steps > t->until) { t->state = T_READY; t->r[0] = (uint32_t)-320; }
+        if (n != but && t->state == T_READY) return n; }
+    return -1;
+}
+static void th_block(void) { int n; th_keep(); while ((n = th_next(-1)) < 0) { bool hope = false; for (int i = 0; i < 16; i++) if ((th[i].state == T_WAIT || th[i].state == T_JOIN) && th[i].until) hope = true; if (!hope) fault(0, " all threads wait for each other"); steps += 100000; } th_take(n); }
+static void th_wake(uint32_t at, uint32_t n) { for (int i = 0; i < 16 && n; i++) if (th[i].state == T_WAIT && th[i].at == at) { th[i].state = T_READY; th[i].r[0] = 0; n--; } }
+static bool threads(int f) {
+    static const char *on; static bool asked; if (!asked) { asked = true; on = getenv("EMU_THREADS"); if (on) { th[0].state = T_READY; th_share = strtoull(on, NULL, 0) * 1000; } } if (!on) return false;
+    switch (f) {
+    case 0x1f8: { int n = 1; while (n < 16 && th[n].state) n++; if (n == 16) { R[0] = (uint32_t)-326; return true; } uint32_t e = stk(2, 4), a = stk(6, 4), z = stk(14, 4), s = stk(10, 4); if (!s) s = Malloc((int32_t)z); if (!s) { R[0] = (uint32_t)-39; return true; } struct Thread *t = &th[n]; memset(t, 0, sizeof *t); t->state = T_READY; t->pc = e; s = (s + z) & ~3u; s -= 4; wr(s, a, 4); s -= 4; wr(s, 0x740, 4); t->r[15] = s; wr(0x740, 0x2f00, 2); wr(0x742, 0x3f3c, 2); wr(0x744, 0x1f9, 2); wr(0x746, 0x4e41, 2); nth++; R[0] = (uint32_t)n + 100; return true; }
+    case 0x1f9: { struct Thread *t = &th[cur]; if (!cur) fault(0, " the first thread ends as a thread"); t->value = stk(2, 4); t->state = T_ENDED; nth--; for (int i = 0; i < 16; i++) if (th[i].state == T_JOIN && th[i].who == cur) { if (th[i].to) wr(th[i].to, t->value, 4); th[i].state = T_READY; th[i].r[0] = 0; t->state = T_NONE; } int n = th_next(cur); if (n < 0) { th_block(); return true; } th_take(n); return true; }
+    case 0x1fa: { int n = (int)stk(2, 2) - 100; uint32_t to = stk(4, 4); int32_t ms = (int32_t)stk(8, 4); if (n < 1 || n > 15 || !th[n].state) { R[0] = (uint32_t)-20; return true; } if (th[n].state == T_ENDED) { if (to) wr(to, th[n].value, 4); th[n].state = T_NONE; R[0] = 0; return true; } if (!ms) { R[0] = (uint32_t)-326; return true; } struct Thread *t = &th[cur]; t->state = T_JOIN; t->who = n; t->to = to; t->until = ms < 0 ? 0 : steps + (uint64_t)ms * 1000; th_block(); return true; }
+    case 0x1fb: R[0] = (uint32_t)cur + 100; return true;
+    case 0x1fc: { uint32_t a = stk(2, 4); int32_t ms = (int32_t)stk(10, 4); if (rd(a, 4) != stk(6, 4)) { R[0] = (uint32_t)-326; return true; } struct Thread *t = &th[cur]; t->state = T_WAIT; t->at = a; t->until = ms < 0 ? 0 : steps + (uint64_t)ms * 1000; th_block(); return true; }
+    case 0x1fd: th_wake(stk(2, 4), stk(6, 4)); R[0] = 0; return true;
+    case 0xff: if (nth) { R[0] = 0; int n = th_next(cur); if (n >= 0) { th_keep(); th_take(n); } return true; } break;
+    }
+    return false;
+}
+bool th_alive(void) { return nth && th_next(0) >= 0; }
+static void th_turn(void) { int n; if (nth && !fS && (n = th_next(cur)) >= 0) { th_keep(); th_take(n); } }
+/* trap #2: only the first thread, but for appl_write. When it waits for events the others go on. true: later */
+static bool th_gem(void) {
+    if (!nth && !cur) return false;
+    uint32_t c = rd(R[1], 4); int op = (int)rd(c, 2); bool aes = (R[0] & 0xffff) == 200;
+    if (cur) { if (!aes || op != 12) fault(34, " a thread uses the AES or the VDI"); return false; }
+    if (!aes || op != 25) return false;
+    if (!given) given = steps + th_share; int n = th_next(0); if (n < 0 || steps > given) { given = 0; return false; }
+    pc -= 2; th_keep(); th_take(n); return true;
+}
 static void gemdos(void) {
+    if ((int)stk(0, 2) >= 0xff && threads((int)stk(0, 2))) return;
     int f = (int)stk(0, 2); uint32_t r = 0; int h; FILE *p;
     switch (f) {
     case 0: endproc(); running = false; break; case 0x4c: retcode = (int)(int16_t)stk(2, 2); endproc(); running = false; break;
@@ -178,7 +218,7 @@ static void xbios(void) { int f = (int)stk(0, 2); if (fs_.on && fs_xbios(f)) ret
 static void bios(void) { int f = (int)stk(0, 2); R[0] = 0; if (f == 3) putchar((int)stk(4, 2) & 255); if (f == 5) { uint32_t v = stk(2, 2) & 0x3fff, n = stk(4, 4); R[0] = rd(v * 4, 4); if (n != 0xffffffffu) wr(v * 4 < 8 ? 8 : v * 4, n, 4); } }
 void trap_hook(int n) {
     uint32_t v = rd((32u + (uint32_t)n) * 4, 4); if (v) { exception(32 + n); return; }
-    if (n == 1) gemdos(); else if (n == 14) xbios(); else if (n == 13) bios(); else if (n == 2) gem_trap(); else fault(32 + n, " trap without a handler");
+    if (n == 1) gemdos(); else if (n == 14) xbios(); else if (n == 13) bios(); else if (n == 2) { if (!th_gem()) gem_trap(); if (gem_later) { gem_later = false; int k = th_next(0); pc -= 2; th_keep(); th_take(k); } } else fault(32 + n, " trap without a handler");
 }
 int main(int argc, char **argv) {
     int i = 1; const char *script = NULL;
@@ -189,6 +229,6 @@ int main(int argc, char **argv) {
     const char *prog = argv[i++]; char cmd[200] = ""; for (; i < argc; i++) { if (strlen(cmd) + strlen(argv[i]) > 124) break; if (*cmd) strcat(cmd, " "); strcat(cmd, argv[i]); }
     fs_init();
     if (getenv("EMU_PROF")) prof = calloc(0x200000, 4);
-    int32_t rc = pexec(0, prog, cmd, 0); fflush(stdout); fs_done(); gem_done(); if (rc < 0) { fprintf(stderr, "can't run %s: error %d\n", prog, rc); return 97; } if (prof) { FILE *f = fopen(getenv("EMU_PROF"), "w"); for (uint32_t k = 0; k < 0x200000; k++) if (prof[k]) fprintf(f, "%x %u\n", k * 2, prof[k]); fclose(f); }
+    int32_t rc = pexec(0, prog, cmd, 0); fflush(stdout); if (nth) printf("THREADS %d still run\n", nth); fs_done(); gem_done(); if (rc < 0) { fprintf(stderr, "can't run %s: error %d\n", prog, rc); return 97; } if (prof) { FILE *f = fopen(getenv("EMU_PROF"), "w"); for (uint32_t k = 0; k < 0x200000; k++) if (prof[k]) fprintf(f, "%x %u\n", k * 2, prof[k]); fclose(f); }
     if (getenv("EMU_STEPS")) fprintf(stderr, "%llu instructions\n", (unsigned long long)steps); return rc & 255;
 }

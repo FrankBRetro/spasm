@@ -22,7 +22,29 @@ FILE *fopen(const char *name, const char *mode) {
     if (*mode == 'w') h = Fcreate(name, 0); else { h = Fopen(name, *mode == 'a' || plus ? 2 : 0); if (h < 0 && *mode == 'a') h = Fcreate(name, 0); }
     if (h < 0) return NULL;
     f = malloc(sizeof(FILE)); if (!f) { Fclose(h); return NULL; }
-    f->h = h; f->n = f->pos = 0; f->open = 1; f->mode = f->eof = f->err = 0; f->back = -1; files[i] = f;
+    f->h = h; f->n = f->pos = 0; f->open = 1; f->mode = f->eof = f->err = 0; f->back = -1;
+    if (_lib_lock)
+    {
+        _lib_lock(1);                           /* another thread may have taken this place */
+        for (i = 0; i < MAXF && files[i]; i++)
+        {
+            ;
+        }
+    }
+    if (i < MAXF)
+    {
+        files[i] = f;
+    }
+    if (_lib_lock)
+    {
+        _lib_lock(0);
+    }
+    if (i == MAXF)
+    {
+        Fclose(h);
+        free(f);
+        return NULL;
+    }
     if (*mode == 'a') Fseek(0, h, 2);
     return f;
 }
@@ -93,7 +115,7 @@ typedef struct Out { FILE *f; char *s; size_t max; int n; } Out;
 static void put(Out *o, int c) { if (o->f) fputc(c, o->f); else if ((size_t)(o->n + 1) < o->max) o->s[o->n] = c; o->n++; }
 #define NEXT (ll > 1 ? va_arg(ap, unsigned long long) : va_arg(ap, unsigned long))
 static void format(Out *o, const char *p, va_list ap) {
-    char b[34]; const char *s; int width, prec, len, left, zero, sign, neg, base, i; big v; const char *digits; char pre, ll;
+    char b[34]; const char *s; int width, prec, len, left, zero, sign, neg, base, i; big v; const char *digits; char pre, ll, held = 0;
     for (; *p; p++) {
         if (*p != '%') { put(o, *p); continue; }
         left = zero = sign = neg = pre = ll = 0; prec = -1; width = 0;
@@ -111,6 +133,11 @@ static void format(Out *o, const char *p, va_list ap) {
             if (ll > 1) { long long x = va_arg(ap, long long); if (x < 0) { neg = '-'; v = 0 - (big)x; } else { neg = sign; v = x; } goto number; }
             d = va_arg(ap, long); if (d < 0) { neg = '-'; v = -(unsigned long)d; } else { neg = sign; v = (unsigned long)d; } goto number; }
         case 'e': case 'E': case 'f': case 'F': case 'g': case 'G':
+            if (_lib_lock)                      /* its answer is in static memory */
+            {
+                _lib_lock(1);
+                held = 1;
+            }
             v = va_arg(ap, big); neg = v >> 63 ? '-' : sign; s = _fp_hook ? _fp_hook(v << 1 >> 1, *p, prec < 0 ? 6 : prec, pre) : "?"; for (len = 0; s[len]; len++) ; if (s[0] > '9') zero = 0; break;
         case 'X': digits = "0123456789ABCDEF"; /* fall through */
         case 'x': case 'p': base = 16; v = NEXT; if (*p == 'p' || (pre && v)) neg = 'x'; goto number;
@@ -130,6 +157,11 @@ static void format(Out *o, const char *p, va_list ap) {
         if (!left && zero) for (; i < width; i++) put(o, '0');
         while (len--) put(o, *s++);
         for (; i < width; i++) put(o, ' ');
+        if (held)
+        {
+            _lib_lock(0);
+            held = 0;
+        }
     }
 }
 int vfprintf(FILE *f, const char *fmt, va_list ap) { Out o; o.f = f; o.n = 0; format(&o, fmt, ap); return o.n; }

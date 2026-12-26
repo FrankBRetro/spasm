@@ -6,7 +6,21 @@ typedef unsigned long long U; typedef union { double d; U u; } V;
 #define SIGN ((U)1 << 63)
 #define EXPO(u) ((int)((u) >> 52) & 2047)
 extern U _fp_atod(const char *s, const char **end);
-double strtod(const char *s, char **end) { V v; v.u = _fp_atod(s, (const char **)end); return v.d; }
+double strtod(const char *s, char **end)
+{
+    V v;
+    void (*lock)(int on) = _lib_lock;
+    if (lock)
+    {
+        lock(1);
+    }
+    v.u = _fp_atod(s, (const char **)end);
+    if (lock)
+    {
+        lock(0);
+    }
+    return v.d;
+}
 double atof(const char *s) { return strtod(s, NULL); }
 int isnan(double x) { return x != x; }
 int isinf(double x) { V v; v.d = x; return (v.u << 1) == (U)0x7ff << 53; }

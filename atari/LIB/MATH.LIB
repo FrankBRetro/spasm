@@ -1,14 +1,35 @@
-spcc1 11454
+spcc1 11590
 00_strtod
 _strtod:
-	link	a6,#-8
+	link	a6,#-12
+	movem.l	a2,-(sp)
+	move.l	__lib_lock,a2
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l2
+	move.l	#1,-(sp)
+	move.l	a2,d0
+	move.l	d0,a0
+	jsr	(a0)
+	add.l	#4,sp
+.l2:
 	move.l	12(a6),-(sp)
 	move.l	8(a6),-(sp)
 	jsr	__fp_atod
 	add.l	#8,sp
 	movem.l	d0-d1,-8(a6)
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l3
+	move.l	#0,-(sp)
+	move.l	a2,d0
+	move.l	d0,a0
+	jsr	(a0)
+	add.l	#4,sp
+.l3:
 	movem.l	-8(a6),d0-d1
 .l1:
+	movem.l	(sp)+,a2
 	unlk	a6
 	rts
 00_atof
@@ -18,7 +39,7 @@ _atof:
 	move.l	8(a6),-(sp)
 	jsr	_strtod
 	add.l	#8,sp
-.l2:
+.l4:
 	unlk	a6
 	rts
 00_isnan
@@ -31,12 +52,12 @@ _isnan:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	beq	.l4
+	beq	.l6
 	moveq	#1,d0
-	bra	.l5
-.l4:	moveq	#0,d0
+	bra	.l7
+.l6:	moveq	#0,d0
+.l7:
 .l5:
-.l3:
 	unlk	a6
 	rts
 00_isinf
@@ -56,12 +77,12 @@ _isinf:
 	jsr	__llucmp
 	addq.l	#8,sp
 	tst.l	d0
-	bne	.l7
+	bne	.l9
 	moveq	#1,d0
-	bra	.l8
-.l7:	moveq	#0,d0
+	bra	.l10
+.l9:	moveq	#0,d0
+.l10:
 .l8:
-.l6:
 	unlk	a6
 	rts
 00_fabs
@@ -78,7 +99,7 @@ _fabs:
 	and.l	(sp)+,d1
 	movem.l	d0-d1,(a0)
 	movem.l	-8(a6),d0-d1
-.l9:
+.l11:
 	unlk	a6
 	rts
 00_trunc
@@ -98,7 +119,7 @@ _trunc:
 	add.l	#-1023,d0
 	move.l	d0,d3
 	tst.l	d3
-	bge	.l11
+	bge	.l13
 	move.l	#-2147483648,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -107,10 +128,10 @@ _trunc:
 	and.l	(sp)+,d0
 	and.l	(sp)+,d1
 	movem.l	d0-d1,(a0)
-	bra	.l12
-.l11:
+	bra	.l14
+.l13:
 	cmp.l	#52,d3
-	bge	.l13
+	bge	.l15
 	move.l	#0,d0
 	move.l	#1,d1
 	movem.l	d0-d1,-(sp)
@@ -137,10 +158,10 @@ _trunc:
 	and.l	(sp)+,d0
 	and.l	(sp)+,d1
 	movem.l	d0-d1,(a0)
-.l13:
-.l12:
+.l15:
+.l14:
 	movem.l	-8(a6),d0-d1
-.l10:
+.l12:
 	movem.l	(sp)+,d3
 	unlk	a6
 	rts
@@ -159,7 +180,7 @@ _floor:
 	jsr	__fp_cmpg
 	lea	16(sp),sp
 	tst.l	d0
-	ble	.l15
+	ble	.l17
 	move.l	#1072693248,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -167,11 +188,11 @@ _floor:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_sub
 	lea	16(sp),sp
-	bra	.l16
-.l15:
+	bra	.l18
+.l17:
 	movem.l	-8(a6),d0-d1
+.l18:
 .l16:
-.l14:
 	unlk	a6
 	rts
 00_ceil
@@ -189,7 +210,7 @@ _ceil:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bge	.l18
+	bge	.l20
 	move.l	#1072693248,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -197,11 +218,11 @@ _ceil:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_add
 	lea	16(sp),sp
-	bra	.l19
-.l18:
+	bra	.l21
+.l20:
 	movem.l	-8(a6),d0-d1
+.l21:
 .l19:
-.l17:
 	unlk	a6
 	rts
 00_round
@@ -227,7 +248,7 @@ _round:
 	jsr	__fp_cmpg
 	lea	16(sp),sp
 	tst.l	d0
-	blt	.l21
+	blt	.l23
 	move.l	#1072693248,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -235,8 +256,8 @@ _round:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_add
 	lea	16(sp),sp
-	bra	.l22
-.l21:
+	bra	.l24
+.l23:
 	move.l	#-1075838976,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -245,7 +266,7 @@ _round:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bgt	.l23
+	bgt	.l25
 	move.l	#1072693248,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -253,12 +274,12 @@ _round:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_sub
 	lea	16(sp),sp
-	bra	.l24
-.l23:
+	bra	.l26
+.l25:
 	movem.l	-8(a6),d0-d1
+.l26:
 .l24:
 .l22:
-.l20:
 	unlk	a6
 	rts
 00_modf
@@ -277,12 +298,12 @@ _modf:
 	jsr	_isinf
 	add.l	#8,sp
 	tst.l	d0
-	beq	.l26
+	beq	.l28
 	move.l	#0,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-16(a6)
-	bra	.l27
-.l26:
+	bra	.l29
+.l28:
 	move.l	16(a6),a0
 	movem.l	(a0),d0-d1
 	movem.l	d0-d1,-(sp)
@@ -291,7 +312,7 @@ _modf:
 	jsr	__fp_sub
 	lea	16(sp),sp
 	movem.l	d0-d1,-16(a6)
-.l27:
+.l29:
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-8(a6)
 	move.l	#-2147483648,d0
@@ -311,7 +332,7 @@ _modf:
 	or.l	(sp)+,d1
 	movem.l	d0-d1,-16(a6)
 	movem.l	-16(a6),d0-d1
-.l25:
+.l27:
 	unlk	a6
 	rts
 00_frexp
@@ -332,7 +353,7 @@ _frexp:
 	move.l	16(a6),a0
 	move.l	#0,(a0)
 	cmp.l	#2047,d3
-	beq	.l30
+	beq	.l32
 	move.l	#0,d0
 	move.l	#1,d1
 	movem.l	d0-d1,-(sp)
@@ -340,13 +361,13 @@ _frexp:
 	jsr	__llshl
 	addq.l	#8,sp
 	or.l	d1,d0
-	bne	.l29
-.l30:
-	movem.l	8(a6),d0-d1
-	bra	.l28
-.l29:
-	tst.l	d3
 	bne	.l31
+.l32:
+	movem.l	8(a6),d0-d1
+	bra	.l30
+.l31:
+	tst.l	d3
+	bne	.l33
 	move.l	#1129316352,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -365,7 +386,7 @@ _frexp:
 	and.l	#2047,d0
 	add.l	#-54,d0
 	move.l	d0,d3
-.l31:
+.l33:
 	move.l	d3,d0
 	add.l	#-1022,d0
 	move.l	16(a6),a0
@@ -383,7 +404,7 @@ _frexp:
 	or.l	(sp)+,d1
 	movem.l	d0-d1,-8(a6)
 	movem.l	-8(a6),d0-d1
-.l28:
+.l30:
 	movem.l	(sp)+,d3
 	unlk	a6
 	rts
@@ -403,7 +424,7 @@ _two_s878:
 	addq.l	#8,sp
 	movem.l	d0-d1,-8(a6)
 	movem.l	-8(a6),d0-d1
-.l32:
+.l34:
 	unlk	a6
 	rts
 00_ldexp
@@ -423,15 +444,15 @@ _ldexp:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	beq	.l35
+	beq	.l37
 	tst.l	-4(a6)
-	bne	.l34
+	bne	.l36
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	_isinf
 	add.l	#8,sp
 	tst.l	d0
-	bne	.l36
+	bne	.l38
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	8(a6),d0-d1
@@ -439,16 +460,16 @@ _ldexp:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	beq	.l34
-.l36:
-.l35:
+	beq	.l36
+.l38:
+.l37:
 	movem.l	8(a6),d0-d1
-	bra	.l33
-.l34:
+	bra	.l35
+.l36:
 	move.l	16(a6),d0
 	add.l	d0,-4(a6)
 	cmp.l	#1024,-4(a6)
-	ble	.l37
+	ble	.l39
 	move.l	#1074790400,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -463,10 +484,10 @@ _ldexp:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_mul
 	lea	16(sp),sp
-	bra	.l33
-.l37:
+	bra	.l35
+.l39:
 	cmp.l	#-1080,-4(a6)
-	bge	.l38
+	bge	.l40
 	move.l	#0,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -474,10 +495,10 @@ _ldexp:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_mul
 	lea	16(sp),sp
-	bra	.l33
-.l38:
+	bra	.l35
+.l40:
 	cmp.l	#-1021,-4(a6)
-	bge	.l39
+	bge	.l41
 	move.l	#-60,-(sp)
 	jsr	_two_s878
 	add.l	#4,sp
@@ -495,8 +516,8 @@ _ldexp:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_mul
 	lea	16(sp),sp
-	bra	.l33
-.l39:
+	bra	.l35
+.l41:
 	move.l	-4(a6),d0
 	add.l	#-1,d0
 	move.l	d0,-(sp)
@@ -513,7 +534,7 @@ _ldexp:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_mul
 	lea	16(sp),sp
-.l33:
+.l35:
 	unlk	a6
 	rts
 00_fmod
@@ -549,7 +570,7 @@ _fmod:
 	movem.l	d0-d1,(a0)
 	movem.l	-16(a6),d0-d1
 	or.l	d1,d0
-	beq	.l46
+	beq	.l48
 	move.l	#2146435072,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -557,7 +578,7 @@ _fmod:
 	jsr	__llucmp
 	addq.l	#8,sp
 	tst.l	d0
-	bge	.l46
+	bge	.l48
 	move.l	#2146435072,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -565,8 +586,8 @@ _fmod:
 	jsr	__llucmp
 	addq.l	#8,sp
 	tst.l	d0
-	ble	.l45
-.l46:
+	ble	.l47
+.l48:
 	movem.l	16(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	8(a6),d0-d1
@@ -583,18 +604,18 @@ _fmod:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_div
 	lea	16(sp),sp
-	bra	.l44
-.l45:
+	bra	.l46
+.l47:
 	movem.l	-16(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	-8(a6),d0-d1
 	jsr	__llucmp
 	addq.l	#8,sp
 	tst.l	d0
-	bge	.l47
+	bge	.l49
 	movem.l	8(a6),d0-d1
-	bra	.l44
-.l47:
+	bra	.l46
+.l49:
 	move.l	#0,d0
 	move.l	#52,d1
 	movem.l	d0-d1,-(sp)
@@ -628,7 +649,7 @@ _fmod:
 	and.l	(sp)+,d1
 	movem.l	d0-d1,-40(a6)
 	tst.l	d3
-	beq	.l48
+	beq	.l50
 	move.l	#1048576,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -637,12 +658,12 @@ _fmod:
 	or.l	(sp)+,d0
 	or.l	(sp)+,d1
 	movem.l	d0-d1,(a0)
-	bra	.l49
-.l48:
+	bra	.l51
+.l50:
 	move.l	#1,d3
-.l49:
+.l51:
 	tst.l	d4
-	beq	.l50
+	beq	.l52
 	move.l	#1048576,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -651,50 +672,19 @@ _fmod:
 	or.l	(sp)+,d0
 	or.l	(sp)+,d1
 	movem.l	d0-d1,(a0)
-	bra	.l51
-.l50:
-	move.l	#1,d4
-.l51:
 	bra	.l53
 .l52:
-	movem.l	-40(a6),d0-d1
-	movem.l	d0-d1,-(sp)
-	movem.l	-32(a6),d0-d1
-	jsr	__llucmp
-	addq.l	#8,sp
-	tst.l	d0
-	blt	.l54
-	movem.l	-40(a6),d0-d1
-	movem.l	d0-d1,-(sp)
-	lea	-32(a6),a0
-	movem.l	(a0),d0-d1
-	sub.l	4(sp),d1
-	move.l	(sp),d2
-	subx.l	d2,d0
-	addq.l	#8,sp
-	movem.l	d0-d1,(a0)
-.l54:
-	move.l	#0,d0
-	move.l	#1,d1
-	movem.l	d0-d1,-(sp)
-	lea	-32(a6),a0
-	movem.l	(a0),d0-d1
-	jsr	__llshl
-	addq.l	#8,sp
-	movem.l	d0-d1,(a0)
-.l41:
-	sub.l	#1,d3
+	move.l	#1,d4
 .l53:
-	cmp.l	d4,d3
-	bgt	.l52
-.l40:
+	bra	.l55
+.l54:
 	movem.l	-40(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	-32(a6),d0-d1
 	jsr	__llucmp
 	addq.l	#8,sp
 	tst.l	d0
-	blt	.l55
+	blt	.l56
 	movem.l	-40(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	lea	-32(a6),a0
@@ -704,12 +694,43 @@ _fmod:
 	subx.l	d2,d0
 	addq.l	#8,sp
 	movem.l	d0-d1,(a0)
+.l56:
+	move.l	#0,d0
+	move.l	#1,d1
+	movem.l	d0-d1,-(sp)
+	lea	-32(a6),a0
+	movem.l	(a0),d0-d1
+	jsr	__llshl
+	addq.l	#8,sp
+	movem.l	d0-d1,(a0)
+.l43:
+	sub.l	#1,d3
 .l55:
+	cmp.l	d4,d3
+	bgt	.l54
+.l42:
+	movem.l	-40(a6),d0-d1
+	movem.l	d0-d1,-(sp)
+	movem.l	-32(a6),d0-d1
+	jsr	__llucmp
+	addq.l	#8,sp
+	tst.l	d0
+	blt	.l57
+	movem.l	-40(a6),d0-d1
+	movem.l	d0-d1,-(sp)
+	lea	-32(a6),a0
+	movem.l	(a0),d0-d1
+	sub.l	4(sp),d1
+	move.l	(sp),d2
+	subx.l	d2,d0
+	addq.l	#8,sp
+	movem.l	d0-d1,(a0)
+.l57:
 	movem.l	-32(a6),d0-d1
 	or.l	d1,d0
-	beq	.l56
-	bra	.l58
-.l57:
+	beq	.l58
+	bra	.l60
+.l59:
 	move.l	#0,d0
 	move.l	#1,d1
 	movem.l	d0-d1,-(sp)
@@ -719,8 +740,8 @@ _fmod:
 	addq.l	#8,sp
 	movem.l	d0-d1,(a0)
 	sub.l	#1,d3
-.l43:
-.l58:
+.l45:
+.l60:
 	move.l	#0,d0
 	move.l	#52,d1
 	movem.l	d0-d1,-(sp)
@@ -728,11 +749,11 @@ _fmod:
 	jsr	__llushr
 	addq.l	#8,sp
 	or.l	d1,d0
-	bne	.l59
+	bne	.l61
 	cmp.l	#1,d3
-	bgt	.l57
-.l59:
-.l42:
+	bgt	.l59
+.l61:
+.l44:
 	move.l	#0,d0
 	move.l	#52,d1
 	movem.l	d0-d1,-(sp)
@@ -740,7 +761,7 @@ _fmod:
 	jsr	__llushr
 	addq.l	#8,sp
 	or.l	d1,d0
-	beq	.l60
+	beq	.l62
 	move.l	#0,d0
 	move.l	#52,d1
 	movem.l	d0-d1,-(sp)
@@ -760,8 +781,8 @@ _fmod:
 	addx.l	d2,d0
 	addq.l	#8,sp
 	movem.l	d0-d1,(a0)
-.l60:
-.l56:
+.l62:
+.l58:
 	movem.l	-24(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	-32(a6),d0-d1
@@ -769,7 +790,7 @@ _fmod:
 	or.l	(sp)+,d1
 	movem.l	d0-d1,-8(a6)
 	movem.l	-8(a6),d0-d1
-.l44:
+.l46:
 	movem.l	(sp)+,d3-d4
 	unlk	a6
 	rts
@@ -791,7 +812,7 @@ _sqrt:
 	jsr	__llucmp
 	addq.l	#8,sp
 	tst.l	d0
-	beq	.l67
+	beq	.l69
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	8(a6),d0-d1
@@ -799,7 +820,7 @@ _sqrt:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bne	.l67
+	bne	.l69
 	move.l	#2146435072,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -807,11 +828,11 @@ _sqrt:
 	jsr	__llucmp
 	addq.l	#8,sp
 	tst.l	d0
-	bne	.l66
-.l67:
+	bne	.l68
+.l69:
 	movem.l	8(a6),d0-d1
-	bra	.l65
-.l66:
+	bra	.l67
+.l68:
 	move.l	#0,d0
 	move.l	#63,d1
 	movem.l	d0-d1,-(sp)
@@ -819,7 +840,7 @@ _sqrt:
 	jsr	__llushr
 	addq.l	#8,sp
 	or.l	d1,d0
-	beq	.l68
+	beq	.l70
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	8(a6),d0-d1
@@ -836,8 +857,8 @@ _sqrt:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_div
 	lea	16(sp),sp
-	bra	.l65
-.l68:
+	bra	.l67
+.l70:
 	move.l	#0,d0
 	move.l	#52,d1
 	movem.l	d0-d1,-(sp)
@@ -855,7 +876,7 @@ _sqrt:
 	and.l	(sp)+,d1
 	movem.l	d0-d1,-28(a6)
 	tst.l	d3
-	beq	.l69
+	beq	.l71
 	move.l	#1048576,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -864,11 +885,11 @@ _sqrt:
 	or.l	(sp)+,d0
 	or.l	(sp)+,d1
 	movem.l	d0-d1,(a0)
-	bra	.l70
-.l69:
-	move.l	#1,d3
 	bra	.l72
 .l71:
+	move.l	#1,d3
+	bra	.l74
+.l73:
 	move.l	#0,d0
 	move.l	#1,d1
 	movem.l	d0-d1,-(sp)
@@ -878,8 +899,8 @@ _sqrt:
 	addq.l	#8,sp
 	movem.l	d0-d1,(a0)
 	sub.l	#1,d3
-.l62:
-.l72:
+.l64:
+.l74:
 	move.l	#0,d0
 	move.l	#52,d1
 	movem.l	d0-d1,-(sp)
@@ -887,9 +908,9 @@ _sqrt:
 	jsr	__llushr
 	addq.l	#8,sp
 	or.l	d1,d0
-	beq	.l71
-.l61:
-.l70:
+	beq	.l73
+.l63:
+.l72:
 	add.l	#-1023,d3
 	move.l	#0,d0
 	move.l	#52,d1
@@ -916,7 +937,7 @@ _sqrt:
 	move.l	d3,d0
 	and.l	#1,d0
 	tst.l	d0
-	beq	.l73
+	beq	.l75
 	move.l	#0,d0
 	move.l	#1,d1
 	movem.l	d0-d1,-(sp)
@@ -925,7 +946,7 @@ _sqrt:
 	jsr	__llshl
 	addq.l	#8,sp
 	movem.l	d0-d1,(a0)
-.l73:
+.l75:
 	move.l	d3,d0
 	asr.l	#1,d0
 	move.l	d0,d3
@@ -1034,11 +1055,11 @@ _sqrt:
 	jsr	__llucmp
 	addq.l	#8,sp
 	tst.l	d0
-	blt	.l74
+	blt	.l76
 	move.l	#2097151,d0
 	move.l	#-1,d1
-	bra	.l75
-.l74:
+	bra	.l77
+.l76:
 	move.l	#1048576,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -1050,7 +1071,7 @@ _sqrt:
 	and.l	(sp)+,d1
 	or.l	(sp)+,d0
 	or.l	(sp)+,d1
-.l75:
+.l77:
 	movem.l	d0-d1,-36(a6)
 	move.l	#0,d0
 	move.l	#52,d1
@@ -1060,7 +1081,7 @@ _sqrt:
 	jsr	__llshl
 	addq.l	#8,sp
 	movem.l	d0-d1,(a0)
-.l76:
+.l78:
 	movem.l	-36(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	-36(a6),d0-d1
@@ -1079,14 +1100,14 @@ _sqrt:
 	jsr	__llcmp
 	addq.l	#8,sp
 	tst.l	d0
-	ble	.l78
+	ble	.l80
 	lea	-36(a6),a0
 	addq.l	#1,4(a0)
-	bcc	.l79
+	bcc	.l81
 	addq.l	#1,(a0)
-.l79:
-	bra	.l80
-.l78:
+.l81:
+	bra	.l82
+.l80:
 	movem.l	-36(a6),d0-d1
 	neg.l	d1
 	negx.l	d0
@@ -1095,20 +1116,20 @@ _sqrt:
 	jsr	__llcmp
 	addq.l	#8,sp
 	tst.l	d0
-	bgt	.l81
+	bgt	.l83
 	lea	-36(a6),a0
 	subq.l	#1,4(a0)
-	bcc	.l82
+	bcc	.l84
 	subq.l	#1,(a0)
-.l82:
-	bra	.l83
-.l81:
-	bra	.l63
+.l84:
+	bra	.l85
 .l83:
-.l80:
-.l64:
-	bra	.l76
-.l63:
+	bra	.l65
+.l85:
+.l82:
+.l66:
+	bra	.l78
+.l65:
 	move.l	#0,d0
 	move.l	#52,d1
 	movem.l	d0-d1,-(sp)
@@ -1128,7 +1149,7 @@ _sqrt:
 	addq.l	#8,sp
 	movem.l	d0-d1,-8(a6)
 	movem.l	-8(a6),d0-d1
-.l65:
+.l67:
 	movem.l	(sp)+,d3-d5
 	unlk	a6
 	rts
@@ -1150,18 +1171,18 @@ _hypot:
 	jsr	_isinf
 	add.l	#8,sp
 	tst.l	d0
-	bne	.l86
+	bne	.l88
 	movem.l	16(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	_isinf
 	add.l	#8,sp
 	tst.l	d0
-	beq	.l85
-.l86:
+	beq	.l87
+.l88:
 	move.l	#2146435072,d0
 	move.l	#0,d1
-	bra	.l84
-.l85:
+	bra	.l86
+.l87:
 	movem.l	16(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	8(a6),d0-d1
@@ -1169,14 +1190,14 @@ _hypot:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bge	.l87
+	bge	.l89
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-8(a6)
 	movem.l	16(a6),d0-d1
 	movem.l	d0-d1,8(a6)
 	movem.l	-8(a6),d0-d1
 	movem.l	d0-d1,16(a6)
-.l87:
+.l89:
 	move.l	#0,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -1185,11 +1206,11 @@ _hypot:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bne	.l88
+	bne	.l90
 	move.l	#0,d0
 	move.l	#0,d1
-	bra	.l84
-.l88:
+	bra	.l86
+.l90:
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	16(a6),d0-d1
@@ -1217,7 +1238,7 @@ _hypot:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_mul
 	lea	16(sp),sp
-.l84:
+.l86:
 	unlk	a6
 	rts
 00_reduce_s878
@@ -1323,7 +1344,7 @@ _reduce_s878:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_sub
 	lea	16(sp),sp
-.l89:
+.l91:
 	unlk	a6
 	rts
 00_series_s878
@@ -1335,8 +1356,8 @@ _series_s878:
 	movem.l	(a2),d0-d1
 	movem.l	d0-d1,-8(a6)
 	move.l	#1,d3
-	bra	.l94
-.l93:
+	bra	.l96
+.l95:
 	move.l	d3,d0
 	lsl.l	#3,d0
 	lea	(a2),a0
@@ -1353,14 +1374,14 @@ _series_s878:
 	jsr	__fp_add
 	lea	16(sp),sp
 	movem.l	d0-d1,-8(a6)
-.l91:
+.l93:
 	add.l	#1,d3
-.l94:
+.l96:
 	cmp.l	d4,d3
-	blt	.l93
-.l90:
-	movem.l	-8(a6),d0-d1
+	blt	.l95
 .l92:
+	movem.l	-8(a6),d0-d1
+.l94:
 	movem.l	(sp)+,d3-d4/a2
 	unlk	a6
 	rts
@@ -1416,7 +1437,7 @@ _ksin_s878:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_add
 	lea	16(sp),sp
-.l95:
+.l97:
 	unlk	a6
 	rts
 00_kcos_s878
@@ -1482,7 +1503,7 @@ _kcos_s878:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_add
 	lea	16(sp),sp
-.l96:
+.l98:
 	unlk	a6
 	rts
 00_quadrant_s878
@@ -1493,7 +1514,7 @@ _quadrant_s878:
 	jsr	_isinf
 	add.l	#8,sp
 	tst.l	d0
-	bne	.l99
+	bne	.l101
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	8(a6),d0-d1
@@ -1501,16 +1522,16 @@ _quadrant_s878:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	beq	.l98
-.l99:
+	beq	.l100
+.l101:
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_sub
 	lea	16(sp),sp
-	bra	.l97
-.l98:
+	bra	.l99
+.l100:
 	pea	-4(a6)
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
@@ -1522,30 +1543,30 @@ _quadrant_s878:
 	move.l	-4(a6),d0
 	and.l	#1,d0
 	tst.l	d0
-	beq	.l100
+	beq	.l102
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	_kcos_s878
 	add.l	#8,sp
-	bra	.l101
-.l100:
+	bra	.l103
+.l102:
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	_ksin_s878
 	add.l	#8,sp
-.l101:
+.l103:
 	movem.l	d0-d1,8(a6)
 	move.l	-4(a6),d0
 	and.l	#2,d0
 	tst.l	d0
-	beq	.l102
+	beq	.l104
 	movem.l	8(a6),d0-d1
 	bchg	#31,d0
-	bra	.l103
-.l102:
+	bra	.l105
+.l104:
 	movem.l	8(a6),d0-d1
-.l103:
-.l97:
+.l105:
+.l99:
 	unlk	a6
 	rts
 00_sin
@@ -1562,17 +1583,17 @@ _sin:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bge	.l105
+	bge	.l107
 	movem.l	8(a6),d0-d1
-	bra	.l106
-.l105:
+	bra	.l108
+.l107:
 	move.l	#0,-(sp)
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	_quadrant_s878
 	add.l	#12,sp
+.l108:
 .l106:
-.l104:
 	unlk	a6
 	rts
 00_cos
@@ -1583,7 +1604,7 @@ _cos:
 	movem.l	d0-d1,-(sp)
 	jsr	_quadrant_s878
 	add.l	#12,sp
-.l107:
+.l109:
 	unlk	a6
 	rts
 00_tan
@@ -1594,7 +1615,7 @@ _tan:
 	jsr	_isinf
 	add.l	#8,sp
 	tst.l	d0
-	bne	.l110
+	bne	.l112
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	8(a6),d0-d1
@@ -1602,16 +1623,16 @@ _tan:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	beq	.l109
-.l110:
+	beq	.l111
+.l112:
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_sub
 	lea	16(sp),sp
-	bra	.l108
-.l109:
+	bra	.l110
+.l111:
 	move.l	#1044740494,d0
 	move.l	#-500134854,d1
 	movem.l	d0-d1,-(sp)
@@ -1623,10 +1644,10 @@ _tan:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bge	.l111
+	bge	.l113
 	movem.l	8(a6),d0-d1
-	bra	.l108
-.l111:
+	bra	.l110
+.l113:
 	pea	-4(a6)
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
@@ -1646,7 +1667,7 @@ _tan:
 	move.l	-4(a6),d0
 	and.l	#1,d0
 	tst.l	d0
-	beq	.l112
+	beq	.l114
 	movem.l	-12(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	-20(a6),d0-d1
@@ -1654,16 +1675,16 @@ _tan:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_div
 	lea	16(sp),sp
-	bra	.l113
-.l112:
+	bra	.l115
+.l114:
 	movem.l	-20(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	-12(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_div
 	lea	16(sp),sp
-.l113:
-.l108:
+.l115:
+.l110:
 	unlk	a6
 	rts
 10_ac_s878
@@ -1708,11 +1729,11 @@ _atan:
 	jsr	__fp_cmpg
 	lea	16(sp),sp
 	tst.l	d0
-	ble	.l115
+	ble	.l117
 	moveq	#1,d0
-	bra	.l116
-.l115:	moveq	#0,d0
-.l116:
+	bra	.l118
+.l117:	moveq	#0,d0
+.l118:
 	move.l	d0,d4
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
@@ -1721,10 +1742,10 @@ _atan:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	beq	.l117
+	beq	.l119
 	movem.l	8(a6),d0-d1
-	bra	.l114
-.l117:
+	bra	.l116
+.l119:
 	move.l	#1044740494,d0
 	move.l	#-500134854,d1
 	movem.l	d0-d1,-(sp)
@@ -1733,12 +1754,12 @@ _atan:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bge	.l118
+	bge	.l120
 	movem.l	8(a6),d0-d1
-	bra	.l114
-.l118:
+	bra	.l116
+.l120:
 	tst.l	d4
-	beq	.l119
+	beq	.l121
 	movem.l	-8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	move.l	#1072693248,d0
@@ -1747,7 +1768,7 @@ _atan:
 	jsr	__fp_div
 	lea	16(sp),sp
 	movem.l	d0-d1,-8(a6)
-.l119:
+.l121:
 	move.l	#1071644672,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -1766,7 +1787,7 @@ _atan:
 	addq.l	#8,sp
 	move.l	d0,d3
 	tst.l	d3
-	beq	.l120
+	beq	.l122
 	move.l	#1069547520,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -1808,7 +1829,7 @@ _atan:
 	jsr	__fp_div
 	lea	16(sp),sp
 	movem.l	d0-d1,-8(a6)
-.l120:
+.l122:
 	movem.l	-8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	-8(a6),d0-d1
@@ -1848,7 +1869,7 @@ _atan:
 	lea	16(sp),sp
 	movem.l	d0-d1,-8(a6)
 	tst.l	d4
-	beq	.l121
+	beq	.l123
 	move.l	#1016178214,d0
 	move.l	#856972295,d1
 	movem.l	d0-d1,-(sp)
@@ -1863,7 +1884,7 @@ _atan:
 	jsr	__fp_sub
 	lea	16(sp),sp
 	movem.l	d0-d1,-8(a6)
-.l121:
+.l123:
 	move.l	#0,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -1872,14 +1893,14 @@ _atan:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bge	.l122
+	bge	.l124
 	movem.l	-8(a6),d0-d1
 	bchg	#31,d0
-	bra	.l123
-.l122:
+	bra	.l125
+.l124:
 	movem.l	-8(a6),d0-d1
-.l123:
-.l114:
+.l125:
+.l116:
 	movem.l	(sp)+,d3-d4
 	unlk	a6
 	rts
@@ -1897,7 +1918,7 @@ _asin:
 	jsr	__fp_cmpg
 	lea	16(sp),sp
 	tst.l	d0
-	ble	.l125
+	ble	.l127
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	8(a6),d0-d1
@@ -1914,8 +1935,8 @@ _asin:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_div
 	lea	16(sp),sp
-	bra	.l124
-.l125:
+	bra	.l126
+.l127:
 	move.l	#1044740494,d0
 	move.l	#-500134854,d1
 	movem.l	d0-d1,-(sp)
@@ -1927,10 +1948,10 @@ _asin:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bge	.l126
+	bge	.l128
 	movem.l	8(a6),d0-d1
-	bra	.l127
-.l126:
+	bra	.l129
+.l128:
 	move.l	#1072693248,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -1942,7 +1963,7 @@ _asin:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bne	.l128
+	bne	.l130
 	move.l	#1073291771,d0
 	move.l	#1413754136,d1
 	movem.l	d0-d1,-(sp)
@@ -1950,8 +1971,8 @@ _asin:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_mul
 	lea	16(sp),sp
-	bra	.l129
-.l128:
+	bra	.l131
+.l130:
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	move.l	#1072693248,d0
@@ -1981,9 +2002,9 @@ _asin:
 	movem.l	d0-d1,-(sp)
 	jsr	_atan
 	add.l	#8,sp
+.l131:
 .l129:
-.l127:
-.l124:
+.l126:
 	unlk	a6
 	rts
 00_acos
@@ -2000,7 +2021,7 @@ _acos:
 	jsr	__fp_cmpg
 	lea	16(sp),sp
 	tst.l	d0
-	ble	.l131
+	ble	.l133
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	8(a6),d0-d1
@@ -2017,8 +2038,8 @@ _acos:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_div
 	lea	16(sp),sp
-	bra	.l130
-.l131:
+	bra	.l132
+.l133:
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	move.l	#1072693248,d0
@@ -2049,7 +2070,7 @@ _acos:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_mul
 	lea	16(sp),sp
-.l130:
+.l132:
 	unlk	a6
 	rts
 10_ec_s878
@@ -2116,7 +2137,7 @@ _expm_s878:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_add
 	lea	16(sp),sp
-.l132:
+.l134:
 	unlk	a6
 	rts
 00_exp2part_s878
@@ -2129,10 +2150,10 @@ _exp2part_s878:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	beq	.l134
+	beq	.l136
 	movem.l	8(a6),d0-d1
-	bra	.l133
-.l134:
+	bra	.l135
+.l136:
 	move.l	#1082535936,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -2141,11 +2162,11 @@ _exp2part_s878:
 	jsr	__fp_cmpg
 	lea	16(sp),sp
 	tst.l	d0
-	ble	.l135
+	ble	.l137
 	move.l	#2146435072,d0
 	move.l	#0,d1
-	bra	.l133
-.l135:
+	bra	.l135
+.l137:
 	move.l	#-1064873984,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -2154,11 +2175,11 @@ _exp2part_s878:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bge	.l136
+	bge	.l138
 	move.l	#0,d0
 	move.l	#0,d1
-	bra	.l133
-.l136:
+	bra	.l135
+.l138:
 	move.l	#1071644672,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -2218,7 +2239,7 @@ _exp2part_s878:
 	movem.l	d0-d1,-(sp)
 	jsr	_ldexp
 	add.l	#12,sp
-.l133:
+.l135:
 	unlk	a6
 	rts
 00_exp
@@ -2231,7 +2252,7 @@ _exp:
 	movem.l	d0-d1,-(sp)
 	jsr	_exp2part_s878
 	add.l	#16,sp
-.l137:
+.l139:
 	unlk	a6
 	rts
 10_lc_s878
@@ -2261,7 +2282,7 @@ _head_s878:
 	and.l	(sp)+,d1
 	movem.l	d0-d1,(a0)
 	movem.l	-8(a6),d0-d1
-.l138:
+.l140:
 	unlk	a6
 	rts
 00_log2part_s878
@@ -2281,7 +2302,7 @@ _log2part_s878:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bge	.l140
+	bge	.l142
 	move.l	#1073741824,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -2291,7 +2312,7 @@ _log2part_s878:
 	lea	16(sp),sp
 	movem.l	d0-d1,-12(a6)
 	sub.l	#1,-4(a6)
-.l140:
+.l142:
 	move.l	#1072693248,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -2452,7 +2473,7 @@ _log2part_s878:
 	jsr	__fp_cmpg
 	lea	16(sp),sp
 	tst.l	d0
-	blt	.l141
+	blt	.l143
 	movem.l	-68(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	-92(a6),d0-d1
@@ -2464,8 +2485,8 @@ _log2part_s878:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_add
 	lea	16(sp),sp
-	bra	.l142
-.l141:
+	bra	.l144
+.l143:
 	movem.l	-84(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	-92(a6),d0-d1
@@ -2477,7 +2498,7 @@ _log2part_s878:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_add
 	lea	16(sp),sp
-.l142:
+.l144:
 	movem.l	d0-d1,-(sp)
 	movem.l	-76(a6),d0-d1
 	movem.l	d0-d1,-(sp)
@@ -2507,7 +2528,7 @@ _log2part_s878:
 	movem.l	(sp)+,d0-d1
 	movem.l	d0-d1,(a0)
 	movem.l	-68(a6),d0-d1
-.l139:
+.l141:
 	unlk	a6
 	rts
 00_log
@@ -2520,7 +2541,7 @@ _log:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bne	.l145
+	bne	.l147
 	move.l	#2146435072,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -2529,23 +2550,10 @@ _log:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bne	.l144
-.l145:
-	movem.l	8(a6),d0-d1
-	bra	.l143
-.l144:
-	move.l	#0,d0
-	move.l	#0,d1
-	movem.l	d0-d1,-(sp)
-	movem.l	8(a6),d0-d1
-	movem.l	d0-d1,-(sp)
-	jsr	__fp_cmpl
-	lea	16(sp),sp
-	tst.l	d0
 	bne	.l146
-	move.l	#-1048576,d0
-	move.l	#0,d1
-	bra	.l143
+.l147:
+	movem.l	8(a6),d0-d1
+	bra	.l145
 .l146:
 	move.l	#0,d0
 	move.l	#0,d1
@@ -2555,7 +2563,20 @@ _log:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bge	.l147
+	bne	.l148
+	move.l	#-1048576,d0
+	move.l	#0,d1
+	bra	.l145
+.l148:
+	move.l	#0,d0
+	move.l	#0,d1
+	movem.l	d0-d1,-(sp)
+	movem.l	8(a6),d0-d1
+	movem.l	d0-d1,-(sp)
+	jsr	__fp_cmpl
+	lea	16(sp),sp
+	tst.l	d0
+	bge	.l149
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	8(a6),d0-d1
@@ -2572,8 +2593,8 @@ _log:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_div
 	lea	16(sp),sp
-	bra	.l143
-.l147:
+	bra	.l145
+.l149:
 	pea	-8(a6)
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
@@ -2586,7 +2607,7 @@ _log:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_add
 	lea	16(sp),sp
-.l143:
+.l145:
 	unlk	a6
 	rts
 00_log10
@@ -2600,7 +2621,7 @@ _log10:
 	jsr	__fp_cmpg
 	lea	16(sp),sp
 	tst.l	d0
-	ble	.l150
+	ble	.l152
 	move.l	#2146435072,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -2609,14 +2630,14 @@ _log10:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bne	.l149
-.l150:
+	bne	.l151
+.l152:
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	_log
 	add.l	#8,sp
-	bra	.l148
-.l149:
+	bra	.l150
+.l151:
 	pea	-8(a6)
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
@@ -2667,7 +2688,7 @@ _log10:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_add
 	lea	16(sp),sp
-.l148:
+.l150:
 	unlk	a6
 	rts
 00_log2
@@ -2681,7 +2702,7 @@ _log2:
 	jsr	__fp_cmpg
 	lea	16(sp),sp
 	tst.l	d0
-	ble	.l153
+	ble	.l155
 	move.l	#2146435072,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -2690,14 +2711,14 @@ _log2:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bne	.l152
-.l153:
+	bne	.l154
+.l155:
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	_log
 	add.l	#8,sp
-	bra	.l151
-.l152:
+	bra	.l153
+.l154:
 	pea	-4(a6)
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
@@ -2712,7 +2733,7 @@ _log2:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bge	.l154
+	bge	.l156
 	move.l	#1073741824,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -2722,7 +2743,7 @@ _log2:
 	lea	16(sp),sp
 	movem.l	d0-d1,-28(a6)
 	sub.l	#1,-4(a6)
-.l154:
+.l156:
 	pea	-12(a6)
 	movem.l	-28(a6),d0-d1
 	movem.l	d0-d1,-(sp)
@@ -2749,7 +2770,7 @@ _log2:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_add
 	lea	16(sp),sp
-.l151:
+.l153:
 	unlk	a6
 	rts
 00_powpos_s878
@@ -2856,7 +2877,7 @@ _powpos_s878:
 	movem.l	d0-d1,-(sp)
 	jsr	_exp2part_s878
 	add.l	#16,sp
-.l155:
+.l157:
 	unlk	a6
 	rts
 00_sinh
@@ -2875,7 +2896,7 @@ _sinh:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bge	.l157
+	bge	.l159
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	8(a6),d0-d1
@@ -2955,8 +2976,8 @@ _sinh:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_add
 	lea	16(sp),sp
-	bra	.l156
-.l157:
+	bra	.l158
+.l159:
 	move.l	#1082533888,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -2965,7 +2986,7 @@ _sinh:
 	jsr	__fp_cmpg
 	lea	16(sp),sp
 	tst.l	d0
-	ble	.l158
+	ble	.l160
 	move.l	#1073741824,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -2990,8 +3011,8 @@ _sinh:
 	jsr	__fp_mul
 	lea	16(sp),sp
 	movem.l	d0-d1,-16(a6)
-	bra	.l159
-.l158:
+	bra	.l161
+.l160:
 	movem.l	-8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	_exp
@@ -3016,7 +3037,7 @@ _sinh:
 	jsr	__fp_div
 	lea	16(sp),sp
 	movem.l	d0-d1,-16(a6)
-.l159:
+.l161:
 	move.l	#0,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -3025,14 +3046,14 @@ _sinh:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bge	.l160
+	bge	.l162
 	movem.l	-16(a6),d0-d1
 	bchg	#31,d0
-	bra	.l161
-.l160:
+	bra	.l163
+.l162:
 	movem.l	-16(a6),d0-d1
-.l161:
-.l156:
+.l163:
+.l158:
 	unlk	a6
 	rts
 00_cosh
@@ -3051,7 +3072,7 @@ _cosh:
 	jsr	__fp_cmpg
 	lea	16(sp),sp
 	tst.l	d0
-	ble	.l163
+	ble	.l165
 	move.l	#1073741824,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -3075,8 +3096,8 @@ _cosh:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_mul
 	lea	16(sp),sp
-	bra	.l162
-.l163:
+	bra	.l164
+.l165:
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	_exp
@@ -3100,7 +3121,7 @@ _cosh:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_div
 	lea	16(sp),sp
-.l162:
+.l164:
 	unlk	a6
 	rts
 00_tanh
@@ -3119,7 +3140,7 @@ _tanh:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bge	.l165
+	bge	.l167
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	_cosh
@@ -3132,8 +3153,8 @@ _tanh:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_div
 	lea	16(sp),sp
-	bra	.l164
-.l165:
+	bra	.l166
+.l167:
 	move.l	#1077149696,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -3142,12 +3163,12 @@ _tanh:
 	jsr	__fp_cmpg
 	lea	16(sp),sp
 	tst.l	d0
-	ble	.l166
+	ble	.l168
 	move.l	#1072693248,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-16(a6)
-	bra	.l167
-.l166:
+	bra	.l169
+.l168:
 	movem.l	-8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	move.l	#1073741824,d0
@@ -3179,7 +3200,7 @@ _tanh:
 	jsr	__fp_sub
 	lea	16(sp),sp
 	movem.l	d0-d1,-16(a6)
-.l167:
+.l169:
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	8(a6),d0-d1
@@ -3187,10 +3208,10 @@ _tanh:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	beq	.l168
+	beq	.l170
 	movem.l	8(a6),d0-d1
-	bra	.l169
-.l168:
+	bra	.l171
+.l170:
 	move.l	#0,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -3199,15 +3220,15 @@ _tanh:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bge	.l170
+	bge	.l172
 	movem.l	-16(a6),d0-d1
 	bchg	#31,d0
-	bra	.l171
-.l170:
+	bra	.l173
+.l172:
 	movem.l	-16(a6),d0-d1
+.l173:
 .l171:
-.l169:
-.l164:
+.l166:
 	unlk	a6
 	rts
 00_atan2
@@ -3224,7 +3245,7 @@ _atan2:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bne	.l174
+	bne	.l176
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	8(a6),d0-d1
@@ -3232,16 +3253,16 @@ _atan2:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	beq	.l173
-.l174:
+	beq	.l175
+.l176:
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	16(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_add
 	lea	16(sp),sp
-	bra	.l172
-.l173:
+	bra	.l174
+.l175:
 	move.l	#0,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -3250,7 +3271,7 @@ _atan2:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bne	.l175
+	bne	.l177
 	move.l	#0,d0
 	move.l	#63,d1
 	movem.l	d0-d1,-(sp)
@@ -3258,7 +3279,7 @@ _atan2:
 	jsr	__llushr
 	addq.l	#8,sp
 	or.l	d1,d0
-	beq	.l176
+	beq	.l178
 	move.l	#0,d0
 	move.l	#63,d1
 	movem.l	d0-d1,-(sp)
@@ -3266,20 +3287,20 @@ _atan2:
 	jsr	__llushr
 	addq.l	#8,sp
 	or.l	d1,d0
-	beq	.l178
+	beq	.l180
 	move.l	#-1073143301,d0
 	move.l	#1413754136,d1
-	bra	.l179
-.l178:
+	bra	.l181
+.l180:
 	move.l	#1074340347,d0
 	move.l	#1413754136,d1
-.l179:
-	bra	.l177
-.l176:
+.l181:
+	bra	.l179
+.l178:
 	movem.l	8(a6),d0-d1
+.l179:
+	bra	.l174
 .l177:
-	bra	.l172
-.l175:
 	move.l	#0,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -3288,7 +3309,7 @@ _atan2:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bne	.l180
+	bne	.l182
 	move.l	#0,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -3297,28 +3318,28 @@ _atan2:
 	jsr	__fp_cmpg
 	lea	16(sp),sp
 	tst.l	d0
-	ble	.l181
+	ble	.l183
 	move.l	#1073291771,d0
 	move.l	#1413754136,d1
-	bra	.l182
-.l181:
+	bra	.l184
+.l183:
 	move.l	#-1074191877,d0
 	move.l	#1413754136,d1
+.l184:
+	bra	.l174
 .l182:
-	bra	.l172
-.l180:
 	movem.l	16(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	_isinf
 	add.l	#8,sp
 	tst.l	d0
-	beq	.l183
+	beq	.l185
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	_isinf
 	add.l	#8,sp
 	tst.l	d0
-	beq	.l184
+	beq	.l186
 	move.l	#0,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -3327,17 +3348,17 @@ _atan2:
 	jsr	__fp_cmpg
 	lea	16(sp),sp
 	tst.l	d0
-	ble	.l185
+	ble	.l187
 	move.l	#1072243195,d0
 	move.l	#1413754136,d1
-	bra	.l186
-.l185:
+	bra	.l188
+.l187:
 	move.l	#1073928572,d0
 	move.l	#2134057426,d1
-.l186:
+.l188:
 	movem.l	d0-d1,-24(a6)
-	bra	.l187
-.l184:
+	bra	.l189
+.l186:
 	move.l	#0,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -3346,29 +3367,29 @@ _atan2:
 	jsr	__fp_cmpg
 	lea	16(sp),sp
 	tst.l	d0
-	ble	.l188
+	ble	.l190
 	move.l	#0,d0
 	move.l	#0,d1
-	bra	.l189
-.l188:
+	bra	.l191
+.l190:
 	move.l	#1074340347,d0
 	move.l	#1413754136,d1
-.l189:
+.l191:
 	movem.l	d0-d1,-24(a6)
-.l187:
-	bra	.l190
-.l183:
+.l189:
+	bra	.l192
+.l185:
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	_isinf
 	add.l	#8,sp
 	tst.l	d0
-	beq	.l191
+	beq	.l193
 	move.l	#1073291771,d0
 	move.l	#1413754136,d1
 	movem.l	d0-d1,-24(a6)
-	bra	.l192
-.l191:
+	bra	.l194
+.l193:
 	movem.l	16(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	8(a6),d0-d1
@@ -3390,7 +3411,7 @@ _atan2:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bge	.l193
+	bge	.l195
 	move.l	#1017226790,d0
 	move.l	#856972295,d1
 	movem.l	d0-d1,-(sp)
@@ -3405,9 +3426,9 @@ _atan2:
 	jsr	__fp_sub
 	lea	16(sp),sp
 	movem.l	d0-d1,-24(a6)
-.l193:
+.l195:
+.l194:
 .l192:
-.l190:
 	move.l	#0,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -3416,14 +3437,14 @@ _atan2:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bge	.l194
+	bge	.l196
 	movem.l	-24(a6),d0-d1
 	bchg	#31,d0
-	bra	.l195
-.l194:
+	bra	.l197
+.l196:
 	movem.l	-24(a6),d0-d1
-.l195:
-.l172:
+.l197:
+.l174:
 	unlk	a6
 	rts
 00_pow
@@ -3441,7 +3462,7 @@ _pow:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	beq	.l198
+	beq	.l200
 	move.l	#1072693248,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -3450,37 +3471,37 @@ _pow:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bne	.l197
-.l198:
-	move.l	#1072693248,d0
-	move.l	#0,d1
-	bra	.l196
-.l197:
-	movem.l	8(a6),d0-d1
-	movem.l	d0-d1,-(sp)
-	movem.l	8(a6),d0-d1
-	movem.l	d0-d1,-(sp)
-	jsr	__fp_cmpl
-	lea	16(sp),sp
-	tst.l	d0
-	bne	.l200
-	movem.l	16(a6),d0-d1
-	movem.l	d0-d1,-(sp)
-	movem.l	16(a6),d0-d1
-	movem.l	d0-d1,-(sp)
-	jsr	__fp_cmpl
-	lea	16(sp),sp
-	tst.l	d0
-	beq	.l199
+	bne	.l199
 .l200:
+	move.l	#1072693248,d0
+	move.l	#0,d1
+	bra	.l198
+.l199:
+	movem.l	8(a6),d0-d1
+	movem.l	d0-d1,-(sp)
+	movem.l	8(a6),d0-d1
+	movem.l	d0-d1,-(sp)
+	jsr	__fp_cmpl
+	lea	16(sp),sp
+	tst.l	d0
+	bne	.l202
+	movem.l	16(a6),d0-d1
+	movem.l	d0-d1,-(sp)
+	movem.l	16(a6),d0-d1
+	movem.l	d0-d1,-(sp)
+	jsr	__fp_cmpl
+	lea	16(sp),sp
+	tst.l	d0
+	beq	.l201
+.l202:
 	movem.l	16(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_add
 	lea	16(sp),sp
-	bra	.l196
-.l199:
+	bra	.l198
+.l201:
 	movem.l	16(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	16(a6),d0-d1
@@ -3491,14 +3512,14 @@ _pow:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bne	.l201
+	bne	.l203
 	moveq	#1,d0
-	bra	.l202
-.l201:	moveq	#0,d0
-.l202:
+	bra	.l204
+.l203:	moveq	#0,d0
+.l204:
 	move.l	d0,d4
 	tst.l	d4
-	beq	.l203
+	beq	.l205
 	move.l	#1128267776,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -3510,7 +3531,7 @@ _pow:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bge	.l203
+	bge	.l205
 	move.l	#0,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -3525,13 +3546,13 @@ _pow:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	beq	.l204
+	beq	.l206
 	moveq	#1,d0
-	bra	.l205
-.l204:	moveq	#0,d0
-.l205:
+	bra	.l207
+.l206:	moveq	#0,d0
+.l207:
 	move.l	d0,d3
-.l203:
+.l205:
 	move.l	#0,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -3540,7 +3561,7 @@ _pow:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bne	.l206
+	bne	.l208
 	move.l	#0,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -3549,17 +3570,17 @@ _pow:
 	jsr	__fp_cmpg
 	lea	16(sp),sp
 	tst.l	d0
-	ble	.l207
+	ble	.l209
 	move.l	#0,d0
 	move.l	#0,d1
-	bra	.l208
-.l207:
+	bra	.l210
+.l209:
 	move.l	#2146435072,d0
 	move.l	#0,d1
-.l208:
+.l210:
 	movem.l	d0-d1,-16(a6)
 	tst.l	d3
-	beq	.l209
+	beq	.l211
 	move.l	#0,d0
 	move.l	#63,d1
 	movem.l	d0-d1,-(sp)
@@ -3567,21 +3588,21 @@ _pow:
 	jsr	__llushr
 	addq.l	#8,sp
 	or.l	d1,d0
-	beq	.l209
+	beq	.l211
 	movem.l	-16(a6),d0-d1
 	bchg	#31,d0
-	bra	.l210
-.l209:
+	bra	.l212
+.l211:
 	movem.l	-16(a6),d0-d1
-.l210:
-	bra	.l196
-.l206:
+.l212:
+	bra	.l198
+.l208:
 	movem.l	16(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	_isinf
 	add.l	#8,sp
 	tst.l	d0
-	beq	.l211
+	beq	.l213
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	_fabs
@@ -3595,29 +3616,15 @@ _pow:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bne	.l212
+	bne	.l214
 	move.l	#1072693248,d0
 	move.l	#0,d1
-	bra	.l213
-.l212:
+	bra	.l215
+.l214:
 	move.l	#0,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
 	movem.l	16(a6),d0-d1
-	movem.l	d0-d1,-(sp)
-	jsr	__fp_cmpg
-	lea	16(sp),sp
-	tst.l	d0
-	ble	.l216
-	moveq	#1,d0
-	bra	.l217
-.l216:	moveq	#0,d0
-.l217:
-	move.l	d0,-(sp)
-	move.l	#1072693248,d0
-	move.l	#0,d1
-	movem.l	d0-d1,-(sp)
-	movem.l	-16(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_cmpg
 	lea	16(sp),sp
@@ -3627,24 +3634,38 @@ _pow:
 	bra	.l219
 .l218:	moveq	#0,d0
 .l219:
+	move.l	d0,-(sp)
+	move.l	#1072693248,d0
+	move.l	#0,d1
+	movem.l	d0-d1,-(sp)
+	movem.l	-16(a6),d0-d1
+	movem.l	d0-d1,-(sp)
+	jsr	__fp_cmpg
+	lea	16(sp),sp
+	tst.l	d0
+	ble	.l220
+	moveq	#1,d0
+	bra	.l221
+.l220:	moveq	#0,d0
+.l221:
 	cmp.l	(sp)+,d0
-	bne	.l214
+	bne	.l216
 	move.l	#2146435072,d0
 	move.l	#0,d1
-	bra	.l215
-.l214:
+	bra	.l217
+.l216:
 	move.l	#0,d0
 	move.l	#0,d1
+.l217:
 .l215:
+	bra	.l198
 .l213:
-	bra	.l196
-.l211:
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	_isinf
 	add.l	#8,sp
 	tst.l	d0
-	beq	.l220
+	beq	.l222
 	move.l	#0,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -3653,34 +3674,17 @@ _pow:
 	jsr	__fp_cmpg
 	lea	16(sp),sp
 	tst.l	d0
-	ble	.l221
+	ble	.l223
 	move.l	#2146435072,d0
 	move.l	#0,d1
-	bra	.l222
-.l221:
-	move.l	#0,d0
-	move.l	#0,d1
-.l222:
-	movem.l	d0-d1,-16(a6)
-	tst.l	d3
-	beq	.l223
-	move.l	#0,d0
-	move.l	#0,d1
-	movem.l	d0-d1,-(sp)
-	movem.l	8(a6),d0-d1
-	movem.l	d0-d1,-(sp)
-	jsr	__fp_cmpl
-	lea	16(sp),sp
-	tst.l	d0
-	bge	.l223
-	movem.l	-16(a6),d0-d1
-	bchg	#31,d0
 	bra	.l224
 .l223:
-	movem.l	-16(a6),d0-d1
+	move.l	#0,d0
+	move.l	#0,d1
 .l224:
-	bra	.l196
-.l220:
+	movem.l	d0-d1,-16(a6)
+	tst.l	d3
+	beq	.l225
 	move.l	#0,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -3690,8 +3694,25 @@ _pow:
 	lea	16(sp),sp
 	tst.l	d0
 	bge	.l225
+	movem.l	-16(a6),d0-d1
+	bchg	#31,d0
+	bra	.l226
+.l225:
+	movem.l	-16(a6),d0-d1
+.l226:
+	bra	.l198
+.l222:
+	move.l	#0,d0
+	move.l	#0,d1
+	movem.l	d0-d1,-(sp)
+	movem.l	8(a6),d0-d1
+	movem.l	d0-d1,-(sp)
+	jsr	__fp_cmpl
+	lea	16(sp),sp
+	tst.l	d0
+	bge	.l227
 	tst.l	d4
-	bne	.l225
+	bne	.l227
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	8(a6),d0-d1
@@ -3708,8 +3729,8 @@ _pow:
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_div
 	lea	16(sp),sp
-	bra	.l196
-.l225:
+	bra	.l198
+.l227:
 	movem.l	16(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	movem.l	8(a6),d0-d1
@@ -3721,7 +3742,7 @@ _pow:
 	add.l	#16,sp
 	movem.l	d0-d1,-16(a6)
 	tst.l	d3
-	beq	.l226
+	beq	.l228
 	move.l	#0,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-(sp)
@@ -3730,14 +3751,14 @@ _pow:
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
-	bge	.l226
+	bge	.l228
 	movem.l	-16(a6),d0-d1
 	bchg	#31,d0
-	bra	.l227
-.l226:
+	bra	.l229
+.l228:
 	movem.l	-16(a6),d0-d1
-.l227:
-.l196:
+.l229:
+.l198:
 	movem.l	(sp)+,d3-d4
 	unlk	a6
 	rts

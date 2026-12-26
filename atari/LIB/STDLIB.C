@@ -5,15 +5,14 @@
 /* first fit from a list sorted by address; memory comes from TOS in 16K pieces */
 typedef struct Head { struct Head *next; size_t size; } Head;       /* size: of the whole block */
 static Head base; static Head *freep; int _heap_fixed;      /* accessories under TOS: no more memory than at the start, since it would belong to whichever program runs then */
-void free(void *v) {
+static void give(void *v) {
     Head *b = (Head *)v - 1, *p;
-    if (!v) return;
     for (p = freep; !(b > p && b < p->next); p = p->next) if (p >= p->next && (b > p || b < p->next)) break;
     if ((char *)b + b->size == (char *)p->next) { b->size += p->next->size; b->next = p->next->next; } else b->next = p->next;
     if ((char *)p + p->size == (char *)b) { p->size += b->size; p->next = b->next; } else p->next = b;
     freep = p;
 }
-void *malloc(size_t n) {
+static void *take(size_t n) {
     Head *p, *q = freep;
     if (!n || n > 0x7ffffff0) return NULL;
     n = (n + sizeof(Head) + 7) & ~7;
@@ -23,8 +22,36 @@ void *malloc(size_t n) {
             if (p->size < n + 16) q->next = p->next; else { p->size -= n; p = (Head *)((char *)p + p->size); p->size = n; }
             freep = q; return p + 1;
         }
-        if (p == freep) { size_t k = n > 16384 ? n : 16384; Head *b = _heap_fixed ? NULL : Malloc(k); if (!b && k > n && !_heap_fixed) b = Malloc(k = n); if (!b) return NULL; b->size = k; free(b + 1); p = freep; }
+        if (p == freep) { size_t k = n > 16384 ? n : 16384; Head *b = _heap_fixed ? NULL : Malloc(k); if (!b && k > n && !_heap_fixed) b = Malloc(k = n); if (!b) return NULL; b->size = k; give(b + 1); p = freep; }
     }
+}
+/* one list for all threads */
+void free(void *v)
+{
+    if (!v)
+    {
+        return;
+    }
+    if (_lib_lock)
+    {
+        _lib_lock(1);
+        give(v);
+        _lib_lock(0);
+        return;
+    }
+    give(v);
+}
+void *malloc(size_t n)
+{
+    void *p;
+    if (_lib_lock)
+    {
+        _lib_lock(1);
+        p = take(n);
+        _lib_lock(0);
+        return p;
+    }
+    return take(n);
 }
 void *calloc(size_t n, size_t s) { void *p = malloc(n * s); if (p) memset(p, 0, n * s); return p; }
 void *realloc(void *p, size_t n) { void *q; size_t old; if (!p) return malloc(n); old = ((Head *)p - 1)->size - sizeof(Head); if (n <= old) return p; q = malloc(n); if (!q) return NULL; memcpy(q, p, old); free(p); return q; }

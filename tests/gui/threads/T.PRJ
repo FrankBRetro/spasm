@@ -1,0 +1,8 @@
+project "T"
+type c
+forms 1
+multitask 1
+file "T.C"
+file "MAIN.FRM"
+menu "File"
+ item "Quit\t^Q" click=app_quit

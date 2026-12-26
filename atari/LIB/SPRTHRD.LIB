@@ -1,0 +1,238 @@
+spcc1 2040
+00_thr_there
+_thr_there:
+	jsr	_spr_thread_self
+	tst.l	d0
+	ble	.l2
+	moveq	#1,d0
+	bra	.l3
+.l2:	moveq	#0,d0
+.l3:
+.l1:
+	rts
+00_thr_lock
+_thr_lock:
+	link	a6,#0
+	movem.l	a2,-(sp)
+	move.l	8(a6),a2
+	move.l	#1,-(sp)
+	move.l	a2,-(sp)
+	jsr	_thr_swap
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l7
+	bra	.l6
+.l7:
+	bra	.l9
+.l8:
+	move.l	#-1,-(sp)
+	move.l	#2,-(sp)
+	move.l	a2,-(sp)
+	jsr	_spr_wait
+	add.l	#12,sp
+.l5:
+.l9:
+	move.l	#2,-(sp)
+	move.l	a2,-(sp)
+	jsr	_thr_swap
+	add.l	#8,sp
+	tst.l	d0
+	bne	.l8
+.l4:
+.l6:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+00_thr_unlock
+_thr_unlock:
+	link	a6,#0
+	move.l	#0,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_thr_swap
+	add.l	#8,sp
+	cmp.l	#2,d0
+	bne	.l11
+	move.l	#1,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_spr_wakeup
+	add.l	#8,sp
+.l11:
+.l10:
+	unlk	a6
+	rts
+00_thr_wait
+_thr_wait:
+	link	a6,#-8
+	movem.l	d3,-(sp)
+	move.l	8(a6),a0
+	move.l	(a0),d0
+	move.l	d0,-4(a6)
+	move.l	12(a6),-(sp)
+	jsr	_thr_unlock
+	add.l	#4,sp
+	move.l	16(a6),-(sp)
+	move.l	-4(a6),-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_spr_wait
+	add.l	#12,sp
+	move.l	d0,d3
+	move.l	12(a6),-(sp)
+	jsr	_thr_lock
+	add.l	#4,sp
+	cmp.l	#-320,d3
+	bne	.l13
+	move.l	d3,d0
+	bra	.l14
+.l13:
+	move.l	#0,d0
+.l14:
+.l12:
+	movem.l	(sp)+,d3
+	unlk	a6
+	rts
+00_thr_signal
+_thr_signal:
+	link	a6,#0
+	movem.l	a2,-(sp)
+	move.l	8(a6),a2
+	move.l	(a2),d0
+	add.l	#1,d0
+	and.l	#1073741823,d0
+	move.l	d0,(a2)
+	move.l	#1,-(sp)
+	move.l	a2,-(sp)
+	jsr	_spr_wakeup
+	add.l	#8,sp
+.l15:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+00_thr_broadcast
+_thr_broadcast:
+	link	a6,#0
+	movem.l	a2,-(sp)
+	move.l	8(a6),a2
+	move.l	(a2),d0
+	add.l	#1,d0
+	and.l	#1073741823,d0
+	move.l	d0,(a2)
+	move.l	#2147483647,-(sp)
+	move.l	a2,-(sp)
+	jsr	_spr_wakeup
+	add.l	#8,sp
+.l16:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+00_thr_post
+_thr_post:
+	link	a6,#0
+	movem.l	a2,-(sp)
+	move.l	8(a6),a2
+	move.l	a2,-(sp)
+	jsr	_thr_lock
+	add.l	#4,sp
+	add.l	#1,8(a2)
+	pea	4(a2)
+	jsr	_thr_signal
+	add.l	#4,sp
+	move.l	a2,-(sp)
+	jsr	_thr_unlock
+	add.l	#4,sp
+.l17:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+00_thr_take
+_thr_take:
+	link	a6,#-4
+	movem.l	d3-d4/a2,-(sp)
+	move.l	12(a6),d4
+	move.l	8(a6),a2
+	move.l	#0,d3
+	move.l	a2,-(sp)
+	jsr	_thr_lock
+	add.l	#4,sp
+	bra	.l22
+.l21:
+	move.l	d4,-(sp)
+	move.l	a2,-(sp)
+	pea	4(a2)
+	jsr	_thr_wait
+	add.l	#12,sp
+	move.l	d0,d3
+.l19:
+.l22:
+	tst.l	8(a2)
+	bne	.l23
+	tst.l	d3
+	beq	.l21
+.l23:
+.l18:
+	tst.l	8(a2)
+	ble	.l24
+	sub.l	#1,8(a2)
+	move.l	#0,d3
+.l24:
+	move.l	a2,-(sp)
+	jsr	_thr_unlock
+	add.l	#4,sp
+	move.l	d3,d0
+.l20:
+	movem.l	(sp)+,d3-d4/a2
+	unlk	a6
+	rts
+00_thr_message
+_thr_message:
+	link	a6,#-126
+	movem.l	d3,-(sp)
+	move.l	#0,d3
+	bra	.l29
+.l28:
+	move.l	d3,d0
+	lsl.l	#1,d0
+	lea	-42(a6),a0
+	add.l	d0,a0
+	move.w	#0,(a0)
+.l26:
+	add.l	#1,d3
+.l29:
+	cmp.l	#16,d3
+	blt	.l28
+.l25:
+	move.w	#12,-10(a6)
+	move.w	#2,-8(a6)
+	move.w	#1,-6(a6)
+	move.w	#1,-4(a6)
+	move.w	#0,-2(a6)
+	move.w	10(a6),-58(a6)
+	move.w	#16,-56(a6)
+	move.w	#0,-74(a6)
+	move.l	12(a6),-90(a6)
+	lea	-10(a6),a0
+	move.l	a0,d0
+	move.l	d0,-122(a6)
+	lea	-42(a6),a0
+	move.l	a0,d0
+	move.l	d0,-118(a6)
+	lea	-58(a6),a0
+	move.l	a0,d0
+	move.l	d0,-114(a6)
+	lea	-74(a6),a0
+	move.l	a0,d0
+	move.l	d0,-110(a6)
+	lea	-90(a6),a0
+	move.l	a0,d0
+	move.l	d0,-106(a6)
+	lea	-98(a6),a0
+	move.l	a0,d0
+	move.l	d0,-102(a6)
+	pea	-122(a6)
+	jsr	_thr_aes
+	add.l	#4,sp
+	move.w	-74(a6),d0
+	ext.l	d0
+.l27:
+	movem.l	(sp)+,d3
+	unlk	a6
+	rts

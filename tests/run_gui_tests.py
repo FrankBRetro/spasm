@@ -339,6 +339,20 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
                 r = run([EMU, '-gem', 'script', 'X.PRG'], d, EMU_FULL='full', EMU_MINT='1', EMU_SPRINT='1', EMU_CPU=cpu, **({'EMU_BLIT': '1'} if blit else {})); self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1'))
                 with open(os.path.join(d, 'R.TXT')) as f: self.assertEqual(f.read(), '%d 0' % (blit == '1'))
                 self.assertEqual(b'BLITS' in r.stdout, blit == '1')
+    def test_threads(self):                     # work.h: with SpriNT's threads and without; malloc, files and printf in several at once
+        d = self.built('threads', 'T.PRJ')
+        for env in {}, {'EMU_MINT': '1'}, {'EMU_MINT': '1', 'EMU_THREADS': '1'}, {'EMU_MINT': '1', 'EMU_THREADS': '3000'}, {'EMU_MINT': '1', 'EMU_THREADS': '200', 'EMU_CPU': '68030'}:
+            with self.subTest(env):
+                for f in glob.glob(os.path.join(d, '*.TMP')): os.remove(f)
+                out = self.script(d, 'until All are ready\nexpect All are ready, 0 wrong\nexpect ' + ('counted' if env.get('EMU_THREADS') == '3000' else 'shown often, counted') + '\nkey ^Q\n', EMU_MULTI='1', **env); self.assertNotIn('still run', out)
+                self.assertEqual(os.path.exists(os.path.join(d, 'STOPPED.TMP')), 'EMU_THREADS' in env)
+    def test_primes(self):                      # examples/primes: typing while it counts, and stopping it
+        d = self.built('../../examples/primes', 'PRIMES.PRJ')
+        for env in {}, {'EMU_MINT': '1', 'EMU_THREADS': '20'}:
+            with self.subTest(env):
+                for f in glob.glob(os.path.join(d, '*.INF')): os.remove(f)
+                during = '' if env else 'during '
+                self.script(d, 'shot p.ppm\nkey Return\nuntil There are 17984\nkey ^Q\n' if not env else 'key Return\nexpect Counting\nkey Tab\ntype hello\nexpect hello\nexpect Counting\nclicktext Stop\nuntil Stopped.\nshot p.ppm\nkey Return\nuntil There are 17984\nkey ^Q\n'.replace('focus\n', ''), EMU_MULTI='1', **env)
     def test_full_screen_given_back(self):      # a program that ends in the middle of it
         d = tempfile.mkdtemp(dir=WORK); write(d, 'T.C', '#include <gem.h>\n#include <full.h>\nint main(void) { appl_init(); if (!full_open(FULL_LOW)) return 1; full_show(); full_wait(); return 0; }\n'); write(d, 'T.PRJ', 'project "T"\ntype c\nforms 0\nkind gem\nmultitask 1\nfile "T.C"\n'); project(d, 'T.PRJ', 'X.PRG'); write(d, 'full', ''); write(d, 'script', '')
         r = run([EMU, '-gem', 'script', 'X.PRG'], d, EMU_FULL='full', EMU_MINT='1', EMU_SPRINT='1'); self.assertIn(b'keyboard free', r.stdout)
@@ -424,7 +438,7 @@ class LookUp(unittest.TestCase):                # LIB/API.TXT against the header
             if (head == 'BASIC') == basic: p = l.split('|'); yield head, p[0], p[1:], set(n for q in p[2:] + common if q[0] != '=' for n in q.split('=')[0].split(',')), l
     def test_c(self):
         known = {}
-        for h in ('form', 'draw', 'doc', 'easy', 'text', 'image', 'icon', 'drag', 'table', 'folder', 'toolbar', 'date', 'grid', 'share', 'meta', 'sound', 'full', 'blit', 'theme', 'hint', 'contact', 'chart', 'task', 'strex', 'gem', 'tos', 'stdio', 'string', 'stdlib', 'ctype', 'math'):
+        for h in ('form', 'draw', 'doc', 'easy', 'text', 'image', 'icon', 'drag', 'table', 'folder', 'toolbar', 'date', 'grid', 'share', 'meta', 'sound', 'full', 'blit', 'theme', 'hint', 'contact', 'chart', 'task', 'work', 'sprthrd', 'strex', 'gem', 'tos', 'stdio', 'string', 'stdlib', 'ctype', 'math'):
             t = open(os.path.join(LIB, h + '.h'), encoding='latin-1').read(); t = re.sub(r'/\*.*?\*/', ' ', t, flags=re.S); t = re.sub(r'(?m)^#.*(?:\\\n.*)*$', '', t); t = re.sub(r'\b(typedef\s+)?(struct|enum)\b\s*\w*\s*\{[^}]*\}[^;]*;', '', t)
             for d in t.split(';'):
                 d = ' '.join(d.split()); m = re.match(r'(?!typedef|extern)[\w ]+?[ *]+(\w+)\(', d)

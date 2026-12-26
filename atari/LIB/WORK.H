@@ -1,0 +1,43 @@
+/* Long work that does not hold the program up: it goes on beside the windows, in a thread where SpriNT is the system. Elsewhere the program
+ * does it at once, and deals with what has happened whenever the work says how far it is. The same source is right for both.
+ * Copyright (c) 2026 Francis C Bullen. MIT licence.
+ *
+ *     static WORK w;
+ *     static long add(WORK *w)                         the work. It may use files, malloc and sprintf, but no windows, objects or pictures
+ *     {
+ *         long i, sum = 0;
+ *         for (i = 0; i < 1000000; i++)
+ *         {
+ *             sum += i;
+ *             if (!(i & 1023) && !work_report(w, (int)(i / 10000)))
+ *             {
+ *                 return -1;                           the user does not want it any more
+ *             }
+ *         }
+ *         return sum;
+ *     }
+ *     static void show(WORK *w) { ctl_set(&main_bar, w->percent); }                now and then, among the other events
+ *     static void ready(WORK *w) { if (!w->stop) ... w->value ... }                once, after the work
+ *     ...
+ *     work_start(&w, add, show, ready, NULL);
+ */
+#ifndef WORK_H
+#define WORK_H
+typedef struct WORK
+{
+    void *data;                                 /* the program's own: what it is to work on */
+    long value;                                 /* what the work has returned */
+    volatile short percent;                     /* the last number of work_report */
+    volatile short stop;                        /* 1: it is to end soon */
+    volatile short running;
+    long stack;                                 /* set it before the start if 16 KB are not enough */
+    struct WORK *next;                          /* the rest is for the library */
+    long (*work)(struct WORK *w);
+    void (*show)(struct WORK *w), (*ready)(struct WORK *w);
+    volatile short told;
+    short thread;
+} WORK;
+int work_start(WORK *w, long (*work)(WORK *w), void (*show)(WORK *w), void (*ready)(WORK *w), void *data);       /* show and ready can be NULL. 0: it is running already. Where there are no threads the work is done when this returns */
+int work_report(WORK *w, int percent);          /* only in the work: how far it is. 0: stop now, and return. Call it a few times a second at least */
+void work_stop(WORK *w);                        /* asks it to end. ready is called all the same, with w->stop 1: free there what it uses. The end of the program does this for all */
+#endif

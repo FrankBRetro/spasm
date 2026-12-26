@@ -1,4 +1,4 @@
-start.s: __exit __basepage __isacc
+start.s: __exit __basepage __isacc __lib_lock __debugged __thread_fpu
 ll.s: __llmul __lldiv __lludiv __llmod __llumod __llshl __llshr __llushr __llcmp __llucmp
 rt.s: __udivrem __mulsi __divsi __udivsi __modsi __umodsi
 tos.s: _Cconrs _Ssystem _Fdatime _Pgetpid _Pwaitpid _Fforce _Fdup _Pterm0 _Cconin _Cconout _Crawio _Crawcin _Cnecin _Cconws _Cconis _Dsetdrv _Dgetdrv _Fsetdta _Super _Tgetdate _Tgettime _Fgetdta _Sversion _Dfree _Dcreate _Ddelete _Dsetpath _Fcreate _Fopen _Fclose _Fread _Fwrite _Fdelete _Fseek _Fattrib _Mxalloc _Dgetpath _Malloc _Mfree _Pexec _Fsfirst _Fsnext _Frename _Bconstat _Bconin _Bconout _Setexc _Kbshift _Physbase _Logbase _Getrez _Setscreen _Setpalette _Setcolor _Random _Giaccess _Dosound _Vsync _Supexec _Blitmode _Dopendir _Dreaddir _Dclosedir _Fxattr _Dpathconf _Finstat _Pkill _Syield _Prenice _Psetpgrp _Psignal _Keytbl
@@ -45,6 +45,9 @@ formnew.c: _form_new
 date.c: _date_today _time_now _date_make _date_split _date_weekday _date_week _date_month_length _date_add_months _date_parse _date_format _date_names __date_name __date_first
 calendar.c: _calendar_shown _calendar_show _calendar_note _calendar_clear _calendar_notes _calendar_at __date_object
 dir.c: _folder_read _file_name _drive_there _file_is_folder _file_name_max _file_name_fit __file_kind
+work.c: _work_start _work_report _work_stop
+sprthr.s: _spr_thread _spr_thread_exit _spr_thread_join _spr_thread_self _spr_wait _spr_wakeup _thr_swap _thr_aes
+sprthrd.c: _thr_there _thr_lock _thr_unlock _thr_wait _thr_signal _thr_broadcast _thr_post _thr_take _thr_message
 task.c: _task_start _task_read _task_stop _getenv
 imgfile.c: _image_read _image_write _image_scaled
 grid.c: _grid_point _grid_source _grid_size _grid_set_width _grid_width _grid_goto _grid_select _grid_where _grid_range _grid_at _grid_redraw _grid_edit _grid_typed _grid_stop __grid_object
