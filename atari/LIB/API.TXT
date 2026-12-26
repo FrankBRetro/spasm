@@ -389,6 +389,7 @@ void task_stop(TASK *t);|Asks the program to end.
 +w=a WORK of your own, one for each piece of work
 int work_start(WORK *w, long (*work)(WORK *w), void (*show)(WORK *w), void (*ready)(WORK *w), void *data);|Does long work beside the windows: in a thread under SpriNT, elsewhere at once, with work_report looking after the program.|work=your routine; no windows or objects in it. What it returns is w->value|show=called now and then while it works, to show w->percent; or NULL|ready=called once after it; or NULL|data=your own, as w->data|=0 if w is running already
 int work_report(WORK *w, int percent);|In the work: says how far it is. Call it a few times a second.|percent=0 to 100, or any number|=0: stop now, and return
+long work_call(WORK *w, long (*routine)(void *p), void *p);|In the work: lets the first thread call a routine that uses windows, a question for example, and waits for it.|routine=what to call|p=what it gets|=what the routine returned; 0 if the program is ending
 void work_stop(WORK *w);|Asks the work to end; ready is called with w->stop 1.
 @Threads, only with SpriNT|SPRTHRD.H
 +m=a thr_mutex of your own, 0 at the start

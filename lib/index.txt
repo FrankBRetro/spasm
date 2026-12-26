@@ -45,7 +45,7 @@ formnew.c: _form_new
 date.c: _date_today _time_now _date_make _date_split _date_weekday _date_week _date_month_length _date_add_months _date_parse _date_format _date_names __date_name __date_first
 calendar.c: _calendar_shown _calendar_show _calendar_note _calendar_clear _calendar_notes _calendar_at __date_object
 dir.c: _folder_read _file_name _drive_there _file_is_folder _file_name_max _file_name_fit __file_kind
-work.c: _work_start _work_report _work_stop
+work.c: _work_start _work_report _work_stop _work_call
 sprthr.s: _spr_thread _spr_thread_exit _spr_thread_join _spr_thread_self _spr_wait _spr_wakeup _thr_swap _thr_aes
 sprthrd.c: _thr_there _thr_lock _thr_unlock _thr_wait _thr_signal _thr_broadcast _thr_post _thr_take _thr_message
 task.c: _task_start _task_read _task_stop _getenv

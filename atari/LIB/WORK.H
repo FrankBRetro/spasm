@@ -36,8 +36,13 @@ typedef struct WORK
     void (*show)(struct WORK *w), (*ready)(struct WORK *w);
     volatile short told;
     short thread;
+    long (*call)(void *p);
+    void *with;
+    volatile long answered, answer;
+    long last;
 } WORK;
 int work_start(WORK *w, long (*work)(WORK *w), void (*show)(WORK *w), void (*ready)(WORK *w), void *data);       /* show and ready can be NULL. 0: it is running already. Where there are no threads the work is done when this returns */
-int work_report(WORK *w, int percent);          /* only in the work: how far it is. 0: stop now, and return. Call it a few times a second at least */
+int work_report(WORK *w, int percent);          /* only in the work: how far it is. 0: stop now, and return. Call it a few times a second at least; show is called ten times a second at most */
+long work_call(WORK *w, long (*routine)(void *p), void *p);        /* only in the work: lets the first thread call a routine that uses windows, a question for example, and waits for what it returns. 0 if the program is ending */
 void work_stop(WORK *w);                        /* asks it to end. ready is called all the same, with w->stop 1: free there what it uses. The end of the program does this for all */
 #endif

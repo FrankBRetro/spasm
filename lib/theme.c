@@ -34,6 +34,9 @@ static const unsigned char colours[THEMES][ROLES][3] =
     { { 194, 191, 165 }, { 225, 224, 210 }, { 130, 123, 99 }, { 0, 0, 0 }, { 166, 162, 136 }, { 128, 0, 0 } }
 };
 
+enum { WORKSPACES = 0x5753, SETTING = 5, OF_THEME = 7, WF_TAB = 0x5755, NOBODYS = 1000 };        /* SpriNTtoMac's AES: see its WINDOWS-AS-LAYERS.txt */
+static const char as_system[] = "As SpriNTtoMac";
+static int follow;                              /* the theme is the one the user has chosen there for the title bars */
 static int theme, look, can, direct, ours, started;     /* can: there are enough pens; direct: no palette, so a pen is only good for what is drawn next; ours: the pens are changed */
 static short saved[10][3], had_3d;
 static const struct LOOK_ *own;                  /* the theme is the look of another system */
@@ -57,6 +60,10 @@ static const struct LOOK_ *look_at(int n)
 static const char *name_at(int n, char *b)
 {
     const char *s = names;
+    if (n == NOBODYS)
+    {
+        return strcpy(b, as_system);
+    }
     if (n >= THEMES)
     {
         const struct LOOK_ *l = look_at(n - THEMES);
@@ -74,7 +81,62 @@ static const char *name_at(int n, char *b)
 const char *theme_name(void)
 {
     static char b[20];
-    return name_at(theme, b);
+    return name_at(follow ? NOBODYS : theme, b);
+}
+
+/* ---- SpriNTtoMac ---- */
+
+static int is_mac(void)
+{
+    static short asked, yes;
+    short a, b, c;
+    if (!asked)
+    {
+        asked = 1;
+        if (aes_version < 0x400 || !appl_getinfo(WORKSPACES, &yes, &a, &b, &c))
+        {
+            yes = 0;
+        }
+    }
+    return yes == 1;
+}
+
+/* its theme, as a number of ours: 0 is GEM, and the others are in the order of the looks. -1: it has none, or we have no looks */
+static int system_theme(void)
+{
+    int v;
+    if (!looks_list || !is_mac())
+    {
+        return -1;
+    }
+    v = shel_write(0x57, SETTING, OF_THEME << 8 | 0xff, NULL, NULL);
+    if ((v & 0xff00) != 0x100)
+    {
+        return -1;
+    }
+    v &= 0xff;
+    return v && look_at(v - 1) ? THEMES + v - 1 : 0;
+}
+
+/* the title bar goes with what is in the window, if the user has chosen something else for our programs */
+static void title_bar(FORM *f)
+{
+    int how = 0, red = 0, rest = 0;
+    if (!f->win || !is_mac())
+    {
+        return;
+    }
+    if (!follow && theme > THEMES - 1 && look_at(theme - THEMES) && theme - THEMES < 9)
+    {
+        how = (theme - THEMES + 2) << 8;
+    }
+    else if (!follow && theme && theme < THEMES)
+    {
+        const unsigned char *c = colours[theme][MARGIN];
+        red = 0x100 | c[0];
+        rest = c[1] << 8 | c[2];
+    }
+    wind_set(f->win, WF_TAB, how, red, rest, 0);
 }
 
 /* ---- the pens ---- */
@@ -515,6 +577,10 @@ static int number_of(const char *name)
 {
     char b[20];
     int i;
+    if (!stricmp(name, as_system))
+    {
+        return NOBODYS;
+    }
     for (i = 0; i < THEMES || look_at(i - THEMES); i++)
     {
         if (!stricmp(name_at(i, b), name))
@@ -527,6 +593,14 @@ static int number_of(const char *name)
 
 static char second[32];                         /* a line that is not for us: it is kept */
 
+/* n: a number of ours, or NOBODYS */
+static void take(int n)
+{
+    int t = n == NOBODYS ? system_theme() : n;
+    follow = n == NOBODYS && t >= 0;
+    theme = t < 0 ? 0 : t;
+}
+
 static void load(void)
 {
     char *s = file_read(path, NULL), *p;
@@ -537,8 +611,9 @@ static void load(void)
     {
         app_solid = (short)glass_hook(GL_SYSTEM, NULL);
     }
-    if (!s)
+    if (!s)                                     /* nobody has chosen yet */
     {
+        take(NOBODYS);
         return;
     }
     p = strchr(s, '\n');                        /* the second line, for glass.c: glass 80 1 */
@@ -567,7 +642,7 @@ static void load(void)
         look = atoi(p) & 3;
     }
     n = number_of(s);
-    theme = n < 0 ? 0 : n;
+    take(n < 0 ? 0 : n);
     free(s);
 }
 
@@ -579,6 +654,7 @@ static void all_again(void)
     {
         if (f->win)
         {
+            title_bar(f);
             form_redraw(f);
         }
     }
@@ -592,7 +668,7 @@ static void keep(void)
     {
         sprintf(second, !app_as_system ? "glass %d %d" : "", app_solid, app_blur);
     }
-    sprintf(t, *second ? "%s %d\r\n%s\r\n" : "%s %d\r\n", name_at(theme, n), look, second);
+    sprintf(t, *second ? "%s %d\r\n%s\r\n" : "%s %d\r\n", name_at(follow ? NOBODYS : theme, n), look, second);
     file_write(path, t, strlen(t));
     if (aes_count != 1 && aes_version >= 0x400)
     {
@@ -610,7 +686,7 @@ int theme_set(const char *name, int l)
     {
         return 0;
     }
-    theme = n;
+    take(n);
     look = l < 0 ? look : l & 3;
     all_again();
     keep();
@@ -667,6 +743,11 @@ long _theme_event(int what, void *p, const GRECT *clip)
                 load();
                 all_again();
             }
+            else if (follow && m[0] == WM_TOPPED && (i = system_theme()) != theme)
+            {
+                take(i < 0 ? 0 : NOBODYS);
+                all_again();
+            }
             else if (glass_hook && app_as_system && m[0] == WM_TOPPED && (i = (int)glass_hook(GL_SYSTEM, NULL)) != app_solid)
             {
                 app_solid = i;
@@ -678,6 +759,9 @@ long _theme_event(int what, void *p, const GRECT *clip)
             }
             break;
         }
+        case TH_WINDOW:
+            title_bar(p);
+            break;
         case TH_SET:                            /* from a script: "Dune", "Dune 2"; gives the name if it is empty */
         {
             char *s = p, *n = strrchr(s, ' ');
@@ -702,6 +786,7 @@ long _theme_event(int what, void *p, const GRECT *clip)
 /* ---- choosing ---- */
 
 static void pick(FORM *f, CONTROL *c);
+static int how_many;                            /* themes in the list; behind them: as SpriNTtoMac */
 enum { L3_ = 4, SOLID_, BLUR_, SYSTEM_, NOTE_, OK_, CANCEL_ };
 
 #define CONTROL_(type, x, y, w, h, flags, text, click, change, name) { type, x, y, w, h, flags, 0, text, click, change, NULL, name }
@@ -725,7 +810,7 @@ static FORM form = { "theme", "Theme", FK_DIALOG, 272, 136, sizeof ctl / sizeof 
 static void pick(FORM *f, CONTROL *c)
 {
     (void)f;
-    theme = (int)ctl[1].value;
+    take(ctl[1].value >= how_many ? NOBODYS : (int)ctl[1].value);
     look = (int)ctl[3].value;
     if (glass_hook)
     {
@@ -758,7 +843,7 @@ static int app_solid_(void)
 
 void theme_choose(FORM *f, CONTROL *c)
 {
-    int t = theme, l = look, g = app_solid_(), b = app_blur, y = app_as_system, r;
+    int t = follow ? NOBODYS : theme, l = look, g = app_solid_(), b = app_blur, y = app_as_system, r;
     (void)f;
     (void)c;
     if (glass_hook && form.h < 200)             /* a slider for how much one sees through, on SpriNTtoMac */
@@ -785,9 +870,15 @@ void theme_choose(FORM *f, CONTROL *c)
             strcat(list, "\n");
             strcat(list, look_at(i)->name);
         }
+        how_many = THEMES + i;
+        if (system_theme() >= 0)
+        {
+            strcat(list, "\n");
+            strcat(list, as_system);
+        }
         ctl_set_text(&ctl[1], list);
     }
-    ctl_set(&ctl[1], theme);
+    ctl_set(&ctl[1], follow ? how_many : theme);
     ctl_set(&ctl[3], look);
     if (glass_hook)
     {
@@ -802,13 +893,13 @@ void theme_choose(FORM *f, CONTROL *c)
     ctl_enable(&ctl[1], can || looks_list);
     ctl_enable(&ctl[3], theme < THEMES);
     r = form_modal(&form);
-    if (r && (t != theme || l != look || g != app_solid_() || (glass_hook && (b != app_blur || y != app_as_system))))
+    if (r && (t != (follow ? NOBODYS : theme) || l != look || g != app_solid_() || (glass_hook && (b != app_blur || y != app_as_system))))
     {
         keep();
     }
-    else if (!r && (t != theme || l != look || g != app_solid_() || (glass_hook && (b != app_blur || y != app_as_system))))
+    else if (!r && (t != (follow ? NOBODYS : theme) || l != look || g != app_solid_() || (glass_hook && (b != app_blur || y != app_as_system))))
     {
-        theme = t;
+        take(t);
         look = l;
         if (glass_hook)
         {

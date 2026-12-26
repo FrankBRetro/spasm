@@ -232,6 +232,16 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
         again(m); self.script(d, 'menu File|Theme\nexpect Colours\nkey Tab\nkey Down\nkey Return\nidle\nkey ^Q\n', **env); self.assertIn('glass 80 1', open(os.path.join(d, 'THEME.INF')).read())     # one without the option keeps the line
         with open(os.path.join(d, 'MAIN.FRM'), 'w') as f: f.write(tag('list li', 'maybe'))
         self.assertIn('glass= is yes, no or 10 to 99', subprocess.run([SPFORM, '-L' + LIB, 'LOOKS.PRJ'], cwd=d, capture_output=True, text=True).stderr)
+    def test_system_theme(self):                # the theme of SpriNTtoMac's title bars, and a title bar that goes with a theme of the program's own
+        d = self.built('looks', 'LOOKS.PRJ'); mac = dict(EMU_MULTI='1', EMU_COLOURS='256', EMU_GLASS='100', EMU_THEME='2'); inf = os.path.join(d, 'THEME.INF'); pic = lambda n: open(os.path.join(d, n), 'rb').read()
+        tabs = lambda o: re.findall(r'TAB (\S+) (\S+) (\S+)', o); go = lambda n: 'expect Clair de lune\nidle\nshot %s\nkey ^Q\n' % n
+        if os.path.exists(inf): os.remove(inf)
+        out = self.script(d, 'expect Clair de lune\nidle\nshot a.ppm\ntheme 7\nidle\nshot b.ppm\ntheme 0\nidle\nshot c.ppm\nkey ^Q\n', **mac); self.assertEqual(set(tabs(out)), {('0', '0', '0')}); self.assertFalse(os.path.exists(inf))       # nobody has chosen: as the system
+        for name, was in ('Windows 95', 'a.ppm'), ('Aqua', 'b.ppm'), ('Atari', 'c.ppm'):
+            write(d, 'THEME.INF', name + ' 0\r\n'); out = self.script(d, go('d.ppm'), **mac); self.assertEqual(pic('d.ppm'), pic(was), name); self.assertEqual(tabs(out)[-1], ({'Windows 95': '300', 'Aqua': '800', 'Atari': '0'}[name], '0', '0'))
+        write(d, 'THEME.INF', 'Dune 0\r\n'); self.assertEqual(tabs(self.script(d, go('d.ppm'), **mac))[-1], ('0', '1be', 'b29c')); self.assertEqual(tabs(self.script(d, go('d.ppm'), EMU_MULTI='1', EMU_COLOURS='256')), [])
+        self.script(d, 'menu File|Theme\nexpect Colours\nkey Tab\n' + 'key Down\n' * 21 + 'expect As SpriNTtoMac\nkey Return\nidle\nkey ^Q\n', **mac); self.assertEqual(open(inf).read().split('\n')[0].strip(), 'As SpriNTtoMac 0'); self.script(d, go('d.ppm'), **mac); self.assertEqual(pic('d.ppm'), pic('a.ppm'))
+        self.script(d, go('d.ppm'), EMU_MULTI='1', EMU_COLOURS='256'); os.remove(inf); self.script(d, go('e.ppm'), EMU_MULTI='1', EMU_COLOURS='256'); self.assertEqual(pic('d.ppm'), pic('e.ppm'))         # elsewhere: as usual
     def test_port(self):                        # an old source for gemlib and MiNTLib, untouched, in a program with forms
         d = self.built('port', 'PORT.PRJ'); write(d, 'FILE.TXT', 'abc'); self.script(d, 'clicktext Go\nexpect Shall the old\nshot a.ppm\nclicktext Yes\nidle\nexpect extent 32;3 12 34 blue;3;1;3;101;11100;TOS\nkey ^Q\n', EMU_MULTI='1')
     def test_chart(self):                       # charts whose sums are beyond 32 bits, and coloured boxes in a table that is sorted by money

@@ -38,7 +38,7 @@ _system_says_s994:
 .l5:
 	move.l	#0,-(sp)
 	move.l	#0,-(sp)
-	move.l	#1791,-(sp)
+	move.l	#2303,-(sp)
 	move.l	#5,-(sp)
 	move.l	#87,-(sp)
 	jsr	_shel_write

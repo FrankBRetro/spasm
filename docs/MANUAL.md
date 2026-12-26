@@ -786,6 +786,9 @@ and `work_report` looks after the windows about ten times a second. The program 
 - It calls `work_report` a few times a second at least.
 - It does not change what the rest of the program uses at that moment.
 
+If the work has to ask something, `work_call(w, routine, p)` lets the program's first thread call a routine that may use windows, and waits for its answer:
+`if (!work_call(w, next_disk, "B")) return -1;`
+
 `malloc`, `sprintf`, `strtod` and opening files are safe in several threads at once. `strtok` and `rand` are not, and one file belongs to one thread.
 In a program built for the debugger the work is not a thread, so breakpoints in it are found.
 
@@ -934,6 +937,10 @@ with a single click.
 
 ![The file windows](images/looks-files.png)
 
+On SpriNTtoMac such a program has the theme that the user has chosen for the title bars, in the panel *Themes*, and changes with it. In the *Theme...* window that is
+*As SpriNTtoMac*, the last one of the list. If the user chooses another one there, the title bars of SpriNTtoMac's windows go with it, for the programs with a *Theme...*
+entry; with one of the coloured themes they get its colour. Programs without the looks do that, too, but do not follow the panel.
+
 Haiku, Platinum and Aqua need 256 colours, the Macintosh works in monochrome too, the others need 16. Where there are too few, the program looks as usual. The pens are 246 to 255.
 The looks add about 22 KB to a program and mean more drawing: they are meant for fast machines and SpriNTtoMac. Building with them in SpIDE takes
 memory too: in the simulator our test program needed a machine with 3.4 MB without any options, 3.9 MB with hints, keyboard and themes, and 4 MB with the looks or see-through
@@ -969,8 +976,7 @@ its script commands stay. FBench's `spide` folder is an example.
 
 With *See-through windows* in the project's settings, or `WITH=glass`, SpriNTtoMac can blend the backgrounds of the program's windows with what is below them. How
 solid they are is a preference of SpriNTtoMac, and changes at once in all running programs. In the *Theme...* window the user can choose otherwise for the programs made with
-SpIDE: how solid, and whether what is below is blurred. That is kept in `THEME.INF`, and *As SpriNTtoMac* goes back to the preference. As long as SpriNTtoMac has no
-such preference (see below), windows are solid until the user moves the slider.
+SpIDE: how solid, and whether what is below is blurred. That is kept in `THEME.INF`, and *As SpriNTtoMac* goes back to the preference.
 
 ![Four windows over a landscape](images/see-through.png)
 
@@ -992,18 +998,7 @@ Up to 60 objects of a window can have a degree of their own. Pages of tabs have 
 It needs a screen with 256 colours or more and layers
 turned on in SpriNTtoMac. Elsewhere the program looks as usual. It adds about 3 KB, and uses the pens 244 and 245.
 
-For the AES of SpriNTtoMac: the programs ask for a setting next to those for menus and dialogs, number 6. This is what it needs:
-
-```c
-#define AIS_WINDOWS 6                   /* aesdefs.h: how solid windows are that ask for it, 10 to 100; AIS_COUNT is 7 then */
-
-UBYTE gl_setting[AIS_COUNT] = { 1, 1, 1, 1, 85, 85, 100 };      /* gemwmlib.c */
-
-if (ret == AIS_MENUS || ret == AIS_BOXES || ret == AIS_WINDOWS) /* gemws.c, WSO_SETTING: from 10 to 100, as for the others */
-```
-
-When the user changes it, a message to every program makes them ask again: word 0 is `0x5448`, the others 0. Without the message each program asks when one of its windows
-comes to the top. The programs call `shel_write(0x57, 5, 6 << 8 | 0xff, NULL, NULL)`; only `0x100` + 10 to 100 counts as an answer, so an AES without it changes nothing.
+How solid windows are is the slider *Windows* in SpriNTtoMac's *Screens* panel. Programs notice a change at once.
 
 ### Hints
 

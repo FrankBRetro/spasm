@@ -9,7 +9,7 @@ extern int app_3d;
 extern short app_face, app_light, app_dark, app_ink, app_desk;       /* the pens for the background of forms, the edges of things, letters, and what is behind documents: see theme.h */
 /* themes: the generator fills it in if a menu entry has theme_choose. _theme_knob: draws buttons in another way */
 void vq_extnd(int h, int what, short *out);          /* the VDI call: 57 numbers */
-enum { TH_START, TH_LEAVE, TH_PAINT, TH_MESSAGE, TH_SET, TH_NAME, TH_FILES };
+enum { TH_START, TH_LEAVE, TH_PAINT, TH_MESSAGE, TH_SET, TH_NAME, TH_FILES, TH_WINDOW };
 extern long (*theme_hook)(int what, void *p, const GRECT *clip); 
 /* a theme can draw all these its own way: 1 if it has. x, y, w, h: pixels on the screen; the VDI is clipped already */
 enum { PT_BUTTON, PT_KNOB, PT_TOOL, PT_FIELD, PT_CHECK, PT_RADIO, PT_FRAME, PT_TAB, PT_TRACK, PT_THUMB, PT_HEAD, PT_BAR, PT_GROOVE, PT_FILL, PT_FOCUS, PT_PANEL, PT_FOLDER };        /* knob: with an arrow on it, or a slider's; track, thumb: scroll bars; head: above a table's columns; bar: behind a tool bar; groove: below a slider; fill: how far a progress bar is; 2: no number on it, 3: a white one; panel: the background of a form; folder: in front of its name in a list */

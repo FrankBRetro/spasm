@@ -7,7 +7,7 @@
 #include <string.h>
 
 #define V app_vdi
-enum { WF_GLASS = 0x5753, WORKSPACES = 0x5753, SHW_WORKSPACE = 0x57, SETTING = 5, OF_WINDOWS = 6 };
+enum { WF_GLASS = 0x5753, WORKSPACES = 0x5753, SHW_WORKSPACE = 0x57, SETTING = 5, OF_WINDOWS = 8 };
 enum { WF_GLASSES = 0x5754, MOST = 60 };        /* parts of a window with values of their own */     /* how solid, for the AES: see system_says() */
 enum { PEN_GLASS = 245, PEN_PAPER = 244, BLUR = 1, APART = 4 };
 

@@ -52,6 +52,12 @@ static int once(int who, int i, char **keep)
     return bad;
 }
 
+static long asked(void *p)
+{
+    ctl_set_text(&main_said, "asked");
+    return *(int *)p + 5;
+}
+
 static long job(WORK *q)
 {
     char *keep[8];
@@ -65,6 +71,7 @@ static long job(WORK *q)
             break;
         }
     }
+    bad += work_call(q, asked, &who) != who + 5;
     thr_post(&sem);
     return bad * 1000L + i;
 }
