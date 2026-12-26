@@ -316,6 +316,32 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
     def test_clock(self):
         d = self.built('../../examples/clock', 'CLOCK.PRJ')
         for env in {}, {'EMU_MONO': '1', 'EMU_TIME': '%d' % (10 << 11 | 9 << 5 | 18)}: self.script(d, 'idle 3\nexpect Wed 23 December\nshot b0.ppm\ndrag 418 318 560 380\nidle 2\nmenu File|Seconds\nidle 2\nshot b1.ppm\nkey ^Q\n', EMU_MULTI='1', **env)
+    def test_bricks(self):                      # examples/bricks: a picture made in memory, a window and the whole screen
+        d = self.built('../../examples/bricks', 'BRICKS.PRJ')
+        for env in {}, {'EMU_MONO': '1'}, {'EMU_FONT': '8x8'}, {'EMU_COLOURS': '256', 'EMU_DEPTH': '32'}:
+            out = self.script(d, 'expect Balls 3\nclick 300 300\nidle 60\nexpect 10 \nkey p\nexpect Pause\nkey f\nexpect Pause\nshot g.ppm\nkey p\nidle 60\nexpect Balls 2\nkey Esc\nshot h.ppm\nclose\n', EMU_MULTI='1', **env)
+    def test_meteors(self):                     # examples/meteors: a screen of its own, and everything as it was afterwards
+        d = self.built('../../examples/meteors', 'METEORS.PRJ'); full = '20 key 48\n60 key C8 39\n110 shot a.ppm\n160 key FF 88\n260 key FF 80\n300 away 500\nidle key 10 90\n430 key 19 99\n433 shot d.ppm\nidle key 39\n500 key F8 01 01 2A\n'
+        script = 'expect Best so far: 0\nkey Return\nexpect Best so far: 3\nkey ^Q\n'
+        for env in {}, {'EMU_MINT': '1'}, {'EMU_MINT': '1', 'EMU_SPRINT': '1'}, {'EMU_MINT': '1', 'EMU_SPRINT': '1', 'EMU_CPU': '68030', 'EMU_BLIT': '1'}, {'EMU_MINT': '1', 'EMU_SPRINT': '2'}:         # 2: SpriNT with an AES that gives no workspace
+            for end in ('700 key 01\n', '700 term\n') if 'EMU_MINT' in env else ('700 key 01\n',):
+                with self.subTest((env, end)):
+                    if os.path.exists(os.path.join(d, 'METEORS.INF')): os.remove(os.path.join(d, 'METEORS.INF'))
+                    for f in glob.glob(os.path.join(d, '*.INF')): os.remove(f)
+                    write(d, 'full', full + end); out = self.script(d, script, EMU_FULL='full', EMU_MULTI='1', **env)
+                    self.assertRegex(out, r'FULL end: 70\d pictures, rez 1, keyboard free, screen back, colours back'); self.assertEqual(('WORKSPACE 4000' in out, 'WORKSPACE 0' in out), ('EMU_SPRINT' in env, env.get('EMU_SPRINT') == '1'))
+                    with open(os.path.join(d, 'a.ppm'), 'rb') as a, open(os.path.join(d, 'd.ppm'), 'rb') as b: self.assertNotEqual(a.read(), b.read())
+        out = self.script(d, 'key Return\nexpect colour monitor\nkey Return\nkey ^Q\n', EMU_FULL='full', EMU_FULL_REZ='2', EMU_MULTI='1'); self.assertIn('0 pictures, rez 2, keyboard free, screen back, colours back', out)
+    def test_blitter(self):                     # blit.h: the blitter and the processor make the same picture
+        d = self.built('blit', 'T.PRJ'); write(d, 'full', ''); write(d, 'script', '')
+        for cpu in '68000', '68030':
+            for blit in '1', '':
+                r = run([EMU, '-gem', 'script', 'X.PRG'], d, EMU_FULL='full', EMU_MINT='1', EMU_SPRINT='1', EMU_CPU=cpu, **({'EMU_BLIT': '1'} if blit else {})); self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1'))
+                with open(os.path.join(d, 'R.TXT')) as f: self.assertEqual(f.read(), '%d 0' % (blit == '1'))
+                self.assertEqual(b'BLITS' in r.stdout, blit == '1')
+    def test_full_screen_given_back(self):      # a program that ends in the middle of it
+        d = tempfile.mkdtemp(dir=WORK); write(d, 'T.C', '#include <gem.h>\n#include <full.h>\nint main(void) { appl_init(); if (!full_open(FULL_LOW)) return 1; full_show(); full_wait(); return 0; }\n'); write(d, 'T.PRJ', 'project "T"\ntype c\nforms 0\nkind gem\nmultitask 1\nfile "T.C"\n'); project(d, 'T.PRJ', 'X.PRG'); write(d, 'full', ''); write(d, 'script', '')
+        r = run([EMU, '-gem', 'script', 'X.PRG'], d, EMU_FULL='full', EMU_MINT='1', EMU_SPRINT='1'); self.assertIn(b'keyboard free', r.stdout)
     def test_calendar(self):                    # the simulated clock says 23 December 2026
         d = self.built('../../examples/calendar', 'CALENDAR.PRJ')
         s = ('expect Wednesday 23 December 2026, week 52\nshot c0.ppm\nmenu Entry|New\nexpect What:\ntype Lunch\nclicktext Important\nshot c1.ppm\nkey Return\nexpect Lunch\nclicktext 28 2\nexpect What:\ntype Trip\n'
@@ -398,7 +424,7 @@ class LookUp(unittest.TestCase):                # LIB/API.TXT against the header
             if (head == 'BASIC') == basic: p = l.split('|'); yield head, p[0], p[1:], set(n for q in p[2:] + common if q[0] != '=' for n in q.split('=')[0].split(',')), l
     def test_c(self):
         known = {}
-        for h in ('form', 'draw', 'doc', 'easy', 'text', 'image', 'icon', 'drag', 'table', 'folder', 'toolbar', 'date', 'grid', 'share', 'meta', 'sound', 'theme', 'hint', 'contact', 'chart', 'task', 'strex', 'gem', 'tos', 'stdio', 'string', 'stdlib', 'ctype', 'math'):
+        for h in ('form', 'draw', 'doc', 'easy', 'text', 'image', 'icon', 'drag', 'table', 'folder', 'toolbar', 'date', 'grid', 'share', 'meta', 'sound', 'full', 'blit', 'theme', 'hint', 'contact', 'chart', 'task', 'strex', 'gem', 'tos', 'stdio', 'string', 'stdlib', 'ctype', 'math'):
             t = open(os.path.join(LIB, h + '.h'), encoding='latin-1').read(); t = re.sub(r'/\*.*?\*/', ' ', t, flags=re.S); t = re.sub(r'(?m)^#.*(?:\\\n.*)*$', '', t); t = re.sub(r'\b(typedef\s+)?(struct|enum)\b\s*\w*\s*\{[^}]*\}[^;]*;', '', t)
             for d in t.split(';'):
                 d = ' '.join(d.split()); m = re.match(r'(?!typedef|extern)[\w ]+?[ *]+(\w+)\(', d)

@@ -93,7 +93,7 @@ atari-files: $(LIB_ALL)
 
 # ---- any project made with SpIDE ----
 PRJDIR := $(dir $(PRJ))
-PRJOUT = $(basename $(PRJ)).$(shell grep -q "^kind accessory" "$(PRJ)" && echo ACC || { grep -q "^forms 1" "$(PRJ)" && echo PRG || echo TOS; })
+PRJOUT = $(basename $(PRJ)).$(shell grep -q "^kind accessory" "$(PRJ)" && echo ACC || { grep -Eq "^(forms 1|kind gem)" "$(PRJ)" && echo PRG || echo TOS; })
 project: tools $(LIB_ALL)
 	@test -f "$(PRJ)" || { echo 'usage: make project PRJ=dir/NAME.PRJ [DEBUG=1]'; exit 1; }
 	bin/spform "-L$(LIBDIR)" $(PARTS) $(if $(DEBUG),-g) "$(PRJ)"

@@ -1,0 +1,7 @@
+project "T"
+version "1.0"
+type c
+forms 0
+kind gem
+multitask 1
+file "T.C"

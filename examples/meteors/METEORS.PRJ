@@ -1,0 +1,12 @@
+project "Meteors"
+version "1.0"
+type c
+forms 1
+multitask 1
+file "METEORS.C"
+file "GAME.C"
+file "MAIN.FRM"
+menu "Game"
+ item "Start\t^S" click=start
+ line
+ item "Quit\t^Q" click=app_quit

@@ -325,7 +325,7 @@ static void aes(void) {
     case 106: r = wfind(w, gi(1)); break; case 107: locks += w & 1 ? 1 : -1; break; case 108: { Rc v = calc(w, gi(1), (Rc){ gi(2), gi(3), gi(4), gi(5) }); so(1, v.x); so(2, v.y); so(3, v.w); so(4, v.h); break; }
     case 17: case 109: break;
     case 114: { int s[4] = { fw, fh, fw, fh }; for (int i = 0; i < 4; i++) { int v = of(t, w, OX + i * 2) & 0xffff; os(t, w, OX + i * 2, (v & 255) * s[i] + (int8_t)(v >> 8)); } break; }
-    case 121: { if (w == 0x57) { r = getenv("EMU_GLASS") && gi(1) == 5 && gi(2) == 0x6ff ? 0x100 | atoi(getenv("EMU_GLASS")) : 0; break; } int n = (int)rd(ga(1), 1); printf("SHEL_WRITE %d %d %d %s %.*s\n", w, gi(1), gi(2), gstr(t), n, gstr(ga(1) + 1)); break; } case 124: { FILE *f = NULL; (void)f; r = 0; break; } case 125: wr(t, 0, 4); break;
+    case 121: { if (w == 0x57 && gi(1) == 6) { r = getenv("EMU_SPRINT") && atoi(getenv("EMU_SPRINT")) == 1 ? 5 : 0; printf("WORKSPACE %x\n", gi(2)); if (r) fs_workspace(gi(2)); break; } if (w == 0x57) { r = getenv("EMU_GLASS") && gi(1) == 5 && gi(2) == 0x6ff ? 0x100 | atoi(getenv("EMU_GLASS")) : 0; break; } int n = (int)rd(ga(1), 1); printf("SHEL_WRITE %d %d %d %s %.*s\n", w, gi(1), gi(2), gstr(t), n, gstr(ga(1) + 1)); break; } case 124: { FILE *f = NULL; (void)f; r = 0; break; } case 125: wr(t, 0, 4); break;
     default: if (op == 120) { wr(ga(0), 0, 1); wr(ga(1), 0, 1); break; }         /* shel_read: it does not know */
         fflush(stdout); fprintf(stderr, "AES call %d is not simulated\n", op); exit(96);
     }
@@ -336,10 +336,20 @@ static void aes(void) {
 static struct V { int used, fid, tiny, big, fc, fi, fs, lc, lt, lw, tc, te, mode, ha, va, on, h; Rc cl; } vw[16];
 static int pt(int n) { return (int16_t)rd(pi + 2u * (unsigned)n, 2); }
 static void pline(int x0, int y0, int x1, int y1, int c, int mode, int ty) { int dx = abs(x1 - x0), dy = -abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = dx + dy, i = 0; for (;; i++) { if (ty < 2 || (ty == 3 ? !(i & 1) : (i & 7) < 4)) px(x0, y0, c, mode); if (x0 == x1 && y0 == y1) break; int e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } } }
+/* pictures that a program makes in memory with vrt_cpyfm: for each a shadow here, with a pen for every dot. Their own memory is not touched */
+static struct { uint32_t a; int w, h; uint8_t *p; } shade[8];
+static int shade_of(uint32_t mf, bool make) { uint32_t a = rd(mf, 4); int w = (int)rd(mf + 8, 2) * 16, h = (int)rd(mf + 6, 2), i; if (!a) return -1; for (i = 0; i < 8; i++) if (shade[i].p && shade[i].a == a && shade[i].w == w && shade[i].h == h) return i; if (!make) return -1; if ((int)rd(mf + 12, 2) != (getenv("EMU_DEPTH") ? atoi(getenv("EMU_DEPTH")) : mono ? 1 : getenv("EMU_COLOURS") ? 8 : 4)) stop("a picture in memory has not the planes of the screen"); for (i = 0; i < 8 && shade[i].p && shade[i].a != a; i++) ; if (i == 8) stop("too many pictures in memory"); free(shade[i].p); shade[i].a = a; shade[i].w = w; shade[i].h = h; shade[i].p = calloc(1, (size_t)(w * h)); wr(a, rd(a, 2), 2); wr(a + (uint32_t)(w / 8 * h) * rd(mf + 12, 2) - 2, 0, 2); return i; }
+static bool shade_op(int op, int i0) {
+    uint32_t from = rd(cb + 14, 4), to = rd(cb + 18, 4); int d = shade_of(to, op == 121), s_ = op == 109 ? shade_of(from, false) : -1; if (d < 0 && s_ < 0) return false; int w = pt(2) - pt(0) + 1, h = pt(3) - pt(1) + 1; uint32_t m = rd(from, 4); int fw_ = (int)rd(from + 8, 2);
+    if (d >= 0 && (pt(4) < 0 || pt(5) < 0 || pt(4) + w > shade[d].w || pt(5) + h > shade[d].h)) stop("this leaves the picture in memory"); if (m && (pt(0) < 0 || pt(1) < 0 || pt(2) >= fw_ * 16 || pt(3) >= (int)rd(from + 6, 2))) stop("this reads beside the picture in memory"); if (op == 109 && (i0 != 3 || s_ < 0)) stop("vro_cpyfm from a picture that nobody made"); if (op == 121 && (rd(from + 12, 2) != 1 || !m)) stop("vrt_cpyfm: from one plane");
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int c; if (op == 121) { bool on = rd(m + 2u * (unsigned)((y + pt(1)) * fw_ + ((x + pt(0)) >> 4)), 2) >> (15 - ((x + pt(0)) & 15)) & 1; if (!on && i0 == 2) continue; c = on ? gi(1) : gi(2); if (mono) c = c != 0; } else c = shade[s_].p[(y + pt(1)) * shade[s_].w + x + pt(0)]; if (d >= 0) shade[d].p[(y + pt(5)) * shade[d].w + x + pt(4)] = (uint8_t)c; else px(pt(4) + x, pt(5) + y, c, 1); }
+    if (d < 0) forget((Rc){ pt(4), pt(5), w, h }); return true;
+}
 static void vdi(void) {
     int op = (int)rd(cb, 2), h = (int)rd(cb + 12, 2) & 15, i0 = gi(0); struct V *v = &vw[h]; clip = v->on ? v->cl : (Rc){ 0, 0, W, H }; int nin = (int)rd(cb + 6, 2), np = (int)rd(cb + 2, 2);
     #define VF(v) ((v)->tiny && (v)->fid != 2 ? F_SMALL : (v)->fid == 2 || (v)->big || fh == 8 ? F_AES : F_FIXED)
     #define PO(n, x) wr(po + 2u * (unsigned)(n), (uint32_t)(x), 2)
+    if ((op == 121 || op == 109) && shade_op(op, i0)) return;
     switch (op) {
     case 100: { for (h = 2; h < 16 && vw[h].used; h++) ; if (h == 16) stop("too many workstations are open"); memset(&vw[h], 0, sizeof *vw); vw[h].used = 1; vw[h].fc = vw[h].lc = vw[h].tc = 1; vw[h].mode = 1; vw[h].fi = 1; vw[h].h = 16; wr(cb + 12, (uint32_t)h, 2); for (int i = 0; i < 45; i++) so(i, 0); so(0, W - 1); so(1, H - 1); so(13, mono ? 2 : getenv("EMU_COLOURS") ? atoi(getenv("EMU_COLOURS")) : 16); break; }
     case 101: v->used = 0; break; case 129: v->on = i0; if (np) { v->cl = (Rc){ pt(0), pt(1), pt(2) - pt(0) + 1, pt(3) - pt(1) + 1 }; cut((Rc){ 0, 0, W, H }, &v->cl); } break;

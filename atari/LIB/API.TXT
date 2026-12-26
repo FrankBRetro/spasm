@@ -164,6 +164,35 @@ void hints_show(int on);|Turns the hints on or off. The Help key shows them in a
 int hints_shown(void);|Are the hints on?|=1 if they are
 void ctl_hint(CONTROL *c, const char *text);|Gives an object another hint while the program runs.|c=the object, such as &main_name|text=a few words; they are not copied. NULL: none
 
+@Full screen, for games|FULL.H
+int full_open(int mode);|Gives a GEM program the whole screen: a workspace of its own under SpriNT, elsewhere the others wait.|mode=FULL_LOW (320 x 200, 16 colours), FULL_MEDIUM or FULL_HIGH|=0 if this monitor cannot, or without memory
+void full_close(void);|Gives the screen back. The desktop is drawn again.
+int full_wait(void);|Waits, asleep, for the next fiftieth of a second. Move so many steps.|=1 to 5 steps, or 0: end the program
+int full_was_away(void);|Has the user looked at something else meanwhile? Make a pause then.|=1, once
+short *full_page(void);|Where to draw the next picture: nobody sees it yet.|=32000 bytes in the ST's form
+int full_page_number(void);|Which of the three pages that is. Each still has what was drawn three pictures ago.|=0 to 2
+void full_show(void);|Shows the page.
+void full_colours(const short *rgb);|Sets all 16 colours.|rgb=16 numbers from 0x000 to 0x777, or to 0xfff on an STE
+int full_down(int key);|Is this key held?|key=its place: KEY_ESC, KEY_SPACE, KEY_LEFT...|=1 if it is
+int full_hit(int key);|Was this key pressed since you last asked?|key=its place|=1 if it was
+int full_any(void);|Was any key or fire button pressed?|=1 if so
+void full_forget(void);|Forgets what was pressed until now.
+int full_stick(void);|The joystick in port 1, or the arrow keys with Space.|=STICK_LEFT, STICK_FIRE... added up
+int full_stick0(void);|The joystick in the mouse's port.|=the same
+
+@Sprites, with the blitter|BLIT.H
++list=an array of BLIT with room for all of them
++n=how many are in it already
++page=full_page()
++width=16 or 32 dots
++x,y=the top left corner
++lines=how high
+int blit_sprite(BLIT *list, int n, short *page, int x, int y, const short *picture, int width, int lines);|Adds a sprite to a list. x + width must stay within 320.|picture=for each line the mask and four planes: 5 words, or 10|=n + 1
+int blit_wipe(BLIT *list, int n, short *page, int x, int y, int width, int lines);|Adds the wiping of a place where a sprite was.|=n + 1
+void blit_run(const BLIT *list, int n);|Does the whole list, with the blitter if there is one.
+int blit_can(void);|Is the blitter used?|=1 if so
+void blit_use(int on);|Switches to the processor, or back.|on=0 the processor, 1 the blitter if there is one
+
 @Sounds|SOUND.H
 +s=the sound, from sound_load or sound_new
 +rate=so many frames are a second: 12517, 25033, 44100...

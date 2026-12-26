@@ -180,6 +180,8 @@ The folder `examples` has whole projects to look into and to start from:
 | `clock` | a clock: drawing in a window that can be sized, and `app_every` |
 | `calendar` | a month, notes on days, a dialog, and a file |
 | `desktop` | a background with icons, windows with folders, drag and drop |
+| `bricks` | a game with GEM alone: in a window or over the whole screen, at any resolution, without flicker |
+| `meteors` | a game with a screen of its own: sprites, joystick, sound, and back to its window |
 | `basic` | two text programs in BASIC |
 
 ![The calculator (simulated)](images/calc.png) ![The clock (simulated)](images/clock.png)
@@ -1036,6 +1038,55 @@ app_every(100, more);                           /* void more(FORM *f, CONTROL *c
 ```
 
 `sound_at` tells which place is heard, and gives the sound chip what comes next, so it has to be called now and then.
+
+### Full screen, and games
+
+There are two ways to have the whole screen, and an example for each.
+
+**With GEM alone** (`examples/bricks`): a window without a frame, as big as the screen. The game draws with the VDI, so it runs at every resolution, with 2 colours or 16 million, and other programs simply go on. It makes its picture in memory and copies only what has changed. This is the way for most games, and the only one for screens that the ST never had.
+
+![Bricks (simulated)](images/bricks.png) ![Meteors (simulated)](images/meteors.png)
+
+**With a screen of its own** (`examples/meteors`): `FULL.H` gives a program 320 x 200 dots with 16 colours, 640 x 200 with 4 or 640 x 400 with 2, and it writes into them itself. That is faster on an ST, and only allowed here: between `full_open` and `full_close` no window and no other program is on that screen.
+
+```c
+if (!full_open(FULL_LOW)) return;               /* nothing has changed: say so in a window */
+full_colours(palette);
+while ((steps = full_wait()) != 0)              /* 0: the system wants the program to end */
+{
+    while (steps--) move(full_stick());         /* always 50 a second */
+    draw(full_page());                          /* nobody sees this page yet */
+    full_show();
+    if (full_hit(KEY_ESC)) break;
+}
+full_close();
+```
+
+| | |
+|---|---|
+| under SpriNT | the program gets a workspace of its own. Others go on; Control-Alternate-1 shows them, Control-Alternate-Tab comes back |
+| under TOS, MultiTOS and others | windows and menus of other programs wait until `full_close`; then the desktop is drawn again |
+
+What makes a game a good neighbour, whichever way it goes:
+
+- **Wait asleep**, in `evnt_multi` or `full_wait`, never in a loop that looks at the clock or the monitor.
+- **Move by time, not by picture.** `full_wait` says how many fiftieths have gone by, so the game is as fast on an ST as on a Falcon.
+- **Do not catch up.** While the user looks at another program the clock goes on. `full_was_away` tells you: make a pause.
+- **Take no more than you need.** Meteors never enters supervisor mode, and only the keyboard is its own. `full_close` gives it back, and so does the end of the program, even with bombs.
+- **End when you are asked to**: `AP_TERM` in a window, 0 from `full_wait` in full screen.
+
+**Sprites and the blitter.** `BLIT.H` draws sprites 16 or 32 dots wide into such a page. The game makes a list, and one call does all of it, with the blitter if the machine has one and the user has it switched on, otherwise with the processor; the pictures are the same.
+
+```c
+n = 0;
+for (each old place) n = blit_wipe(list, n, page, x, y, 16, 16);
+for (each new one) n = blit_sprite(list, n, page, x, y, ship, 16, 16);
+blit_run(list, n);
+```
+
+A program should not touch the blitter's registers itself: the VDI and other programs use it, too, and nothing in the system keeps two of them apart. `blit_run` does.
+
+Each of the three pages of `FULL.H` still has what was drawn there three pictures ago, so a game remembers for each page (`full_page_number`) what it has to wipe. Between `full_open` and `full_close` there must be no windows, alerts or VDI calls.
 
 ### Several languages in one program
 
