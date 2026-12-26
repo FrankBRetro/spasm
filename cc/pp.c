@@ -196,7 +196,7 @@ static bool expand(Tok *t) {                    /* true if t was a macro: its ex
     Tok *arg[33] = {0};
     if (m->fn) {
         Tok *n = next_raw();
-        if (n->k != T_PUNCT || n->p != '(') { if (n->k != T_EOF) push(copy(n)); return false; }
+        if (n->k != T_PUNCT || n->p != '(') { if (n->k != T_EOF) push(copy(n)); else if (n->noexp) { n->next = NULL; push(n); } return false; }          /* the end of an argument stays: see expand_list */
         int d = 0, i = 0; Tok **e = &arg[0];
         for (;;) {
             n = next_raw(); if (n->k == T_EOF) { tk = *t; die("arguments of macro %s are not closed", t->s); }
@@ -230,7 +230,7 @@ static bool expand(Tok *t) {                    /* true if t was a macro: its ex
     return true;
 }
 static Tok *expand_list(Tok *l) {               /* a macro argument on its own */
-    Tok *save = pushed, *h = NULL, **e = &h; Tok *stop = cmalloc(sizeof *stop); memset(stop, 0, sizeof *stop); stop->k = T_EOF;
+    Tok *save = pushed, *h = NULL, **e = &h; Tok *stop = cmalloc(sizeof *stop); memset(stop, 0, sizeof *stop); stop->k = T_EOF; stop->noexp = true;
     if (!l) return NULL;
     pushed = NULL; push(stop); push(l);
     for (;;) { Tok *t = next_raw(); if (t == stop) break; if (t->k == T_EOF) break; if (expand(t)) continue; t = copy(t); *e = t; e = &t->next; }

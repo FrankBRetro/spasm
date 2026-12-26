@@ -353,7 +353,7 @@ static void vdi(void) {
     #define PO(n, x) wr(po + 2u * (unsigned)(n), (uint32_t)(x), 2)
     if ((op == 121 || op == 109) && shade_op(op, i0)) return;
     switch (op) {
-    case 100: { for (h = 2; h < 16 && vw[h].used; h++) ; if (h == 16) stop("too many workstations are open"); memset(&vw[h], 0, sizeof *vw); vw[h].used = 1; vw[h].fc = vw[h].lc = vw[h].tc = 1; vw[h].mode = 1; vw[h].fi = 1; vw[h].h = 16; wr(cb + 12, (uint32_t)h, 2); for (int i = 0; i < 45; i++) so(i, 0); so(0, W - 1); so(1, H - 1); so(13, mono ? 2 : getenv("EMU_COLOURS") ? atoi(getenv("EMU_COLOURS")) : 16); break; }
+    case 100: { for (h = 2; h < 16 && vw[h].used; h++) ; if (h == 16) stop("too many workstations are open"); memset(&vw[h], 0, sizeof *vw); vw[h].used = 1; vw[h].fc = vw[h].lc = vw[h].tc = 1; vw[h].mode = 1; vw[h].fi = 1; vw[h].h = 16; wr(cb + 12, (uint32_t)h, 2); for (int i = 0; i < 45; i++) so(i, 0); so(0, W - 1); so(1, H - 1); so(3, 372); so(4, 372); so(13, mono ? 2 : getenv("EMU_COLOURS") ? atoi(getenv("EMU_COLOURS")) : 16); break; }
     case 101: v->used = 0; break; case 129: v->on = i0; if (np) { v->cl = (Rc){ pt(0), pt(1), pt(2) - pt(0) + 1, pt(3) - pt(1) + 1 }; cut((Rc){ 0, 0, W, H }, &v->cl); } break;
     case 8: { char s[132]; int n = nin > 130 ? 130 : nin; for (int i = 0; i < n; i++) s[i] = (char)gi(i); int x = pt(0), y = pt(1); int f = VF(v), tw = twid(f, s, n); if (v->ha == 1) x -= tw / 2; if (v->ha == 2) x -= tw; if (v->va == 0) y -= 12; else if (v->va == 3) y -= 15; text(x, y, s, n, v->tc, v->mode == 1 ? 1 : v->mode, v->te, f); break; }
     case 114: { Rc r = { pt(0) < pt(2) ? pt(0) : pt(2), pt(1) < pt(3) ? pt(1) : pt(3), abs(pt(2) - pt(0)) + 1, abs(pt(3) - pt(1)) + 1 }; box(r, v->fc, v->fi == 0 ? 0 : v->fi == 1 ? 8 : v->fs, v->mode); break; }

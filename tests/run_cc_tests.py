@@ -137,7 +137,7 @@ class Data(Base):
     def test_tentative(self): self.run_c('int x; int x=5; extern int x; int f(void); int main(void){ return f()+x; } int f(void){ return 2; }', '', rc=7)
 
 class Preprocessor(Base):
-    def test_macros(self): self.ints([('SQ(3+1)', 16), ('MAX(2,7)', 7), ('ADD(1,ADD(2,3))', 6), ('CAT(1,2)', 12), ('N', 3), ('EMPTY 4', 4)], '', '#define SQ(x) ((x)*(x))\n#define MAX(a,b) ((a)>(b)?(a):(b))\n#define ADD(a,b) ((a)+(b))\n#define CAT(a,b) a##b\n#define M 3\n#define N M\n#define EMPTY')
+    def test_macros(self): self.ints([('SQ(3+1)', 16), ('MAX(2,7)', 7), ('ADD(1,ADD(2,3))', 6), ('CAT(1,2)', 12), ('N', 3), ('EMPTY 4', 4), ('ALL(ADD, 2)', 7), ('ALL(MAX, 3)', 7)], '', '#define SQ(x) ((x)*(x))\n#define MAX(a,b) ((a)>(b)?(a):(b))\n#define ADD(a,b) ((a)+(b))\n#define CAT(a,b) a##b\n#define M 3\n#define N M\n#define EMPTY\n#define ALL(X, n) X(n, 1) + X(4, 0)')
     def test_strings(self): self.body('puts(S(a + "b")); puts(X(V)); P("%d %d\\n",1,2);', 'a + "b"\n42\n1 2\n', '#define S(x) #x\n#define X(x) S(x)\n#define V 42\n#define P(...) printf(__VA_ARGS__)')
     def test_self(self): self.ints([('f(1)', 2)], '', 'int f(int x){return x+1;}\n#define f(x) f(x)')
     def test_if(self): self.ints([('R', 3), ('Q', 1)], '', '#if 0\n#error no\n#elif defined(A) || 2*3==7\n#define R 1\n#elif !defined A && __SPCC__\n#define R 3\n#else\n#define R 4\n#endif\n#ifndef R\n#define Q 0\n#else\n#define Q 1\n#endif')

@@ -176,6 +176,7 @@ static void gemdos(void) {
     case 0x10e: r = mint ? 0 : (uint32_t)-32; break;
     case 0x11d: r = mint ? 0 : (uint32_t)-32; if (mint && fs_.on) fs_time(((int)stk(2, 2) + 4) / 5); break; case 0x112: if (mint) { r = fs_.term; fs_.term = stk(4, 4); } else r = (uint32_t)-32; break;
     case 0xff: r = mint ? 0 : (uint32_t)-32; break;
+    case 0x1fe: { FILE *f = fopen("SPRLIST", "rb"); r = (uint32_t)-32; if (f && stk(2, 2) == 1) { uint32_t a = stk(4, 4), most = stk(8, 2), i; int c; for (i = 0; i < 44 * most && (c = getc(f)) >= 0; i++) wr(a + i, (uint32_t)c, 1); r = i / 44; } if (f) fclose(f); break; }     /* SpriNT's spr_list(1, ...): the answer is in a file */
     case 0x127: { static int nice_; nice_ += (int)(int16_t)stk(4, 2); printf("PRENICE %d %d\n", (int)(int16_t)stk(2, 2), (int)(int16_t)stk(4, 2)); r = (uint32_t)nice_; break; }
     case 0x111: { int who = (int)(int16_t)stk(2, 2); if (who < 0) who = -who; printf("PKILL %d %d\n", who, (int)stk(4, 2)); for (int i = 6; i < 40; i++) if (piped[i] == who && fh[i]) fseek(fh[i], 0, SEEK_END); for (h = 0; h < 64; h++) if (kids[h].pid == who) kids[h].code = 15; r = 0; break; }
     default: r = (uint32_t)-32;         /* no MiNT calls: programs must cope */

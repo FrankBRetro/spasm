@@ -972,6 +972,22 @@ Even a whole old program can be the inside of a new one. With `portform.h` its a
 What nothing calls is not linked, so its old menus and windows cost no room. If it has a port made with the STREX kit, leave out `rxsdk.c`: the same calls work on SpIDE's port, and
 its script commands stay. FBench's `spide` folder is an example.
 
+Even the windows of the old program can be SpIDE's. Its drawing, its mouse and its keyboard then work in a canvas of a form, and the tool bars, the status line and the dialogs
+around it are new. EdWord's `spide` folder is an example: a word processor whose page view, commands and keys are taken in unchanged. This is how it is done there:
+
+- In the files that take in the old sources `wind_get` and `wind_set` are other routines, by a `#define` after `port.h`. When the old source asks for the inside of its window
+  (`WF_WORKXYWH`), it gets the canvas. When it asks for the visible parts (`WF_FIRSTXYWH`, `WF_NEXTXYWH`), it gets what they have in common with the canvas. So it draws whenever it
+  likes, and never outside.
+- The canvas's Draw routine calls the old drawing with the rectangle from `draw_area` and `draw_origin`; its Click routine calls the old one with `_click_x` and `_click_y`.
+- `hook_keys` sees every key before the forms, and `hook_first` every message. The old program gets those for its window, above all the scroll bars' (*Scrolls down* and *Scrolls across*
+  in the form's properties).
+- Old dialogs are routines that return what was chosen. A new one with the same name and parameters opens a form with `form_modal`. The old one gets another name by a
+  `#define`, and is not linked.
+- The menu's routines call the old program's commands. `app_every` does what its main loop did in between.
+
+`FORMLOW.H` has these hooks. Names that both sides have are the thing to look out for: a form `find` with a button `next` is `find_next`, which may be a routine of the old source.
+The message at link time tells.
+
 ### See-through windows, on SpriNTtoMac
 
 With *See-through windows* in the project's settings, or `WITH=glass`, SpriNTtoMac can blend the backgrounds of the program's windows with what is below them. How
@@ -1273,7 +1289,7 @@ file, together with the parts of the library that they use; `.s` files are inclu
   widget demo. **The debugger, bigger system fonts, the colour screen and real hardware are still to be tried.**
 - **Memory.** MultiTOS with 4 MB did not start in our tests, before SpIDE came into play, so SpIDE has not been tried there
   yet.
-- A project has room for 40 files, a form for 60 objects.
+- A project has room for 60 files and a menu of 149 entries, titles and lines included; a form has room for 60 objects.
 - An open menu or combo box list holds the screen while it is down, as menus always do.
 
 ## Licence
