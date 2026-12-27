@@ -608,6 +608,10 @@ static void arrows(CONTROL *c, const GRECT *r)
                 edge(x + 1, y + 1, ARROW - 2, h - 2, app_light, app_dark);
             }
         }
+        if (PART(PT_ARROW, x, y, ARROW, h, (k ? PS_RIGHT : PS_LEFT) | (off ? PS_OFF : 0)))
+        {
+            continue;
+        }
         vsl_color(V, off && app_3d ? app_dark : app_ink);
         for (j = 0; j < n && !(off && !app_3d); j++)
         {

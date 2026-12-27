@@ -12,8 +12,8 @@ void vq_extnd(int h, int what, short *out);          /* the VDI call: 57 numbers
 enum { TH_START, TH_LEAVE, TH_PAINT, TH_MESSAGE, TH_SET, TH_NAME, TH_FILES, TH_WINDOW };
 extern long (*theme_hook)(int what, void *p, const GRECT *clip); 
 /* a theme can draw all these its own way: 1 if it has. x, y, w, h: pixels on the screen; the VDI is clipped already */
-enum { PT_BUTTON, PT_KNOB, PT_TOOL, PT_FIELD, PT_CHECK, PT_RADIO, PT_FRAME, PT_TAB, PT_TRACK, PT_THUMB, PT_HEAD, PT_BAR, PT_GROOVE, PT_FILL, PT_FOCUS, PT_PANEL, PT_FOLDER };        /* knob: with an arrow on it, or a slider's; track, thumb: scroll bars; head: above a table's columns; bar: behind a tool bar; groove: below a slider; fill: how far a progress bar is; 2: no number on it, 3: a white one; panel: the background of a form; folder: in front of its name in a list */
-enum { PS_ON = 1, PS_DEFAULT = 2, PS_OFF = 4, PS_FLAT = 8, PS_FIRST = 16 };          /* on: pressed, ticked, chosen; off: greyed; flat: a scroll bar that lies; first: the first tab */
+enum { PT_BUTTON, PT_KNOB, PT_TOOL, PT_FIELD, PT_CHECK, PT_RADIO, PT_FRAME, PT_TAB, PT_TRACK, PT_THUMB, PT_HEAD, PT_BAR, PT_GROOVE, PT_FILL, PT_FOCUS, PT_PANEL, PT_FOLDER, PT_ARROW };        /* knob: with an arrow on it, or a slider's; track, thumb: scroll bars; head: above a table's columns; bar: behind a tool bar; groove: below a slider; fill: how far a progress bar is; 2: no number on it, 3: a white one; panel: the background of a form; folder: in front of its name in a list */
+enum { PS_ON = 1, PS_DEFAULT = 2, PS_OFF = 4, PS_FLAT = 8, PS_FIRST = 16, PS_UP = 32, PS_LEFT = 64, PS_RIGHT = 128 };          /* on: pressed, ticked, chosen; off: greyed; flat: a scroll bar that lies; first: the first tab */
 extern int (*_theme_part)(int part, int x, int y, int w, int h, int state);
 #define PART(p, x, y, w, h, s) (_theme_part && _theme_part(p, x, y, w, h, s))
 extern short _panel_y;                          /* where the form begins: for stripes */
@@ -23,7 +23,8 @@ enum { FS_DIR, FS_LIST, FS_L1, FS_NAME, FS_L2, FS_MASK, FS_OK, FS_CANCEL, FS_L3,
 extern int _by_key;                             /* 1 while a Change comes from the keyboard */
 struct PLACE { short what, x, y, w, h; const char *text; };
 /* looks.c: the looks of other systems. theme.c asks it if the project has them */
-struct LOOK_ { const char *name; short least; unsigned char rgb[6][3], more[4][3]; short pen[6], morepen[4], pick, pickink, on; char off; int (*part)(int part, int x, int y, int w, int h, int state); const struct PLACE *files; };        /* least: so many colours are needed; rgb: face, light, dark, ink, margin, desk; pen: instead of them if there are fewer than 256 colours; pick, pickink: a colour, or -1 to -10, one of the ten; on: the letters of a pressed button; off: how greyed letters are drawn, 1: pressed in */
+/* fine.c: the same with shapes, on SpriNTtoMac */ enum { FINE_NOT, FINE_HAIKU, FINE_PLATINUM, FINE_AQUA, FINE_MAC, FINE_WINDOWS, FINE_AMIGA, FINE_NEXT, FINE_RISCOS, FINE_MAGIC };
+struct LOOK_ { const char *name; short least; unsigned char rgb[6][3], more[4][3]; short pen[6], morepen[4], pick, pickink, on; char off; int (*part)(int part, int x, int y, int w, int h, int state); const struct PLACE *files; char fine_kind; int (*fine)(const struct LOOK_ *l, int part, int x, int y, int w, int h, int state); };        /* least: so many colours are needed; rgb: face, light, dark, ink, margin, desk; pen: instead of them if there are fewer than 256 colours; pick, pickink: a colour, or -1 to -10, one of the ten; on: the letters of a pressed button; off: how greyed letters are drawn, 1: pressed in */
 extern const struct LOOK_ *const _looks[], *const *const looks_list; extern short _look_pen[10];         /* looks_list: _looks, if the project has them, or NULL */
 int _form_away(CONTROL *c);
 /* glass.c: see-through backgrounds, if the project has them. solid: 100 to 30 */
@@ -51,7 +52,7 @@ extern int (*doc_hook)(int what, FORM *f, void *p);          /* the generator fi
 enum { O_DRAW, O_TEXT, O_FREE, O_VALUE, O_CLICK, O_KEY, O_MAKE, O_GET, O_DROP, O_SCROLL, O_PART };        /* part: which part of it is at r.x, r.y of the screen, or has the keys? p is a struct PARTOF, 1: there is one */      /* text: p is the new one; make: before the program starts; get: the text, as the result; scroll: p is WM_ARROWED or WM_VSLID and its number, as shorts */
 struct PARTOF { int keys; int n; GRECT r; const char *hint; int len; };        /* keys: ask for the one that has the keys, not for the one below the mouse */
 typedef long (*OBJECT_HOOK)(CONTROL *c, int what, void *p); extern OBJECT_HOOK object_hook[];
-struct IMAGE; typedef const void *PICTURE_[3]; void _image_put(struct IMAGE *im, int x, int y);      /* on the screen */
+struct IMAGE; typedef const void *PICTURE_[4]; extern int (*svg_hook)(const long *svg, int x, int y, int w, int h, int how); void _image_put(struct IMAGE *im, int x, int y);      /* on the screen */
 long _image_object(CONTROL *c, int what, void *p); long _icon_object(CONTROL *c, int what, void *p); long _table_object(CONTROL *c, int what, void *p); long _files_object(CONTROL *c, int what, void *p);
 /* the background: desk.c */
 enum { DESK_SHOW, DESK_CLOSE, DESK_CHANGED, DESK_CLICK, DESK_RECT, DESK_LOOK, DESK_RUN };

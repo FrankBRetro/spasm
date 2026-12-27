@@ -333,6 +333,31 @@ int draw_text_width(const char *s);|Measures text in the font that is set.|=the 
 int draw_textn_width(const char *s, int n);|Measures the first letters of a text.|n=at most so many letters|=the width in pixels
 int draw_text_height(void);|Tells how high a line is in the font that is set.|=the height in pixels
 int draw_colours(void);|Tells how many colours the screen has.|=2, 4, 16...
+@Shapes with all pixels, on SpriNTtoMac|SHAPES.H
+int shp_there(int vdi);|Tells if this screen draws shapes with all pixels of the Mac's display: SpriNTtoMac with 32 bits for a pixel. Ask once.|vdi=the workstation, app_vdi|=1 if it does
+void shp_begin(SHAPES *s, int x, int y);|Begins a list of shapes. All numbers after that are 16ths of a pixel: SHP(10).|s=the list|x,y=the origin, in pixels of the screen
+int shp_draw(int vdi, SHAPES *s);|Draws the list, within the clipping of the workstation.|vdi=the workstation, app_vdi|s=the list|=0 if nothing was drawn: use the VDI's boxes then
+void shp_pen(SHAPES *s, int pen);|Takes one of the VDI's colours for what comes next.|s=the list|pen=the colour
+void shp_rgb(SHAPES *s, long rgb);|Takes any colour for what comes next.|s=the list|rgb=0xRRGGBB
+void shp_alpha(SHAPES *s, int part);|Sets how much of what is below stays hidden, until the next call.|s=the list|part=0 nothing is drawn, to 256 solid
+void shp_linear(SHAPES *s, int x1, int y1, int x2, int y2);|Begins a gradient along a line, for what comes next. Then 2 to 16 calls of shp_stop.|s=the list|x1,y1=where it begins|x2,y2=where it ends
+void shp_radial(SHAPES *s, int cx, int cy, int r);|Begins a gradient from a middle outwards. Then 2 to 16 calls of shp_stop.|s=the list|cx,cy=the middle|r=how far it goes
+void shp_stop(SHAPES *s, int at, int alpha, long rgb);|Adds a colour to a gradient.|s=the list|at=where, 0 to 256|alpha=0 to 256|rgb=0xRRGGBB, or SHP_PEN(pen)
+void shp_fill(SHAPES *s);|Fills the shapes that come next, as at first.|s=the list
+void shp_stroke(SHAPES *s, int width, int corners);|Draws only the outlines of the shapes that come next.|s=the list|width=how thick, half of it inside|corners=SHP_POINTED, SHP_ROUND or SHP_CUT
+void shp_rule(SHAPES *s, int evenodd);|Says what is inside of a path that crosses itself.|s=the list|evenodd=1 leaves holes
+void shp_box(SHAPES *s, int x, int y, int w, int h);|Adds a box.|s=the list|x,y,w,h=where
+void shp_round(SHAPES *s, int x, int y, int w, int h, int r);|Adds a box with round corners.|s=the list|x,y,w,h=where|r=the radius of the corners
+void shp_corners(SHAPES *s, int x, int y, int w, int h, int r1, int r2, int r3, int r4);|Adds a box whose corners differ.|s=the list|x,y,w,h=where|r1,r2,r3,r4=the radius of each, from the upper left one, clockwise
+void shp_ellipse(SHAPES *s, int x, int y, int w, int h);|Adds a circle or an ellipse.|s=the list|x,y,w,h=the box around it
+void shp_shadow(SHAPES *s, int x, int y, int w, int h, int r, int blur);|Adds a round box with a soft edge: a shadow or a glow.|s=the list|x,y,w,h=where|r=the radius of the corners|blur=how soft
+void shp_svg(SHAPES *s, int x, int y, int w, int h, const char *text, long len);|Adds an SVG picture.|s=the list|x,y,w,h=the box that it has to fit in|text=the SVG|len=its length
+void shp_path(SHAPES *s);|Begins a path. After shp_to, shp_line, shp_curve and shp_close it ends with shp_done.|s=the list
+void shp_to(SHAPES *s, int x, int y);|Goes to a point of the path without drawing.|s=the list|x,y=the point
+void shp_line(SHAPES *s, int x, int y);|Adds a line to the path.|s=the list|x,y=where it ends
+void shp_curve(SHAPES *s, int x1, int y1, int x2, int y2, int x, int y);|Adds a Bezier curve to the path.|s=the list|x1,y1,x2,y2=the two points that pull it|x,y=where it ends
+void shp_close(SHAPES *s);|Closes the path with a line to where it began.|s=the list
+void shp_done(SHAPES *s);|Ends the path.|s=the list
 @Pictures|IMAGE.H
 +im=the picture, from image_load
 IMAGE *image_load(const char *path);|Reads a picture, a GEM .IMG file. An Image object in a form needs no code.|path=the file|=the picture, or NULL

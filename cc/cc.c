@@ -106,6 +106,7 @@ static long size_of_file(const char *n) { FILE *f = open_file(n); long r; if (!f
 static void lib_name(const char *dir, const char *file, char *src, char *pre) { sprintf(src, "%.200s/%.60s", dir, file); strcpy(pre, src); strcpy(strrchr(pre, '.'), ".lib"); }
 static bool load_lib(const char *dir, const char *file) {
     char src[300], pre[300]; size_t n; if (g_fpu && (!strcmp(file, "math.c") || !strcmp(file, "basfp.c"))) return false;     /* these are made for the FPU */
+    if (g_cpu && !strcmp(file, "fine.c")) return false;         /* for the 68000, and so the ST, there is nothing in it */
     lib_name(dir, file, src, pre); char *b = slurp(pre, &n), *p, *e; if (!b) return false;
     if (strncmp(b, "spcc1 ", 6) || atol(b + 6) != size_of_file(src)) { free(b); return false; }
     in_lib = true;

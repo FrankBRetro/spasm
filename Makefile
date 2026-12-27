@@ -6,7 +6,7 @@
 #   make atari CPU=68030 the same for another processor, in atari-68030/ (68030, 68882 or 68040)
 #   make project PRJ=dir/NAME.PRJ [DEBUG=1]     any SpIDE project, as Build in SpIDE does it: dir/NAME.PRG or .TOS
 #   WITH=keyboard,looks WITHOUT=themes   with spide or project: parts of the form library that go into the program, or not, whatever the
-#                        project says (hints, keyboard, themes, looks, glass)
+#                        project says (hints, keyboard, themes, looks, glass, svg)
 #   make spide-mac       SpIDE for SpriNTtoMac, in atari-mac/: for the 68030, with keyboard control and the looks of other systems,
 #                        which would be too much for a small ST. The sources are the same
 #   make test            all the tests (needs python3)

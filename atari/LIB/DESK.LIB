@@ -2124,7 +2124,7 @@ _fitted_s767:
 	movem.l	d3-d7/a2-a5,-(sp)
 	move.l	12(a6),d4
 	move.l	8(a6),a5
-	move.l	#112,-(sp)
+	move.l	#116,-(sp)
 	move.l	#1,-(sp)
 	jsr	_calloc
 	add.l	#8,sp

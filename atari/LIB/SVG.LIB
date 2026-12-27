@@ -1,0 +1,59 @@
+spcc1 677
+20_s_L814
+	even
+_s_L814:	ds.b	1010
+00__svg_put
+__svg_put:
+	link	a6,#0
+	move.l	16(a6),-(sp)
+	move.l	12(a6),-(sp)
+	move.l	#_s_L814,-(sp)
+	jsr	_shp_begin
+	add.l	#12,sp
+	move.w	_app_ink,d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	move.l	#_s_L814,-(sp)
+	jsr	_shp_pen
+	add.l	#8,sp
+	cmp.l	#2,28(a6)
+	bne	.l2
+	move.l	#100,d0
+	bra	.l3
+.l2:
+	tst.l	28(a6)
+	beq	.l4
+	move.l	#170,d0
+	bra	.l5
+.l4:
+	move.l	#256,d0
+.l5:
+.l3:
+	move.l	d0,-(sp)
+	move.l	#_s_L814,-(sp)
+	jsr	_shp_alpha
+	add.l	#8,sp
+	move.l	8(a6),a0
+	move.l	(a0),d0
+	move.l	d0,-(sp)
+	move.l	8(a6),d0
+	add.l	#4,d0
+	move.l	d0,-(sp)
+	move.l	24(a6),d0
+	lsl.l	#4,d0
+	move.l	d0,-(sp)
+	move.l	20(a6),d0
+	lsl.l	#4,d0
+	move.l	d0,-(sp)
+	move.l	#0,-(sp)
+	move.l	#0,-(sp)
+	move.l	#_s_L814,-(sp)
+	jsr	_shp_svg
+	add.l	#28,sp
+	move.l	#_s_L814,-(sp)
+	move.l	_app_vdi,-(sp)
+	jsr	_shp_draw
+	add.l	#8,sp
+.l1:
+	unlk	a6
+	rts

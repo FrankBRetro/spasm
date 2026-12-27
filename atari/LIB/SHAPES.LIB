@@ -1,0 +1,517 @@
+spcc1 3489
+20_control_L444
+	even
+_control_L444:	ds.b	24
+20_out_L544
+	even
+_out_L544:	ds.b	24
+20_pb_L644
+	even
+_pb_L644:	ds.b	20
+00_call_s344
+_call_s344:
+	link	a6,#0
+	move.w	#5,_control_L444
+	move.w	#1,_control_L444+2
+	move.w	#0,_control_L444+4
+	move.l	12(a6),d0
+	ext.l	d0
+	move.w	d0,_control_L444+6
+	move.w	#0,_control_L444+8
+	move.w	#21320,_control_L444+10
+	move.l	8(a6),d0
+	ext.l	d0
+	move.w	d0,_control_L444+12
+	move.w	#0,_out_L544
+	move.l	#_control_L444,_pb_L644
+	move.l	16(a6),_pb_L644+4
+	move.l	20(a6),_pb_L644+8
+	move.l	#_out_L544,_pb_L644+12
+	move.l	#_out_L544+4,_pb_L644+16
+	move.l	#115,-(sp)
+	move.l	#_pb_L644,-(sp)
+	jsr	_gemtrap
+	add.l	#8,sp
+	cmp.w	#1,_control_L444+8
+	bne	.l2
+	cmp.w	#1,_out_L544
+	bne	.l2
+	moveq	#1,d0
+	bra	.l3
+.l2:	moveq	#0,d0
+.l3:
+.l1:
+	unlk	a6
+	rts
+20_none_L744
+	even
+_none_L744:	ds.b	4
+00_shp_there
+_shp_there:
+	link	a6,#0
+	move.l	#_none_L744,-(sp)
+	move.l	#_none_L744,-(sp)
+	move.l	#0,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_call_s344
+	add.l	#16,sp
+.l4:
+	unlk	a6
+	rts
+00_shp_begin
+_shp_begin:
+	link	a6,#0
+	movem.l	a2,-(sp)
+	move.l	8(a6),a2
+	move.l	12(a6),d0
+	ext.l	d0
+	move.w	d0,(a2)
+	move.l	16(a6),d0
+	ext.l	d0
+	move.w	d0,2(a2)
+	move.l	#0,d0
+	move.w	d0,8(a2)
+	move.w	d0,4(a2)
+.l5:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+00_shp_draw
+_shp_draw:
+	link	a6,#0
+	movem.l	a2,-(sp)
+	move.l	12(a6),a2
+	tst.w	8(a2)
+	bne	.l7
+	tst.w	4(a2)
+	beq	.l7
+	move.l	a2,-(sp)
+	pea	10(a2)
+	move.w	4(a2),d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_call_s344
+	add.l	#16,sp
+	tst.l	d0
+	beq	.l7
+	moveq	#1,d0
+	bra	.l8
+.l7:	moveq	#0,d0
+.l8:
+.l6:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+00_put_s344
+_put_s344:
+	link	a6,#-4
+	movem.l	a2-a3,-(sp)
+	move.l	8(a6),a2
+	move.w	4(a2),d0
+	ext.l	d0
+	add.l	12(a6),d0
+	cmp.l	#500,d0
+	blt	.l12
+	move.w	#1,8(a2)
+	bra	.l11
+.l12:
+	lea	12(a6),a0
+	move.l	a0,d0
+	add.l	#4,d0
+	move.l	d0,a3
+	bra	.l14
+.l13:
+	add.l	#4,a3
+	move.l	a3,d0
+	move.l	d0,a0
+	lea	-4(a0),a0
+	move.l	(a0),d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	move.w	4(a2),d0
+	ext.l	d0
+	add.w	#1,4(a2)
+	lsl.l	#1,d0
+	lea	10(a2),a0
+	add.l	d0,a0
+	move.l	(sp)+,d0
+	move.w	d0,(a0)
+.l10:
+.l14:
+	move.l	12(a6),d0
+	sub.l	#1,12(a6)
+	tst.l	d0
+	bne	.l13
+.l9:
+.l11:
+	movem.l	(sp)+,a2-a3
+	unlk	a6
+	rts
+00_shp_pen
+_shp_pen:
+	link	a6,#0
+	move.l	12(a6),-(sp)
+	move.l	#1,-(sp)
+	move.l	#2,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_put_s344
+	add.l	#16,sp
+.l15:
+	unlk	a6
+	rts
+00_shp_rgb
+_shp_rgb:
+	link	a6,#0
+	move.l	12(a6),d0
+	and.l	#65535,d0
+	move.l	d0,-(sp)
+	move.l	12(a6),d0
+	swap	d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	move.l	#2,-(sp)
+	move.l	#3,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_put_s344
+	add.l	#20,sp
+.l16:
+	unlk	a6
+	rts
+00_shp_alpha
+_shp_alpha:
+	link	a6,#0
+	move.l	12(a6),-(sp)
+	move.l	#3,-(sp)
+	move.l	#2,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_put_s344
+	add.l	#16,sp
+.l17:
+	unlk	a6
+	rts
+00_shp_linear
+_shp_linear:
+	link	a6,#0
+	movem.l	a2,-(sp)
+	move.l	8(a6),a2
+	move.l	#0,-(sp)
+	move.l	24(a6),-(sp)
+	move.l	20(a6),-(sp)
+	move.l	16(a6),-(sp)
+	move.l	12(a6),-(sp)
+	move.l	#4,-(sp)
+	move.l	#6,-(sp)
+	move.l	a2,-(sp)
+	jsr	_put_s344
+	add.l	#32,sp
+	move.w	4(a2),d0
+	ext.l	d0
+	add.l	#-1,d0
+	ext.l	d0
+	move.w	d0,6(a2)
+.l18:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+00_shp_radial
+_shp_radial:
+	link	a6,#0
+	movem.l	a2,-(sp)
+	move.l	8(a6),a2
+	move.l	#0,-(sp)
+	move.l	20(a6),-(sp)
+	move.l	16(a6),-(sp)
+	move.l	12(a6),-(sp)
+	move.l	#5,-(sp)
+	move.l	#5,-(sp)
+	move.l	a2,-(sp)
+	jsr	_put_s344
+	add.l	#28,sp
+	move.w	4(a2),d0
+	ext.l	d0
+	add.l	#-1,d0
+	ext.l	d0
+	move.w	d0,6(a2)
+.l19:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+00_shp_stop
+_shp_stop:
+	link	a6,#0
+	movem.l	a2,-(sp)
+	move.l	8(a6),a2
+	move.l	20(a6),d0
+	and.l	#65535,d0
+	move.l	d0,-(sp)
+	move.l	20(a6),d0
+	swap	d0
+	ext.l	d0
+	and.l	#65535,d0
+	move.l	d0,-(sp)
+	move.l	16(a6),-(sp)
+	move.l	12(a6),-(sp)
+	move.l	#4,-(sp)
+	move.l	a2,-(sp)
+	jsr	_put_s344
+	add.l	#24,sp
+	move.w	6(a2),d0
+	ext.l	d0
+	lsl.l	#1,d0
+	lea	10(a2),a0
+	add.l	d0,a0
+	add.w	#1,(a0)
+.l20:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+00_shp_fill
+_shp_fill:
+	link	a6,#0
+	move.l	#6,-(sp)
+	move.l	#1,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_put_s344
+	add.l	#12,sp
+.l21:
+	unlk	a6
+	rts
+00_shp_stroke
+_shp_stroke:
+	link	a6,#0
+	move.l	16(a6),-(sp)
+	move.l	12(a6),-(sp)
+	move.l	#7,-(sp)
+	move.l	#3,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_put_s344
+	add.l	#20,sp
+.l22:
+	unlk	a6
+	rts
+00_shp_rule
+_shp_rule:
+	link	a6,#0
+	move.l	12(a6),-(sp)
+	move.l	#8,-(sp)
+	move.l	#2,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_put_s344
+	add.l	#16,sp
+.l23:
+	unlk	a6
+	rts
+00_shp_box
+_shp_box:
+	link	a6,#0
+	move.l	24(a6),-(sp)
+	move.l	20(a6),-(sp)
+	move.l	16(a6),-(sp)
+	move.l	12(a6),-(sp)
+	move.l	#10,-(sp)
+	move.l	#5,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_put_s344
+	add.l	#28,sp
+.l24:
+	unlk	a6
+	rts
+00_shp_round
+_shp_round:
+	link	a6,#0
+	move.l	28(a6),-(sp)
+	move.l	24(a6),-(sp)
+	move.l	20(a6),-(sp)
+	move.l	16(a6),-(sp)
+	move.l	12(a6),-(sp)
+	move.l	#11,-(sp)
+	move.l	#6,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_put_s344
+	add.l	#32,sp
+.l25:
+	unlk	a6
+	rts
+00_shp_corners
+_shp_corners:
+	link	a6,#0
+	move.l	40(a6),-(sp)
+	move.l	36(a6),-(sp)
+	move.l	32(a6),-(sp)
+	move.l	28(a6),-(sp)
+	move.l	24(a6),-(sp)
+	move.l	20(a6),-(sp)
+	move.l	16(a6),-(sp)
+	move.l	12(a6),-(sp)
+	move.l	#12,-(sp)
+	move.l	#9,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_put_s344
+	add.l	#44,sp
+.l26:
+	unlk	a6
+	rts
+00_shp_ellipse
+_shp_ellipse:
+	link	a6,#0
+	move.l	24(a6),-(sp)
+	move.l	20(a6),-(sp)
+	move.l	16(a6),-(sp)
+	move.l	12(a6),-(sp)
+	move.l	#13,-(sp)
+	move.l	#5,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_put_s344
+	add.l	#28,sp
+.l27:
+	unlk	a6
+	rts
+00_shp_shadow
+_shp_shadow:
+	link	a6,#0
+	move.l	32(a6),-(sp)
+	move.l	28(a6),-(sp)
+	move.l	24(a6),-(sp)
+	move.l	20(a6),-(sp)
+	move.l	16(a6),-(sp)
+	move.l	12(a6),-(sp)
+	move.l	#16,-(sp)
+	move.l	#7,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_put_s344
+	add.l	#36,sp
+.l28:
+	unlk	a6
+	rts
+00_shp_svg
+_shp_svg:
+	link	a6,#-4
+	movem.l	d3,-(sp)
+	move.l	28(a6),d3
+	move.l	32(a6),d0
+	and.l	#65535,d0
+	move.l	d0,-(sp)
+	move.l	32(a6),d0
+	swap	d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	move.l	d3,d0
+	and.l	#65535,d0
+	move.l	d0,-(sp)
+	move.l	d3,d0
+	swap	d0
+	ext.l	d0
+	and.l	#65535,d0
+	move.l	d0,-(sp)
+	move.l	24(a6),-(sp)
+	move.l	20(a6),-(sp)
+	move.l	16(a6),-(sp)
+	move.l	12(a6),-(sp)
+	move.l	#15,-(sp)
+	move.l	#9,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_put_s344
+	add.l	#44,sp
+.l29:
+	movem.l	(sp)+,d3
+	unlk	a6
+	rts
+00_shp_path
+_shp_path:
+	link	a6,#0
+	movem.l	a2,-(sp)
+	move.l	8(a6),a2
+	move.l	#0,-(sp)
+	move.l	#14,-(sp)
+	move.l	#2,-(sp)
+	move.l	a2,-(sp)
+	jsr	_put_s344
+	add.l	#16,sp
+	move.w	4(a2),d0
+	ext.l	d0
+	add.l	#-1,d0
+	ext.l	d0
+	move.w	d0,6(a2)
+.l30:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts
+00_shp_to
+_shp_to:
+	link	a6,#0
+	move.l	16(a6),-(sp)
+	move.l	12(a6),-(sp)
+	move.l	#1,-(sp)
+	move.l	#3,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_put_s344
+	add.l	#20,sp
+.l31:
+	unlk	a6
+	rts
+00_shp_line
+_shp_line:
+	link	a6,#0
+	move.l	16(a6),-(sp)
+	move.l	12(a6),-(sp)
+	move.l	#2,-(sp)
+	move.l	#3,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_put_s344
+	add.l	#20,sp
+.l32:
+	unlk	a6
+	rts
+00_shp_curve
+_shp_curve:
+	link	a6,#0
+	move.l	32(a6),-(sp)
+	move.l	28(a6),-(sp)
+	move.l	24(a6),-(sp)
+	move.l	20(a6),-(sp)
+	move.l	16(a6),-(sp)
+	move.l	12(a6),-(sp)
+	move.l	#4,-(sp)
+	move.l	#7,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_put_s344
+	add.l	#36,sp
+.l33:
+	unlk	a6
+	rts
+00_shp_close
+_shp_close:
+	link	a6,#0
+	move.l	#0,-(sp)
+	move.l	#1,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_put_s344
+	add.l	#12,sp
+.l34:
+	unlk	a6
+	rts
+00_shp_done
+_shp_done:
+	link	a6,#0
+	movem.l	a2,-(sp)
+	move.l	8(a6),a2
+	move.w	4(a2),d0
+	ext.l	d0
+	move.w	6(a2),d1
+	ext.l	d1
+	sub.l	d1,d0
+	add.l	#-1,d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	move.w	6(a2),d0
+	ext.l	d0
+	lsl.l	#1,d0
+	lea	10(a2),a0
+	add.l	d0,a0
+	move.l	(sp)+,d0
+	move.w	d0,(a0)
+.l35:
+	movem.l	(sp)+,a2
+	unlk	a6
+	rts

@@ -15,7 +15,7 @@ static void box(int x, int y, int w, int h, int color) { GRECT r; if (w < 1 || h
 static void line(int a, int b, int c, int d) { short p[4]; p[0] = a; p[1] = b; p[2] = c; p[3] = d; vsl_color(V, 1); v_pline(V, 2, p); }
 static void frame(const GRECT *r) { int x = r->x + r->w - 1, y = r->y + r->h - 1; line(r->x, r->y, x, r->y); line(x, r->y, x, y); line(r->x, y, x, y); line(r->x, r->y, r->x, y); }
 static void text(int x, int y, const char *s, int n, int color, int light, int room) { while (n > 0 && vqt_width(V, s, n) > room) n--; if (n <= 0) return; vswr_mode(V, 2); vst_color(V, color); vst_effects(V, light); v_gtextn(V, x, y, s, n); vst_effects(V, 0); vst_color(V, 1); }
-static void arrow(int x, int y, int dir) { int i, n = app_ch / 4 + 1; for (i = 0; i < n; i++) if (dir) line(x + dir * i, y - (n - 1 - i), x + dir * i, y + (n - 1 - i));          /* 1 points to the right */
+static void arrow(int x, int y, int dir) { int i, n = app_ch / 4 + 1; if (PART(PT_ARROW, x - app_ch / 2, y - app_ch / 2, app_ch, app_ch, dir < 0 ? PS_LEFT : dir ? PS_RIGHT : 0)) return; for (i = 0; i < n; i++) if (dir) line(x + dir * i, y - (n - 1 - i), x + dir * i, y + (n - 1 - i));          /* 1 points to the right */
      else line(x - i, y + n / 2 - i, x + i, y + n / 2 - i); }
 /* the parts of a month in r: a row with the name and arrows, one with the days of the week, six weeks */
 static void parts(const GRECT *r, int *top, int *w, int *h) { *top = 2 * app_ch + 8; *w = (r->w - 1) / 7; *h = (r->h - *top - 1) / 6; }

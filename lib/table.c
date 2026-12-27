@@ -56,7 +56,7 @@ static void text(int x, int y, const char *s, int n, int w, int right)
     if (n < all && !right && n > 4 && n < 158) { memcpy(b, s, n - 2); strcpy(b + n - 2, ".."); s = b; }
     if (n > 0) v_gtextn(V, right ? x + w - vqt_width(V, s, n) : x, y, s, n);
 }
-static void arrow(int x, int y, int up) { int i, n = app_ch / 4 + 1; x += app_cw; y += (app_ch - n) / 2; for (i = 0; i < n; i++) line(x - i, up ? y + i : y + n - 1 - i, x + i, up ? y + i : y + n - 1 - i); }
+static void arrow(int x, int y, int up) { int i, n = app_ch / 4 + 1; if (PART(PT_ARROW, x, y, 2 * app_cw, app_ch, up ? PS_UP : 0)) return; x += app_cw; y += (app_ch - n) / 2; for (i = 0; i < n; i++) line(x - i, up ? y + i : y + n - 1 - i, x + i, up ? y + i : y + n - 1 - i); }
 /* sizes: r inside, below the head and left of the scroll bar; high, wide: one row or icon; across: icons beside each other */
 static void inside(CONTROL *c, GRECT *r, int *high, int *wide, int *across) { TABLE *t = T(c); ctl_rect(c, r); r->x++; r->y++; r->w -= 2 + BARW(c); r->h -= 2; *across = 1; *wide = r->w; *high = app_ch; if (t->icons) { *wide = 13 * app_cw; *high = 32 + app_ch * (t->tall ? 2 : 1) + 6; *across = r->w / *wide; if (*across < 1) *across = 1; } else if (t->ncol) { r->y += app_ch + 1; r->h -= app_ch + 1; } }
 static int lines_of(TABLE *t, int across) { return (t->n + across - 1) / across; }

@@ -235,7 +235,7 @@ static void list_from(CONTROL *c, int line)
     c->top = line;
     ctl_redraw(c);
 }
-static void arrow(int x, int y, int up) { int i, n = app_ch / 4 + 1; short p[4]; x += app_cw; y += (app_ch - n) / 2; vsl_color(app_vdi, app_ink); for (i = 0; i < n; i++) { p[1] = p[3] = up ? y + i : y + n - 1 - i; p[0] = x - i; p[2] = x + i; v_pline(app_vdi, 2, p); } }
+static void arrow(int x, int y, int up) { int i, n = app_ch / 4 + 1; short p[4]; if (PART(PT_ARROW, x, y, 2 * app_cw, app_ch, up ? PS_UP : 0)) return; x += app_cw; y += (app_ch - n) / 2; vsl_color(app_vdi, app_ink); for (i = 0; i < n; i++) { p[1] = p[3] = up ? y + i : y + n - 1 - i; p[0] = x - i; p[2] = x + i; v_pline(app_vdi, 2, p); } }
 static void draw_list(CONTROL *c, const GRECT *clip) {
     GRECT r, q; int i, bar = 0, signs = strchr(c->text, 7) && PART(PT_FOLDER, 0, 0, 0, 0, 0); char *s; ctl_rect(c, &r); q = r; if (rc_intersect(clip, &q)) { vs_clip(app_vdi, 1, &q); vswr_mode(app_vdi, 1); bar = _theme_bar(r.x + r.w - 2 * app_cw, r.y, 2 * app_cw, r.h, c->top, rows(c), lines(c)); vswr_mode(app_vdi, 1); arrow(r.x + r.w - 2 * app_cw, r.y, 1); arrow(r.x + r.w - 2 * app_cw, r.y + r.h - app_ch, 0); vs_clip(app_vdi, 0, &q); } r.x++; r.y++; r.w -= 2 * app_cw + 2; r.h -= 2; q = r; if (!rc_intersect(clip, &q)) return;
     vs_clip(app_vdi, 1, &q); vswr_mode(app_vdi, 2); vst_color(app_vdi, 1); font(1); s = nth(c->text, c->top);

@@ -1,0 +1,8 @@
+spcc1 25579
+00__fine_part
+__fine_part:
+	link	a6,#0
+	move.l	#0,d0
+.l1:
+	unlk	a6
+	rts

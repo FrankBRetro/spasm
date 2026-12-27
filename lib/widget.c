@@ -13,6 +13,7 @@ static void panel(int x, int y, int w, int h) { if (!PART(PT_PANEL, x, y, w, h, 
 static void knob(int x, int y, int w, int h) { if (PART(PT_KNOB, x, y, w, h, 0)) return; fill(x, y, w, h, grey(), 0); frame(x, y, w, h, 1, 1); if (app_3d) frame(x + 1, y + 1, w - 2, h - 2, app_light, app_dark); }
 static void well(int x, int y, int w, int h) { if (PART(PT_FIELD, x, y, w, h, 0)) return; fill(x, y, w, h, app_paper, 0); frame(x, y, w, h, 1, 1); }
 static void arrow(int x, int y, int w, int h, int up, int on) {     /* a triangle in the middle of the button */
+    if (PART(PT_ARROW, x, y, w, h, (up ? PS_UP : 0) | (on ? 0 : PS_OFF))) return;
     int n = (h < w ? h : w) / 4 + 1, i, cx = x + w / 2, cy = y + (h - n) / 2; for (i = 0; i < n; i++) line(cx - i, up ? cy + i : cy + n - 1 - i, cx + i, up ? cy + i : cy + n - 1 - i, on ? app_ink : app_dark);
 }
 static int ink = 1;

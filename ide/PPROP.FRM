@@ -23,6 +23,7 @@ check hints 32 272 160 16 "Hints"
 check keys 216 272 176 16 "Keyboard for all"
 check themes 32 292 160 16 "Themes" click=pprop_themed
 check looks 216 292 176 16 "Other systems' looks"
-check glass 32 310 344 16 "See-through windows, for SpriNTtoMac"
+check glass 32 310 176 16 "See-through windows" hint="On SpriNTtoMac one can see what is below the windows"
+check svg 216 310 176 16 "SVG for pictures" hint="SAVE.SVG beside SAVE.IMG: SpriNTtoMac shows that one"
 button ok 112 340 80 16 "OK" default close
 button cancel 224 340 80 16 "Cancel" cancel

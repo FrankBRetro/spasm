@@ -4,6 +4,8 @@
 #include <formlow.h>
 #include <stdlib.h>
 
+int _fine_part(const struct LOOK_ *l, int part, int x, int y, int w, int h, int state);
+
 #define V app_vdi
 enum { FACE, LIGHT_, DARK_, INK, MARGIN, DESK, A, B, C, D };
 #define PEN(n) _look_pen[n]
@@ -1345,35 +1347,35 @@ static const struct LOOK_ haiku_ =
     "Haiku", 256,
     { { 216, 216, 216 }, { 255, 255, 255 }, { 136, 136, 136 }, { 0, 0, 0 }, { 192, 192, 192 }, { 51, 102, 152 } },
     { { 240, 240, 240 }, { 190, 190, 190 }, { 20, 90, 200 }, { 190, 190, 190 } },
-    { 8, 0, 9, 1, 8, 5 }, { 0, 8, 4, 8 }, -1 - D, 1, 1, 0, haiku, haiku_files
+    { 8, 0, 9, 1, 8, 5 }, { 0, 8, 4, 8 }, -1 - D, 1, 1, 0, haiku, haiku_files, FINE_HAIKU, _fine_part
 };
 static const struct LOOK_ windows_ =
 {
     "Windows 95", 16,
     { { 192, 192, 192 }, { 255, 255, 255 }, { 128, 128, 128 }, { 0, 0, 0 }, { 223, 223, 223 }, { 0, 128, 128 } },
     { { 0, 0, 128 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } },
-    { 8, 0, 9, 1, 8, 5 }, { 4, 1, 1, 1 }, -1 - A, 0, 1, 1, windows, windows_files
+    { 8, 0, 9, 1, 8, 5 }, { 4, 1, 1, 1 }, -1 - A, 0, 1, 1, windows, windows_files, FINE_WINDOWS, _fine_part
 };
 static const struct LOOK_ amiga1_ =
 {
     "Amiga 1.3", 16,
     { { 0, 85, 170 }, { 255, 255, 255 }, { 0, 0, 34 }, { 255, 255, 255 }, { 0, 85, 170 }, { 0, 85, 170 } },
     { { 255, 136, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } },
-    { 4, 0, 1, 0, 4, 4 }, { 6, 1, 1, 1 }, -1 - A, 1, 1, 0, amiga1, amiga_files
+    { 4, 0, 1, 0, 4, 4 }, { 6, 1, 1, 1 }, -1 - A, 1, 1, 0, amiga1, amiga_files, FINE_NOT, _fine_part
 };
 static const struct LOOK_ amiga3_ =
 {
     "Amiga 3", 16,
     { { 170, 170, 170 }, { 255, 255, 255 }, { 0, 0, 0 }, { 0, 0, 0 }, { 149, 149, 149 }, { 149, 149, 149 } },
     { { 102, 136, 187 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } },
-    { 8, 0, 1, 1, 8, 9 }, { 5, 1, 1, 1 }, -1 - A, 0, 0, 0, amiga3, amiga_files
+    { 8, 0, 1, 1, 8, 9 }, { 5, 1, 1, 1 }, -1 - A, 0, 0, 0, amiga3, amiga_files, FINE_AMIGA, _fine_part
 };
 static const struct LOOK_ mac_ =
 {
     "Macintosh", 2,
     { { 255, 255, 255 }, { 255, 255, 255 }, { 0, 0, 0 }, { 0, 0, 0 }, { 238, 238, 238 }, { 136, 136, 136 } },
     { { 221, 221, 221 }, { 204, 204, 255 }, { 0, 0, 0 }, { 0, 0, 0 } },
-    { 0, 0, 1, 1, 0, 9 }, { 8, 0, 1, 1 }, 1, 0, 0, 0, mac, mac_files
+    { 0, 0, 1, 1, 0, 9 }, { 8, 0, 1, 1 }, 1, 0, 0, 0, mac, mac_files, FINE_MAC, _fine_part
 };
 
 static const struct LOOK_ platinum_ =
@@ -1381,14 +1383,14 @@ static const struct LOOK_ platinum_ =
     "Platinum", 256,
     { { 221, 221, 221 }, { 255, 255, 255 }, { 153, 153, 153 }, { 0, 0, 0 }, { 187, 187, 187 }, { 99, 99, 156 } },
     { { 221, 221, 255 }, { 170, 170, 238 }, { 204, 204, 255 }, { 99, 99, 173 } },
-    { 8, 0, 9, 1, 8, 9 }, { 0, 8, 8, 4 }, -1 - C, 1, 0, 0, platinum, mac_files
+    { 8, 0, 9, 1, 8, 9 }, { 0, 8, 8, 4 }, -1 - C, 1, 0, 0, platinum, mac_files, FINE_PLATINUM, _fine_part
 };
 static const struct LOOK_ aqua_ =
 {
     "Aqua", 256,
     { { 236, 236, 236 }, { 255, 255, 255 }, { 140, 140, 140 }, { 0, 0, 0 }, { 214, 214, 214 }, { 61, 107, 165 } },
     { { 30, 70, 160 }, { 100, 165, 235 }, { 178, 216, 252 }, { 246, 246, 246 } },
-    { 8, 0, 9, 1, 8, 5 }, { 4, 5, 13, 0 }, -1 - A, 0, 1, 0, aqua, aqua_files
+    { 8, 0, 9, 1, 8, 5 }, { 4, 5, 13, 0 }, -1 - A, 0, 1, 0, aqua, aqua_files, FINE_AQUA, _fine_part
 };
 
 static const struct LOOK_ next_ =
@@ -1396,21 +1398,21 @@ static const struct LOOK_ next_ =
     "NeXTSTEP", 16,
     { { 170, 170, 170 }, { 255, 255, 255 }, { 85, 85, 85 }, { 0, 0, 0 }, { 136, 136, 136 }, { 85, 85, 119 } },
     { { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } },
-    { 8, 0, 9, 1, 9, 9 }, { 1, 1, 1, 1 }, -1 - FACE, 1, 1, 0, next, next_files
+    { 8, 0, 9, 1, 9, 9 }, { 1, 1, 1, 1 }, -1 - FACE, 1, 1, 0, next, next_files, FINE_NEXT, _fine_part
 };
 static const struct LOOK_ riscos_ =
 {
     "RISC OS", 16,
     { { 221, 221, 221 }, { 255, 255, 255 }, { 136, 136, 136 }, { 0, 0, 0 }, { 187, 187, 187 }, { 153, 153, 153 } },
     { { 0, 153, 0 }, { 255, 255, 170 }, { 0, 0, 0 }, { 0, 0, 0 } },
-    { 8, 0, 9, 1, 8, 9 }, { 3, 0, 1, 1 }, 1, 0, 1, 0, riscos, riscos_files
+    { 8, 0, 9, 1, 8, 9 }, { 3, 0, 1, 1 }, 1, 0, 1, 0, riscos, riscos_files, FINE_RISCOS, _fine_part
 };
 static const struct LOOK_ magic_ =
 {
     "MagiC", 16,
     { { 192, 192, 192 }, { 255, 255, 255 }, { 128, 128, 128 }, { 0, 0, 0 }, { 176, 176, 176 }, { 0, 128, 0 } },
     { { 0, 0, 170 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } },
-    { 8, 0, 9, 1, 8, 3 }, { 4, 1, 1, 1 }, 1, 0, 1, 0, magic, magic_files
+    { 8, 0, 9, 1, 8, 3 }, { 4, 1, 1, 1 }, 1, 0, 1, 0, magic, magic_files, FINE_MAGIC, _fine_part
 };
 
 const struct LOOK_ *const _looks[] = { &haiku_, &windows_, &amiga1_, &amiga3_, &mac_, &platinum_, &aqua_, &next_, &riscos_, &magic_, NULL };

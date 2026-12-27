@@ -669,7 +669,7 @@ _image_scaled:
 	move.l	a4,d0
 	bra	.l80
 .l81:
-	move.l	#112,-(sp)
+	move.l	#116,-(sp)
 	move.l	#1,-(sp)
 	jsr	_calloc
 	add.l	#8,sp

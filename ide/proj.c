@@ -10,7 +10,7 @@ static const char *const cpu_name[CPU_KINDS] = { "68000", "68030", "68030+68882"
 static const char *const kind_name[PK_KINDS] = { "form", "document", "documents", "accessory", "gem", "background" }, *const form_name[] = { "window", "dialog", "document", "background" };
 int glass_of(const char *s) { int n = atoi(s); return !strcmp(s, "yes") ? 1 : !strcmp(s, "no") ? 2 : n >= 10 && n < 100 ? n : 0; }
 void glass_say(int g, char *b) { if (g < 10) strcpy(b, g == 1 ? "yes" : g ? "no" : ""); else sprintf(b, "%d", g); }
-static const char *const op_name[OP_KINDS] = { "hints", "keyboard", "themes", "looks", "glass" };
+static const char *const op_name[OP_KINDS] = { "hints", "keyboard", "themes", "looks", "glass", "svg" };
 int prj_options(const char *s) { int o = 0, i; while (*s) { int m = (int)strcspn(s, ","); for (i = 0; i < OP_KINDS && !((int)strlen(op_name[i]) == m && !strncmp(op_name[i], s, (size_t)m)); i++) ; if (i == OP_KINDS) return -1; o |= 1 << i; s += m; if (*s) s++; } return o; }
 int prj_has(const Proj *p) { int o = p->with, i; for (i = 0; i < p->nmenu; i++) { if (!strcmp(p->menu[i].click, "theme_choose")) o |= OP_THEMES; if (!strcmp(p->menu[i].click, "hints_menu")) o |= OP_HINTS; } o &= ~p->without; if (!(o & OP_THEMES)) o &= ~(OP_LOOKS | OP_GLASS); return o; }
 void prj_want(Proj *p, int o, int on) { if (on) { p->with |= (short)o; p->without &= (short)~o; } else { p->with &= (short)~o; if (prj_has(p) & o) p->without |= (short)o; } }
@@ -55,7 +55,7 @@ const char *prj_load(Proj *p, const char *path) {
         else if (!strcmp(w, "forms")) number(&q, &p->forms);
         else if (!strcmp(w, "kind")) { int i; if (!word(&q, w, sizeof w)) *w = 0; for (i = 0; i < PK_KINDS && strcmp(w, kind_name[i]); i++) ; if (i == PK_KINDS) e = bad("kind is form, document, documents, accessory or gem", n); else p->kind = (short)i; }
         else if (!strcmp(w, "multitask")) number(&q, &p->multitask);
-        else if (!strcmp(w, "with") || !strcmp(w, "without")) { short *to = !strcmp(w, "with") ? &p->with : &p->without; while (!e && word(&q, w, sizeof w)) { int o = prj_options(w); if (o < 0) e = bad("hints, keyboard, themes, looks or glass expected", n); else *to |= (short)o; } }
+        else if (!strcmp(w, "with") || !strcmp(w, "without")) { short *to = !strcmp(w, "with") ? &p->with : &p->without; while (!e && word(&q, w, sizeof w)) { int o = prj_options(w); if (o < 0) e = bad("hints, keyboard, themes, looks, glass or svg expected", n); else *to |= (short)o; } }
         else if (!strcmp(w, "file")) { if (p->nfile == MAXFILE) e = bad("too many files", n); else if (!word(&q, p->file[p->nfile], 64)) e = bad("file name expected", n); else p->nfile++; }
         else if (!strcmp(w, "menu") || !strcmp(w, "item") || !strcmp(w, "line")) {
             if (p->nmenu == MAXMENU - 1) { e = bad("too many menu items", n); break; }
@@ -184,6 +184,7 @@ static int exports(const Proj *p, const char *dir) {
 }
 static const char *symbol(const Menu *m) { return in_library(m->click) ? m->opens : m->click; }          /* menu_NAME in the program */
 static int has_pictures(const Ctl *c) { return *c->text && (c->type == CT_IMAGE || c->type == CT_ICON || (c->type == CT_BUTTON && *c->text == '=' && c->text[1]) || (c->type == CT_TOOLBAR && strchr(c->text, '='))); }
+static int with_svg;                            /* the project wants an SVG beside each picture that has one */
 static int memchr_(const char *s, int c, int n) { while (n--) if (*s++ == c) return 1; return 0; }
 /* a picture: "NAME.IMG", or "COLOUR.IMG/MONO.IMG/LOW.IMG", or "*disk" from the library. part 0: what stands for it in a table; 1: the files */
 static const char *picture(FILE *s, const char *dir, const char *t, int len, int k, int j, int part) {
@@ -191,6 +192,10 @@ static const char *picture(FILE *s, const char *dir, const char *t, int len, int
     if (*t == '*') { if (!part) fprintf(s, "\tdc.l\t_pic_%.*s\n", len - 1, t + 1); return NULL; } if (!part) { fprintf(s, "\tdc.l\t.i%d_%d\n", k, j); return NULL; }
     for (i = 0, n = 0; i < 3; i++) { const char *q = t + n; int m = 0; while (n + m < len && q[m] != '/') m++; have[i] = m; n += m + 1; if (n > len) n = len; }
     fprintf(s, "\teven\n.i%d_%d:", k, j); for (i = 0; i < 3; i++) if (have[i]) fprintf(s, "\tdc.l\t.i%d_%d%s\n", k, j, v[i]); else fputs("\tdc.l\t0\n", s);
+    {   /* NAME.SVG beside NAME.IMG */
+        FILE *g = NULL; long z; int d; if (with_svg && have[0]) { sprintf(path, "%s%.*s", memchr_(t, ':', have[0]) || *t == '\\' ? "" : dir, have[0], t); d = (int)strlen(path); while (d && path[d-1] != '.' && path[d-1] != '\\' && path[d-1] != '/') d--; if (d && path[d-1] == '.') { strcpy(path + d, "SVG"); g = fopen(path, "rb"); if (!g) { strcpy(path + d, "svg"); g = fopen(path, "rb"); } } }
+        if (!g) fputs("\tdc.l\t0\n", s); else { fseek(g, 0, SEEK_END); z = ftell(g); fclose(g); fprintf(s, "\tdc.l\t.i%d_%ds\n\teven\n.i%d_%ds:\tdc.l\t%ld\n\tincbin\t\"%s\"\n\teven\n", k, j, k, j, z, path); }
+    }
     for (i = 0, n = 0; i < 3; i++) {
         const char *q = t + n; FILE *g; long z; n += have[i] + 1; if (n > len) n = len; if (!have[i]) continue; sprintf(path, "%s%.*s", memchr_(q, ':', have[i]) || *q == '\\' ? "" : dir, have[i], q); g = fopen(path, "rb");
         if (!g) { static char m[200]; sprintf(m, "the picture %.*s cannot be found.", have[i], q); return m; } fseek(g, 0, SEEK_END); z = ftell(g); fclose(g); fprintf(s, "\teven\n.i%d_%d%s:\tdc.l\t%ld\n\tincbin\t\"%s\"\n\teven\n", k, j, v[i], z, path);
@@ -219,7 +224,7 @@ const char *prj_generate(const Proj *p, const char *dir, const char *lib, int de
     q = malloc(sizeof *q); if (!q) return "Not enough memory."; *q = *p; if (!(has & OP_THEMES)) without_entry(q, "theme_choose"); if (!(has & OP_HINTS)) without_entry(q, "hints_menu"); e = generate(q, dir, lib, debug, has); free(q); return e;
 }
 static const char *generate(const Proj *p, const char *dir, const char *lib, int debug, int has) {
-    char path[300], a[40], b[40], c[40], opened[MAXMENU]; FILE *s, *h; Form *f; int ex, i, k, n = 0, widgets = 0, docs = 0, places = 0, about = 0, desk = 0, hintm = 0; long used = 0; const char *e; const char *r; P = p; memset(opened, 0, sizeof opened);
+    char path[300], a[40], b[40], c[40], opened[MAXMENU]; FILE *s, *h; Form *f; int ex, i, k, n = 0, widgets = 0, docs = 0, places = 0, about = 0, desk = 0, hintm = 0; long used = 0; const char *e; const char *r; P = p; with_svg = has & OP_SVG; memset(opened, 0, sizeof opened);
     sprintf(path, "%sBUILD.RSP", dir); s = fopen(path, "w"); if (!s) return "BUILD.RSP can't be written.";
     if (p->forms) fputs("-forms ", s); fprintf(s, "-quiet \"-L%s\" \"-I%s\"%s%s%s -o \"%sBUILD.S\"\n", lib, *dir ? dir : ".", cpu_opt[p->cpu], debug ? " -g" : "", p->type == PT_ASM && !p->forms ? " -nostart" : p->forms && p->kind == PK_ACCESSORY ? " -acc" : "", dir); { for (i = 0, k = 0; p->name[i] && k < 8; i++) if (isalnum((unsigned char)p->name[i])) a[k++] = (char)toupper((unsigned char)p->name[i]); a[k] = 0; if (k) fprintf(s, "-name %s\n", a); }
     if (debug) fprintf(s, "\"-dbg=%sBUILD.DBG\"\n", dir);
@@ -245,7 +250,7 @@ static const char *generate(const Proj *p, const char *dir, const char *lib, int
     }
     fputs("\teven\n_app_forms:\n", s); for (i = 0; i < p->nfile; i++) if (has_ext(p->file[i], ".FRM")) { sprintf(path, "%s%s", dir, p->file[i]); frm_load(f, path); fprintf(s, "\tdc.l\t_frm_%s\n", f->name); }
     for (i = 0; i < p->nmenu; i++) hintm |= !strcmp(p->menu[i].click, "hints_menu"); if (has & (OP_THEMES | OP_KEYS)) widgets = 1;       /* their windows have combo boxes */
-    fprintf(s, "\tdc.l\t0\n_app_init:\tdc.l\t%s\n_app_multitask:\tdc.w\t%d\n_app_multidoc:\tdc.w\t%d\n_doc_hook:\tdc.l\t%s\n_place_hook:\tdc.l\t%s\n_alert_hook:\tdc.l\t%s\n_widget_draw:\tdc.l\t%s\n_widget_click:\tdc.l\t%s\n_desk_hook:\tdc.l\t%s\n_theme_hook:\tdc.l\t%s\n_looks_list:\tdc.l\t%s\n_glass_hook:\tdc.l\t%s\n_keys_hook:\tdc.l\t%s\n__hint_look:\tdc.l\t%s\n_hint_keep:\tdc.l\t%s\n", lab(p->init, a), p->multitask, p->kind == PK_DOCUMENTS, docs ? "__doc_event" : "0", places ? "__place_form" : "0", p->multitask ? "_alert_window" : "0", widgets ? "__widget_draw" : "0", widgets ? "__widget_click" : "0", desk ? "__desk_event" : "0", has & OP_THEMES ? "__theme_event" : "0", has & OP_LOOKS ? "__looks" : "0", has & OP_GLASS ? "__glass_event" : "0", has & OP_KEYS ? "__keys_event" : "0", has & OP_HINTS || used >> CT_TOOLBAR & 1 ? "__hint_over" : "0", hintm ? "__hints_kept" : "0");
+    fprintf(s, "\tdc.l\t0\n_app_init:\tdc.l\t%s\n_app_multitask:\tdc.w\t%d\n_app_multidoc:\tdc.w\t%d\n_doc_hook:\tdc.l\t%s\n_place_hook:\tdc.l\t%s\n_alert_hook:\tdc.l\t%s\n_widget_draw:\tdc.l\t%s\n_widget_click:\tdc.l\t%s\n_desk_hook:\tdc.l\t%s\n_theme_hook:\tdc.l\t%s\n_looks_list:\tdc.l\t%s\n_glass_hook:\tdc.l\t%s\n_svg_hook:\tdc.l\t%s\n_keys_hook:\tdc.l\t%s\n__hint_look:\tdc.l\t%s\n_hint_keep:\tdc.l\t%s\n", lab(p->init, a), p->multitask, p->kind == PK_DOCUMENTS, docs ? "__doc_event" : "0", places ? "__place_form" : "0", p->multitask ? "_alert_window" : "0", widgets ? "__widget_draw" : "0", widgets ? "__widget_click" : "0", desk ? "__desk_event" : "0", has & OP_THEMES ? "__theme_event" : "0", has & OP_LOOKS ? "__looks" : "0", has & OP_GLASS ? "__glass_event" : "0", has & OP_SVG ? "__svg_put" : "0", has & OP_KEYS ? "__keys_event" : "0", has & OP_HINTS || used >> CT_TOOLBAR & 1 ? "__hint_over" : "0", hintm ? "__hints_kept" : "0");
     { static const char *const n_[] = { "image", "icon", "table", "files", "toolbar", "date", "grid" }; fputs("_object_hook:\n", s); for (i = 0; i < 7; i++) if (used >> (CT_IMAGE + i) & 1) fprintf(s, "\tdc.l\t__%s_object\n", n_[i]); else fputs("\tdc.l\t0\n", s); fputs("_app_menu:\n", s); if (used >> CT_ICON & 1 || desk) fputs("#include <icon.h>\n#include <drag.h>\n", h); if (used >> CT_TABLE & 1) fputs("#include <table.h>\n", h); if (used >> CT_FILES & 1) fputs("#include <folder.h>\n#include <drag.h>\n", h); if (used >> CT_TOOLBAR & 1) fputs("#include <toolbar.h>\n", h); if (used >> CT_DATE & 1) fputs("#include <date.h>\n", h); if (used >> CT_GRID & 1) fputs("#include <grid.h>\n", h); if (has & OP_THEMES) fputs("#include <theme.h>\n", h); if (has & OP_HINTS) fputs("#include <hint.h>\n", h); }
     for (i = 0; i < p->nmenu; i++) { const Menu *m = &p->menu[i]; { const char *t = symbol(m); for (k = 0; k < i && strcmp(symbol(&p->menu[k]), t); k++) ; if (*t && k == i) { fprintf(s, "_menu_%s:\n", t); fprintf(h, "extern MENUITEM menu_%s;\n", t); } } if (*m->opens) sprintf(b, "_frm_%s", m->opens); else strcpy(b, "0"); fprintf(s, "\tdc.w\t%d\n\tdc.l\tMT%d,%s\n\tdc.w\t0\n\tdc.l\t%s\n\tdc.w\t%d\n", m->kind, i, lab(m->click, a), b, m->flags); }
     fprintf(s, "\tdc.w\t3\n\tdc.l\t0,0\n\tdc.w\t0\n\tdc.l\t0\n\tdc.w\t0\n_app_about_form:\tdc.l\t%s\n", about ? "_frm_about" : "0"); fprintf(h, "#define APP_VERSION \"%s\"\n", p->version);

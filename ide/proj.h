@@ -24,7 +24,7 @@ enum { PK_FORM, PK_DOCUMENT, PK_DOCUMENTS, PK_ACCESSORY, PK_GEM, PK_BACKGROUND, 
 enum { FM_WINDOW, FM_DIALOG, FM_DOCUMENT, FM_DESKTOP, FM_KINDS };        /* the last is a background */
 enum { CPU_68000, CPU_68030, CPU_68882, CPU_68040, CPU_KINDS };         /* 68882: with a 68030 */
 /* parts of the library that a program can have or not. Themes: also without "with" if the menu has theme_choose; "without" takes that out */
-enum { OP_HINTS = 1, OP_KEYS = 2, OP_THEMES = 4, OP_LOOKS = 8, OP_GLASS = 16, OP_KINDS = 5 };          /* looks and glass need themes */
+enum { OP_HINTS = 1, OP_KEYS = 2, OP_THEMES = 4, OP_LOOKS = 8, OP_GLASS = 16, OP_SVG = 32, OP_KINDS = 6 };          /* looks and glass need themes */
 typedef struct { short type, x, y, w, h, flags, max, page, layout /* 0-3 left, centre, right, stretch; + 4 * top, middle, bottom, stretch */; long tag; char name[NAMELEN], text[240], click[NAMELEN], change[NAMELEN], draw[NAMELEN], over[NAMELEN], drop[NAMELEN], hint[96]; short glass /* 0 as usual, 1 see-through, 2 solid */; } Ctl;
 typedef struct { char name[NAMELEN], title[64], open[NAMELEN], close[NAMELEN], key[NAMELEN], done[NAMELEN], draw[NAMELEN], click[NAMELEN], load[NAMELEN], save[NAMELEN], drop[NAMELEN], resize[NAMELEN], move[NAMELEN], front[NAMELEN], iconify[NAMELEN], files[14], palette[14]; short color, pattern, tool, parts, glass; short block, sizable, remember /* 1 its place, 2 its contents */, kind, w, h, n; Ctl c[MAXCTL]; } Form;
 typedef struct { short kind; char text[40], click[NAMELEN], opens[NAMELEN]; short flags; } Menu;      /* opens: a form; flags: CF_DISABLED, CF_CHECKED at the start */

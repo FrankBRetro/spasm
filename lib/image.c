@@ -87,7 +87,7 @@ typedef struct KEPT { const void *file; IMAGE *im; struct KEPT *next; } KEPT;
 static KEPT *kept;
 static int low(void) { GRECT d; wind_rect(0, WF_CURRXYWH, &d); return d.h < 300; }
 void _pictures_again(void) { while (kept) { KEPT *k = kept; kept = k->next; image_free(k->im); free(k); } }
-IMAGE *_picture(const PICTURE_ *t) { const long *file; KEPT *k; if (!t) return NULL; file = low() && (*t)[2] ? (*t)[2] : app_colours <= 2 && (*t)[1] ? (*t)[1] : (*t)[0]; if (!file) return NULL; for (k = kept; k; k = k->next) if (k->file == file) return k->im; k = malloc(sizeof(KEPT)); if (!k) return NULL; graf_mouse(BUSYBEE, NULL); k->file = file; k->im = image_make(file + 1, *file); k->next = kept; kept = k; graf_mouse(ARROW, NULL); return k->im; }
+IMAGE *_picture(const PICTURE_ *t) { const long *file; KEPT *k; if (!t) return NULL; file = low() && (*t)[2] ? (*t)[2] : app_colours <= 2 && (*t)[1] ? (*t)[1] : (*t)[0]; if (!file) return NULL; for (k = kept; k; k = k->next) if (k->file == file) return k->im; k = malloc(sizeof(KEPT)); if (!k) return NULL; graf_mouse(BUSYBEE, NULL); k->file = file; k->im = image_make(file + 1, *file); if (k->im && svg_hook && file == (*t)[0]) k->im->svg = (*t)[3]; k->next = kept; kept = k; graf_mouse(ARROW, NULL); return k->im; }
 /* from the disk: "A.IMG", or "COLOUR.IMG/MONO.IMG/LOW.IMG" */
 IMAGE *_picture_file(const char *s, int len) {
     const char *v[3]; int n[3], i, use; char p[130]; for (i = 0; i < 3; i++) { v[i] = s; for (n[i] = 0; n[i] < len && s[n[i]] != '/'; n[i]++) ; use = n[i] < len; s += n[i] + use; len -= n[i] + use; } use = low() && n[2] ? 2 : app_colours <= 2 && n[1] ? 1 : 0; if (!n[use] || n[use] > 128) return NULL; memcpy(p, v[use], n[use]); p[n[use]] = 0; return image_load(p);
@@ -106,7 +106,7 @@ static void on_button(CONTROL *c, int what) {
 long _image_object(CONTROL *c, int what, void *p) {
     GRECT r; IMAGE *im; const char *s; (void)p; if (c->type == CT_BUTTON) { on_button(c, what); return 0; }
     switch (what) {
-    case O_DRAW: im = _image_of(c); if (!im) break; ctl_rect(c, &r); _image_put(im, r.x + (r.w - im->w) / 2, r.y + (r.h - im->h) / 2); break;
+    case O_DRAW: im = _image_of(c); if (!im) break; ctl_rect(c, &r); r.x += (r.w - im->w) / 2; r.y += (r.h - im->h) / 2; if (!im->svg || !svg_hook || !svg_hook(im->svg, r.x, r.y, im->w, im->h, 0)) _image_put(im, r.x, r.y); break;
     case O_VALUE: if (c->picture) break; /* fall through */
     case O_TEXT: case O_FREE: image_free(c->image); c->image = NULL; if (what == O_FREE) break; c->picture = NULL; s = shown(c); if (s) c->image = _picture_file(s, strcspn(s, "\n")); break;
     }
@@ -126,6 +126,7 @@ static IMAGE *smaller(const IMAGE *s, int across)
     d->h = s->h / 2;
     d->words = (d->w + 15) / 16;
     d->n = s->n;
+    d->svg = s->svg;
     for (k = 0; k < s->n; k++)
     {
         d->pen[k] = s->pen[k];
@@ -186,6 +187,6 @@ void _image_outline(IMAGE *im) {
 }
 /* dark: 1 pressed, with black dots; 2 greyed, half of it in the colour of what is behind it */
 void _image_icon(IMAGE *im, int x, int y, int dark) {
-    MFDB from, to; short p[8], c[2]; int i; memset(&to, 0, sizeof to); memset(&from, 0, sizeof from); from.fd_w = im->words * 16; from.fd_h = im->h; from.fd_wdwidth = im->words; from.fd_nplanes = 1; p[0] = p[1] = 0; p[2] = im->w - 1; p[3] = im->h - 1; p[4] = x; p[5] = y; p[6] = x + im->w - 1; p[7] = y + im->h - 1; c[1] = 0;
+    MFDB from, to; short p[8], c[2]; int i; if (im->svg && svg_hook && svg_hook(im->svg, x, y, im->w, im->h, dark)) return; memset(&to, 0, sizeof to); memset(&from, 0, sizeof from); from.fd_w = im->words * 16; from.fd_h = im->h; from.fd_wdwidth = im->words; from.fd_nplanes = 1; p[0] = p[1] = 0; p[2] = im->w - 1; p[3] = im->h - 1; p[4] = x; p[5] = y; p[6] = x + im->w - 1; p[7] = y + im->h - 1; c[1] = 0;
     for (i = -1; i < im->n + (dark != 0); i++) { from.fd_addr = i < 0 ? im->mask : i == im->n ? im->dark : im->bits[i]; c[0] = i < 0 ? 0 : i == im->n ? dark == 2 ? app_face : 1 : im->pen[i]; if (from.fd_addr) vrt_cpyfm(app_vdi, 2, p, &from, &to, c); }
 }

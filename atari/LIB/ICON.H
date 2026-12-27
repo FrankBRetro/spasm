@@ -9,7 +9,7 @@
 #ifndef ICON_H
 #define ICON_H
 #include <form.h>
-typedef const void *PICTURE[3];                 /* .IMG files in the program, each after its length: colour, black and white, low screen; 0: as the first */
+typedef const void *PICTURE[4];                 /* .IMG files in the program, each after its length: colour, black and white, low screen; 0: as the first. Then an SVG, or 0 */
 extern PICTURE pic_disk, pic_folder, pic_program, pic_file, pic_trash, pic_trash_full;       /* these are always there */
 CONTROL *icon_add(CONTROL *pattern, const char *caption, int x, int y);         /* like the pattern, its routines and tag too. x below 0: the next free place. NULL: no memory */
 void icon_remove(CONTROL *c);                   /* one that icon_add has made */

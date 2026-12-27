@@ -41,6 +41,7 @@ static int theme, look, can, direct, ours, started;     /* can: there are enough
 static short saved[10][3], had_3d;
 static const struct LOOK_ *own;                  /* the theme is the look of another system */
 short _look_pen[10];
+static short shapes;                             /* SpriNTtoMac draws with all pixels of its display: fine.c */
 short app_solid = 100, app_blur = 1, app_as_system = 1;       /* for glass.c: how much one sees of the background itself, in per cent; is what is below blurred? Both as SpriNTtoMac says? */
 
 /* the look number n behind the colours; NULL: there is none */
@@ -169,6 +170,13 @@ static void give_back(void)
 
 static int knob(int part, int x, int y, int w, int h, int state);
 
+/* a part of the other system's look: fine if this screen has shapes, or with boxes */
+static int own_part(int part, int x, int y, int w, int h, int state)
+{
+    int how = shapes ? own->fine(own, part, x, y, w, h, state) : 0;
+    return how ? how : own->part(part, x, y, w, h, state);
+}
+
 /* the look of another system: 0 if there are too few colours for it */
 static int apply_own(void)
 {
@@ -204,7 +212,7 @@ static int apply_own(void)
     app_pick = own->pick < 0 ? _look_pen[-1 - own->pick] : own->pick;
     app_pickink = own->pickink;
     app_3d = app_colours >= 16;
-    _theme_part = own->part;
+    _theme_part = own_part;
     return 1;
 }
 
@@ -390,7 +398,7 @@ static void one(FORM *f, CONTROL *c, const GRECT *clip)
         case CT_BUTTON:
             if (own)
             {
-                own->part(PT_BUTTON, r.x, r.y, r.w, r.h, (on ? PS_ON : 0) | (c->flags & CF_DEFAULT ? PS_DEFAULT : 0) | (off ? PS_OFF : 0));
+                own_part(PT_BUTTON, r.x, r.y, r.w, r.h, (on ? PS_ON : 0) | (c->flags & CF_DEFAULT ? PS_DEFAULT : 0) | (off ? PS_OFF : 0));
             }
             else if (c->flags & CF_DEFAULT)
             {
@@ -709,6 +717,7 @@ long _theme_event(int what, void *p, const GRECT *clip)
                 can = app_colours >= 256 || x[4] >= 8;
                 direct = x[4] > 8;
             }
+            shapes = looks_list && can && looks_list[0]->fine(NULL, 0, 0, 0, 0, 0, 0);
             for (i = 0; can && i < (looks_list ? 10 : ROLES); i++)
             {
                 vq_color(V, i < ROLES ? PEN + i : MORE + i - ROLES, 1, saved[i]);

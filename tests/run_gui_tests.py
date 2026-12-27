@@ -197,6 +197,21 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
                     out = self.script(d, 'expect Clair de lune\nclicktext Better\nclicktext Loop\nclicktext Violin\nclicktext Cover\nidle\nexpect On page 2\nshot l.ppm\nkey ^Q\n', EMU_MULTI='1', **env); self.assertEqual('COLOUR 249' in out, 'EMU_COLOURS' in env)
             both = look in ('Aqua', 'NeXTSTEP')
             self.script(d, 'menu File|Open\nexpect ONE.TXT\nclicktext LETTERS%s\nexpect TWO.TXT\nclicktext TWO.TXT 2\nexpect LETTERS\\TWO.TXT\nkey Return\nmenu File|Open\nexpect TWO.TXT\nkey ShiftTab\nkey Home\nkey Down\nkey Return\nexpect LETTERS\\TWO.TXT\nkey Return\nmenu File|Open\nkey ShiftTab\nkey Home\nkey Return\nexpect ONE.TXT\nkey Undo\nkey ^Q\n' % ('' if both else ' 2'), EMU_MULTI='1', EMU_COLOURS='256')
+    def test_shapes(self):                      # with all pixels of the Mac's display: every look, also with small letters; what changes and changes back leaves nothing behind
+        d = self.built('looks', 'LOOKS.PRJ'); write(d, 'THEME.INF', 'Aqua 0\r\n'); self.assertNotIn('SHAPES', self.script(d, 'expect Clair de lune\nkey ^Q\n', EMU_MULTI='1', EMU_COLOURS='256', EMU_SHAPES='2'))          # for the 68000: not in it
+        d = self.built('looks', 'LOOKS.PRJ', lambda s: s.replace('type c\n', 'type c\ncpu 68030\n')); mac = dict(EMU_CPU='68030', EMU_MULTI='1', EMU_COLOURS='256', EMU_SHAPES='2'); pic = lambda n: open(os.path.join(d, n), 'rb').read()
+        twice = 'clicktext Loop\nclicktext Better\nclicktext Cover\nidle\nexpect On page 2\nshot b.ppm\nclicktext Loop\nclicktext Good\nclicktext Notes\nidle\nexpect Cello\nshot c.ppm\nkey ^Q\n'
+        for look in self.NAMES:
+            write(d, 'THEME.INF', look + ' 0\r\n')
+            for env in {}, {'EMU_FONT': '8x8'}:
+                with self.subTest(look=look, **env):
+                    out = self.script(d, 'expect Clair de lune\nclicktext Good\nidle\nshot a.ppm\n' + twice, **mac, **env); self.assertIn('SHAPES', out); self.assertNotEqual(pic('a.ppm'), pic('b.ppm')); self.assertEqual(pic('a.ppm'), pic('c.ppm'))
+        write(d, 'THEME.INF', 'Atari 0\r\n'); self.assertNotIn('SHAPES', self.script(d, 'expect Clair de lune\nkey ^Q\n', **mac))          # the Atari's own is made of boxes
+        # SVG beside the pictures: only if the project wants it, and only where there are shapes
+        write(d, 'NEW.SVG', '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7"/></svg>'); write(d, 'THEME.INF', 'Haiku 0\r\n'); self.assertNotIn('SVG', self.script(d, 'expect Clair de lune\nkey ^Q\n', **mac))
+        must([SPFORM, '-L' + LIB, '-with=svg', 'LOOKS.PRJ'], d); must([SPCC, '@BUILD.RSP'], d); must([SPASM, '-quiet', '-align', '-Ftos', '-o', 'X.PRG', 'BUILD.S'], d)
+        self.assertRegex(self.script(d, 'expect Clair de lune\nshot a.ppm\nkey ^Q\n', **mac), r'SVG \d\d \d\d %d 1\n' % os.path.getsize(os.path.join(d, 'NEW.SVG'))); self.assertNotIn('SVG', self.script(d, 'expect Clair de lune\nkey ^Q\n', EMU_MULTI='1', EMU_COLOURS='256', EMU_CPU='68030'))
+        self.assertIn('SVG', self.script(d, 'expect Clair de lune\nkey ^Q\n', EMU_MULTI='1', EMU_COLOURS='256', EMU_SHAPES='1', EMU_CPU='68030'))
     def test_parts_on_the_atari(self):         # SpIDE itself builds a program with all of them, and it is the same one as from the command line
         L = ['../looks/' + f for f in os.listdir(os.path.join(HERE, 'gui', 'looks'))]
         self.ide('parts.txt', L, args=('P\\LOOKS.PRJ',), EMU_KB=os.environ.get('KB', '4096')); d = tempfile.mkdtemp(dir=WORK); shutil.copy(os.path.join(self.where, 'LOOKS.PRG'), os.path.join(d, 'X.PRG'))
@@ -478,7 +493,7 @@ class LookUp(unittest.TestCase):                # LIB/API.TXT against the header
             if (head == 'BASIC') == basic: p = l.split('|'); yield head, p[0], p[1:], set(n for q in p[2:] + common if q[0] != '=' for n in q.split('=')[0].split(',')), l
     def test_c(self):
         known = {}
-        for h in ('form', 'draw', 'doc', 'easy', 'text', 'image', 'icon', 'drag', 'table', 'folder', 'toolbar', 'date', 'grid', 'share', 'meta', 'sound', 'full', 'blit', 'theme', 'hint', 'contact', 'chart', 'task', 'work', 'sprthrd', 'strex', 'gem', 'tos', 'stdio', 'string', 'stdlib', 'ctype', 'math'):
+        for h in ('form', 'draw', 'doc', 'easy', 'text', 'image', 'icon', 'drag', 'table', 'folder', 'toolbar', 'date', 'grid', 'share', 'meta', 'sound', 'full', 'blit', 'theme', 'shapes', 'hint', 'contact', 'chart', 'task', 'work', 'sprthrd', 'strex', 'gem', 'tos', 'stdio', 'string', 'stdlib', 'ctype', 'math'):
             t = open(os.path.join(LIB, h + '.h'), encoding='latin-1').read(); t = re.sub(r'/\*.*?\*/', ' ', t, flags=re.S); t = re.sub(r'(?m)^#.*(?:\\\n.*)*$', '', t); t = re.sub(r'\b(typedef\s+)?(struct|enum)\b\s*\w*\s*\{[^}]*\}[^;]*;', '', t)
             for d in t.split(';'):
                 d = ' '.join(d.split()); m = re.match(r'(?!typedef|extern)[\w ]+?[ *]+(\w+)\(', d)

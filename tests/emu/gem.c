@@ -13,7 +13,7 @@
 
 #define MAXW 640
 #define MAXH 400
-static int W = MAXW, H = MAXH;               /* EMU_LOW=1: 320 x 200, with letters of 8 x 8 */
+static int W = MAXW, H = MAXH;               /* EMU_LOW=1: 320 x 200, with letters of 8 x 8; EMU_MED=1: 640 x 200 */
 static int BAR = 19;
 /* the AES's font: EMU_FONT=8x8, 10x20 or prop (10 x 20, proportional, by a GDOS) */
 static int fw = 8, fh = 16; static bool prop;
@@ -39,7 +39,8 @@ static int g16(uint32_t a) { return (int16_t)rd(a, 2); }
 /* ---- drawing ---- */
 static Rc clip = { 0, 0, MAXW, MAXH };
 static bool cut(Rc a, Rc *b) { int x = a.x > b->x ? a.x : b->x, y = a.y > b->y ? a.y : b->y, r = a.x + a.w < b->x + b->w ? a.x + a.w : b->x + b->w, d = a.y + a.h < b->y + b->h ? a.y + a.h : b->y + b->h; b->x = x; b->y = y; b->w = r - x; b->h = d - y; return b->w > 0 && b->h > 0; }
-static void px(int x, int y, int c, int mode) { if (x < clip.x || y < clip.y || x >= clip.x + clip.w || y >= clip.y + clip.h || x < 0 || y < 0 || x >= W || y >= H) return; if (mode == 3) scr[y][x] = scr[y][x] ? 0 : 1; else scr[y][x] = (uint8_t)(mono ? c != 0 : c); }
+static void stop(const char *why); static bool is_fine[MAXH][MAXW];
+static void px(int x, int y, int c, int mode) { if (x < clip.x || y < clip.y || x >= clip.x + clip.w || y >= clip.y + clip.h || x < 0 || y < 0 || x >= W || y >= H) return; is_fine[y][x] = false; if (mode == 3) scr[y][x] = scr[y][x] ? 0 : 1; else scr[y][x] = (uint8_t)(mono ? c != 0 : c); }
 static void forget(Rc r) { int k = 0; if (!cut(clip, &r)) return; for (int i = 0; i < ntxt; i++) { Rc q = txt[i].r; if (q.x >= r.x && q.y + 3 >= r.y && q.x + q.w <= r.x + r.w && q.y + q.h - 3 <= r.y + r.h) continue; txt[k++] = txt[i]; } ntxt = k; }
 static void box(Rc r, int c, int pat, int mode) { if (mode != 3) forget(r); for (int y = r.y; y < r.y + r.h; y++) for (int x = r.x; x < r.x + r.w; x++) { bool on = pat >= 8 || pat == -1 || (pat == 4 ? (x + y) & 1 : pat > 0 ? !((x + y * 2) % (9 - pat)) : false); if (mode == 2 && !on) continue; px(x, y, on ? c : 0, mode); } }
 static void frame(Rc r, int c, int n) { for (int i = 0; i < n; i++) { for (int x = r.x + i; x < r.x + r.w - i; x++) { px(x, r.y + i, c, 1); px(x, r.y + r.h - 1 - i, c, 1); } for (int y = r.y + i; y < r.y + r.h - i; y++) { px(r.x + i, y, c, 1); px(r.x + r.w - 1 - i, y, c, 1); } } }
@@ -49,10 +50,7 @@ static void text(int x, int y, const char *s, int n, int c, int mode, int eff, i
     for (int i = 0, xx = x; i < n; i++) { int w = cwid(f, (uint8_t)s[i]); for (int j = 0; j < r.h; j++) { int b = f == F_SMALL ? font[(uint8_t)toupper(s[i])][j * 2 + 3] : font[(uint8_t)s[i]][j * 16 / r.h]; if (eff & 1) b |= b >> 1; if (eff & 8 && j == r.h - 1) b = 255; if (eff & 2) b &= j & 1 ? 0x55 : 0xaa; for (int k = 0; k < w; k++) { if (b & 0x80 >> (w < 8 && f != F_SMALL ? (w == 4 ? k + 2 : k) : k * 8 / (w < 8 ? 8 : w))) px(xx + k, y + j, c, mode == 3 ? 3 : 1); else if (mode == 1) px(xx + k, y + j, 0, 1); } } xx += w; }
     if (cut(clip, &q) && q.h > 3) { if (ntxt == 1500) { memmove(txt, txt + 500, sizeof *txt * 1000); ntxt = 1000; } struct T *t = &txt[ntxt++]; int a = 0, xx = x; while (a < n && xx < q.x) xx += cwid(f, (uint8_t)s[a++]); int m = n - a; if (m > 129) m = 129; memcpy(t->s, s + a, (size_t)m); t->s[m] = 0; t->r = r; t->r.x = xx; t->r.w = r.x + r.w - xx; t->f = f; }
 }
-static void shot(const char *f) {
-    
-    FILE *o = fopen(f, "wb"); if (!o) return; fprintf(o, "P6 %d %d 255\n", W, H); for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { if (scr[y][x] < 16) fwrite(pal[scr[y][x]], 1, 3, o); else for (int k = 0; k < 3; k++) fputc(pens[scr[y][x]][k] * 255 / 1000, o); } fclose(o);
-}
+static void shot(const char *f);
 
 /* ---- windows ---- */
 static Rc calc(int type, int k, Rc r) {         /* 1: outside to work area, 0: back */
@@ -348,12 +346,18 @@ static bool shade_op(int op, int i0) {
     for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int c; if (op == 121) { bool on = rd(m + 2u * (unsigned)((y + pt(1)) * fw_ + ((x + pt(0)) >> 4)), 2) >> (15 - ((x + pt(0)) & 15)) & 1; if (!on && i0 == 2) continue; c = on ? gi(1) : gi(2); if (mono) c = c != 0; } else c = shade[s_].p[(y + pt(1)) * shade[s_].w + x + pt(0)]; if (d >= 0) shade[d].p[(y + pt(5)) * shade[d].w + x + pt(4)] = (uint8_t)c; else px(pt(4) + x, pt(5) + y, c, 1); }
     if (d < 0) forget((Rc){ pt(4), pt(5), w, h }); return true;
 }
+#include "shapes.h"
+static void shot(const char *f) {
+    FILE *o = fopen(f, "wb"); if (!o) return; int z_ = fine_on ? 2 : 1; fprintf(o, "P6 %d %d 255\n", W * z_, H * z_);
+    for (int y = 0; y < H * z_; y++) for (int x = 0; x < W * z_; x++) { if (fine_on && is_fine[y/2][x/2]) { fwrite(hi[y][x], 1, 3, o); continue; } int c = scr[y/z_][x/z_]; if (c < 16) fwrite(pal[c], 1, 3, o); else for (int k = 0; k < 3; k++) fputc(pens[c][k] * 255 / 1000, o); } fclose(o);
+}
 static void vdi(void) {
     int op = (int)rd(cb, 2), h = (int)rd(cb + 12, 2) & 15, i0 = gi(0); struct V *v = &vw[h]; clip = v->on ? v->cl : (Rc){ 0, 0, W, H }; int nin = (int)rd(cb + 6, 2), np = (int)rd(cb + 2, 2);
     #define VF(v) ((v)->tiny && (v)->fid != 2 ? F_SMALL : (v)->fid == 2 || (v)->big || fh == 8 ? F_AES : F_FIXED)
     #define PO(n, x) wr(po + 2u * (unsigned)(n), (uint32_t)(x), 2)
     if ((op == 121 || op == 109) && shade_op(op, i0)) return;
     switch (op) {
+    case 5: if (rd(cb + 2, 2) == 1 && rd(cb + 10, 2) == 0x5348) { if (shapes(nin)) { wr(cb + 8, 1, 2); so(0, 1); } } else so(0, i0); break;          /* SpriNTtoMac's shapes */
     case 100: { for (h = 2; h < 16 && vw[h].used; h++) ; if (h == 16) stop("too many workstations are open"); memset(&vw[h], 0, sizeof *vw); vw[h].used = 1; vw[h].fc = vw[h].lc = vw[h].tc = 1; vw[h].mode = 1; vw[h].fi = 1; vw[h].h = 16; wr(cb + 12, (uint32_t)h, 2); for (int i = 0; i < 45; i++) so(i, 0); so(0, W - 1); so(1, H - 1); so(3, 372); so(4, 372); so(13, mono ? 2 : getenv("EMU_COLOURS") ? atoi(getenv("EMU_COLOURS")) : 16); break; }
     case 101: v->used = 0; break; case 129: v->on = i0; if (np) { v->cl = (Rc){ pt(0), pt(1), pt(2) - pt(0) + 1, pt(3) - pt(1) + 1 }; cut((Rc){ 0, 0, W, H }, &v->cl); } break;
     case 8: { char s[132]; int n = nin > 130 ? 130 : nin; for (int i = 0; i < n; i++) s[i] = (char)gi(i); int x = pt(0), y = pt(1); int f = VF(v), tw = twid(f, s, n); if (v->ha == 1) x -= tw / 2; if (v->ha == 2) x -= tw; if (v->va == 0) y -= 12; else if (v->va == 3) y -= 15; text(x, y, s, n, v->tc, v->mode == 1 ? 1 : v->mode, v->te, f); break; }
@@ -380,12 +384,12 @@ static void vdi(void) {
             static const uint8_t pen[16] = { 0, 2, 3, 6, 4, 7, 5, 8, 9, 10, 11, 14, 12, 15, 13, 1 }; int ww = (int)rd(a + 8, 2), np_ = (int)rd(a + 12, 2), deep = mono ? 1 : getenv("EMU_COLOURS") ? 8 : 4; if (i0 != 3 || np_ != deep || rd(a + 10, 2) || pt(0) < 0 || pt(1) < 0 || pt(2) >= ww * 16 || pt(3) >= (int)rd(a + 6, 2)) stop("vro_cpyfm: a picture of this screen's form is expected, in mode 3");
             for (int y = 0; y <= pt(3) - pt(1); y++) for (int x = 0; x <= pt(2) - pt(0); x++) { int q = 0, u = x + pt(0), w_ = y + pt(1); for (int k = 0; k < np_; k++) q |= (int)(rd(m + 2u * (unsigned)((w_ * ww + (u >> 4)) * np_ + k), 2) >> (15 - (u & 15)) & 1) << k; px(pt(4) + x, pt(5) + y, np_ == 4 ? pen[q] : np_ == 8 ? q == 255 ? 1 : q < 16 ? pen[q] : q : q, 1); } break; } }
         if (i0 != 3 || rd(rd(cb + 14, 4), 4) || rd(rd(cb + 18, 4), 4)) stop("vro_cpyfm: only screen to screen, mode 3"); Rc a = { pt(0), pt(1), pt(2) - pt(0) + 1, pt(3) - pt(1) + 1 }, b = { pt(4), pt(5), a.w, a.h }; if (a.x < 0 || a.y < BAR || a.x + a.w > W || a.y + a.h > H || b.x < 0 || b.y < BAR || b.x + b.w > W || b.y + b.h > H) stop("vro_cpyfm leaves the screen");
-        memcpy(t, scr, sizeof t); for (int y = 0; y < a.h; y++) memcpy(&scr[b.y+y][b.x], &t[a.y+y][a.x], (size_t)a.w); int k = 0, dx = b.x - a.x, dy = b.y - a.y;
+        memcpy(t, scr, sizeof t); if (fine_on) { static uint8_t th[2*MAXH][2*MAXW][3]; static bool tf[MAXH][MAXW]; memcpy(th, hi, sizeof hi); memcpy(tf, is_fine, sizeof tf); for (int y = 0; y < a.h; y++) { memcpy(&is_fine[b.y+y][b.x], &tf[a.y+y][a.x], (size_t)a.w); for (int k = 0; k < 2; k++) memcpy(hi[2*(b.y+y)+k][2*b.x], th[2*(a.y+y)+k][2*a.x], (size_t)a.w * 6); } } for (int y = 0; y < a.h; y++) memcpy(&scr[b.y+y][b.x], &t[a.y+y][a.x], (size_t)a.w); int k = 0, dx = b.x - a.x, dy = b.y - a.y;
         for (int i = 0; i < ntxt; i++) { struct T q = txt[i]; bool in = q.r.x >= a.x && q.r.y + 3 >= a.y && q.r.x < a.x + a.w && q.r.y + q.r.h - 3 <= a.y + a.h, d; Rc u = q.r; if (in) { q.r.x += dx; q.r.y += dy; } else { d = cut(b, &u); if (d && u.h > 3) continue; } txt[k++] = q; } ntxt = k; break; }
     case 12: v->big = pt(1) >= 15; v->tiny = pt(1) <= 4; PO(0, 7); PO(1, 13); PO(2, VF(v) ? 8 : fw); PO(3, VF(v) ? 16 : fh); break; case 21: if (i0 == 1 || (i0 == 2 && prop)) v->fid = i0; else v->fid = 1; so(0, v->fid); break; case 119: so(0, 1); break; case 120: break;
     case 38: for (int i = 0; i < 6; i++) so(i, i == 0 ? v->fid ? v->fid : 1 : i == 1 ? v->tc : i == 5 ? v->mode : 0); PO(0, 7); PO(1, 13); PO(2, VF(v) ? 8 : fw); PO(3, VF(v) ? 16 : fh); break; case 116: { char s[132]; int n = nin > 130 ? 130 : nin; for (int i = 0; i < n; i++) s[i] = (char)gi(i); int w = twid(VF(v), s, n); PO(0, 0); PO(1, 0); PO(2, w); PO(3, 0); PO(4, w); PO(5, 16); PO(6, 0); PO(7, 16); break; } case 15: v->lt = i0; break; case 16: break; case 17: v->lc = i0; break; case 22: v->tc = i0; break; case 23: v->fi = i0; break; case 24: v->fs = i0; break; case 25: v->fc = i0; break; case 32: v->mode = i0; break; case 39: v->ha = i0; v->va = gi(1); break; case 104: break; case 106: v->te = i0; break;
     /* only old sources use these (PORT.H). Shapes are shown roughly */
-    case 1: case 2: case 3: case 4: case 5: case 13: case 18: case 19: case 20: case 103: case 108: case 112: case 113: case 122: case 123: case 236: case 237: case 244: case 245: if (op == 1) wr(cb + 12, 0, 2); so(0, i0); break;
+    case 1: case 2: case 3: case 4: case 13: case 18: case 19: case 20: case 103: case 108: case 112: case 113: case 122: case 123: case 236: case 237: case 244: case 245: if (op == 1) wr(cb + 12, 0, 2); so(0, i0); break;
     case 7: for (int i = 0; i < np; i++) for (int k = -3; k <= 3; k++) { px(pt(2*i) + k, pt(2*i+1), v->lc, 1); px(pt(2*i), pt(2*i+1) + k, v->lc, 1); } break;
     case 105: { int x = pt(0), y = pt(1), c = x >= 0 && y >= 0 && x < W && y < H ? scr[y][x] : 0; static const uint8_t bits[16] = { 0, 15, 1, 2, 4, 6, 3, 5, 7, 8, 9, 10, 12, 14, 11, 13 }; so(0, mono ? c != 0 : c == 1 && getenv("EMU_COLOURS") ? 255 : c < 16 ? bits[c] : c); so(1, c); break; }          /* what is in memory for it, and the pen */
     case 107: case 246: { int hh = i0 * 16 / 10; v->big = i0 >= 10; v->tiny = i0 <= 8; PO(0, fw); PO(1, hh * 13 / 16); PO(2, fw); PO(3, hh); so(0, i0); break; }
@@ -402,5 +406,5 @@ void gem_trap(void) {
     uint32_t p = R[1]; int w = (int)(R[0] & 0xffff); if (w == 0xfffe) { if (prop) R[0] = 0; return; } cb = rd(p, 4);
     if (w == 200) { ii = rd(p + 8, 4); io = rd(p + 12, 4); ai = rd(p + 16, 4); ao = rd(p + 20, 4); (void)ao; aes(); } else if (w == 0x73) { ii = rd(p + 4, 4); pi = rd(p + 8, 4); io = rd(p + 12, 4); po = rd(p + 16, 4); vdi(); } else fault(34, " unknown trap #2 function");
 }
-void gem_init(const char *s) { if (s) { sc = fopen(s, "r"); if (!sc) { fprintf(stderr, "can't open script %s\n", s); exit(1); } } mono = getenv("EMU_MONO") != NULL; multi_ = getenv("EMU_MULTI") != NULL; { const char *f = getenv("EMU_FONT"); if (f) { prop = *f == 'p'; if (prop) fw = 10, fh = 20; else sscanf(f, "%dx%d", &fw, &fh); } if (getenv("EMU_LOW")) W = 320, H = 200, fw = fh = 8, clip = (Rc){ 0, 0, W, H }; BAR = fh + 3; } box((Rc){ 0, 0, W, H }, mono ? 1 : 3, 4, 1); }
+void gem_init(const char *s) { if (s) { sc = fopen(s, "r"); if (!sc) { fprintf(stderr, "can't open script %s\n", s); exit(1); } } mono = getenv("EMU_MONO") != NULL; fine_on = getenv("EMU_SHAPES") != NULL; multi_ = getenv("EMU_MULTI") != NULL; { const char *f = getenv("EMU_FONT"); if (f) { prop = *f == 'p'; if (prop) fw = 10, fh = 20; else sscanf(f, "%dx%d", &fw, &fh); } if (getenv("EMU_LOW")) W = 320, H = 200, fw = fh = 8, clip = (Rc){ 0, 0, W, H }; if (getenv("EMU_MED")) H = 200, fw = fh = 8, clip = (Rc){ 0, 0, W, H }; BAR = fh + 3; } box((Rc){ 0, 0, W, H }, mono ? 1 : 3, 4, 1); }
 void gem_done(void) { for (int i = 0; i < 2 && !rx_wait && sc && held; i++) rexx(); if (sc && peek()) stop("the program ended before the script"); }

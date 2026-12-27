@@ -493,6 +493,10 @@ void blink(FORM *f, CONTROL *c) { ctl_set(&main_led, !ctl_value(&main_led)); }
 app_every(500, blink);
 ```
 
+**SVG for SpriNTtoMac.** If *Project > Settings* has *SVG for pictures* ticked (`with svg` in the project's file), and there is a `SAVE.SVG` in the same folder as
+`SAVE.IMG`, both go into the program. SpriNTtoMac shows the SVG, as sharp as the Mac's display is, in the place and size of the `.IMG`; all others show the `.IMG`. This is
+for images, icons, and the pictures of buttons and tool bars. The colour `currentColor` is that of the letters.
+
 `ctl_set_text(&main_led, "OTHER.IMG")` loads another file while the program runs. `IMAGE.H` has `image_load` and `draw_image` for Draw routines.
 
 *Project > Picture...*, or *Change the picture* in the Inspector, opens the picture editor: pictures and icons up to 64 dots wide in 16 colours, with pens,
@@ -948,6 +952,14 @@ On SpriNTtoMac such a program has the theme that the user has chosen for the tit
 entry; with one of the coloured themes they get its colour. Programs without the looks do that, too, but do not follow the panel.
 
 Haiku, Platinum and Aqua need 256 colours, the Macintosh works in monochrome too, the others need 16. Where there are too few, the program looks as usual. The pens are 246 to 255.
+On SpriNTtoMac with 32 bits for a pixel the looks are drawn with all pixels of the Mac's display: smooth corners, ticks and triangles, gradients, soft
+shadows. The parts are as large as before and in the same places. The program finds out by itself, so the same one runs everywhere. It has to be built
+for the 68030 or 68040 (*Project > Settings*); one for the 68000 is for the ST and leaves the 18 KB for this out:
+
+![Aqua and Platinum with all pixels (simulated)](images/shapes.png)
+
+*Aqua and Platinum on SpriNTtoMac (simulated, with the Atari's letters).*
+
 The looks add about 22 KB to a program and mean more drawing: they are meant for fast machines and SpriNTtoMac. Building with them in SpIDE takes
 memory too: in the simulator our test program needed a machine with 3.4 MB without any options, 3.9 MB with hints, keyboard and themes, and 4 MB with the looks or see-through
 windows as well. On a 4 MB ST, whose system needs some of that, build such programs on a Mac or in SpriNTtoMac. The same project can be built with and without them, see
@@ -994,6 +1006,24 @@ around it are new. EdWord's `spide` folder is an example: a word processor whose
 
 `FORMLOW.H` has these hooks. Names that both sides have are the thing to look out for: a form `find` with a button `next` is `find_next`, which may be a routine of the old source.
 The message at link time tells.
+
+### Shapes of your own, on SpriNTtoMac
+
+`SHAPES.H` has the calls that the looks use. They make a list of boxes, circles, paths, gradients, shadows and SVG, and `shp_draw` draws all of it at once. In a Draw routine:
+
+    static SHAPES s;
+    int x, y;
+    draw_origin(&x, &y);
+    shp_begin(&s, x, y);
+    shp_pen(&s, BLUE);
+    shp_round(&s, SHP(10), SHP(10), SHP(80), SHP(24), SHP(6));
+    if (!shp_draw(app_vdi, &s))
+    {
+        draw_box(10, 10, 80, 24);
+    }
+
+`app_vdi` is in `FORMLOW.H`. Numbers are 16ths of a pixel, and `SHP(0.5)` is half a pixel, which is one of the Mac's. `shp_draw` gives 0 on every other system, and nothing has been
+drawn then. *Look Up* explains each call.
 
 ### See-through windows, on SpriNTtoMac
 
@@ -1288,7 +1318,7 @@ widget demo this way, and logs what it finds:
     make project PRJ=dir/NAME.PRJ DEBUG=1     for the debugger
     make project PRJ=dir/NAME.PRJ WITH=keyboard,looks WITHOUT=hints
 
-In SpIDE on the Atari the same choice is in *Project > Settings*: tick or clear the parts, then *Build*. `WITH` and `WITHOUT` decide about parts of the library, whatever the project says: `hints`, `keyboard`, `themes`, `looks`, `glass`. So one project gives a small program for an ST
+In SpIDE on the Atari the same choice is in *Project > Settings*: tick or clear the parts, then *Build*. `WITH` and `WITHOUT` decide about parts of the library, whatever the project says: `hints`, `keyboard`, `themes`, `looks`, `glass`, `svg`. So one project gives a small program for an ST
 and one with all of them for SpriNTtoMac. Menu entries that need a missing part are left out. `make spide-mac` makes such a SpIDE, in `atari-mac/`.
 
 Or use the tools by themselves:

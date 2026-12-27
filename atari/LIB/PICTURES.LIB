@@ -183,6 +183,7 @@ _pic_disk:
 	dc.l	_disk_c_s923+0
 	dc.l	_disk_m_s923+0
 	dc.l	0
+	dcb.b	4,0
 10_folder_c_s923
 	even
 _folder_c_s923:
@@ -389,6 +390,7 @@ _pic_folder:
 	dc.l	_folder_c_s923+0
 	dc.l	_folder_m_s923+0
 	dc.l	0
+	dcb.b	4,0
 10_program_c_s923
 	even
 _program_c_s923:
@@ -636,6 +638,7 @@ _pic_program:
 	dc.l	_program_c_s923+0
 	dc.l	_program_m_s923+0
 	dc.l	0
+	dcb.b	4,0
 10_file_c_s923
 	even
 _file_c_s923:
@@ -920,6 +923,7 @@ _pic_file:
 	dc.l	_file_c_s923+0
 	dc.l	_file_m_s923+0
 	dc.l	0
+	dcb.b	4,0
 10_trash_c_s923
 	even
 _trash_c_s923:
@@ -1161,6 +1165,7 @@ _pic_trash:
 	dc.l	_trash_c_s923+0
 	dc.l	_trash_m_s923+0
 	dc.l	0
+	dcb.b	4,0
 10_trash_full_c_s923
 	even
 _trash_full_c_s923:
@@ -1397,3 +1402,4 @@ _pic_trash_full:
 	dc.l	_trash_full_c_s923+0
 	dc.l	_trash_full_m_s923+0
 	dc.l	0
+	dcb.b	4,0
