@@ -371,6 +371,49 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
                 for f in glob.glob(os.path.join(d, '*.TMP')): os.remove(f)
                 out = self.script(d, 'until All are ready\nexpect All are ready, 0 wrong\nexpect ' + ('counted' if env.get('EMU_THREADS') == '3000' else 'shown often, counted') + '\nkey ^Q\n', EMU_MULTI='1', **env); self.assertNotIn('still run', out)
                 self.assertEqual(os.path.exists(os.path.join(d, 'STOPPED.TMP')), 'EMU_THREADS' in env)
+    def test_work_all(self):                    # work.h: pieces on several processors, on one, without threads; two works that both want the crew, one after another, and stopped
+        d = tempfile.mkdtemp(dir=WORK)
+        write(d, 'T.PRJ', 'project "T"\ntype c\nforms 1\nmultitask 1\nfile "M.FRM"\nfile "T.C"\nmenu "File"\n item "Quit\\t^Q" click=app_quit\n')
+        write(d, 'M.FRM', '; SpIDE form\nform main "All" window 240 60 open=begin\nlabel said 16 16 208 16 "working"\n')
+        write(d, 'T.C', '''#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <form.h>
+#include <work.h>
+#include "FORMS.H"
+static WORK w[3]; static int left = 3, wrong; static char did[3][301];
+static void piece(int i, void *p)
+{
+    WORK *q = p; char *m = malloc(40 + i % 90), s[20]; volatile int k;
+    sprintf(s, "%d", i); strcpy(m, s); for (k = 0; k < 200 + i % 7 * 50; k++) ;
+    if (atoi(m) == i) did[(int)(long)q->data][i]++;
+    free(m); work_report(q, i / 3);
+}
+static long job(WORK *q)
+{
+    int n, i, bad = 0, me = (int)(long)q->data;
+    for (n = 1; n <= 3; n++)
+    {
+        work_all(n == 2 ? 1 : 300, piece, q);
+        for (i = 0; i < 301; i++) bad += did[me][i] != (i == 300 ? 0 : i == 0 ? n : n / 2 + n % 2);
+    }
+    work_all(0, piece, q); return bad;
+}
+static void ready(WORK *q)
+{
+    char s[60]; FILE *f; wrong += q->value != 0;
+    if (--left) return;
+    f = fopen("N.TXT", "w"); fprintf(f, "%d", work_processors()); fclose(f);
+    sprintf(s, "All done, %d wrong", wrong); ctl_set_text(&main_said, s);
+}
+void begin(FORM *f, CONTROL *c) { int i; work_parallel = 1; for (i = 0; i < 3; i++) work_start(&w[i], job, NULL, ready, (void *)(long)i); }
+''')
+        project(d, 'T.PRJ', 'X.PRG')
+        for env, many in ({}, '1'), ({'EMU_MINT': '1'}, '1'), ({'EMU_MINT': '1', 'EMU_THREADS': '20'}, '1'), ({'EMU_MINT': '1', 'EMU_THREADS': '20', 'EMU_CPUS': '4'}, '4'), ({'EMU_MINT': '1', 'EMU_THREADS': '1', 'EMU_CPUS': '3'}, '3'), ({'EMU_MINT': '1', 'EMU_THREADS': '700', 'EMU_CPUS': '2', 'EMU_CPU': '68030'}, '2'):
+            with self.subTest(env):
+                self.script(d, 'until All done\nexpect All done, 0 wrong\nkey ^Q\n', EMU_MULTI='1', **env)
+                with open(os.path.join(d, 'N.TXT')) as f: self.assertEqual(f.read(), many)
+                self.script(d, 'idle 2\nkey ^Q\n', EMU_MULTI='1', **env)      # the program ends in the middle of it
     def test_snapping(self):                    # the inside of a window begins at a multiple of 8, if the user wants it and the screen has bitplanes
         d = tempfile.mkdtemp(dir=WORK)
         write(d, 'T.PRJ', 'project "T"\ntype c\nforms 1\nmultitask 1\nfile "M.FRM"\nfile "T.C"\nmenu "File"\n item "Quit\\t^Q" click=app_quit\n')
@@ -387,6 +430,9 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
                 self.assertEqual({x & 7 for x in seen} == {0}, bool(snaps), seen); self.assertGreater(len(seen), 1)
         for env in {}, {'EMU_GLASS': '100', 'EMU_SCROLL': '1'}, {'EMU_GLASS': '100', 'EMU_SCROLL': '0'}:
             self.script(d, 'expect Line 8.\nabsent Line 9.\ndrag 414 166 414 200\nidle\nexpect Line 30.\nabsent Line 8.\ndrag 414 200 414 390\nidle\nexpect Line 70.\nclick 414 170\nidle\nabsent Line 70.\nkey ^Q\n', EMU_MULTI='1', **env)                # the thumb of a list: it follows at once, or at the end
+    def test_response(self):                    # apps/response: it can be made. Running it needs a real Atari or Hatari: it reads the timer chip
+        d = tempfile.mkdtemp(dir=WORK); a = os.path.join(TOP, 'apps', 'response'); lib = os.path.join(TOP, 'lib')
+        for c in ([SPCC, '-quiet', '-L' + lib, '-I' + lib, '-o', os.path.join(d, 'B.S'), 'RESPONSE.C', 'KEYS.S'], [SPASM, '-quiet', '-nosym', '-DSTACK=16384', '-Ftos', '-tos-flags=7', '-o', os.path.join(d, 'X.PRG'), os.path.join(d, 'B.S')]): r = run(c, a); self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1'))
     def test_sort_race(self):                   # apps/sortrace: six threads at the same time, one after another, stopped, and a system without threads
         d = self.built('../../apps/sortrace', 'SORTRACE.PRJ'); env = {'EMU_MULTI': '1', 'EMU_MINT': '1', 'EMU_LOOSE': '1'}
         self.script(d, 'clicktext Start\nexpect nobody waits\nidle 5\nclicktext Stop\nuntil Stopped\nclicktext Start\nuntil At the same time: all six\nexpect 1st: \nexpect 6th: \nkey ^Q\n', EMU_THREADS='20', **env)

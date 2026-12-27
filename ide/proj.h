@@ -28,7 +28,7 @@ enum { OP_HINTS = 1, OP_KEYS = 2, OP_THEMES = 4, OP_LOOKS = 8, OP_GLASS = 16, OP
 typedef struct { short type, x, y, w, h, flags, max, page, layout /* 0-3 left, centre, right, stretch; + 4 * top, middle, bottom, stretch */; long tag; char name[NAMELEN], text[240], click[NAMELEN], change[NAMELEN], draw[NAMELEN], over[NAMELEN], drop[NAMELEN], hint[96]; short glass /* 0 as usual, 1 see-through, 2 solid */; } Ctl;
 typedef struct { char name[NAMELEN], title[64], open[NAMELEN], close[NAMELEN], key[NAMELEN], done[NAMELEN], draw[NAMELEN], click[NAMELEN], load[NAMELEN], save[NAMELEN], drop[NAMELEN], resize[NAMELEN], move[NAMELEN], front[NAMELEN], iconify[NAMELEN], files[14], palette[14]; short color, pattern, tool, parts, glass; short block, sizable, remember /* 1 its place, 2 its contents */, kind, w, h, n; Ctl c[MAXCTL]; } Form;
 typedef struct { short kind; char text[40], click[NAMELEN], opens[NAMELEN]; short flags; } Menu;      /* opens: a form; flags: CF_DISABLED, CF_CHECKED at the start */
-typedef struct { char name[NAMELEN], version[14], about[160], init[NAMELEN]; short type, forms, kind, cpu, multitask, with, without /* OP_... */; short nfile; char file[MAXFILE][64]; short nmenu; Menu menu[MAXMENU]; } Proj;
+typedef struct { char name[NAMELEN], version[14], about[160], init[NAMELEN], early[NAMELEN]; short type, forms, kind, cpu, multitask, with, without /* OP_... */; short nfile; char file[MAXFILE][64]; short nmenu; Menu menu[MAXMENU]; } Proj;
 extern const char *const ct_name[CT_KINDS];
 const char *prj_load(Proj *p, const char *path);        /* NULL, or what is wrong */
 const char *prj_save(const Proj *p, const char *path);

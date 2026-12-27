@@ -493,6 +493,10 @@ void blink(FORM *f, CONTROL *c) { ctl_set(&main_led, !ctl_value(&main_led)); }
 app_every(500, blink);
 ```
 
+**A program that also works without windows.** A line `early NAME` in the project's file (after `init`) names a C routine, `void NAME(void)`, that runs before
+the program tells GEM about itself. It can look at `_argv`, do some work, and end with `exit()`; if it returns, the program goes on as always. FMUSE starts itself
+like that with `task_start`, once for each processor, to convert songs.
+
 **SVG for SpriNTtoMac.** If *Project > Settings* has *SVG for pictures* ticked (`with svg` in the project's file), and there is a `SAVE.SVG` in the same folder as
 `SAVE.IMG`, both go into the program. SpriNTtoMac shows the SVG, as sharp as the Mac's display is, in the place and size of the `.IMG`; all others show the `.IMG`. This is
 for images, icons, and the pictures of buttons and tool bars. The colour `currentColor` is that of the letters.
@@ -798,7 +802,8 @@ If the work has to ask something, `work_call(w, routine, p)` lets the program's 
 `malloc`, `sprintf`, `strtod` and opening files are safe in several threads at once. `strtok` and `rand` are not, and one file belongs to one thread.
 In a program built for the debugger the work is not a thread, so breakpoints in it are found.
 
-Threads of one program share one processor, on SpriNTtoMac as well: they keep a program alive, they do not make it faster.
+Threads of one program share one processor, on SpriNTtoMac as well, unless the program asks for more (*Several processors* below):
+they keep a program alive, they do not make it faster.
 `SPRTHRD.H` has SpriNT's own calls, with locks, conditions and semaphores. `examples/primes` is a whole program, and `apps` has two to look at:
 *Sort Race* (six threads at the same time, or one after another) and *On Time* (what SpriNT's real time priority is good for).
 
@@ -809,6 +814,38 @@ For short work a call of `app_poll()` now and then is enough. It redraws windows
 ```c
 for (i = 0; i < 1000; i++) { work(i); ctl_set(&main_done, i / 10); if (!app_poll()) return; }
 ```
+
+#### Several processors
+
+SpriNTtoMac can have several processors. `work_all` spreads work over them that falls into pieces of the same kind:
+
+```c
+static void row(int y, void *p)                 /* one piece */
+{
+    draw_row((PICTURE *)p, y);                  /* its own row only: no other piece writes there */
+}
+static long paint(WORK *w)
+{
+    work_all(200, row, w->data);                /* row(0) to row(199) in any order; back when all are done */
+    return 0;
+}
+
+work_parallel = 1;                              /* once, before work_start */
+work_start(&w, paint, show, ready, &picture);
+```
+
+On an ST, a Falcon or any machine with one processor `work_all` is a plain loop: it starts no thread and costs a function call for each piece.
+`work_processors()` says how many there are, 1 on those. Do not choose another way of working by the model of the machine.
+
+- Two pieces must not write to the same place. `x++` is three steps for two processors. If they have to share something, use a `thr_mutex`
+  from `<sprthrd.h>`: `thr_lock(&m); sum += mine; thr_unlock(&m);`. Hold it briefly, and never during `work_call`.
+- A piece should take a tenth of a millisecond at least. Give a row or a tile, not a dot.
+- `malloc`, files, `sprintf` and `work_report` are allowed in a piece. The AES, the VDI and files always run on the first processor:
+  pieces that mostly do those are not faster.
+- `work_parallel = 1` lets the work itself run on another processor than the windows. What both use then needs a `thr_mutex`. Leave it at 0
+  for a program that has none.
+
+A program that starts threads itself, with `spr_thread`, calls `work_threads()` before the first one. After that `malloc` and files are safe for all of them.
 
 ### Drawing
 

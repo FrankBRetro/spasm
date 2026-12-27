@@ -45,4 +45,12 @@ int work_start(WORK *w, long (*work)(WORK *w), void (*show)(WORK *w), void (*rea
 int work_report(WORK *w, int percent);          /* only in the work: how far it is. 0: stop now, and return. Call it a few times a second at least; show is called ten times a second at most */
 long work_call(WORK *w, long (*routine)(void *p), void *p);        /* only in the work: lets the first thread call a routine that uses windows, a question for example, and waits for what it returns. 0 if the program is ending */
 void work_stop(WORK *w);                        /* asks it to end. ready is called all the same, with w->stop 1: free there what it uses. The end of the program does this for all */
+
+/* Many pieces of the same kind: piece(0, p) to piece(n - 1, p), in any order, and on all processors at once if there are several (SpriNTtoMac). It returns when all of them are done.
+ * With one processor, or without threads, it is a plain loop: nothing is started, and nothing costs more than a call. Two pieces must not write to the same place, not even x++, without
+ * a thr_mutex (sprthrd.h). No windows, objects or pictures in there; files, malloc, sprintf and work_report are fine. Its stack has 16 KB. A piece should take a tenth of a millisecond at least. */
+void work_all(int n, void (*piece)(int i, void *p), void *p);
+int work_processors(void);                      /* how many there are for work_all: 1 on an ST */
+extern int work_parallel;                       /* 1 before work_start: the work may also run on another processor than the windows. Only if what they share has a thr_mutex: x++ is not one step any more then */
+void work_threads(void);                        /* before a program uses spr_thread itself: malloc and files become safe for several threads */
 #endif

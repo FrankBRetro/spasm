@@ -52,6 +52,7 @@ const char *prj_load(Proj *p, const char *path) {
         else if (!strcmp(w, "type")) { if (!word(&q, w, sizeof w)) e = bad("type expected", n); else if (!strcmp(w, "asm")) p->type = PT_ASM; else if (!strcmp(w, "c")) p->type = PT_C; else if (!strcmp(w, "mixed")) p->type = PT_MIXED; else if (!strcmp(w, "basic")) p->type = PT_BASIC; else e = bad("type is asm, c, mixed or basic", n); }
         else if (!strcmp(w, "cpu")) { int i; if (!word(&q, w, sizeof w)) *w = 0; for (i = 0; i < CPU_KINDS && strcmp(w, cpu_name[i]); i++) ; if (i == CPU_KINDS) e = bad("cpu is 68000, 68030, 68030+68882 or 68040", n); else p->cpu = (short)i; }
         else if (!strcmp(w, "init")) word(&q, p->init, NAMELEN);
+        else if (!strcmp(w, "early")) word(&q, p->early, NAMELEN);
         else if (!strcmp(w, "forms")) number(&q, &p->forms);
         else if (!strcmp(w, "kind")) { int i; if (!word(&q, w, sizeof w)) *w = 0; for (i = 0; i < PK_KINDS && strcmp(w, kind_name[i]); i++) ; if (i == PK_KINDS) e = bad("kind is form, document, documents, accessory or gem", n); else p->kind = (short)i; }
         else if (!strcmp(w, "multitask")) number(&q, &p->multitask);
@@ -78,7 +79,7 @@ static const char *keep_lines(const char *path, int dos, const char *e) {
 static void options(FILE *f, const char *w, int o) { int i; if (!o) return; fputs(w, f); for (i = 0; i < OP_KINDS; i++) if (o >> i & 1) fprintf(f, " %s", op_name[i]); fputc('\n', f); }
 const char *prj_save(const Proj *p, const char *path) {
     static const char *const t[] = { "asm", "c", "mixed", "basic" }; int dos = dos_lines(path); FILE *f = fopen(path, "w"); int i; if (!f) return "The file can't be written.";
-    fputs("; SpIDE project\nproject ", f); put_str(f, p->name); if (*p->version) { fputs("\nversion ", f); put_str(f, p->version); } if (*p->about) { fputs("\nabout ", f); put_str(f, p->about); } fprintf(f, "\ntype %s\nforms %d\n", t[p->type], p->forms); if (p->kind) fprintf(f, "kind %s\n", kind_name[p->kind]); if (p->multitask) fputs("multitask 1\n", f); if (p->cpu) fprintf(f, "cpu %s\n", cpu_name[p->cpu]); if (*p->init) fprintf(f, "init %s\n", p->init); options(f, "with", p->with); options(f, "without", p->without);
+    fputs("; SpIDE project\nproject ", f); put_str(f, p->name); if (*p->version) { fputs("\nversion ", f); put_str(f, p->version); } if (*p->about) { fputs("\nabout ", f); put_str(f, p->about); } fprintf(f, "\ntype %s\nforms %d\n", t[p->type], p->forms); if (p->kind) fprintf(f, "kind %s\n", kind_name[p->kind]); if (p->multitask) fputs("multitask 1\n", f); if (p->cpu) fprintf(f, "cpu %s\n", cpu_name[p->cpu]); if (*p->init) fprintf(f, "init %s\n", p->init); if (*p->early) fprintf(f, "early %s\n", p->early); options(f, "with", p->with); options(f, "without", p->without);
     for (i = 0; i < p->nfile; i++) { fputs("file ", f); put_str(f, p->file[i]); fputc('\n', f); }
     for (i = 0; i < p->nmenu; i++) { const Menu *m = &p->menu[i]; if (m->kind == MK_LINE) { fputs(" line\n", f); continue; } fputs(m->kind == MK_TITLE ? "menu " : " item ", f); put_str(f, m->text); if (*m->opens) fprintf(f, " open=%s", m->opens); if (*m->click) fprintf(f, " click=%s", m->click); if (m->flags & CF_DISABLED) fputs(" disabled", f); if (m->flags & CF_CHECKED) fputs(" checked", f); fputc('\n', f); }
     return keep_lines(path, dos, closed(f));
@@ -235,7 +236,7 @@ static const char *generate(const Proj *p, const char *dir, const char *lib, int
     f = malloc(sizeof *f); if (!f) return "Not enough memory.";
     sprintf(path, "%sFORMS.S", dir); s = fopen(path, "w"); sprintf(path, "%sFORMS.H", dir); h = fopen(path, "w"); if (!s || !h) { free(f); return "FORMS.S or FORMS.H can't be written."; }
     for (i = 0; i < p->nfile && !has_ext(p->file[i], ".BAS"); i++) ;
-    fprintf(s, "; made by SpIDE from the project's forms: changes here are lost\n\tsection\ttext\n_main:%s\tjmp\t_app_run\n\tsection\tdata\n\teven\n", i < p->nfile ? "\tjsr\t_b_start\n" : "");
+    fputs("; made by SpIDE from the project's forms: changes here are lost\n\tsection\ttext\n_main:\n", s); if (*p->early) fprintf(s, "\tjsr\t_%s\n", p->early); fprintf(s, "%s\tjmp\t_app_run\n\tsection\tdata\n\teven\n", i < p->nfile ? "\tjsr\t_b_start\n" : "");
     fputs("/* made by SpIDE from the project's forms: changes here are lost */\n#ifndef FORMS_H\n#define FORMS_H\n#include <form.h>\n", h); if (ex) fputs("#include \"EXPORTS.H\"\n", h);
     for (i = 0; i < p->nfile; i++) if (has_ext(p->file[i], ".FRM")) {
         sprintf(path, "%s%s", dir, p->file[i]); e = frm_load(f, path); if (e) { static char m[200]; sprintf(m, "%s: %s", p->file[i], e); fclose(s); fclose(h); free(f); return m; }

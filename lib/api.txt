@@ -419,6 +419,9 @@ int work_start(WORK *w, long (*work)(WORK *w), void (*show)(WORK *w), void (*rea
 int work_report(WORK *w, int percent);|In the work: says how far it is. Call it a few times a second.|percent=0 to 100, or any number|=0: stop now, and return
 long work_call(WORK *w, long (*routine)(void *p), void *p);|In the work: lets the first thread call a routine that uses windows, a question for example, and waits for it.|routine=what to call|p=what it gets|=what the routine returned; 0 if the program is ending
 void work_stop(WORK *w);|Asks the work to end; ready is called with w->stop 1.
+void work_all(int n, void (*piece)(int i, void *p), void *p);|Does many pieces of the same kind, on all processors at once if there are several; a plain loop on an ST. It returns when all are done.|n=how many pieces|piece=your routine for one of them, i from 0 to n - 1; two pieces must not write to the same place|p=your own, for each piece
+int work_processors(void);|Tells how many processors work_all has.|=1 on an ST
+void work_threads(void);|Call it before a program uses spr_thread itself: malloc and files are then safe in several threads.
 @Threads, only with SpriNT|SPRTHRD.H
 +m=a thr_mutex of your own, 0 at the start
 +c=a thr_cond of your own, 0 at the start

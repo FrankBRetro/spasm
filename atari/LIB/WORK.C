@@ -4,11 +4,15 @@
 #include <formlow.h>
 #include <tos.h>
 #include <stdlib.h>
+#include <string.h>
 
+#define THREAD_PARALLEL 2                       /* SpriNTtoMac: the threads of this program may run on several processors at the same time. Other systems do not look at it */
+enum { CREW = 15 };                             /* as many threads at most help the one that calls work_all */
 enum { MESSAGE = 0x7057, SHOW = 1, READY = 2, CALL = 3, STACK = 16384, PATIENCE = 5000, BETWEEN = 20 };       /* thousandths of a second; ticks of 5 ms */
 
 static WORK *all;
-static thr_mutex library;
+static thr_mutex library, telling;
+int work_parallel;
 static short ready_to_go, me;
 static volatile short ending;
 static int (*before)(short *m);
@@ -27,6 +31,15 @@ static void one_at_a_time(int on)
     }
 }
 
+/* it stays: a thread that the program has started itself may still be there when the last WORK is over */
+void work_threads(void)
+{
+    if (!_lib_lock)
+    {
+        _lib_lock = one_at_a_time;
+    }
+}
+
 static void say(WORK *w, int what)
 {
     short m[8];
@@ -41,6 +54,7 @@ static void say(WORK *w, int what)
 }
 
 /* a thread begins here */
+long thr_swap(volatile long *p, long n);        /* sprthr.s: in one step, on a 68000 too */
 void _thread_fpu(void); short *_aes_array(void);
 
 static long body(void *p)
@@ -91,10 +105,6 @@ static void finish(WORK *w, long ms)
     forget(w);
     w->value = v;
     w->running = 0;
-    if (!all && _lib_lock == one_at_a_time)
-    {
-        _lib_lock = 0;                          /* nobody else is there now */
-    }
     if (w->ready)
     {
         w->ready(w);
@@ -182,9 +192,9 @@ int work_start(WORK *w, long (*work)(WORK *w), void (*show)(WORK *w), void (*rea
         }
         w->next = all;
         all = w;
-        _lib_lock = one_at_a_time;
+        work_threads();
         w->thread = -1;                         /* it may be faster than we are. Its number is there before we read its messages */
-        id = spr_thread(body, w, 0, w->stack ? w->stack : STACK, 0);
+        id = spr_thread(body, w, 0, w->stack ? w->stack : STACK, work_parallel ? THREAD_PARALLEL : 0);
         if (id > 0)
         {
             w->thread = (short)id;
@@ -192,10 +202,6 @@ int work_start(WORK *w, long (*work)(WORK *w), void (*show)(WORK *w), void (*rea
         }
         w->thread = 0;
         forget(w);
-        if (!all)
-        {
-            _lib_lock = 0;
-        }
     }
     graf_mouse(BUSYBEE, NULL);
     last_look = Supexec(ticks);
@@ -214,15 +220,25 @@ int work_report(WORK *w, int percent)
     long now;
     if (w->thread)
     {
+        int now_is_it = 0;
         w->percent = (short)percent;
         if (!w->stop && w->show && !w->told)    /* one message at a time: there is only room for eight */
         {
             now = Supexec(ticks);
             if (now - w->last >= BETWEEN || now < w->last)
             {
-                w->last = now;
-                w->told = 1;
-                say(w, SHOW);
+                thr_lock(&telling);             /* those of a crew can be here together */
+                if (!w->told)
+                {
+                    w->last = now;
+                    w->told = 1;
+                    now_is_it = 1;
+                }
+                thr_unlock(&telling);
+                if (now_is_it)
+                {
+                    say(w, SHOW);
+                }
             }
         }
         return !w->stop;
@@ -276,4 +292,109 @@ void work_stop(WORK *w)
     {
         w->stop = 1;
     }
+}
+
+/* ---- many pieces: a crew ---- */
+
+static struct
+{
+    thr_mutex lock, taken;                      /* taken: somebody has the crew */
+    thr_cond go, over;
+    int next, all, left;                        /* pieces: the next one, how many, and how many are not done */
+    void (*piece)(int i, void *p);
+    void *p;
+    int members, asked;
+} crew;
+
+int work_processors(void)
+{
+    static int n;
+    if (!n)
+    {
+        n = 1;
+        if (thr_there() && !_debugged)
+        {
+            char b[1000], *p;
+            long h = Fopen("U:\\KERN\\cpus", 0), k; /* a line for each of them. Without that file there is one */
+            if (h >= 0)
+            {
+                k = Fread((int)h, sizeof(b) - 1, b);
+                Fclose((int)h);
+                b[k > 0 ? k : 0] = 0;
+                for (p = b, k = 0; (p = strstr(p, "cpu")) != NULL; p += 3)
+                {
+                    k++;
+                }
+                n = k < 1 ? 1 : k > CREW + 1 ? CREW + 1 : (int)k;
+            }
+        }
+    }
+    return n;
+}
+
+/* with the lock: does pieces until none is left to begin */
+static void take(void)
+{
+    while (crew.next < crew.all)
+    {
+        int i = crew.next++;
+        void (*piece)(int i, void *p) = crew.piece;
+        void *p = crew.p;
+        thr_unlock(&crew.lock);
+        piece(i, p);
+        thr_lock(&crew.lock);
+        if (!--crew.left)
+        {
+            thr_broadcast(&crew.over);
+        }
+    }
+}
+
+static long member(void *p)
+{
+    (void)p;
+    _thread_fpu();
+    thr_lock(&crew.lock);
+    for (;;)                                    /* they end with the program */
+    {
+        take();
+        thr_wait(&crew.go, &crew.lock, THR_FOREVER);
+    }
+    return 0;
+}
+
+void work_all(int n, void (*piece)(int i, void *p), void *p)
+{
+    int i, others = work_processors() - 1;
+    if (others < 1 || n < 2 || thr_swap(&crew.taken.v, 1))      /* one processor, or a crew that has work: then without it */
+    {
+        for (i = 0; i < n; i++)
+        {
+            piece(i, p);
+        }
+        return;
+    }
+    if (!crew.asked)
+    {
+        crew.asked = 1;
+        work_threads();
+        while (crew.members < others && spr_thread(member, NULL, NULL, STACK, THREAD_PARALLEL) > 0)
+        {
+            crew.members++;
+        }
+    }
+    thr_lock(&crew.lock);
+    crew.piece = piece;
+    crew.p = p;
+    crew.left = n;
+    crew.next = 0;
+    crew.all = n;
+    thr_broadcast(&crew.go);
+    take();
+    while (crew.left)
+    {
+        thr_wait(&crew.over, &crew.lock, THR_FOREVER);
+    }
+    thr_unlock(&crew.lock);
+    thr_unlock(&crew.taken);
 }
