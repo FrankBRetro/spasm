@@ -430,6 +430,24 @@ void begin(FORM *f, CONTROL *c) { int i; work_parallel = 1; for (i = 0; i < 3; i
                 self.assertEqual({x & 7 for x in seen} == {0}, bool(snaps), seen); self.assertGreater(len(seen), 1)
         for env in {}, {'EMU_GLASS': '100', 'EMU_SCROLL': '1'}, {'EMU_GLASS': '100', 'EMU_SCROLL': '0'}:
             self.script(d, 'expect Line 8.\nabsent Line 9.\ndrag 414 166 414 200\nidle\nexpect Line 30.\nabsent Line 8.\ndrag 414 200 414 390\nidle\nexpect Line 70.\nclick 414 170\nidle\nabsent Line 70.\nkey ^Q\n', EMU_MULTI='1', **env)                # the thumb of a list: it follows at once, or at the end
+    def test_waiting(self):                     # app_waiting: a drawing that takes long stops for a key, a click and a message, and none of them is lost
+        d = tempfile.mkdtemp(dir=WORK)
+        write(d, 'T.PRJ', 'project "T"\ntype c\nforms 1\nmultitask 1\nfile "M.FRM"\nfile "T.C"\nmenu "File"\n item "Quit\\t^Q" click=app_quit\n')
+        write(d, 'M.FRM', '; SpIDE form\nform main "Wait" window 240 80 open=begin key=on_key\nlabel said 16 16 208 16 "working"\nbutton go 16 48 80 20 "Press" click=on_go\n')
+        write(d, 'T.C', '''#include <stdio.h>
+#include <form.h>
+#include <tos.h>
+#include "FORMS.H"
+static int keys, clicks, stops, rounds;
+static void show(void) { char s[60]; sprintf(s, "keys %d clicks %d stops %d", keys, clicks, stops > 9 ? 9 : stops); ctl_set_text(&main_said, s); }
+void on_key(FORM *f, CONTROL *c) { if ((f->keycode & 255) == 'a') { keys++; f->keycode = 0; show(); } }
+void on_go(FORM *f, CONTROL *c) { clicks++; show(); }
+static void tick(FORM *f, CONTROL *c) { long i; rounds++; for (i = 0; i < 400000 && !app_waiting(); i++) ; if (i < 400000) stops++; }
+void begin(FORM *f, CONTROL *c) { app_every(50, tick); }
+''')
+        project(d, 'T.PRJ', 'X.PRG')
+        for env in {}, {'EMU_MULTI': '1'}, {'EMU_MULTI': '1', 'EMU_MINT': '1', 'EMU_THREADS': '20'}:
+            with self.subTest(env): self.script(d, 'idle 2\nkey a\nidle 2\nkey a\nclicktext Press\nidle 2\nkey a\nidle 3\nexpect keys 3 clicks 1 stops\nkey ^Q\n', **env)
     def test_response(self):                    # apps/response: it can be made. Running it needs a real Atari or Hatari: it reads the timer chip
         d = tempfile.mkdtemp(dir=WORK); a = os.path.join(TOP, 'apps', 'response'); lib = os.path.join(TOP, 'lib')
         for c in ([SPCC, '-quiet', '-L' + lib, '-I' + lib, '-o', os.path.join(d, 'B.S'), 'RESPONSE.C', 'KEYS.S'], [SPASM, '-quiet', '-nosym', '-DSTACK=16384', '-Ftos', '-tos-flags=7', '-o', os.path.join(d, 'X.PRG'), os.path.join(d, 'B.S')]): r = run(c, a); self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1'))
@@ -476,7 +494,7 @@ void begin(FORM *f, CONTROL *c) { int i; work_parallel = 1; for (i = 0; i < 3; i
         look = 'type %s\nkey Help\nexpect Shows a message\nkey Return'
         for mode, ext, word, want in ('', 'C', 'app_say', ['app_say(text);', 'f->result is']), ('BASIC', 'BAS', 'SAY', ['SAY a$', "' a$: the text"]), ('Assembler', 'S', 'app_say', ['jsr\t_app_say', '-(sp)\t; text: what to say', '; 4(sp) = f']):
             with self.subTest(mode or 'C'):
-                f = self.ide('menus.txt', mode=mode, code=('type char *text = "Hi";\nkey Return\n' if ext == 'C' else '') + look % word); s = f('MEN.' + ext); p = f('MEN.PRJ')
+                f = self.ide('menus.txt', **({'EMU_LOWMEM': '1'} if ext == 'S' else {}), mode=mode, code=('type char *text = "Hi";\nkey Return\n' if ext == 'C' else '') + look % word); s = f('MEN.' + ext); p = f('MEN.PRJ')
                 for t in want: self.assertIn(t, s)
                 self.assertIn(' item "Preferences..." open=prefs click=menu_preferences checked\n line\n item "Quit', p); self.assertIn('version "1.0.5"', p); self.assertIn('modal settings done=prefs_done', f('PREFS.FRM')); self.assertIn('prefs.name=Fred', f('MEN.INF'))
     def test_ide_mixed(self): f = self.ide('mixed.txt'); self.assertIn('twice', f('MORE.BAS')); self.assertIn('kind gem', f('../../CLIPBRD/HAND/HAND.PRJ')); self.assertIn('PROCEDURE main_button1_click', f('../../LIB/ASKS/MORE.BAS')); self.assertIn('const char *greeting(const char *name, int n);', f('EXPORTS.H'))

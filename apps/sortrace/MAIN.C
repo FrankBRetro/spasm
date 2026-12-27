@@ -37,9 +37,14 @@ static int racing, ready_ones, turns;           /* turns: one after another */
 static long started;
 static volatile long rate = 40;                 /* steps in a second; 0: as fast as it goes */
 
-static long ticks(void)
+static long clock200(void)
 {
     return *(volatile long *)0x4ba;
+}
+
+static long ticks(void)
+{
+    return Supexec(clock200);
 }
 
 /* ---- in the threads ---- */

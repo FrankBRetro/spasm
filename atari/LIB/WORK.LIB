@@ -1,4 +1,8 @@
-spcc1 9149
+spcc1 9331
+10_work_nice
+	even
+_work_nice:
+	dc.l	5
 00_one_at_a_time_s887
 _one_at_a_time_s887:
 	link	a6,#0
@@ -59,6 +63,14 @@ _body_s887:
 	movem.l	a2,-(sp)
 	move.l	8(a6),a2
 	jsr	__thread_fpu
+	tst.l	_work_nice
+	beq	.l8
+	move.l	_work_nice,-(sp)
+	jsr	_spr_thread_self
+	move.l	d0,-(sp)
+	jsr	_Prenice
+	add.l	#8,sp
+.l8:
 	move.l	a2,-(sp)
 	move.l	22(a2),d0
 	move.l	d0,a0
@@ -66,12 +78,12 @@ _body_s887:
 	add.l	#4,sp
 	move.l	d0,-8(a6)
 	tst.w	_ending_s887
-	bne	.l8
+	bne	.l9
 	move.l	#2,-(sp)
 	move.l	a2,-(sp)
 	jsr	_say_s887
 	add.l	#8,sp
-.l8:
+.l9:
 	move.l	-8(a6),d0
 .l7:
 	movem.l	(sp)+,a2
@@ -83,32 +95,32 @@ _forget_s887:
 	movem.l	a2-a3,-(sp)
 	move.l	8(a6),a3
 	move.l	#_all_s887,a2
-	bra	.l13
-.l12:
-.l10:
+	bra	.l14
+.l13:
+.l11:
 	move.l	(a2),d0
 	add.l	#18,d0
 	move.l	d0,a2
-.l13:
-	tst.l	(a2)
-	beq	.l14
-	move.l	(a2),d0
-	cmp.l	a3,d0
-	bne	.l12
 .l14:
-.l9:
 	tst.l	(a2)
 	beq	.l15
-	move.l	18(a3),(a2)
+	move.l	(a2),d0
+	cmp.l	a3,d0
+	bne	.l13
 .l15:
-.l11:
+.l10:
+	tst.l	(a2)
+	beq	.l16
+	move.l	18(a3),(a2)
+.l16:
+.l12:
 	movem.l	(sp)+,a2-a3
 	unlk	a6
 	rts
 00_ticks_s887
 _ticks_s887:
 	move.l	$4ba,d0
-.l16:
+.l17:
 	rts
 00_answer_s887
 _answer_s887:
@@ -121,7 +133,7 @@ _answer_s887:
 	pea	46(a2)
 	jsr	_spr_wakeup
 	add.l	#8,sp
-.l17:
+.l18:
 	movem.l	(sp)+,a2
 	unlk	a6
 	rts
@@ -140,26 +152,26 @@ _finish_s887:
 	add.l	#12,sp
 	move.l	d0,d3
 	cmp.l	#-320,d3
-	beq	.l20
+	beq	.l21
 	cmp.l	#-326,d3
-	bne	.l19
+	bne	.l20
+.l21:
+	bra	.l19
 .l20:
-	bra	.l18
-.l19:
 	move.l	a2,-(sp)
 	jsr	_forget_s887
 	add.l	#4,sp
 	move.l	-4(a6),4(a2)
 	move.w	#0,12(a2)
 	tst.l	30(a2)
-	beq	.l21
+	beq	.l22
 	move.l	a2,-(sp)
 	move.l	30(a2),d0
 	move.l	d0,a0
 	jsr	(a0)
 	add.l	#4,sp
-.l21:
-.l18:
+.l22:
+.l19:
 	movem.l	(sp)+,d3/a2
 	unlk	a6
 	rts
@@ -169,13 +181,13 @@ _message_s887:
 	movem.l	a2-a4,-(sp)
 	move.l	8(a6),a4
 	cmp.w	#28759,(a4)
-	bne	.l25
+	bne	.l26
 	move.w	2(a4),d0
 	ext.l	d0
 	move.w	_me_s887,d1
 	ext.l	d1
 	cmp.l	d1,d0
-	bne	.l25
+	bne	.l26
 	move.w	8(a4),d0
 	ext.l	d0
 	and.l	#$ffff,d0
@@ -188,40 +200,40 @@ _message_s887:
 	or.l	d1,d0
 	move.l	d0,a3
 	move.l	_all_s887,a2
-	bra	.l27
-.l26:
-.l23:
-	move.l	18(a2),a2
+	bra	.l28
 .l27:
-	move.l	a2,d0
-	tst.l	d0
-	beq	.l28
-	cmp.l	a3,a2
-	bne	.l26
+.l24:
+	move.l	18(a2),a2
 .l28:
-.l22:
 	move.l	a2,d0
 	tst.l	d0
 	beq	.l29
+	cmp.l	a3,a2
+	bne	.l27
+.l29:
+.l23:
+	move.l	a2,d0
+	tst.l	d0
+	beq	.l30
 	cmp.w	#1,10(a4)
-	bne	.l29
+	bne	.l30
 	move.w	#0,34(a2)
 	tst.l	26(a2)
-	beq	.l30
+	beq	.l31
 	tst.w	10(a2)
-	bne	.l30
+	bne	.l31
 	move.l	a2,-(sp)
 	move.l	26(a2),d0
 	move.l	d0,a0
 	jsr	(a0)
 	add.l	#4,sp
+.l31:
 .l30:
-.l29:
 	move.l	a2,d0
 	tst.l	d0
-	beq	.l31
+	beq	.l32
 	cmp.w	#3,10(a4)
-	bne	.l31
+	bne	.l32
 	move.l	42(a2),-(sp)
 	move.l	38(a2),d0
 	move.l	d0,a0
@@ -231,32 +243,32 @@ _message_s887:
 	move.l	a2,-(sp)
 	jsr	_answer_s887
 	add.l	#8,sp
-.l31:
+.l32:
 	move.l	a2,d0
 	tst.l	d0
-	beq	.l32
+	beq	.l33
 	cmp.w	#2,10(a4)
-	bne	.l32
+	bne	.l33
 	move.l	#-1,-(sp)
 	move.l	a2,-(sp)
 	jsr	_finish_s887
 	add.l	#8,sp
-.l32:
+.l33:
 	move.l	#1,d0
-	bra	.l24
-.l25:
+	bra	.l25
+.l26:
 	tst.l	_before_s887
-	beq	.l33
+	beq	.l34
 	move.l	a4,-(sp)
 	move.l	_before_s887,d0
 	move.l	d0,a0
 	jsr	(a0)
 	add.l	#4,sp
-	bra	.l34
-.l33:
-	move.l	#0,d0
+	bra	.l35
 .l34:
-.l24:
+	move.l	#0,d0
+.l35:
+.l25:
 	movem.l	(sp)+,a2-a4
 	unlk	a6
 	rts
@@ -266,38 +278,38 @@ _leave_s887:
 	movem.l	a2-a3,-(sp)
 	move.w	#1,_ending_s887
 	move.l	_all_s887,a2
-	bra	.l41
-.l40:
-	move.w	#1,10(a2)
-.l36:
-	move.l	18(a2),a2
+	bra	.l42
 .l41:
+	move.w	#1,10(a2)
+.l37:
+	move.l	18(a2),a2
+.l42:
 	move.l	a2,d0
 	tst.l	d0
-	bne	.l40
-.l35:
+	bne	.l41
+.l36:
 	move.l	_all_s887,a2
-	bra	.l43
-.l42:
+	bra	.l44
+.l43:
 	move.l	18(a2),a3
 	move.l	#5000,-(sp)
 	move.l	a2,-(sp)
 	jsr	_finish_s887
 	add.l	#8,sp
-.l38:
+.l39:
 	move.l	a3,a2
-.l43:
+.l44:
 	move.l	a2,d0
 	tst.l	d0
-	bne	.l42
-.l37:
+	bne	.l43
+.l38:
 	tst.l	_after_s887
-	beq	.l44
+	beq	.l45
 	move.l	_after_s887,d0
 	move.l	d0,a0
 	jsr	(a0)
-.l44:
-.l39:
+.l45:
+.l40:
 	movem.l	(sp)+,a2-a3
 	unlk	a6
 	rts
@@ -309,13 +321,13 @@ _work_start:
 	move.l	8(a6),a2
 	move.l	#-1,d3
 	tst.w	12(a2)
-	bne	.l47
+	bne	.l48
 	tst.w	_ending_s887
-	beq	.l46
-.l47:
+	beq	.l47
+.l48:
 	move.l	#0,d0
-	bra	.l45
-.l46:
+	bra	.l46
+.l47:
 	move.l	12(a6),22(a2)
 	move.l	16(a6),26(a2)
 	move.l	a3,30(a2)
@@ -330,11 +342,11 @@ _work_start:
 	move.w	#1,12(a2)
 	jsr	_thr_there
 	tst.l	d0
-	beq	.l48
+	beq	.l49
 	tst.w	__debugged
-	bne	.l48
-	tst.w	_ready_to_go_s887
 	bne	.l49
+	tst.w	_ready_to_go_s887
+	bne	.l50
 	move.w	#1,_ready_to_go_s887
 	jsr	__aes_array
 	move.l	d0,a0
@@ -346,26 +358,26 @@ _work_start:
 	move.l	_hook_end,_after_s887
 	move.l	#_message_s887,_hook_first
 	move.l	#_leave_s887,_hook_end
-.l49:
+.l50:
 	move.l	_all_s887,18(a2)
 	move.l	a2,_all_s887
 	jsr	_work_threads
 	move.w	#-1,36(a2)
 	tst.l	_work_parallel
-	beq	.l50
+	beq	.l51
 	move.l	#2,d0
-	bra	.l51
-.l50:
-	move.l	#0,d0
+	bra	.l52
 .l51:
+	move.l	#0,d0
+.l52:
 	move.l	d0,-(sp)
 	tst.l	14(a2)
-	beq	.l52
+	beq	.l53
 	move.l	14(a2),d0
-	bra	.l53
-.l52:
-	move.l	#16384,d0
+	bra	.l54
 .l53:
+	move.l	#16384,d0
+.l54:
 	move.l	d0,-(sp)
 	move.l	#0,-(sp)
 	move.l	a2,-(sp)
@@ -374,18 +386,18 @@ _work_start:
 	add.l	#20,sp
 	move.l	d0,d3
 	tst.l	d3
-	ble	.l54
+	ble	.l55
 	move.l	d3,d0
 	ext.l	d0
 	move.w	d0,36(a2)
 	move.l	#1,d0
-	bra	.l45
-.l54:
+	bra	.l46
+.l55:
 	move.w	#0,36(a2)
 	move.l	a2,-(sp)
 	jsr	_forget_s887
 	add.l	#4,sp
-.l48:
+.l49:
 	move.l	#0,-(sp)
 	move.l	#2,-(sp)
 	jsr	_graf_mouse
@@ -407,15 +419,15 @@ _work_start:
 	add.l	#8,sp
 	move.l	a3,d0
 	tst.l	d0
-	beq	.l55
+	beq	.l56
 	move.l	a2,-(sp)
 	move.l	a3,d0
 	move.l	d0,a0
 	jsr	(a0)
 	add.l	#4,sp
-.l55:
+.l56:
 	move.l	#1,d0
-.l45:
+.l46:
 	movem.l	(sp)+,d3/a2-a3
 	unlk	a6
 	rts
@@ -426,17 +438,17 @@ _work_report:
 	move.l	12(a6),d4
 	move.l	8(a6),a2
 	tst.w	36(a2)
-	beq	.l57
+	beq	.l58
 	move.l	#0,d5
 	move.l	d4,d0
 	ext.l	d0
 	move.w	d0,8(a2)
 	tst.w	10(a2)
-	bne	.l58
+	bne	.l59
 	tst.l	26(a2)
-	beq	.l58
+	beq	.l59
 	tst.w	34(a2)
-	bne	.l58
+	bne	.l59
 	move.l	#_ticks_s887,-(sp)
 	jsr	_Supexec
 	add.l	#4,sp
@@ -444,39 +456,39 @@ _work_report:
 	move.l	d3,d0
 	sub.l	54(a2),d0
 	cmp.l	#20,d0
-	bge	.l60
+	bge	.l61
 	cmp.l	54(a2),d3
-	bge	.l59
-.l60:
+	bge	.l60
+.l61:
 	move.l	#_telling_s887,-(sp)
 	jsr	_thr_lock
 	add.l	#4,sp
 	tst.w	34(a2)
-	bne	.l61
+	bne	.l62
 	move.l	d3,54(a2)
 	move.w	#1,34(a2)
 	move.l	#1,d5
-.l61:
+.l62:
 	move.l	#_telling_s887,-(sp)
 	jsr	_thr_unlock
 	add.l	#4,sp
 	tst.l	d5
-	beq	.l62
+	beq	.l63
 	move.l	#1,-(sp)
 	move.l	a2,-(sp)
 	jsr	_say_s887
 	add.l	#8,sp
-.l62:
+.l63:
+.l60:
 .l59:
-.l58:
 	tst.w	10(a2)
-	bne	.l63
+	bne	.l64
 	moveq	#1,d0
-	bra	.l64
-.l63:	moveq	#0,d0
-.l64:
-	bra	.l56
-.l57:
+	bra	.l65
+.l64:	moveq	#0,d0
+.l65:
+	bra	.l57
+.l58:
 	move.l	#_ticks_s887,-(sp)
 	jsr	_Supexec
 	add.l	#4,sp
@@ -484,40 +496,40 @@ _work_report:
 	move.l	d3,d0
 	sub.l	_last_look_s887,d0
 	cmp.l	#20,d0
-	blt	.l65
+	blt	.l66
 	tst.w	10(a2)
-	bne	.l65
+	bne	.l66
 	move.l	d4,d0
 	ext.l	d0
 	move.w	d0,8(a2)
 	tst.l	26(a2)
-	beq	.l66
+	beq	.l67
 	move.l	a2,-(sp)
 	move.l	26(a2),d0
 	move.l	d0,a0
 	jsr	(a0)
 	add.l	#4,sp
-.l66:
+.l67:
 	jsr	_app_poll
 	tst.l	d0
-	bne	.l67
+	bne	.l68
 	move.w	#1,10(a2)
-.l67:
+.l68:
 	move.l	#_ticks_s887,-(sp)
 	jsr	_Supexec
 	add.l	#4,sp
 	move.l	d0,_last_look_s887
-.l65:
+.l66:
 	move.l	d4,d0
 	ext.l	d0
 	move.w	d0,8(a2)
 	tst.w	10(a2)
-	bne	.l68
+	bne	.l69
 	moveq	#1,d0
-	bra	.l69
-.l68:	moveq	#0,d0
-.l69:
-.l56:
+	bra	.l70
+.l69:	moveq	#0,d0
+.l70:
+.l57:
 	movem.l	(sp)+,d3-d5/a2
 	unlk	a6
 	rts
@@ -527,45 +539,45 @@ _work_call:
 	movem.l	a2,-(sp)
 	move.l	8(a6),a2
 	tst.w	36(a2)
-	bne	.l73
+	bne	.l74
 	move.l	16(a6),-(sp)
 	move.l	12(a6),d0
 	move.l	d0,a0
 	jsr	(a0)
 	add.l	#4,sp
-	bra	.l72
-.l73:
+	bra	.l73
+.l74:
 	move.l	12(a6),38(a2)
 	move.l	16(a6),42(a2)
 	move.l	#0,46(a2)
 	tst.w	_ending_s887
-	beq	.l74
+	beq	.l75
 	move.l	#0,d0
-	bra	.l72
-.l74:
+	bra	.l73
+.l75:
 	move.l	#3,-(sp)
 	move.l	a2,-(sp)
 	jsr	_say_s887
 	add.l	#8,sp
-	bra	.l76
-.l75:
+	bra	.l77
+.l76:
 	tst.w	_ending_s887
-	beq	.l77
+	beq	.l78
 	move.l	#0,d0
-	bra	.l72
-.l77:
+	bra	.l73
+.l78:
 	move.l	#200,-(sp)
 	move.l	#0,-(sp)
 	pea	46(a2)
 	jsr	_spr_wait
 	add.l	#12,sp
-.l71:
-.l76:
-	tst.l	46(a2)
-	beq	.l75
-.l70:
-	move.l	50(a2),d0
 .l72:
+.l77:
+	tst.l	46(a2)
+	beq	.l76
+.l71:
+	move.l	50(a2),d0
+.l73:
 	movem.l	(sp)+,a2
 	unlk	a6
 	rts
@@ -577,12 +589,12 @@ _work_stop:
 	move.w	(a0),d0
 	ext.l	d0
 	tst.l	d0
-	beq	.l79
+	beq	.l80
 	move.l	8(a6),a0
 	lea	10(a0),a0
 	move.w	#1,(a0)
+.l80:
 .l79:
-.l78:
 	unlk	a6
 	rts
 20_n_L987
@@ -593,20 +605,20 @@ _work_processors:
 	link	a6,#-1012
 	movem.l	d3-d4/a2,-(sp)
 	tst.l	_n_L987
-	bne	.l83
+	bne	.l84
 	move.l	#1,_n_L987
 	jsr	_thr_there
 	tst.l	d0
-	beq	.l84
+	beq	.l85
 	tst.w	__debugged
-	bne	.l84
+	bne	.l85
 	move.l	#0,-(sp)
 	move.l	#S887_1,-(sp)
 	jsr	_Fopen
 	add.l	#8,sp
 	move.l	d0,d4
 	tst.l	d4
-	blt	.l85
+	blt	.l86
 	pea	-1000(a6)
 	move.l	#999,-(sp)
 	move.l	d4,-(sp)
@@ -617,12 +629,12 @@ _work_processors:
 	jsr	_Fclose
 	add.l	#4,sp
 	tst.l	d3
-	ble	.l86
+	ble	.l87
 	move.l	d3,d0
-	bra	.l87
-.l86:
-	move.l	#0,d0
+	bra	.l88
 .l87:
+	move.l	#0,d0
+.l88:
 	lea	-1000(a6),a0
 	add.l	d0,a0
 	move.b	#0,(a0)
@@ -630,39 +642,39 @@ _work_processors:
 	move.l	a0,d0
 	move.l	d0,a2
 	move.l	#0,d3
-	bra	.l89
-.l88:
-	add.l	#1,d3
-.l81:
-	add.l	#3,a2
+	bra	.l90
 .l89:
+	add.l	#1,d3
+.l82:
+	add.l	#3,a2
+.l90:
 	move.l	#S887_2,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strstr
 	add.l	#8,sp
 	move.l	d0,a2
 	tst.l	d0
-	bne	.l88
-.l80:
+	bne	.l89
+.l81:
 	cmp.l	#1,d3
-	bge	.l90
+	bge	.l91
 	move.l	#1,d0
-	bra	.l91
-.l90:
-	cmp.l	#16,d3
-	ble	.l92
-	move.l	#16,d0
-	bra	.l93
-.l92:
-	move.l	d3,d0
-.l93:
+	bra	.l92
 .l91:
+	cmp.l	#16,d3
+	ble	.l93
+	move.l	#16,d0
+	bra	.l94
+.l93:
+	move.l	d3,d0
+.l94:
+.l92:
 	move.l	d0,_n_L987
+.l86:
 .l85:
 .l84:
-.l83:
 	move.l	_n_L987,d0
-.l82:
+.l83:
 	movem.l	(sp)+,d3-d4/a2
 	unlk	a6
 	rts
@@ -674,8 +686,8 @@ S887_2:	dc.b	99,112,117,0
 _take_s887:
 	link	a6,#-12
 	movem.l	d3/a2-a3,-(sp)
-	bra	.l98
-.l97:
+	bra	.l99
+.l98:
 	move.l	_crew_s887+16,d0
 	add.l	#1,_crew_s887+16
 	move.l	d0,d3
@@ -696,18 +708,18 @@ _take_s887:
 	sub.l	#1,_crew_s887+24
 	move.l	_crew_s887+24,d0
 	tst.l	d0
-	bne	.l99
+	bne	.l100
 	move.l	#_crew_s887+12,-(sp)
 	jsr	_thr_broadcast
 	add.l	#4,sp
+.l100:
+.l96:
 .l99:
-.l95:
-.l98:
 	move.l	_crew_s887+16,d0
 	cmp.l	_crew_s887+20,d0
-	blt	.l97
-.l94:
-.l96:
+	blt	.l98
+.l95:
+.l97:
 	movem.l	(sp)+,d3/a2-a3
 	unlk	a6
 	rts
@@ -718,18 +730,18 @@ _member_s887:
 	move.l	#_crew_s887,-(sp)
 	jsr	_thr_lock
 	add.l	#4,sp
-.l103:
+.l104:
 	jsr	_take_s887
 	move.l	#-1,-(sp)
 	move.l	#_crew_s887,-(sp)
 	move.l	#_crew_s887+8,-(sp)
 	jsr	_thr_wait
 	add.l	#12,sp
-.l101:
-	bra	.l103
-.l100:
-	move.l	#0,d0
 .l102:
+	bra	.l104
+.l101:
+	move.l	#0,d0
+.l103:
 	unlk	a6
 	rts
 00_work_all
@@ -743,45 +755,45 @@ _work_all:
 	add.l	#-1,d0
 	move.l	d0,d5
 	cmp.l	#1,d5
-	blt	.l113
+	blt	.l114
 	cmp.l	#2,d4
-	blt	.l113
+	blt	.l114
 	move.l	#1,-(sp)
 	move.l	#_crew_s887+4,-(sp)
 	jsr	_thr_swap
 	add.l	#8,sp
 	tst.l	d0
-	beq	.l112
-.l113:
-	move.l	#0,d3
-	bra	.l115
+	beq	.l113
 .l114:
+	move.l	#0,d3
+	bra	.l116
+.l115:
 	move.l	a2,-(sp)
 	move.l	d3,-(sp)
 	move.l	a3,d0
 	move.l	d0,a0
 	jsr	(a0)
 	add.l	#8,sp
-.l106:
+.l107:
 	add.l	#1,d3
-.l115:
+.l116:
 	cmp.l	d4,d3
-	blt	.l114
-.l105:
-	bra	.l111
-.l112:
+	blt	.l115
+.l106:
+	bra	.l112
+.l113:
 	tst.l	_crew_s887+40
-	bne	.l116
+	bne	.l117
 	move.l	#1,_crew_s887+40
 	jsr	_work_threads
-	bra	.l118
-.l117:
-	add.l	#1,_crew_s887+36
-.l108:
+	bra	.l119
 .l118:
+	add.l	#1,_crew_s887+36
+.l109:
+.l119:
 	move.l	_crew_s887+36,d0
 	cmp.l	d5,d0
-	bge	.l119
+	bge	.l120
 	move.l	#2,-(sp)
 	move.l	#16384,-(sp)
 	move.l	#0,-(sp)
@@ -790,10 +802,10 @@ _work_all:
 	jsr	_spr_thread
 	add.l	#20,sp
 	tst.l	d0
-	bgt	.l117
-.l119:
-.l107:
-.l116:
+	bgt	.l118
+.l120:
+.l108:
+.l117:
 	move.l	#_crew_s887,-(sp)
 	jsr	_thr_lock
 	add.l	#4,sp
@@ -806,25 +818,25 @@ _work_all:
 	jsr	_thr_broadcast
 	add.l	#4,sp
 	jsr	_take_s887
-	bra	.l121
-.l120:
+	bra	.l122
+.l121:
 	move.l	#-1,-(sp)
 	move.l	#_crew_s887,-(sp)
 	move.l	#_crew_s887+12,-(sp)
 	jsr	_thr_wait
 	add.l	#12,sp
-.l110:
-.l121:
+.l111:
+.l122:
 	tst.l	_crew_s887+24
-	bne	.l120
-.l109:
+	bne	.l121
+.l110:
 	move.l	#_crew_s887,-(sp)
 	jsr	_thr_unlock
 	add.l	#4,sp
 	move.l	#_crew_s887+4,-(sp)
 	jsr	_thr_unlock
 	add.l	#4,sp
-.l111:
+.l112:
 	movem.l	(sp)+,d3-d5/a2-a3
 	unlk	a6
 	rts

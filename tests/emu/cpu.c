@@ -57,7 +57,9 @@ static uint32_t ea(int m, int r, int z) {
     }
     ill(); return 0;
 }
-static uint32_t get(int m, int r, int z) { if (m == 0) return mk(R[r], z); if (m == 1) return mk(R[8+r], z); return rd(ea(m, r, z), z); }
+/* the variables of the system and the hardware are for supervisor mode only, as on the real machine. EMU_LOWMEM=1: allowed all the same */
+static uint32_t mine(uint32_t a) { static int easy = -1; uint32_t b = a & 0xffffff; if (easy < 0) easy = getenv("EMU_LOWMEM") != NULL; if (!fS && !easy && (b < 0x800 || b >= 0xff8000)) { fault(2, " (this address is for supervisor mode only: Supexec)"); longjmp(jb, 1); } return a; }
+static uint32_t get(int m, int r, int z) { if (m == 0) return mk(R[r], z); if (m == 1) return mk(R[8+r], z); { uint32_t a = ea(m, r, z); return rd(m == 7 && r == 4 ? a : mine(a), z); } }
 static void setd(int r, uint32_t v, int z) { R[r] = z == 4 ? v : z == 2 ? (R[r] & 0xffff0000u) | (v & 0xffff) : (R[r] & 0xffffff00u) | (v & 0xff); }
 static void nz(uint32_t v, int z) { fN = sg(v, z); fZ = !mk(v, z); fV = fC = false; }
 static uint32_t add(uint32_t s, uint32_t d, int z) { uint32_t r = mk(d + s, z); bool S = sg(s, z), D = sg(d, z), Q = sg(r, z); fV = S == D && Q != S; fC = fX = (S && D) || (!Q && (S || D)); fN = Q; fZ = !r; return r; }
@@ -172,7 +174,7 @@ void step(void) {
     case 1: case 2: case 3: {
         z = op >> 12 == 1 ? 1 : op >> 12 == 2 ? 4 : 2; int dm = op >> 6 & 7; if (z == 1 && (m == 1 || dm == 1)) ill(); v = get(m, r, z);
         if (dm == 1) { R[8+x] = sx(v, z); break; }
-        nz(v, z); if (dm == 0) setd(x, v, z); else { if (dm == 7 && x > 1) ill(); wr(ea(dm, x, z), v, z); } break; }
+        nz(v, z); if (dm == 0) setd(x, v, z); else { if (dm == 7 && x > 1) ill(); wr(mine(ea(dm, x, z)), v, z); } break; }
     case 4:
         if (op == 0x4e71) break;
         if (op == 0x4e75) { pc = rd(R[15], 4); R[15] += 4; break; }

@@ -44,9 +44,14 @@ static const unsigned char sound[JUGGLERS][2][16] = {          /* for the sound 
     { { 0, 0xa0, 1, 0, 7, 0xfe, 8, 16, 11, 0, 12, 4, 13, 0, 0xff, 0 }, { 0, 0, 1, 11, 7, 0xfe, 8, 16, 11, 0, 12, 16, 13, 0, 0xff, 0 } }
 };
 
-static long ticks(void)
+static long clock200(void)
 {
     return *(volatile long *)0x4ba;
+}
+
+static long ticks(void)
+{
+    return Supexec(clock200);
 }
 
 /* Prenice adds, and returns the priority, which is the nice value the other way round */
@@ -409,6 +414,7 @@ void on_more(FORM *f, CONTROL *c)
 
 void app_start(void)
 {
+    work_nice = 0;                              /* here every thread says itself how important it is */
     juggler[0].view = &main_c1;
     juggler[0].score = &main_a1;
     juggler[0].graph = &details_g1;

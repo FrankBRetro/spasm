@@ -628,10 +628,37 @@ void _form_windows(int open) {
 }
 short _click_x, _click_y;                       /* where the last click was: dragging starts there */
 short _click_b, _buttons[3] = { 2, 1, 1 };      /* which mouse button it was; what the AES is asked for. 0x101, 3, 0: the first click of either, at once, without waiting for a second one */
+/* An event that app_waiting has found: the AES gives it only once, so it is kept here until event() takes it */
+static struct { short have, msg[8], x, y, b, ks, key, n; } found;
+static long asked_at;
+static long ticks_now(void) { return *(volatile long *)0x4ba; }
+int _app_waiting(int events)
+{
+    long t;
+    if (found.have || quit)
+    {
+        return 1;
+    }
+    t = Supexec(ticks_now);
+    if (t - asked_at < 20 && t >= asked_at)     /* ten times a second: with MultiTOS on an ST the question costs 10 ms */
+    {
+        return 0;
+    }
+    found.have = evnt_multi(events | MU_TIMER, _buttons[0], _buttons[1], _buttons[2], 0, NULL, 0, NULL, found.msg, 0, &found.x, &found.y, &found.b, &found.ks, &found.key, &found.n) & ~MU_TIMER;
+    asked_at = Supexec(ticks_now);
+    return found.have != 0;
+}
+int app_waiting(void)
+{
+    return _app_waiting(MU_MESAG | MU_KEYBD | MU_BUTTON);
+}
 static int event(int poll) {
     if (menu_dirty) menu_again();
     { int n_ = 0; while (!quit && windows_changed() && ++n_ < 20) ; if (quit) return 0; }          /* not for ever, if a routine always moves its window */
-    static long waited; int seen = 0; short m[8], x, y, b, ks, key, n; int e; if (_desk_form) desk_hook(DESK_RUN, _desk_form, NULL, NULL); e = evnt_multi(MU_MESAG | MU_BUTTON | MU_KEYBD | (hook_ms || poll || (seen = wants_over() || _hint_look) || (_desk_form && _desk_form->palette) ? MU_TIMER : 0), _buttons[0], _buttons[1], _buttons[2], 0, NULL, 0, NULL, m, poll ? 0 : seen && (!hook_ms || hook_ms > 100) ? 100 : hook_ms ? hook_ms : 1000, &x, &y, &b, &ks, &key, &n);
+    static long waited; int seen = 0; short m[8], x, y, b, ks, key, n; int e; if (_desk_form) desk_hook(DESK_RUN, _desk_form, NULL, NULL);
+    if (found.have) { e = found.have; found.have = 0; memcpy(m, found.msg, sizeof m); x = found.x; y = found.y; b = found.b; ks = found.ks; key = found.key; n = found.n; }
+    else e = evnt_multi(MU_MESAG | MU_BUTTON | MU_KEYBD | (hook_ms || poll || (seen = wants_over() || _hint_look) || (_desk_form && _desk_form->palette) ? MU_TIMER : 0), _buttons[0], _buttons[1], _buttons[2], 0, NULL, 0, NULL, m, poll ? 0 : seen && (!hook_ms || hook_ms > 100) ? 100 : hook_ms ? hook_ms : 1000, &x, &y, &b, &ks, &key, &n);
+    asked_at = Supexec(ticks_now);
     if (e & MU_TIMER && !poll) { int go = !seen || hook_ms <= 100; if (!go) { waited += 100; if (waited >= hook_ms) { waited = 0; go = 1; } } if (go && hook_timer && hook_ms) hook_timer(); }
     if (_hint_look && !poll && !quit) { if (e == MU_TIMER) look_hint(x, y); else if (e) _hint_look(NULL, 0, 0); }
     if (seen && !quit) { look_over(x, y); if (e & MU_TIMER && e == MU_TIMER) { if (_bury) _bury(); } }
@@ -686,7 +713,7 @@ void form_drop(FORM *f) {
  * VDI only while a window is open, since the screen may change in between */
 static void accessory(void) {
     char *n = malloc(24); void *room; int first = 1; if (n) { strcpy(n, "  "); strncat(n, app_name, 18); menu_register(apid, n); }
-    if (aes_count == 1) { room = malloc(65536); free(room); _heap_fixed = 1; }
+    if (aes_count == 1) { _heap_fixed = -1; room = malloc(65536); free(room); _heap_fixed = 1; }
     for (;;) {
         short m[8], d; if (!any_open()) { if (app_vdi) { leave_station(); } evnt_multi(MU_MESAG, 0, 0, 0, 0, NULL, 0, NULL, m, 0, &d, &d, &d, &d, &d, &d); } else { event(0); if (quit != 2) quit = 0; else { EACH(f) form_close(f); } if (quit == 2) return; continue; }
         if (m[0] == AP_TERM) return; if (m[0] == AC_OPEN && app_forms[0]) { if (!app_vdi) station(); graf_mouse(ARROW, NULL); if (first && app_init) app_init(); first = 0; form_show(app_forms[0]); }

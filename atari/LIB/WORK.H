@@ -52,5 +52,6 @@ void work_stop(WORK *w);                        /* asks it to end. ready is call
 void work_all(int n, void (*piece)(int i, void *p), void *p);
 int work_processors(void);                      /* how many there are for work_all: 1 on an ST */
 extern int work_parallel;                       /* 1 before work_start: the work may also run on another processor than the windows. Only if what they share has a thr_mutex: x++ is not one step any more then */
+extern int work_nice;                           /* 5: a thread of work_start goes after the windows and after other programs that are as busy. 0: like everybody */
 void work_threads(void);                        /* before a program uses spr_thread itself: malloc and files become safe for several threads */
 #endif

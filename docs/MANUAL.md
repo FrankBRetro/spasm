@@ -842,10 +842,22 @@ On an ST, a Falcon or any machine with one processor `work_all` is a plain loop:
 - A piece should take a tenth of a millisecond at least. Give a row or a tile, not a dot.
 - `malloc`, files, `sprintf` and `work_report` are allowed in a piece. The AES, the VDI and files always run on the first processor:
   pieces that mostly do those are not faster.
+- A thread of `work_start` has a slightly lower priority than the windows (`work_nice`, 5). On a busy ST that makes them noticeably quicker. Set it to 0 before
+  `work_start` if the work is what matters.
 - `work_parallel = 1` lets the work itself run on another processor than the windows. What both use then needs a `thr_mutex`. Leave it at 0
   for a program that has none.
 
 A program that starts threads itself, with `spr_thread`, calls `work_threads()` before the first one. After that `malloc` and files are safe for all of them.
+
+If it is the drawing that takes long, on an ST easily a second for a window full of text, ask `app_waiting()` after each line. When it says 1, a key, a click or a message waits:
+stop, remember what is left, and draw that from a timer (`app_every`). It asks the AES ten times a second at most, and the event comes as usual afterwards. MShell does this
+with the output of its programs, and tabs change almost twice as fast on a busy ST.
+
+### A small program for the ST
+
+Themes, looks, see-through windows and hints are for large screens. A version without them is about 55 KB smaller in memory: `spform -without=hints,themes,looks,glass NAME.PRJ`, or in SpIDE under *Project > Properties*.
+Their menu entries go with them. The stack is 64 KB in many of our Makefiles; `-DSTACK=32768` is plenty for most programs. `malloc` takes large blocks (16 KB and more) from the system one by one, and `free` gives them back at once,
+so a program shrinks again when a document is closed.
 
 ### Drawing
 

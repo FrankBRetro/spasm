@@ -54,11 +54,25 @@ static char *host(const char *g) {
 }
 static uint32_t alloc_(uint32_t n) { uint32_t a = (brk_ + 15) & ~15u; if (a + n > memsize - 0x10000) return 0; brk_ = a + n; return a; }
 uint32_t emu_alloc(uint32_t n) { return alloc_(n); }
-static struct { uint32_t a, n; } blk[4000]; static int nblk;
+static struct { uint32_t a, n; } blk[4000]; static int nblk, blk0;          /* blk0: those before it belong to the program that has started this one */
+/* as TOS has it: what is left of a free block stays free, and free neighbours become one */
+#define FREE 0x80000000u
 static uint32_t Malloc(int32_t n) {
-    if (n == -1) return memsize - 0x10000 - brk_;
-    n = (n + 15) & ~15; for (int i = 0; i < nblk; i++) if (blk[i].n >> 31 && (blk[i].n & 0x7fffffff) >= (uint32_t)n) { blk[i].n &= 0x7fffffff; return blk[i].a; }
+    if (n == -1) { uint32_t most = memsize - 0x10000 - brk_; for (int i = blk0; i < nblk; i++) if (blk[i].n & FREE && (blk[i].n & ~FREE) > most) most = blk[i].n & ~FREE; return most; }
+    n = (n + 15) & ~15; for (int i = blk0; i < nblk; i++) if (blk[i].n & FREE && (blk[i].n & ~FREE) >= (uint32_t)n) {
+        uint32_t left = (blk[i].n & ~FREE) - (uint32_t)n; if (left && nblk < 4000) { memmove(&blk[i + 2], &blk[i + 1], (size_t)(nblk - i - 1) * sizeof *blk); blk[i + 1].a = blk[i].a + (uint32_t)n; blk[i + 1].n = left | FREE; nblk++; blk[i].n = (uint32_t)n; } else blk[i].n &= ~FREE;
+        return blk[i].a;
+    }
     uint32_t a = alloc_((uint32_t)n); if (a && nblk < 4000) { blk[nblk].a = a; blk[nblk++].n = (uint32_t)n; } return a;
+}
+static int32_t Mfree(uint32_t a) {
+    for (int i = blk0; i < nblk; i++) if (blk[i].a == a && !(blk[i].n & FREE)) {
+        blk[i].n |= FREE;
+        for (int k = i > blk0 ? i - 1 : i; k <= i && k + 1 < nblk; ) if (blk[k].n & FREE && blk[k + 1].n & FREE && blk[k].a + (blk[k].n & ~FREE) == blk[k + 1].a) { blk[k].n += blk[k + 1].n & ~FREE; memmove(&blk[k + 1], &blk[k + 2], (size_t)(nblk - k - 2) * sizeof *blk); nblk--; } else k++;
+        if (nblk > blk0 && blk[nblk - 1].n & FREE && blk[nblk - 1].a + (blk[nblk - 1].n & ~FREE) == brk_) brk_ = blk[--nblk].a;
+        return 0;
+    }
+    return -40;
 }
 static int32_t load(const char *name, const char *cmd, uint32_t *bp) {     /* -33 not found, -66 not a program */
     FILE *f = fopen(host(name), "rb"); if (!f) return -33; static uint8_t h[28]; if (fread(h, 1, 28, f) != 28 || h[0] != 0x60 || h[1] != 0x1a) { fclose(f); return -66; }
@@ -99,17 +113,17 @@ static int32_t tty_start(const char *name) {
 }
 static bool forked; static void alone(void);
 int32_t pexec(int mode, const char *name, const char *cmd, uint32_t bp) {
-    uint32_t sb = brk_; int32_t e = 0; int c0 = nblk;
+    uint32_t sb = brk_; int32_t e = 0; int c0 = nblk, f0 = blk0;
     if (mode == 100 && mint && on_tty) return tty_start(name);
-    if (mode == 0 || mode == 3 || mode == 100) { e = load(name, cmd, &bp); if (e) { brk_ = sb; return e; } if (mode == 3) return (int32_t)bp; }
-    if (mode == 100 && !mint) { brk_ = sb; return -32; }
+    if (mode == 0 || mode == 3 || mode == 100) { e = load(name, cmd, &bp); if (e) { brk_ = sb; return e; } if (mode == 3) return (int32_t)bp; blk0 = nblk; }
+    if (mode == 100 && !mint) { brk_ = sb; blk0 = f0; return -32; }
     if (mode == 100 && getenv("EMU_FORK")) {    /* EMU_FORK=1: it runs at the same time, as a process of this computer; what it prints is seen at once */
         fflush(NULL); pid_t p = fork();
         if (!p) { setpgid(0, 0); forked = true; alone(); int rc = run(bp); fflush(NULL); _exit(rc); }
-        brk_ = sb; nblk = c0; kids[nkid & 63] = (struct Kid){ 6 + nkid, 0, false, p }; return 6 + nkid++;
+        brk_ = sb; nblk = c0; blk0 = f0; kids[nkid & 63] = (struct Kid){ 6 + nkid, 0, false, p }; return 6 + nkid++;
     }
-    if (mode == 100) { int rc = run(bp); brk_ = sb; nblk = c0; kids[nkid & 63] = (struct Kid){ 6 + nkid, rc, false, 0 }; return 6 + nkid++; }
-    e = run(bp); if (mode == 0) { brk_ = sb; nblk = c0; } return e;
+    if (mode == 100) { int rc = run(bp); brk_ = sb; nblk = c0; blk0 = f0; kids[nkid & 63] = (struct Kid){ 6 + nkid, rc, false, 0 }; return 6 + nkid++; }
+    e = run(bp); if (mode == 0) { brk_ = sb; nblk = c0; blk0 = f0; } return e;
 }
 static DIR *sd; static char spat[64], sdir[1200];
 static bool wild(const char *p, const char *s) { if (!*p) return !*s; if (*p == '*') { if (p[1] == '.' && !strchr(s, '.')) return wild(p + 2, ""); for (;; s++) { if (wild(p + 1, s)) return true; if (!*s) return false; } } return *s && (*p == '?' || toupper((unsigned char)*p) == toupper((unsigned char)*s)) && wild(p + 1, s + 1); }
@@ -214,7 +228,7 @@ static void gemdos(void) {
     case 0x42: { int32_t o = (int32_t)stk(2, 4); h = (int)stk(6, 2); int w = (int)stk(8, 2); if (h < 6 || h >= 40 || !fh[h]) { r = (uint32_t)-37; break; } fseek(fh[h], o, w); r = (uint32_t)ftell(fh[h]); break; }
     case 0x43: { struct stat st; r = stat(host(gstr(stk(2, 4))), &st) ? (uint32_t)-33 : S_ISDIR(st.st_mode) ? 0x10 : 0; break; }
     case 0x44: case 0x48: r = f == 0x44 && (int32_t)stk(2, 4) == -1 ? Malloc(-1) : Malloc((int32_t)stk(2, 4)); break;
-    case 0x49: { uint32_t a = stk(2, 4); r = (uint32_t)-40; for (int i = 0; i < nblk; i++) if (blk[i].a == a && !(blk[i].n >> 31)) { blk[i].n |= 0x80000000u; r = 0; break; } break; }
+    case 0x49: r = (uint32_t)Mfree(stk(2, 4)); break;
     case 0x4a: { uint32_t a = stk(4, 4), n = stk(8, 4); if (a == basepage) brk_ = a + n; break; }
     case 0x4b: { int m = (int)stk(2, 2); uint32_t a = stk(4, 4), c = stk(8, 4); char cmd[130] = ""; if (m != 4 && c) { int n = (int)rd(c, 1); envp = stk(12, 4); if (n > 126) n = (int)strlen(gstr(c + 1)); for (int i = 0; i < n; i++) cmd[i] = (char)rd(c + 1 + (uint32_t)i, 1); cmd[n] = 0; } char nm[300]; snprintf(nm, sizeof nm, "%s", m == 4 || m == 6 ? "" : gstr(a)); fflush(stdout); r = (uint32_t)pexec(m == 6 ? 4 : m, nm, cmd, c); break; }
     case 0x45: r = stk(2, 2) == 1 ? 30 : 31; break; case 0x46: { int h1 = (int)stk(2, 2), h2 = (int)stk(4, 2); if (!h1) on_tty = h2 >= 6 && h2 < 30 && tty_[h2] < 0 ? h2 : 0; if (on_tty) { r = 0; break; } if (h1 == 1) { if (redir) fflush(redir); redir = h2 >= 30 && h2 < 34 ? NULL : fh[h2]; } r = 0; break; }
@@ -273,7 +287,7 @@ static bool snd_xbios(int f) {
     switch (f) { case 128: R[0] = 1; return true; case 129: case 130: case 132: case 133: case 134: case 140: R[0] = 0; return true; case 131: a = stk(4, 4); b = stk(8, 4); R[0] = 0; return true; case 139: scale = (int)stk(8, 2); R[0] = 0; return true;
     case 136: if (stk(2, 2)) { char t[40]; sprintf(t, "%d Falcon", 98340 / (scale + 1)); snd_begin(a, b, t); } else snd_end(); R[0] = 0; return true; case 141: snd_go(); wr(stk(2, 4), snd.at, 4); R[0] = 0; return true; } return false;
 }
-static void xbios(void) { int f = (int)stk(0, 2); if (fs_.on && fs_xbios(f)) return; if (snd_kind == 2 && f >= 128 && f <= 141 && snd_xbios(f)) return; R[0] = f == 17 ? 0x1234567 + (uint32_t)steps : f == 4 ? 2 : 0; if (f == 38) { wr(0x4ba, rd(0x4ba, 4) + 5, 4); subr(stk(2, 4)); }          /* time goes by, for whoever reads the 200 Hz counter */  }
+static void xbios(void) { int f = (int)stk(0, 2); if (fs_.on && fs_xbios(f)) return; if (snd_kind == 2 && f >= 128 && f <= 141 && snd_xbios(f)) return; R[0] = f == 17 ? 0x1234567 + (uint32_t)steps : f == 4 ? 2 : 0; if (f == 38) { if (!getenv("EMU_THREADS")) wr(0x4ba, rd(0x4ba, 4) + 5, 4); subr(stk(2, 4)); }          /* time goes by, for whoever reads the 200 Hz counter */  }
 static void bios(void) { int f = (int)stk(0, 2); R[0] = 0; if (f == 3) putchar((int)stk(4, 2) & 255); if (f == 5) { uint32_t v = stk(2, 2) & 0x3fff, n = stk(4, 4); R[0] = rd(v * 4, 4); if (n != 0xffffffffu) wr(v * 4 < 8 ? 8 : v * 4, n, 4); } }
 void trap_hook(int n) {
     uint32_t v = rd((32u + (uint32_t)n) * 4, 4); if (v) { exception(32 + n); return; }

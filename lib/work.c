@@ -12,7 +12,7 @@ enum { MESSAGE = 0x7057, SHOW = 1, READY = 2, CALL = 3, STACK = 16384, PATIENCE 
 
 static WORK *all;
 static thr_mutex library, telling;
-int work_parallel;
+int work_parallel, work_nice = 5;
 static short ready_to_go, me;
 static volatile short ending;
 static int (*before)(short *m);
@@ -62,6 +62,10 @@ static long body(void *p)
     WORK *w = p;
     long v;
     _thread_fpu();
+    if (work_nice)
+    {
+        Prenice((int)spr_thread_self(), work_nice);              /* the windows first: they need little, and somebody waits for them */
+    }
     v = w->work(w);
     if (!ending)
     {

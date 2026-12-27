@@ -67,6 +67,8 @@ int form_wait(FORM *f);                         /* waits for it as well, but eve
 void app_recent(const char *path);              /* a document has been opened or written: for the list of recent ones that SpriNT's desktop has. Documents of doc.h do it themselves */
 int app_poll(void);                             /* during long work: deals with what has happened and returns at once;
                                                    0 if the program is to end */
+int app_waiting(void);                          /* while a lot is drawn: 1 if a key, a click or a message waits. Then stop, mark what is left and draw it later.
+                                                   Ask as often as you like: it only looks ten times a second. The event is not lost */
 FORM *form_new(FORM *pattern);                  /* another window like this one, not open yet; it is gone when it is closed. Use c and form_control(f, "name") in its routines */
 int form_add(FORM *f); void form_drop(FORM *f); /* forms made while the program runs */
 void form_close(FORM *f);

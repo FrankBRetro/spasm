@@ -397,7 +397,7 @@ static void vdi(void) {
     case 107: case 246: { int hh = i0 * 16 / 10; v->big = i0 >= 10; v->tiny = i0 <= 8; PO(0, fw); PO(1, hh * 13 / 16); PO(2, fw); PO(3, hh); so(0, i0); break; }
     case 117: PO(0, twid(VF(v), (char[]){ (char)i0 }, 1)); PO(1, 0); PO(2, 0); PO(3, 0); PO(4, 0); PO(5, 0); so(0, i0); break;
     case 247: PO(0, twid(VF(v), (char[]){ (char)i0 }, 1)); PO(1, 0); PO(2, 0); PO(3, 0); PO(4, twid(VF(v), (char[]){ (char)i0 }, 1)); PO(5, 0); PO(6, 0); PO(7, 0); break;
-    case 124: track(); so(0, mb); PO(0, mx); PO(1, my); break;
+    case 124: track(); so(0, mb | (right_ > 0 ? 2 : 0)); if (right_ > 0) right_--; PO(0, mx); PO(1, my); break;
     case 130: { const char *n = i0 == 1 ? "6x6 system font" : "Fixed"; so(0, i0); for (int i = 0; i < 32; i++) so(1 + i, i < (int)strlen(n) ? n[i] : ' '); so(33, 0); break; }
     case 131: so(0, 0); so(1, 255); PO(0, fw); PO(1, 3); PO(2, 0); PO(3, 3); PO(4, 0); PO(5, 7); PO(6, 0); PO(7, 13); PO(8, 0); PO(9, 13); break;
     default: fflush(stdout); fprintf(stderr, "VDI call %d is not simulated\n", op); exit(96);

@@ -5,8 +5,16 @@
 /* first fit from a list sorted by address; memory comes from TOS in 16K pieces */
 typedef struct Head { struct Head *next; size_t size; } Head;       /* size: of the whole block */
 static Head base; static Head *freep; int _heap_fixed;      /* accessories under TOS: no more memory than at the start, since it would belong to whichever program runs then */
+/* a large one comes from the system by itself, and goes back there: a program is smaller again when its document is closed */
+#define BIG 16384
+#define ALONE ((Head *)1)
 static void give(void *v) {
     Head *b = (Head *)v - 1, *p;
+    if (b->next == ALONE)
+    {
+        Mfree(b);
+        return;
+    }
     for (p = freep; !(b > p && b < p->next); p = p->next) if (p >= p->next && (b > p || b < p->next)) break;
     if ((char *)b + b->size == (char *)p->next) { b->size += p->next->size; b->next = p->next->next; } else b->next = p->next;
     if ((char *)p + p->size == (char *)b) { p->size += b->size; p->next = b->next; } else p->next = b;
@@ -16,13 +24,19 @@ static void *take(size_t n) {
     Head *p, *q = freep;
     if (!n || n > 0x7ffffff0) return NULL;
     n = (n + sizeof(Head) + 7) & ~7;
+    if (n >= BIG && !_heap_fixed && (p = Malloc(n)) != NULL)
+    {
+        p->size = n;
+        p->next = ALONE;
+        return p + 1;
+    }
     if (!q) { base.next = freep = q = &base; base.size = 0; }
     for (p = q->next; ; q = p, p = p->next) {
         if (p->size >= n) {
             if (p->size < n + 16) q->next = p->next; else { p->size -= n; p = (Head *)((char *)p + p->size); p->size = n; }
-            freep = q; return p + 1;
+            freep = q; p->next = NULL; return p + 1;
         }
-        if (p == freep) { size_t k = n > 16384 ? n : 16384; Head *b = _heap_fixed ? NULL : Malloc(k); if (!b && k > n && !_heap_fixed) b = Malloc(k = n); if (!b) return NULL; b->size = k; give(b + 1); p = freep; }
+        if (p == freep) { size_t k = n > 16384 ? n : 16384; Head *b = _heap_fixed > 0 ? NULL : Malloc(k); if (!b && k > n && _heap_fixed <= 0) b = Malloc(k = n); if (!b) return NULL; b->size = k; b->next = NULL; give(b + 1); p = freep; }
     }
 }
 /* one list for all threads */
