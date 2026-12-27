@@ -1051,6 +1051,9 @@ Up to 60 objects of a window can have a degree of their own. Pages of tabs have 
 It needs a screen with 256 colours or more and layers
 turned on in SpriNTtoMac. Elsewhere the program looks as usual. It adds about 3 KB, and uses the pens 244 and 245.
 
+`app_glass(80)` gives all windows of the program 80 %, whatever the user has set for all programs, and `app_glass(0)` goes back to that. It returns 1 if the system can show it, so a
+program can grey a menu for it elsewhere: `app_glass(-1)` only asks.
+
 How solid windows are is the slider *Windows* in SpriNTtoMac's *Screens* panel. Programs notice a change at once.
 
 ### Windows on whole bytes

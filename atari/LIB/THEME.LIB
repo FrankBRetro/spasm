@@ -1,4 +1,4 @@
-spcc1 28366
+spcc1 28434
 10_names_s559
 _names_s559:
 
@@ -1106,9 +1106,13 @@ _apply_s559:
 	jsr	_apply_colours_s559
 	tst.l	_glass_hook
 	beq	.l112
-	cmp.w	#100,_app_solid
-	bge	.l113
-	tst.l	_can_s559
+	move.l	#0,-(sp)
+	move.l	#5,-(sp)
+	move.l	_glass_hook,d0
+	move.l	d0,a0
+	jsr	(a0)
+	add.l	#8,sp
+	tst.l	d0
 	beq	.l113
 	tst.w	_app_face
 	bne	.l113
@@ -3409,20 +3413,21 @@ __theme_event:
 	movem.l	d3/a2-a5,-(sp)
 	move.l	12(a6),a4
 	move.l	8(a6),d0
-	cmp.l	#7,d0
+	cmp.l	#8,d0
 	bhi	.l298
 	add.w	d0,d0
-	move.w	.l310(pc,d0.w),d0
-	jmp	.l310(pc,d0.w)
-.l310:
-	dc.w	.l299-.l310
-	dc.w	.l302-.l310
-	dc.w	.l303-.l310
-	dc.w	.l304-.l310
-	dc.w	.l306-.l310
-	dc.w	.l307-.l310
-	dc.w	.l308-.l310
-	dc.w	.l305-.l310
+	move.w	.l311(pc,d0.w),d0
+	jmp	.l311(pc,d0.w)
+.l311:
+	dc.w	.l299-.l311
+	dc.w	.l302-.l311
+	dc.w	.l303-.l311
+	dc.w	.l304-.l311
+	dc.w	.l306-.l311
+	dc.w	.l308-.l311
+	dc.w	.l309-.l311
+	dc.w	.l305-.l311
+	dc.w	.l307-.l311
 .l299:
 	move.l	_app_3d,d0
 	ext.l	d0
@@ -3434,26 +3439,26 @@ __theme_event:
 	jsr	_vq_extnd
 	add.l	#12,sp
 	cmp.l	#256,_app_colours
-	bge	.l313
+	bge	.l314
 	cmp.w	#8,-110(a6)
-	blt	.l311
-.l313:
+	blt	.l312
+.l314:
 	moveq	#1,d0
-	bra	.l312
-.l311:	moveq	#0,d0
-.l312:
+	bra	.l313
+.l312:	moveq	#0,d0
+.l313:
 	move.l	d0,_can_s559
 	cmp.w	#8,-110(a6)
-	ble	.l314
+	ble	.l315
 	moveq	#1,d0
-	bra	.l315
-.l314:	moveq	#0,d0
-.l315:
+	bra	.l316
+.l315:	moveq	#0,d0
+.l316:
 	move.l	d0,_direct_s559
 	tst.l	_looks_list
-	beq	.l316
+	beq	.l317
 	tst.l	_can_s559
-	beq	.l316
+	beq	.l317
 	move.l	#0,-(sp)
 	move.l	#0,-(sp)
 	move.l	#0,-(sp)
@@ -3470,16 +3475,16 @@ __theme_event:
 	jsr	(a0)
 	add.l	#28,sp
 	tst.l	d0
-	beq	.l316
+	beq	.l317
 	moveq	#1,d0
-	bra	.l317
-.l316:	moveq	#0,d0
-.l317:
+	bra	.l318
+.l317:	moveq	#0,d0
+.l318:
 	ext.l	d0
 	move.w	d0,_shapes_s559
 	move.l	#0,d3
-	bra	.l319
-.l318:
+	bra	.l320
+.l319:
 	move.l	d3,d0
 	move.l	d0,d1
 	lsl.l	#1,d0
@@ -3490,65 +3495,65 @@ __theme_event:
 	move.l	d0,-(sp)
 	move.l	#1,-(sp)
 	cmp.l	#6,d3
-	bge	.l320
+	bge	.l321
 	move.l	d3,d0
 	add.l	#250,d0
-	bra	.l321
-.l320:
+	bra	.l322
+.l321:
 	move.l	d3,d0
 	add.l	#246,d0
 	add.l	#-6,d0
-.l321:
+.l322:
 	move.l	d0,-(sp)
 	move.l	_app_vdi,-(sp)
 	jsr	_vq_color
 	add.l	#16,sp
 .l301:
 	add.l	#1,d3
-.l319:
+.l320:
 	tst.l	_can_s559
-	beq	.l322
-	tst.l	_looks_list
 	beq	.l323
+	tst.l	_looks_list
+	beq	.l324
 	move.l	#10,d0
-	bra	.l324
-.l323:
-	move.l	#6,d0
+	bra	.l325
 .l324:
+	move.l	#6,d0
+.l325:
 	move.l	d0,-(sp)
 	move.l	d3,d0
 	cmp.l	(sp)+,d0
-	blt	.l318
-.l322:
+	blt	.l319
+.l323:
 .l300:
 	tst.l	_glass_hook
-	beq	.l325
+	beq	.l326
 	move.l	#_can_s559,-(sp)
 	move.l	#0,-(sp)
 	move.l	_glass_hook,d0
 	move.l	d0,a0
 	jsr	(a0)
 	add.l	#8,sp
-.l325:
+.l326:
 	tst.l	_started_s559
-	bne	.l326
+	bne	.l327
 	move.l	#1,_started_s559
 	jsr	_find_file_s559
 	jsr	_load_s559
-.l326:
+.l327:
 	jsr	_apply_s559
 	bra	.l298
 .l302:
 	jsr	_give_back_s559
 	tst.l	_glass_hook
-	beq	.l327
+	beq	.l328
 	move.l	#0,-(sp)
 	move.l	#6,-(sp)
 	move.l	_glass_hook,d0
 	move.l	d0,a0
 	jsr	(a0)
 	add.l	#8,sp
-.l327:
+.l328:
 	move.w	_had_3d_s559,d0
 	ext.l	d0
 	move.l	d0,_app_3d
@@ -3558,11 +3563,11 @@ __theme_event:
 	move.l	a4,-(sp)
 	jsr	_paint_s559
 	add.l	#8,sp
-	bra	.l309
+	bra	.l310
 .l304:
 	move.l	a4,a2
 	cmp.w	#21576,(a2)
-	bne	.l328
+	bne	.l329
 	move.l	#2,-(sp)
 	jsr	_aes_info
 	add.l	#4,sp
@@ -3570,38 +3575,38 @@ __theme_event:
 	move.w	2(a2),d0
 	ext.l	d0
 	cmp.l	(sp)+,d0
-	beq	.l328
+	beq	.l329
 	jsr	_load_s559
 	jsr	_all_again_s559
-	bra	.l329
-.l328:
+	bra	.l330
+.l329:
 	tst.l	_follow_s559
-	beq	.l330
+	beq	.l331
 	cmp.w	#21,(a2)
-	bne	.l330
+	bne	.l331
 	jsr	_system_theme_s559
 	move.l	d0,d3
 	cmp.l	_theme_s559,d0
-	beq	.l330
+	beq	.l331
 	tst.l	d3
-	bge	.l331
+	bge	.l332
 	move.l	#0,d0
-	bra	.l332
-.l331:
-	move.l	#1000,d0
+	bra	.l333
 .l332:
+	move.l	#1000,d0
+.l333:
 	move.l	d0,-(sp)
 	jsr	_take_s559
 	add.l	#4,sp
 	jsr	_all_again_s559
-	bra	.l333
-.l330:
+	bra	.l334
+.l331:
 	tst.l	_glass_hook
-	beq	.l334
+	beq	.l335
 	tst.w	_app_as_system
-	beq	.l334
+	beq	.l335
 	cmp.w	#21,(a2)
-	bne	.l334
+	bne	.l335
 	move.l	#0,-(sp)
 	move.l	#8,-(sp)
 	move.l	_glass_hook,d0
@@ -3612,27 +3617,27 @@ __theme_event:
 	move.w	_app_solid,d1
 	ext.l	d1
 	cmp.l	d1,d0
-	beq	.l334
+	beq	.l335
 	move.l	d3,d0
 	ext.l	d0
 	move.w	d0,_app_solid
 	jsr	_all_again_s559
-	bra	.l335
-.l334:
-	tst.l	_ours_s559
-	beq	.l336
-	cmp.w	#21,(a2)
-	beq	.l337
-	cmp.w	#31,(a2)
-	beq	.l337
-	cmp.w	#33,(a2)
-	bne	.l336
-.l337:
-	jsr	_pens_s559
-.l336:
+	bra	.l336
 .l335:
-.l333:
-.l329:
+	tst.l	_ours_s559
+	beq	.l337
+	cmp.w	#21,(a2)
+	beq	.l338
+	cmp.w	#31,(a2)
+	beq	.l338
+	cmp.w	#33,(a2)
+	bne	.l337
+.l338:
+	jsr	_pens_s559
+.l337:
+.l336:
+.l334:
+.l330:
 	bra	.l298
 .l305:
 	move.l	a4,-(sp)
@@ -3648,49 +3653,52 @@ __theme_event:
 	move.l	d0,a3
 	move.l	a3,d0
 	tst.l	d0
-	beq	.l338
+	beq	.l339
 	move.l	a5,-(sp)
 	jsr	_number_of_s559
 	add.l	#4,sp
 	tst.l	d0
-	bge	.l338
+	bge	.l339
 	move.b	#0,(a3)+
-	bra	.l339
-.l338:
-	move.l	#0,a3
+	bra	.l340
 .l339:
+	move.l	#0,a3
+.l340:
 	move.l	a3,d0
 	tst.l	d0
-	beq	.l340
+	beq	.l341
 	move.l	a3,-(sp)
 	jsr	_atoi
 	add.l	#4,sp
-	bra	.l341
-.l340:
-	move.l	#-1,d0
+	bra	.l342
 .l341:
+	move.l	#-1,d0
+.l342:
 	move.l	d0,-(sp)
 	move.l	a5,-(sp)
 	jsr	_theme_set
 	add.l	#8,sp
-	bra	.l309
+	bra	.l310
 .l307:
-	jsr	_theme_name
-	bra	.l309
+	jsr	_all_again_s559
+	bra	.l298
 .l308:
+	jsr	_theme_name
+	bra	.l310
+.l309:
 	tst.l	_own_s559
-	beq	.l342
+	beq	.l343
 	move.l	_own_s559,a0
 	lea	68(a0),a0
 	move.l	(a0),d0
-	bra	.l343
-.l342:
-	move.l	#0,d0
+	bra	.l344
 .l343:
-	bra	.l309
+	move.l	#0,d0
+.l344:
+	bra	.l310
 .l298:
 	move.l	#0,d0
-.l309:
+.l310:
 	movem.l	(sp)+,d3/a2-a5
 	unlk	a6
 	rts
@@ -3903,35 +3911,35 @@ _pick_s559:
 	move.l	12(a6),a2
 	move.l	_ctl_s559+130,d0
 	cmp.l	_how_many_s559,d0
-	blt	.l345
+	blt	.l346
 	move.l	#1000,d0
-	bra	.l346
-.l345:
-	move.l	_ctl_s559+130,d0
+	bra	.l347
 .l346:
+	move.l	_ctl_s559+130,d0
+.l347:
 	move.l	d0,-(sp)
 	jsr	_take_s559
 	add.l	#4,sp
 	move.l	_ctl_s559+322,_look_s559
 	tst.l	_glass_hook
-	beq	.l347
+	beq	.l348
 	cmp.l	#_ctl_s559+480,a2
-	beq	.l349
+	beq	.l350
 	cmp.l	#_ctl_s559+576,a2
-	bne	.l348
-.l349:
+	bne	.l349
+.l350:
 	move.l	#0,-(sp)
 	move.l	#_ctl_s559+672,-(sp)
 	jsr	_ctl_set
 	add.l	#8,sp
-.l348:
+.l349:
 	move.l	_ctl_s559+706,d0
 	ext.l	d0
 	move.w	d0,_app_as_system
 	cmp.l	#_ctl_s559+672,a2
-	bne	.l350
+	bne	.l351
 	tst.w	_app_as_system
-	beq	.l350
+	beq	.l351
 	move.l	#0,-(sp)
 	move.l	#8,-(sp)
 	move.l	_glass_hook,d0
@@ -3950,65 +3958,65 @@ _pick_s559:
 	move.l	#_ctl_s559+576,-(sp)
 	jsr	_ctl_set
 	add.l	#8,sp
-.l350:
+.l351:
 	tst.w	_app_as_system
-	bne	.l351
+	bne	.l352
 	move.l	_ctl_s559+514,d0
 	ext.l	d0
 	move.w	d0,_app_solid
-.l351:
+.l352:
 	move.l	_ctl_s559+610,d0
 	ext.l	d0
 	move.w	d0,_app_blur
 	cmp.w	#100,_app_solid
-	bge	.l352
+	bge	.l353
 	moveq	#1,d0
-	bra	.l353
-.l352:	moveq	#0,d0
-.l353:
+	bra	.l354
+.l353:	moveq	#0,d0
+.l354:
 	move.l	d0,-(sp)
 	move.l	#_ctl_s559+576,-(sp)
 	jsr	_ctl_enable
 	add.l	#8,sp
-.l347:
+.l348:
 	cmp.l	#17,_theme_s559
-	bge	.l354
+	bge	.l355
 	moveq	#1,d0
-	bra	.l355
-.l354:	moveq	#0,d0
-.l355:
+	bra	.l356
+.l355:	moveq	#0,d0
+.l356:
 	move.l	d0,-(sp)
 	move.l	#_ctl_s559+288,-(sp)
 	jsr	_ctl_enable
 	add.l	#8,sp
 	jsr	_all_again_s559
-.l344:
+.l345:
 	movem.l	(sp)+,a2
 	unlk	a6
 	rts
 00_app_solid__s559
 _app_solid__s559:
 	tst.l	_glass_hook
-	beq	.l357
+	beq	.l358
 	move.w	_app_solid,d0
 	ext.l	d0
-	bra	.l358
-.l357:
-	move.l	#100,d0
+	bra	.l359
 .l358:
-.l356:
+	move.l	#100,d0
+.l359:
+.l357:
 	rts
 00_theme_choose
 _theme_choose:
 	link	a6,#-428
 	movem.l	d3-d7,-(sp)
 	tst.l	_follow_s559
-	beq	.l364
+	beq	.l365
 	move.l	#1000,d0
-	bra	.l365
-.l364:
-	move.l	_theme_s559,d0
+	bra	.l366
 .l365:
+	move.l	_theme_s559,d0
+.l366:
 	move.l	d0,-4(a6)
 	move.l	_look_s559,-8(a6)
 	jsr	_app_solid__s559
@@ -4018,16 +4026,16 @@ _theme_choose:
 	move.w	_app_as_system,d5
 	ext.l	d5
 	tst.l	_glass_hook
-	beq	.l366
+	beq	.l367
 	cmp.w	#200,_form_s559+12
-	bge	.l366
+	bge	.l367
 	add.w	#76,_form_s559+12
 	add.w	#76,_ctl_s559+772
 	add.w	#76,_ctl_s559+868
 	add.w	#76,_ctl_s559+964
 	move.l	#4,d3
-	bra	.l368
-.l367:
+	bra	.l369
+.l368:
 	move.l	d3,d0
 	move.l	d0,d1
 	lsl.l	#1,d0
@@ -4037,27 +4045,27 @@ _theme_choose:
 	add.l	d0,a0
 	lea	10(a0),a0
 	and.w	#-9,(a0)
-.l360:
+.l361:
 	add.l	#1,d3
-.l368:
+.l369:
 	cmp.l	#7,d3
-	ble	.l367
-.l359:
-.l366:
+	ble	.l368
+.l360:
+.l367:
 	move.l	#_form_s559,-(sp)
 	jsr	_form_add
 	add.l	#4,sp
 	tst.l	d0
-	bne	.l369
-	bra	.l363
-.l369:
+	bne	.l370
+	bra	.l364
+.l370:
 	move.l	#_names_s559,-(sp)
 	pea	-424(a6)
 	jsr	_strcpy
 	add.l	#8,sp
 	move.l	#0,d4
-	bra	.l371
-.l370:
+	bra	.l372
+.l371:
 	move.l	#S559_2,-(sp)
 	pea	-424(a6)
 	jsr	_strcat
@@ -4071,21 +4079,21 @@ _theme_choose:
 	pea	-424(a6)
 	jsr	_strcat
 	add.l	#8,sp
-.l362:
+.l363:
 	add.l	#1,d4
-.l371:
+.l372:
 	move.l	d4,-(sp)
 	jsr	_look_at_s559
 	add.l	#4,sp
 	tst.l	d0
-	bne	.l370
-.l361:
+	bne	.l371
+.l362:
 	move.l	d4,d0
 	add.l	#17,d0
 	move.l	d0,_how_many_s559
 	jsr	_system_theme_s559
 	tst.l	d0
-	blt	.l372
+	blt	.l373
 	move.l	#S559_2,-(sp)
 	pea	-424(a6)
 	jsr	_strcat
@@ -4094,18 +4102,18 @@ _theme_choose:
 	pea	-424(a6)
 	jsr	_strcat
 	add.l	#8,sp
-.l372:
+.l373:
 	pea	-424(a6)
 	move.l	#_ctl_s559+96,-(sp)
 	jsr	_ctl_set_text
 	add.l	#8,sp
 	tst.l	_follow_s559
-	beq	.l373
+	beq	.l374
 	move.l	_how_many_s559,d0
-	bra	.l374
-.l373:
-	move.l	_theme_s559,d0
+	bra	.l375
 .l374:
+	move.l	_theme_s559,d0
+.l375:
 	move.l	d0,-(sp)
 	move.l	#_ctl_s559+96,-(sp)
 	jsr	_ctl_set
@@ -4115,7 +4123,7 @@ _theme_choose:
 	jsr	_ctl_set
 	add.l	#8,sp
 	tst.l	_glass_hook
-	beq	.l375
+	beq	.l376
 	move.w	_app_solid,d0
 	ext.l	d0
 	move.l	d0,-(sp)
@@ -4143,48 +4151,48 @@ _theme_choose:
 	jsr	_ctl_enable
 	add.l	#8,sp
 	tst.l	_can_s559
-	beq	.l376
+	beq	.l377
 	cmp.w	#100,_app_solid
-	bge	.l376
+	bge	.l377
 	moveq	#1,d0
-	bra	.l377
-.l376:	moveq	#0,d0
-.l377:
+	bra	.l378
+.l377:	moveq	#0,d0
+.l378:
 	move.l	d0,-(sp)
 	move.l	#_ctl_s559+576,-(sp)
 	jsr	_ctl_enable
 	add.l	#8,sp
-.l375:
+.l376:
 	tst.l	_can_s559
-	beq	.l378
+	beq	.l379
 	move.l	#S559_35,d0
-	bra	.l379
-.l378:
-	move.l	#S559_36,d0
+	bra	.l380
 .l379:
+	move.l	#S559_36,d0
+.l380:
 	move.l	d0,-(sp)
 	move.l	#_ctl_s559+768,-(sp)
 	jsr	_ctl_set_text
 	add.l	#8,sp
 	tst.l	_can_s559
-	bne	.l382
+	bne	.l383
 	tst.l	_looks_list
-	beq	.l380
-.l382:
+	beq	.l381
+.l383:
 	moveq	#1,d0
-	bra	.l381
-.l380:	moveq	#0,d0
-.l381:
+	bra	.l382
+.l381:	moveq	#0,d0
+.l382:
 	move.l	d0,-(sp)
 	move.l	#_ctl_s559+96,-(sp)
 	jsr	_ctl_enable
 	add.l	#8,sp
 	cmp.l	#17,_theme_s559
-	bge	.l383
+	bge	.l384
 	moveq	#1,d0
-	bra	.l384
-.l383:	moveq	#0,d0
-.l384:
+	bra	.l385
+.l384:	moveq	#0,d0
+.l385:
 	move.l	d0,-(sp)
 	move.l	#_ctl_s559+288,-(sp)
 	jsr	_ctl_enable
@@ -4194,84 +4202,84 @@ _theme_choose:
 	add.l	#4,sp
 	move.l	d0,d3
 	tst.l	d3
-	beq	.l385
+	beq	.l386
 	tst.l	_follow_s559
-	beq	.l387
+	beq	.l388
 	move.l	#1000,d0
-	bra	.l388
-.l387:
-	move.l	_theme_s559,d0
+	bra	.l389
 .l388:
-	move.l	d0,-(sp)
-	move.l	-4(a6),d0
-	cmp.l	(sp)+,d0
-	bne	.l386
-	move.l	-8(a6),d0
-	cmp.l	_look_s559,d0
-	bne	.l386
-	jsr	_app_solid__s559
-	move.l	d0,-(sp)
-	move.l	d7,d0
-	cmp.l	(sp)+,d0
-	bne	.l386
-	tst.l	_glass_hook
-	beq	.l385
-	move.l	d6,d0
-	move.w	_app_blur,d1
-	ext.l	d1
-	cmp.l	d1,d0
-	bne	.l389
-	move.l	d5,d0
-	move.w	_app_as_system,d1
-	ext.l	d1
-	cmp.l	d1,d0
-	beq	.l385
-.l389:
-.l386:
-	jsr	_keep_s559
-	bra	.l390
-.l385:
-	tst.l	d3
-	bne	.l391
-	tst.l	_follow_s559
-	beq	.l393
-	move.l	#1000,d0
-	bra	.l394
-.l393:
 	move.l	_theme_s559,d0
-.l394:
+.l389:
 	move.l	d0,-(sp)
 	move.l	-4(a6),d0
 	cmp.l	(sp)+,d0
-	bne	.l392
+	bne	.l387
 	move.l	-8(a6),d0
 	cmp.l	_look_s559,d0
-	bne	.l392
+	bne	.l387
 	jsr	_app_solid__s559
 	move.l	d0,-(sp)
 	move.l	d7,d0
 	cmp.l	(sp)+,d0
-	bne	.l392
+	bne	.l387
 	tst.l	_glass_hook
-	beq	.l391
+	beq	.l386
 	move.l	d6,d0
 	move.w	_app_blur,d1
 	ext.l	d1
 	cmp.l	d1,d0
-	bne	.l395
+	bne	.l390
 	move.l	d5,d0
 	move.w	_app_as_system,d1
 	ext.l	d1
 	cmp.l	d1,d0
-	beq	.l391
+	beq	.l386
+.l390:
+.l387:
+	jsr	_keep_s559
+	bra	.l391
+.l386:
+	tst.l	d3
+	bne	.l392
+	tst.l	_follow_s559
+	beq	.l394
+	move.l	#1000,d0
+	bra	.l395
+.l394:
+	move.l	_theme_s559,d0
 .l395:
-.l392:
+	move.l	d0,-(sp)
+	move.l	-4(a6),d0
+	cmp.l	(sp)+,d0
+	bne	.l393
+	move.l	-8(a6),d0
+	cmp.l	_look_s559,d0
+	bne	.l393
+	jsr	_app_solid__s559
+	move.l	d0,-(sp)
+	move.l	d7,d0
+	cmp.l	(sp)+,d0
+	bne	.l393
+	tst.l	_glass_hook
+	beq	.l392
+	move.l	d6,d0
+	move.w	_app_blur,d1
+	ext.l	d1
+	cmp.l	d1,d0
+	bne	.l396
+	move.l	d5,d0
+	move.w	_app_as_system,d1
+	ext.l	d1
+	cmp.l	d1,d0
+	beq	.l392
+.l396:
+.l393:
 	move.l	-4(a6),-(sp)
 	jsr	_take_s559
 	add.l	#4,sp
 	move.l	-8(a6),_look_s559
 	tst.l	_glass_hook
-	beq	.l396
+	beq	.l397
 	move.l	d7,d0
 	ext.l	d0
 	move.w	d0,_app_solid
@@ -4281,11 +4289,11 @@ _theme_choose:
 	move.l	d5,d0
 	ext.l	d0
 	move.w	d0,_app_as_system
-.l396:
+.l397:
 	jsr	_all_again_s559
+.l392:
 .l391:
-.l390:
-.l363:
+.l364:
 	movem.l	(sp)+,d3-d7
 	unlk	a6
 	rts

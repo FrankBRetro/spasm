@@ -98,6 +98,7 @@ void ctl_hide(CONTROL *c, int hide);
 void ctl_move(CONTROL *c, int x, int y); void ctl_size(CONTROL *c, int w, int h);         /* as in the designer: 8 x 16 is a letter. c->x, c->y, c->w, c->h tell */
 void ctl_focus(CONTROL *c);
 void ctl_glass(CONTROL *c, int how);            /* GLASS_YES, GLASS_NO, GLASS_USUAL or 10 to 99 per cent; only with the option "glass" */
+int  app_glass(int percent);                     /* how solid this program's windows are, 10 to 100, whatever the user has set for all; 0: as set; -1: only asks. 1: this system shows it. Also only with that option */
 void ctl_redraw(CONTROL *c);
 char *ctl_line(CONTROL *c, char *buf, int size);        /* the chosen line of a list or table; of a Files object its path */
 /* for driving a program from outside, as strex.c does */

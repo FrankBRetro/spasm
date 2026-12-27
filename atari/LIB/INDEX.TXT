@@ -57,7 +57,7 @@ snd.s: __xbios_call __snd_fill
 sound.c: _sound_new _sound_load _sound_make _sound_save _sound_free _sound_get _sound_set _sound_can _sound_play _sound_at _sound_stop
 ask.c: _strex_ask
 theme.c: _theme_choose _theme_set _theme_name __theme_event __look_pen _app_solid _app_blur _app_as_system
-glass.c: __glass_event _ctl_glass
+glass.c: __glass_event _ctl_glass _app_glass _glass_own
 looks.c: __looks
 fine.c: __fine_part
 svg.c: __svg_put

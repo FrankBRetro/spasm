@@ -15,18 +15,31 @@ static short usable, had[3], had_paper[3], kept, rgb[3];      /* rgb: the see-th
 static CONTROL *now;                            /* what is being drawn; NULL: the form itself */
 static int (*real)(int part, int x, int y, int w, int h, int state);
 
+int (*glass_own)(CONTROL *c, GRECT *r, short *rgb, int *blur);
+static short mine;                              /* app_glass(): this program's own degree, or 0 */
+
+static int solid(void)
+{
+    return mine ? mine : app_solid;
+}
+
 static int on(void)
 {
-    return usable && app_solid < 100;
+    return usable && solid() < 100;
+}
+
+static int is_mac(void)
+{
+    short yes = 0, a, b, c;
+    return aes_version >= 0x400 && appl_getinfo(WORKSPACES, &yes, &a, &b, &c) && yes == 1;
 }
 
 /* SpriNTtoMac's own preference, 10 to 100 per cent, as it has one for menus and one for dialogs. 100 if it has none, and on any other system.
  * When it changes, the message 0x5448 to all programs makes them ask again; without it they do when one of their windows comes to the top */
 static int system_says(void)
 {
-    short yes = 0, a, b, c;
     int v;
-    if (aes_version < 0x400 || !appl_getinfo(WORKSPACES, &yes, &a, &b, &c) || yes != 1)
+    if (!is_mac())
     {
         return 100;
     }
@@ -79,7 +92,7 @@ static int glassy(FORM *f)
 
 static int solid_of(FORM *f)
 {
-    return !glassy(f) ? 100 : f->glass >= 10 ? f->glass : app_solid;
+    return !glassy(f) ? 100 : f->glass >= 10 ? f->glass : solid();
 }
 
 /* fields to type in, whose paper the AES draws: white itself */
@@ -99,15 +112,43 @@ static void tell_parts(FORM *f)
     GRECT w, r;
     CONTROL *c;
     int i, k, n = 0;
-    if (!f->win || f->iconified)
+    if (!f->win || f->iconified || !usable)
     {
         return;
     }
     white[0] = -1;
-    for (i = 0; glassy(f) && i < f->n && n < MOST; i++)
+    wind_rect(f->win, WF_WORKXYWH, &w);
+    for (i = 0; (glassy(f) || glass_own) && i < f->n && n < MOST; i++)
     {
         int how;
         c = &f->ctl[i];
+        if (glass_own && !_form_away(c))        /* the program says it */
+        {
+            short own[3];
+            int soft = app_blur;
+            ctl_rect(c, &r);
+            how = glass_own(c, &r, own, &soft);
+            if (how && rc_intersect(&w, &r))
+            {
+                list[n][0] = r.x - w.x;
+                list[n][1] = r.y - w.y;
+                list[n][2] = r.w;
+                list[n][3] = r.h;
+                list[n][4] = how;
+                list[n][5] = soft ? BLUR : 0;
+                list[n][6] = own[0];
+                list[n][7] = own[1] << 8 | own[2];
+                n++;
+            }
+            if (how)
+            {
+                continue;
+            }
+        }
+        if (!glassy(f))
+        {
+            continue;
+        }
         how = c->glass >= 10 ? c->glass : c->glass == GLASS_YES && typed_in(c) ? solid_of(f) : 0;
         if (!how || _form_away(c))
         {
@@ -120,7 +161,6 @@ static void tell_parts(FORM *f)
             {
                 white[k] = (short)((white[k] * 255L + 500) / 1000);
             }
-            wind_rect(f->win, WF_WORKXYWH, &w);
         }
         ctl_rect(c, &r);
         if (!rc_intersect(&w, &r))
@@ -285,6 +325,8 @@ long _glass_event(int what, void *p)
             break;
         case GL_SYSTEM:
             return system_says();
+        case GL_SOLID:
+            return usable ? solid() : 100;
         case GL_ON:
             return on();
         case GL_LEAVE:
@@ -303,4 +345,21 @@ void ctl_glass(CONTROL *c, int how)
 {
     c->glass = how;
     ctl_redraw(c);
+}
+
+int app_glass(int percent)
+{
+    if (!glass_hook)
+    {
+        return 0;
+    }
+    if (percent >= 0 && percent != mine)
+    {
+        mine = percent && percent < 10 ? 10 : percent > 100 ? 100 : percent;
+        if (usable && theme_hook)
+        {
+            theme_hook(TH_AGAIN, NULL, NULL);
+        }
+    }
+    return usable && is_mac();
 }

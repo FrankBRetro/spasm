@@ -259,7 +259,7 @@ static void apply(void)
     apply_colours();
     if (glass_hook)                             /* it paints the backgrounds, so we have to draw also if there is no theme */
     {
-        if (app_solid < 100 && can && !app_face)
+        if (glass_hook(GL_ON, NULL) && !app_face)
         {
             app_face = 8;
             app_dark = 9;
@@ -784,6 +784,9 @@ long _theme_event(int what, void *p, const GRECT *clip)
             }
             return theme_set(s, n ? atoi(n) : -1);
         }
+        case TH_AGAIN:
+            all_again();
+            break;
         case TH_NAME:
             return (long)theme_name();
         case TH_FILES:                          /* where the parts of the file window go; 0: as usual */

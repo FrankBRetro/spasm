@@ -9,7 +9,7 @@ extern int app_3d;
 extern short app_face, app_light, app_dark, app_ink, app_desk;       /* the pens for the background of forms, the edges of things, letters, and what is behind documents: see theme.h */
 /* themes: the generator fills it in if a menu entry has theme_choose. _theme_knob: draws buttons in another way */
 void vq_extnd(int h, int what, short *out);          /* the VDI call: 57 numbers */
-enum { TH_START, TH_LEAVE, TH_PAINT, TH_MESSAGE, TH_SET, TH_NAME, TH_FILES, TH_WINDOW };
+enum { TH_START, TH_LEAVE, TH_PAINT, TH_MESSAGE, TH_SET, TH_NAME, TH_FILES, TH_WINDOW, TH_AGAIN };
 extern long (*theme_hook)(int what, void *p, const GRECT *clip); 
 /* a theme can draw all these its own way: 1 if it has. x, y, w, h: pixels on the screen; the VDI is clipped already */
 enum { PT_BUTTON, PT_KNOB, PT_TOOL, PT_FIELD, PT_CHECK, PT_RADIO, PT_FRAME, PT_TAB, PT_TRACK, PT_THUMB, PT_HEAD, PT_BAR, PT_GROOVE, PT_FILL, PT_FOCUS, PT_PANEL, PT_FOLDER, PT_ARROW };        /* knob: with an arrow on it, or a slider's; track, thumb: scroll bars; head: above a table's columns; bar: behind a tool bar; groove: below a slider; fill: how far a progress bar is; 2: no number on it, 3: a white one; panel: the background of a form; folder: in front of its name in a list */
@@ -28,7 +28,11 @@ struct LOOK_ { const char *name; short least; unsigned char rgb[6][3], more[4][3
 extern const struct LOOK_ *const _looks[], *const *const looks_list; extern short _look_pen[10];         /* looks_list: _looks, if the project has them, or NULL */
 int _form_away(CONTROL *c);
 /* glass.c: see-through backgrounds, if the project has them. solid: 100 to 30 */
-enum { GL_START, GL_THEME, GL_WINDOW, GL_BEGIN, GL_END, GL_ON, GL_LEAVE, GL_BACK, GL_SYSTEM, GL_PARTS }; extern long (*glass_hook)(int what, void *p); extern short app_solid, app_blur, app_as_system, app_paper;        /* paper: behind lists, canvases and the like: white, or see-through */
+enum { GL_START, GL_THEME, GL_WINDOW, GL_BEGIN, GL_END, GL_ON, GL_LEAVE, GL_BACK, GL_SYSTEM, GL_PARTS, GL_SOLID };
+/* for a program that draws a part of a window in colours of its own, such as the text of a terminal: how solid that is, 10 to 100, or 0: nothing special. r: where on the screen, at first the whole
+ * object; rgb: its background, 0 to 255; blur: 1, or 0. glass_hook(GL_PARTS, form) asks again when something has changed without a drawing. GL_SOLID: what the user has set, 100: solid */
+extern int (*glass_own)(CONTROL *c, GRECT *r, short *rgb, int *blur);
+ extern long (*glass_hook)(int what, void *p); extern short app_solid, app_blur, app_as_system, app_paper;        /* paper: behind lists, canvases and the like: white, or see-through */
 /* keys.c: everything with the keyboard, if the project has that */
 enum { KH_KEY, KH_DRAW, KH_MENU }; extern int (*keys_hook)(int what, FORM *f, int key, int ks, const GRECT *clip);
 CONTROL *_form_focus(FORM *f); int _menu_where(int n, GRECT *r, MENUITEM **first); void _menu_title(int ob, int on); void _menu_about(void); CONTROL *_form_group(CONTROL *c); int _theme_bar(int x, int y, int w, int h, int from, int seen, int count); int _theme_drag(CONTROL *c, int y, int top, int room, int from, int seen, int count, void (*go)(CONTROL *c, int line)); extern int _popup_ends;       /* a popup menu: left and right end it too, with -3 and -4 */
