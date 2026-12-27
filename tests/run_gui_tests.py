@@ -448,6 +448,25 @@ void begin(FORM *f, CONTROL *c) { app_every(50, tick); }
         project(d, 'T.PRJ', 'X.PRG')
         for env in {}, {'EMU_MULTI': '1'}, {'EMU_MULTI': '1', 'EMU_MINT': '1', 'EMU_THREADS': '20'}:
             with self.subTest(env): self.script(d, 'idle 2\nkey a\nidle 2\nkey a\nclicktext Press\nidle 2\nkey a\nidle 3\nexpect keys 3 clicks 1 stops\nkey ^Q\n', **env)
+    def test_place(self):                       # form_place: a window that only goes elsewhere is not drawn again (MShell leaves its text out while it is sized), one with another size is
+        d = tempfile.mkdtemp(dir=WORK)
+        write(d, 'T.PRJ', 'project "T"\ntype c\nforms 1\nmultitask 1\nfile "M.FRM"\nfile "T.C"\n')
+        write(d, 'M.FRM', '; SpIDE form\nform main "Place" window 240 80 sizable key=on_key\nlabel said 16 16 208 16 "-"\ncanvas view 16 40 200 32 "" draw=on_draw\n')
+        write(d, 'T.C', '''#include <stdio.h>
+#include <form.h>
+#include "FORMS.H"
+static int drawn;
+void on_draw(FORM *f, CONTROL *c) { drawn++; }
+void on_key(FORM *f, CONTROL *c)
+{
+    GRECT r, now; char s[60]; int k = f->keycode & 255, was = drawn;
+    if (k != 'm' && k != 's') return;
+    f->keycode = 0; form_where(f, &r);
+    form_place(f, r.x + 16, r.y + 8, r.w + (k == 's' ? 32 : 0), r.h);
+    form_where(f, &now); sprintf(s, "%c: %s, %s", k, now.x != r.x || now.y != r.y ? "went" : "stayed", drawn > was ? "drawn" : "as it was"); ctl_set_text(&main_said, s);
+}
+''')
+        project(d, 'T.PRJ', 'X.PRG'); self.script(d, 'idle 2\nkey m\nexpect m: went, as it was\nkey s\nexpect s: went, drawn\nkey m\nexpect m: went, as it was\nclose\n')
     def test_response(self):                    # apps/response: it can be made. Running it needs a real Atari or Hatari: it reads the timer chip
         d = tempfile.mkdtemp(dir=WORK); a = os.path.join(TOP, 'apps', 'response'); lib = os.path.join(TOP, 'lib')
         for c in ([SPCC, '-quiet', '-L' + lib, '-I' + lib, '-o', os.path.join(d, 'B.S'), 'RESPONSE.C', 'KEYS.S'], [SPASM, '-quiet', '-nosym', '-DSTACK=16384', '-Ftos', '-tos-flags=7', '-o', os.path.join(d, 'X.PRG'), os.path.join(d, 'B.S')]): r = run(c, a); self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1'))

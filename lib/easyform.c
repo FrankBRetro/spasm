@@ -34,7 +34,8 @@ void form_where(FORM *f, GRECT *r) { r->x = r->y = r->w = r->h = 0; if (f->win) 
 void form_place(FORM *f, int x, int y, int w, int h) {
     GRECT d, r; short m[8]; if (!f->win) { f->left = x; f->top = y; f->wide = w; f->high = h; f->was = 2; return; } if (f->iconified) return;          /* not open yet: form_show does it */ wind_rect(0, WF_WORKXYWH, &d); form_where(f, &r); if (!f->doc && !f->sizable) { w = r.w; h = r.h; }
     if (w > d.w) w = d.w; if (h > d.h) h = d.h; if (x + w > d.x + d.w) x = d.x + d.w - w; if (x < d.x) x = d.x; if (y + h > d.y + d.h) y = d.y + d.h - h; if (y < d.y) y = d.y;
-    memset(m, 0, sizeof m); m[0] = f->doc || f->sizable ? WM_SIZED : WM_MOVED; m[3] = f->win; m[4] = x; m[5] = y; m[6] = w; m[7] = h; _form_message(m);
+    memset(m, 0, sizeof m); m[0] = (f->doc || f->sizable) && (w != r.w || h != r.h) ? WM_SIZED : WM_MOVED;          /* only elsewhere: its picture goes along, and nobody has to draw it */
+    m[3] = f->win; m[4] = x; m[5] = y; m[6] = w; m[7] = h; _form_message(m);
 }
 static int count(void) { FORM *f; int n = 0; for (f = form_next(NULL); f; f = form_next(f)) if (f->win && !f->iconified && f->kind != FK_DIALOG && !f->tool) n++; return n; }
 void win_tile(void) {                           /* side by side, nothing covered: those that can't be sized only go to their place */
