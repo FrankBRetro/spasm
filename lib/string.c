@@ -11,6 +11,7 @@ char *strstr(const char *s, const char *f) { size_t n = strlen(f); for (; *s; s+
 size_t strspn(const char *s, const char *set) { size_t n = 0; while (s[n] && strchr(set, s[n])) n++; return n; }
 size_t strcspn(const char *s, const char *set) { size_t n = 0; while (s[n] && !strchr(set, s[n])) n++; return n; }
 char *strdup(const char *s) { char *p = malloc(strlen(s) + 1); return p ? strcpy(p, s) : NULL; }
+char *strpbrk(const char *s, const char *set) { s += strcspn(s, set); return *s ? (char *)s : NULL; }
 char *strtok(char *s, const char *sep) { static char *p; char *r; if (s) p = s; if (!p) return NULL; p += strspn(p, sep); if (!*p) return p = NULL; r = p; p += strcspn(p, sep); if (*p) *p++ = 0; else p = NULL; return r; }
 
 void *memchr(const void *m, int c, size_t n)

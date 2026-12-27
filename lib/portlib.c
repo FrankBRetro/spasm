@@ -248,11 +248,48 @@ unsigned int sleep(unsigned int seconds)
 }
 
 /* ---- files ---- */
+
+/* old sources may have / in their paths, as MiNTLib allows. b: 260 letters; the path itself if there is none */
+static const char *dos(const char *path, char *b)
+{
+    int i;
+    if (!strchr(path, '/') || strlen(path) > 259)
+    {
+        return path;
+    }
+    for (i = 0; path[i]; i++)
+    {
+        b[i] = path[i] == '/' ? '\\' : path[i];
+    }
+    b[i] = 0;
+    return b;
+}
+
+FILE *port_fopen(const char *path, const char *how)
+{
+    char b[260];
+    return fopen(dos(path, b), how);
+}
+
+int port_remove(const char *path)
+{
+    char b[260];
+    return remove(dos(path, b));
+}
+
+int port_rename(const char *from, const char *to)
+{
+    char a[260], b[260];
+    return rename(dos(from, a), dos(to, b));
+}
+
 int stat(const char *path, struct stat *st)
 {
+    char slash[260];
     DTA d, *old = Fgetdta();
     int n = strlen(path);
     long r;
+    path = dos(path, slash);
     memset(st, 0, sizeof *st);
     st->st_nlink = 1;
     if (n == 2 && path[1] == ':' || n && (path[n - 1] == '\\' || path[n - 1] == '/'))      /* C:, C:\ and folders with a \ at the end */
@@ -291,8 +328,9 @@ typedef struct { long handle; DTA dta; short first; ENTRY entry; } DIR_;
 DIR_ *opendir(const char *path)
 {
     DIR_ *d = calloc(1, sizeof *d);
-    char p[270];
+    char p[270], b[260];
     int n = strlen(path);
+    path = dos(path, b);
     if (!d || n > 250)
     {
         free(d);
@@ -360,7 +398,8 @@ int utime(const char *path, const time_t *t)
     time_t v = t ? t[1] : time(NULL);
     struct tm *m = localtime(&v);
     unsigned short when[2];
-    long h = Fopen(path, 2);
+    char b[260];
+    long h = Fopen(dos(path, b), 2);
     if (h < 0)
     {
         return -1;
@@ -379,18 +418,21 @@ int port_ftruncate(int h, long size)
 
 int unlink(const char *path)
 {
-    return Fdelete(path) < 0 ? -1 : 0;
+    char b[260];
+    return Fdelete(dos(path, b)) < 0 ? -1 : 0;
 }
 
 int mkdir(const char *path, int mode)
 {
+    char b[260];
     (void)mode;
-    return Dcreate(path) < 0 ? -1 : 0;
+    return Dcreate(dos(path, b)) < 0 ? -1 : 0;
 }
 
 int rmdir(const char *path)
 {
-    return Ddelete(path) < 0 ? -1 : 0;
+    char b[260];
+    return Ddelete(dos(path, b)) < 0 ? -1 : 0;
 }
 
 int access(const char *path, int mode)

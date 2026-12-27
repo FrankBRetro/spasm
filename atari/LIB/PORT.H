@@ -189,6 +189,12 @@ int port_sscanf(const char *s, const char *fmt, ...);
 int vsprintf(char *s, const char *fmt, va_list ap);
 int stat(const char *path, struct stat *st);
 #define lstat stat
+#define fopen port_fopen
+FILE *port_fopen(const char *path, const char *how);        /* these allow / in a path, too */
+#define remove port_remove
+int port_remove(const char *path);
+#define rename port_rename
+int port_rename(const char *from, const char *to);
 int unlink(const char *path);
 int mkdir(const char *path, int mode);
 int rmdir(const char *path);

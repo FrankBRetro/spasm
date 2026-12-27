@@ -384,7 +384,7 @@ static int help(FORM *f) { CONTROL *c = _form_focus(f); short x, y, b, k; if (c 
 static void keypress(FORM *f, int key, int ks) {
     CONTROL *c; int a = key & 255, k = key >> 8 & 255;
     if (!modal && (shortcut(key, ks) || (keys_hook && keys_hook(KH_MENU, f, key, ks, NULL)))) return;
-    if (ks & K_CTRL && a == 17) { app_quit(); return; }                         /* ^Q */
+    if (ks & K_CTRL && a == 17) { if (!modal) app_quit(); return; }             /* ^Q; a question has to be answered first */
     if (!f) return;
     if (ks & K_CTRL && a == 21) { if (!modal) ask_close(f); return; }           /* ^U closes, ^W goes to the next window */
     if (ks & K_CTRL && a == 23) { if (!modal) cycle(f); return; }
@@ -404,6 +404,7 @@ static void keypress(FORM *f, int key, int ks) {
 }
 static FORM *by_window(int w) { EACH(f) if (f->win == w && w) return f; return NULL; }
 int (*hook_share)(short *m);                      /* share.c */
+static void modal_front(void) { wind_set(modal->win, WF_TOP, modal->win, 0, 0, 0); cursor(modal, 1); }
 void _form_message(short *m) {
     if (hook_share && hook_share(m)) return; if (theme_hook) theme_hook(TH_MESSAGE, m, NULL);
     FORM *f = by_window(m[3]); GRECT r; r.x = m[4]; r.y = m[5]; r.w = m[6]; r.h = m[7];
@@ -414,7 +415,8 @@ void _form_message(short *m) {
     if (m[0] == MN_SELECTED) { int o = menu_owner[m[4]]; menu_tnormal(menu_tree, m[3], 1); if (!modal) { if (o == -1) about_(); else if (o > 0) menu_click(&app_menu[o-1]); } return; }
     if (!f) return;
     if (m[0] == WM_REDRAW) { _form_paint(f, &r); return; }
-    if (modal && f != modal && m[0] != WM_MOVED) { wind_set(modal->win, WF_TOP, modal->win, 0, 0, 0); return; }
+    /* while a dialog waits, the others can still be moved, looked at and scrolled, but not closed or changed */
+    if (modal && f != modal && !(m[0] == WM_TOPPED || m[0] == WM_ONTOP || m[0] == WM_NEWTOP || m[0] == WM_UNTOPPED || m[0] == WM_BOTTOMED || m[0] == WM_MOVED || m[0] == WM_ARROWED || m[0] == WM_VSLID || m[0] == WM_HSLID)) { modal_front(); return; }
     if (f->doc && doc_hook(DOC_MESSAGE, f, m)) return;
     if (m[0] == WM_ARROWED || m[0] == WM_VSLID || m[0] == WM_HSLID) { CONTROL *c = barred(f); if (c) { short v[2]; v[0] = m[0]; v[1] = m[4]; if (!f->iconified) CLASS(c)(c, O_SCROLL, v); return; } }
     switch (m[0]) {
@@ -485,12 +487,31 @@ static int event(int poll) {
     if (e & MU_MESAG && hook_first && hook_first(m)) e &= ~MU_MESAG;
     if (e & MU_MESAG && !(hook_message && m[0] != MN_SELECTED && !by_window(m[3]) && (!modal || m[0] == WM_REDRAW || m[0] == WM_MOVED || m[0] == AP_TERM) && hook_message(m))) _form_message(m);
     if (e & MU_KEYBD && !quit) app_key(key, ks);
-    if (e & MU_BUTTON && !quit) { int w = wind_find(x, y); _click_x = x; _click_y = y; FORM *f = by_window(w); if (!f && w && !modal && hook_button) { hook_button(w, x, y, n, ks); return e; } if (!w && _desk_form && !modal) { short at[4]; at[0] = x; at[1] = y; at[2] = n; at[3] = ks; desk_hook(DESK_CLICK, _desk_form, NULL, at); } else if (f && !f->iconified && (!modal || f == modal)) { shift = ks; click(f, x, y, n); } }
+    if (e & MU_BUTTON && !quit) { int w = wind_find(x, y); _click_x = x; _click_y = y; FORM *f = by_window(w); if (!f && w && !modal && hook_button) { hook_button(w, x, y, n, ks); return e; } if (!w && _desk_form && !modal) { short at[4]; at[0] = x; at[1] = y; at[2] = n; at[3] = ks; desk_hook(DESK_CLICK, _desk_form, NULL, at); } else if (f && modal && f != modal) modal_front(); else if (f && !f->iconified) { shift = ks; click(f, x, y, n); } }
     if (_bury) _bury();
     return e & ~MU_TIMER;
 }
 int app_poll(void) { int n = 0; while (!quit && event(1) && ++n < 50) ; return !quit; }
 int form_modal(FORM *f) { FORM *old = modal; f->modal = 1; if (!form_show(f)) { f->modal = 0; return 0; } modal = f; while (f->win && !quit) event(0); f->modal = 0; modal = old; if (old && old->win) cursor(old, 1); if (f->done && !quit) f->done(f, NULL); return f->result; }
+/* waits too, but all the other windows and the menu bar go on working: before the next step the program has to look whether what it is about is still there */
+int form_wait(FORM *f)
+{
+    if (f->win)
+    {
+        form_front(f);
+        return 0;
+    }
+    f->result = 0;
+    if (!form_show(f))
+    {
+        return 0;
+    }
+    while (f->win && !quit)
+    {
+        event(0);
+    }
+    return quit ? 0 : f->result;
+}
 static int any_open(void) { EACH(f) if (f->win) return 1; return 0; }
 static void station(void) { short in[11], wo[57]; int i; for (i = 0; i < 10; i++) in[i] = 1; in[10] = 2; app_vdi = v_opnvwk(in, wo); app_colours = wo[13]; app_3d = app_colours >= 16 && aes_version >= 0x340; app_face = app_3d ? 8 : 0; app_dark = app_3d ? 9 : 1; vst_alignment(app_vdi, 0, 5); find_font(); if (theme_hook) theme_hook(TH_START, NULL, NULL); }
 static void leave_station(void) { if (theme_hook) theme_hook(TH_LEAVE, NULL, NULL); if (fonts) vst_unload_fonts(app_vdi); fonts = 0; v_clsvwk(app_vdi); app_vdi = 0; }

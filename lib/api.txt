@@ -9,6 +9,7 @@ void app_suspend(void);|Closes everything before another program is started with
 void app_resume(void);|Brings everything back after app_suspend.
 int form_show(FORM *f);|Opens a form, or brings it to the front if it is open. A modal one waits, like form_modal.|=0 if it could not be opened
 int form_modal(FORM *f);|Opens a form and waits until it is closed. The program's other windows do not answer meanwhile.|=0 for Cancel, or the number of the button, counting all objects from 1
+int form_wait(FORM *f);|Opens a form and waits until it is closed, while the other windows and the menu bar go on working. 0 at once if it is open already: then it comes to the front.|=0 for Cancel, or the number of the button, counting all objects from 1
 int app_poll(void);|Call it often during long work: windows are redrawn and events handled.|=0 if the program is to end
 int form_add(FORM *f);|Makes a form known that the program has built itself.|=0 if there is no memory
 FORM *form_new(FORM *pattern);|Makes another form like one from the designer, for several windows of a kind. It goes when its window is closed. form_show opens it.|pattern=&frm_NAME|=the new form, or NULL if there is no memory
@@ -676,6 +677,7 @@ char *strrchr(const char *s, int c);|Looks for the last such character.|=where i
 char *strstr(const char *s, const char *f);|Looks for a string in another.|f=what to look for|=where it is, or NULL
 size_t strspn(const char *s, const char *set);|Counts the letters at the start that are in a set.|set=the letters|=how many
 size_t strcspn(const char *s, const char *set);|Counts the letters before the first one of a set.|set=the letters|=how many
+char *strpbrk(const char *s, const char *set);|Finds the first letter that is one of a set.|set=the letters|=where it is, or NULL
 char *strtok(char *s, const char *sep);|Cuts a string into pieces.|s=the string the first time, then NULL; is changed|sep=what separates them|=the next piece, or NULL
 char *strdup(const char *s);|Makes a copy in new memory.|=the copy: free() it. NULL if there is no memory
 void *memcpy(void *d, const void *s, size_t n);|Copies memory; the two must not overlap.|d=where to|s=where from|=d

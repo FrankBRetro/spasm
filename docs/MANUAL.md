@@ -450,7 +450,8 @@ void desk_open(FORM *f, CONTROL *c)
 
 Icons, tables and files can be dragged. Whoever has a *Drop* routine gets them: an object, or the window or background. There
 `drop_text()` has a line for each thing, a file's whole path or an icon's note; `f->x`, `f->y` is the place; `drop_from()` is the object it
-comes from. A Files object without a Drop routine copies what is dropped on it. For now this works inside one program, not between two.
+comes from. A table with a Drop routine gets its own rows, too: that is how something is moved into a folder that it shows. A Files object without a Drop routine copies what is
+dropped on it. For now this works inside one program, not between two.
 
 The **Files** object shows a folder and opens the folders in it by itself. `files_show(c, "C:\\")`, `files_up(c)` and `files_view(c, 1)`
 (as icons) do the rest. `FOLDER.H` also reads, copies, moves, renames and deletes files and folders, and starts programs.
@@ -519,7 +520,7 @@ side that it is tied to, once it is not the usual left and top.
 
 A form is a window, a dialog, a document or a [background](#backgrounds-icons-and-folders); *Project > New form* asks which, and has a tool window, an About box and preferences ready made. The form's properties add:
 
-- **Modal**: while it is open, the program's other windows do not answer. Without it, it is a window beside the others.
+- **Modal**: while it is open, the program's other windows can be moved and scrolled, but nothing in them answers. Without it, it is a window beside the others.
 - **Window**: which parts it has. The designer draws them around the form.
   - *Title bar*, *Close box*, *Full box*, *Icon box*.
   - *Can be sized*: the user can change its size, but never make it smaller than you drew it.
@@ -712,6 +713,7 @@ void help(FORM *f, CONTROL *c)
 ```c
 form_show(&frm_ask);                                    /* opens it and goes on */
 if (form_modal(&frm_ask)) ...                           /* waits; 0 is Cancel */
+if (form_wait(&frm_ask)) ...                            /* waits too, but the other windows go on working */
 
 if (app_alert(1, "[2][Delete it?][Yes|No]") == 1) ...
 
@@ -981,7 +983,8 @@ around it are new. EdWord's `spide` folder is an example: a word processor whose
 - The canvas's Draw routine calls the old drawing with the rectangle from `draw_area` and `draw_origin`; its Click routine calls the old one with `_click_x` and `_click_y`.
 - `hook_keys` sees every key before the forms, and `hook_first` every message. The old program gets those for its window, above all the scroll bars' (*Scrolls down* and *Scrolls across*
   in the form's properties).
-- Old dialogs are routines that return what was chosen. A new one with the same name and parameters opens a form with `form_modal`. The old one gets another name by a
+- Old dialogs are routines that return what was chosen. A new one with the same name and parameters opens a form with `form_modal`, or with
+  `form_wait` if the old program goes on working behind its dialogs. The old one gets another name by a
   `#define`, and is not linked.
 - The menu's routines call the old program's commands. `app_every` does what its main loop did in between.
 

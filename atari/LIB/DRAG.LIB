@@ -1,4 +1,4 @@
-spcc1 2456
+spcc1 2493
 00_drop_kind
 _drop_kind:
 	move.l	#_kind_s410,d0
@@ -229,9 +229,10 @@ _drag_start:
 00_land_s410
 _land_s410:
 	link	a6,#-28
-	movem.l	d3-d5/a2-a3,-(sp)
+	movem.l	d3-d5/a2-a4,-(sp)
 	move.l	20(a6),d4
 	move.l	16(a6),d5
+	move.l	12(a6),a4
 	move.l	8(a6),a2
 	move.l	#0,d3
 	move.l	#0,-8(a6)
@@ -256,20 +257,22 @@ _land_s410:
 	add.l	#16,sp
 .l21:
 	move.l	-8(a6),d0
-	cmp.l	12(a6),d0
+	cmp.l	a4,d0
 	bne	.l22
 	tst.l	-8(a6)
 	beq	.l22
-	move.l	12(a6),a0
-	move.w	(a0),d0
-	ext.l	d0
-	cmp.l	#16,d0
+	cmp.w	#16,(a4)
 	beq	.l22
+	cmp.w	#15,(a4)
+	bne	.l23
+	tst.l	86(a4)
+	bne	.l22
+.l23:
 	move.l	#0,d0
 	bra	.l19
 .l22:
 	tst.l	-8(a6)
-	beq	.l23
+	beq	.l24
 	pea	-28(a6)
 	move.l	-8(a6),-(sp)
 	jsr	_ctl_rect
@@ -288,17 +291,17 @@ _land_s410:
 	lea	86(a0),a0
 	move.l	(a0),d0
 	move.l	d0,a3
-.l23:
+.l24:
 	tst.l	-8(a6)
-	beq	.l24
+	beq	.l25
 	move.l	a3,d0
 	tst.l	d0
-	bne	.l24
+	bne	.l25
 	move.l	-8(a6),a0
 	move.w	(a0),d0
 	ext.l	d0
 	cmp.l	#16,d0
-	bne	.l24
+	bne	.l25
 	move.l	#0,-(sp)
 	move.l	#8,-(sp)
 	move.l	-8(a6),-(sp)
@@ -309,10 +312,10 @@ _land_s410:
 	move.l	d0,d3
 	move.l	d3,d0
 	bra	.l19
-.l24:
+.l25:
 	move.l	a3,d0
 	tst.l	d0
-	bne	.l25
+	bne	.l26
 	move.l	128(a2),a3
 	pea	-20(a6)
 	move.l	#4,-(sp)
@@ -330,10 +333,10 @@ _land_s410:
 	sub.l	d1,d0
 	move.l	d0,106(a2)
 	move.l	#0,-8(a6)
-.l25:
+.l26:
 	move.l	a3,d0
 	tst.l	d0
-	beq	.l26
+	beq	.l27
 	move.l	-8(a6),-(sp)
 	move.l	a2,-(sp)
 	move.l	a3,d0
@@ -341,10 +344,10 @@ _land_s410:
 	jsr	(a0)
 	add.l	#8,sp
 	move.l	#1,d3
-.l26:
+.l27:
 	move.l	d3,d0
 .l19:
-	movem.l	(sp)+,d3-d5/a2-a3
+	movem.l	(sp)+,d3-d5/a2-a4
 	unlk	a6
 	rts
 00__drop_here
@@ -353,14 +356,14 @@ __drop_here:
 	movem.l	d3/a2-a3,-(sp)
 	move.l	16(a6),d3
 	tst.l	d3
-	beq	.l28
+	beq	.l29
 	move.l	d3,-(sp)
 	jsr	__form_window
 	add.l	#4,sp
-	bra	.l29
-.l28:
-	move.l	__desk_form,d0
+	bra	.l30
 .l29:
+	move.l	__desk_form,d0
+.l30:
 	move.l	d0,a3
 	move.l	8(a6),-(sp)
 	jsr	_strlen
@@ -372,25 +375,25 @@ __drop_here:
 	move.l	d0,a2
 	move.l	a3,d0
 	tst.l	d0
-	beq	.l31
+	beq	.l32
 	move.l	a2,d0
 	tst.l	d0
-	beq	.l31
+	beq	.l32
 	jsr	_form_waiting
 	tst.l	d0
-	beq	.l30
+	beq	.l31
 	jsr	_form_waiting
 	move.l	d0,-(sp)
 	move.l	a3,d0
 	cmp.l	(sp)+,d0
-	beq	.l30
-.l31:
+	beq	.l31
+.l32:
 	move.l	a2,-(sp)
 	jsr	_free
 	add.l	#4,sp
 	move.l	#0,d0
-	bra	.l27
-.l30:
+	bra	.l28
+.l31:
 	move.l	8(a6),-(sp)
 	move.l	a2,-(sp)
 	jsr	_strcpy
@@ -414,7 +417,7 @@ __drop_here:
 	move.l	a3,-(sp)
 	jsr	_land_s410
 	add.l	#20,sp
-.l27:
+.l28:
 	movem.l	(sp)+,d3/a2-a3
 	unlk	a6
 	rts

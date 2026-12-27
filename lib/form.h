@@ -63,6 +63,7 @@ int form_show(FORM *f);                         /* opens it, or brings it to the
 int form_modal(FORM *f);                        /* opens it and waits until it is closed; returns f->result: 0 cancelled, or the
                                                    number of the button from 1. Other programs carry on, this one's other
                                                    windows are redrawn but do not answer */
+int form_wait(FORM *f);                         /* waits for it as well, but everything else goes on: other windows, the menu bar, other dialogs. 0 at once if it is open already */
 int app_poll(void);                             /* during long work: deals with what has happened and returns at once;
                                                    0 if the program is to end */
 FORM *form_new(FORM *pattern);                  /* another window like this one, not open yet; it is gone when it is closed. Use c and form_control(f, "name") in its routines */

@@ -84,8 +84,8 @@ static void clean(Type *t, const char *r) {     /* the low part of d-register r 
 }
 static void load(Type *t, const char *from, const char *r) {
     if (t->size >= 4) { out("\tmove.l\t%s,%s\n", from, r); return; }
-    if (t->uns) out("\tmoveq\t#0,%s\n\tmove.%c\t%s,%s\n", r, szc(t), from, r);
-    else { out("\tmove.%c\t%s,%s\n", szc(t), from, r); clean(t, r); }
+    if (t->uns && !strstr(from, r)) out("\tmoveq\t#0,%s\n\tmove.%c\t%s,%s\n", r, szc(t), from, r);
+    else { out("\tmove.%c\t%s,%s\n", szc(t), from, r); clean(t, r); }              /* r can be in the address as well: (a5,d3.l*2) */
 }
 /* values that can be put in any register without disturbing the others */
 static bool simple(Node *n) { char b[OPL]; n = strip(n); if (is8(n->t) || infp(n->t) || (n->k == N_CAST && (n->a->t->k == TY_LL || isfl(n->t) || isfl(n->a->t)))) return false; if (operand(n, b)) return true; if (n->k == N_CAST && !isst(n->a->t) && n->a->t->size < 4) n = n->a; return isst(n->t) ? false : memop(n, b) || (n->k == N_VAR && n->s->reg); }

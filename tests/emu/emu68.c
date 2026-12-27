@@ -4,6 +4,12 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
+#include <sys/ioctl.h>
+#include <sys/wait.h>
+#include <unistd.h>
 #include "cpu.h"
 extern uint32_t *prof;
 #include "emu68.h"
@@ -72,12 +78,27 @@ static int run(uint32_t bp) {
 }
 uint64_t maxsteps = 400000000;
 /* programs in the background have in truth ended before we look; EMU_PIPE=n lets only n letters at a time through their pipes, so that they seem to go on */
-static struct Kid { int pid, code; bool seen; } kids[64]; static int nkid; static int piped[40]; static char pipes[40][300];
+static struct Kid { int pid, code; bool seen; pid_t real; } kids[64]; static int nkid; static int piped[40]; static char pipes[40][300];
+/* EMU_SHELL=command: a pseudo-terminal U:\PIPE\MSHELL.n is one of this computer, and the program that is started on it is that command; $EMU_NAME is what was to be started */
+static int tty_[40]; static char tty_name[40][100], tty_slave[40][100]; static int on_tty;
+static int tty_open(const char *n, bool make) {
+    int h, i; if (!getenv("EMU_SHELL") || strncasecmp(n, "U:\\PIPE\\MSHELL.", 15)) return 0; for (h = 6; h < 40 && fh[h]; h++) ; if (h == 40) return -35;
+    if (make) { int fd = posix_openpt(O_RDWR | O_NOCTTY); if (fd < 0 || grantpt(fd) || unlockpt(fd)) return -34; fcntl(fd, F_SETFL, O_NONBLOCK); fcntl(fd, F_SETFD, FD_CLOEXEC); tty_[h] = fd; snprintf(tty_name[h], 100, "%.99s", n); snprintf(tty_slave[h], 100, "%.99s", ptsname(fd)); }
+    else { for (i = 6; i < 40 && !(tty_[i] > 0 && !strcmp(tty_name[i], n)); i++) ; if (i == 40) return -33; tty_[h] = -1; strcpy(tty_slave[h], tty_slave[i]); }
+    fh[h] = fopen("/dev/null", "r+b"); return h;
+}
+static int tty_waits(int h) { struct pollfd p = { tty_[h], POLLIN, 0 }; int n = 0; if (poll(&p, 1, 3) > 0 && p.revents & POLLIN) ioctl(tty_[h], FIONREAD, &n); return n; }
+static int32_t tty_start(const char *name) {
+    const char *b = strrchr(name, '\\'); pid_t p; fflush(NULL); p = fork();
+    if (!p) { int fd; setsid(); fd = open(tty_slave[on_tty], O_RDWR); ioctl(fd, TIOCSCTTY, 0); dup2(fd, 0); dup2(fd, 1); dup2(fd, 2); setenv("EMU_NAME", b ? b + 1 : name, 1); execl("/bin/sh", "sh", "-c", getenv("EMU_SHELL"), (char *)NULL); _exit(127); }
+    kids[nkid & 63] = (struct Kid){ 6 + nkid, 0, false, p }; return 6 + nkid++;
+}
 int32_t pexec(int mode, const char *name, const char *cmd, uint32_t bp) {
     uint32_t sb = brk_; int32_t e = 0; int c0 = nblk;
+    if (mode == 100 && mint && on_tty) return tty_start(name);
     if (mode == 0 || mode == 3 || mode == 100) { e = load(name, cmd, &bp); if (e) { brk_ = sb; return e; } if (mode == 3) return (int32_t)bp; }
     if (mode == 100 && !mint) { brk_ = sb; return -32; }
-    if (mode == 100) { int rc = run(bp); brk_ = sb; nblk = c0; kids[nkid & 63] = (struct Kid){ 6 + nkid, rc, false }; return 6 + nkid++; }
+    if (mode == 100) { int rc = run(bp); brk_ = sb; nblk = c0; kids[nkid & 63] = (struct Kid){ 6 + nkid, rc, false, 0 }; return 6 + nkid++; }
     e = run(bp); if (mode == 0) { brk_ = sb; nblk = c0; } return e;
 }
 static DIR *sd; static char spat[64], sdir[1200];
@@ -148,9 +169,9 @@ static void gemdos(void) {
     case 0x36: { uint32_t b = stk(2, 4); if (floppy_size() && stk(6, 2) == 1) { wr(b, (uint32_t)(floppy_free() / 1024), 4); wr(b + 4, (uint32_t)(floppy_size() / 1024), 4); wr(b + 8, 512, 4); wr(b + 12, 2, 4); break; } wr(b, 20000, 4); wr(b + 4, 60000, 4); wr(b + 8, 512, 4); wr(b + 12, 2, 4); break; }          /* Dfree: 60 MB, 20 of them free */
     case 0x3a: r = rmdir(host(gstr(stk(2, 4)))) ? (uint32_t)-36 : 0; break;
     case 0x39: r = mkdir(host(gstr(stk(2, 4))), 0777) ? (uint32_t)-36 : 0; break; case 0x3b: { char n[260]; struct stat st; const char *g = gstr(stk(2, 4)); r = 0; if (g[0] && g[1] == ':') g += 2; if (!strcmp(g, "..")) { char *q = strrchr(cwd_, '\\'); if (q) *q = 0; break; } if (*g == '\\') snprintf(n, sizeof n, "%s", g); else if (!*g || !strcmp(g, ".")) break; else snprintf(n, sizeof n, "%s\\%s", cwd_, g); { size_t k = strlen(n); while (k && n[k-1] == '\\') n[--k] = 0; } if (*n && (stat(host(n), &st) || !S_ISDIR(st.st_mode))) { r = (uint32_t)-34; break; } snprintf(cwd_, sizeof cwd_, "%s", n); break; }
-    case 0x3c: case 0x3d: { const char *n = gstr(stk(2, 4)); int md = (int)stk(6, 2) & 7; if (!strncasecmp(n, "U:\\PIPE\\", 8)) { static char at[300]; if (!mint) { r = (uint32_t)-34; break; } snprintf(at, sizeof at, "/tmp/emupipe%d-%.100s", (int)getpid(), n + 8); for (h = 6; h < 40 && fh[h]; h++) ; if (h == 40 || !(fh[h] = fopen(at, f == 0x3c ? "w+b" : "r+b"))) { r = (uint32_t)-35; break; } if (f == 0x3c) { piped[h] = 6 + nkid; strcpy(pipes[h], at); } r = (uint32_t)h; break; } if (!strcasecmp(n, "con:")) { r = (uint32_t)-1; break; } for (h = 6; h < 40 && fh[h]; h++) ; p = h < 40 ? fopen(host(n), f == 0x3c ? "w+b" : md ? "r+b" : "rb") : NULL; struct stat st; if (p && !fstat(fileno(p), &st) && S_ISDIR(st.st_mode)) { fclose(p); p = NULL; } if (!p) r = (uint32_t)(h == 40 ? -35 : -33); else { fh[h] = p; r = (uint32_t)h; snprintf(fnames[h], sizeof fnames[h], "%s", host(n)); f_on_a[h] = on_a(n); fdates[h] = 0; } break; }
-    case 0x3e: h = (int)stk(2, 2); if (h < 6 || h >= 40 || !fh[h]) r = h < 6 ? 0 : (uint32_t)-37; else { fclose(fh[h]); if (fdates[h]) { uint32_t w_ = fdates[h]; struct tm t = { 0 }; t.tm_year = (int)(w_ >> 25) + 80; t.tm_mon = (int)(w_ >> 21 & 15) - 1; t.tm_mday = (int)(w_ >> 16 & 31); t.tm_hour = (int)(w_ >> 11 & 31); t.tm_min = (int)(w_ >> 5 & 63); t.tm_sec = (int)(w_ & 31) * 2; struct timespec ts[2]; ts[0].tv_sec = ts[1].tv_sec = timegm(&t); ts[0].tv_nsec = ts[1].tv_nsec = 0; utimensat(AT_FDCWD, fnames[h], ts, 0); fdates[h] = 0; } fh[h] = NULL; if (piped[h]) unlink(pipes[h]); piped[h] = 0; } break;
-    case 0x3f: case 0x40: { h = (int)stk(2, 2); uint32_t n = stk(4, 4), a = stk(8, 4); p = h < 6 ? (f == 0x3f ? stdin : h == 2 ? stderr : OUT) : h < 40 ? fh[h] : NULL; if (!p) { r = (uint32_t)-37; break; } if (a + n > memsize) { r = (uint32_t)-1; break; } if (h >= 6) fseek(p, 0, SEEK_CUR);
+    case 0x3c: case 0x3d: { const char *n = gstr(stk(2, 4)); int md = (int)stk(6, 2) & 7; if (mint && (h = tty_open(n, f == 0x3c))) { r = (uint32_t)h; break; } if (!strncasecmp(n, "U:\\PIPE\\", 8)) { static char at[300]; if (!mint) { r = (uint32_t)-34; break; } snprintf(at, sizeof at, "/tmp/emupipe%d-%.100s", (int)getpid(), n + 8); for (h = 6; h < 40 && fh[h]; h++) ; if (h == 40 || !(fh[h] = fopen(at, f == 0x3c ? "w+b" : "r+b"))) { r = (uint32_t)-35; break; } if (f == 0x3c) { piped[h] = 6 + nkid; strcpy(pipes[h], at); } r = (uint32_t)h; break; } if (!strcasecmp(n, "con:")) { r = (uint32_t)-1; break; } for (h = 6; h < 40 && fh[h]; h++) ; p = h < 40 ? fopen(host(n), f == 0x3c ? "w+b" : md ? "r+b" : "rb") : NULL; struct stat st; if (p && !fstat(fileno(p), &st) && S_ISDIR(st.st_mode)) { fclose(p); p = NULL; } if (!p) r = (uint32_t)(h == 40 ? -35 : -33); else { fh[h] = p; r = (uint32_t)h; snprintf(fnames[h], sizeof fnames[h], "%s", host(n)); f_on_a[h] = on_a(n); fdates[h] = 0; } break; }
+    case 0x3e: h = (int)stk(2, 2); if (h < 6 || h >= 40 || !fh[h]) r = h < 6 ? 0 : (uint32_t)-37; else { if (tty_[h] > 0) close(tty_[h]); tty_[h] = 0; fclose(fh[h]); if (fdates[h]) { uint32_t w_ = fdates[h]; struct tm t = { 0 }; t.tm_year = (int)(w_ >> 25) + 80; t.tm_mon = (int)(w_ >> 21 & 15) - 1; t.tm_mday = (int)(w_ >> 16 & 31); t.tm_hour = (int)(w_ >> 11 & 31); t.tm_min = (int)(w_ >> 5 & 63); t.tm_sec = (int)(w_ & 31) * 2; struct timespec ts[2]; ts[0].tv_sec = ts[1].tv_sec = timegm(&t); ts[0].tv_nsec = ts[1].tv_nsec = 0; utimensat(AT_FDCWD, fnames[h], ts, 0); fdates[h] = 0; } fh[h] = NULL; if (piped[h]) unlink(pipes[h]); piped[h] = 0; } break;
+    case 0x3f: case 0x40: { h = (int)stk(2, 2); uint32_t n = stk(4, 4), a = stk(8, 4); if (h >= 6 && h < 40 && tty_[h] > 0) { ssize_t k = f == 0x3f ? read(tty_[h], mem + a, n) : write(tty_[h], mem + a, n); r = k < 0 ? 0 : (uint32_t)k; break; } p = h < 6 ? (f == 0x3f ? stdin : h == 2 ? stderr : OUT) : h < 40 ? fh[h] : NULL; if (!p) { r = (uint32_t)-37; break; } if (a + n > memsize) { r = (uint32_t)-1; break; } if (h >= 6) fseek(p, 0, SEEK_CUR);
         if (f == 0x3f && h < 6) { fflush(stdout); int c = 0; r = 0; while (r < n && (c = getchar()) != EOF && c != '\n') mem[a + r++] = (uint8_t)c; break; } if (f == 0x40 && h >= 6 && f_on_a[h]) { fflush(p); long left = floppy_free(); if ((long)n > left) n = (uint32_t)left; } r = (uint32_t)(f == 0x3f ? fread(mem + a, 1, n, p) : fwrite(mem + a, 1, n, p)); break; }
     case 0x41: r = unlink(host(gstr(stk(2, 4)))) ? (uint32_t)-33 : 0; break;
     case 0x42: { int32_t o = (int32_t)stk(2, 4); h = (int)stk(6, 2); int w = (int)stk(8, 2); if (h < 6 || h >= 40 || !fh[h]) { r = (uint32_t)-37; break; } fseek(fh[h], o, w); r = (uint32_t)ftell(fh[h]); break; }
@@ -159,7 +180,7 @@ static void gemdos(void) {
     case 0x49: { uint32_t a = stk(2, 4); r = (uint32_t)-40; for (int i = 0; i < nblk; i++) if (blk[i].a == a && !(blk[i].n >> 31)) { blk[i].n |= 0x80000000u; r = 0; break; } break; }
     case 0x4a: { uint32_t a = stk(4, 4), n = stk(8, 4); if (a == basepage) brk_ = a + n; break; }
     case 0x4b: { int m = (int)stk(2, 2); uint32_t a = stk(4, 4), c = stk(8, 4); char cmd[130] = ""; if (m != 4 && c) { int n = (int)rd(c, 1); envp = stk(12, 4); if (n > 126) n = (int)strlen(gstr(c + 1)); for (int i = 0; i < n; i++) cmd[i] = (char)rd(c + 1 + (uint32_t)i, 1); cmd[n] = 0; } char nm[300]; snprintf(nm, sizeof nm, "%s", m == 4 || m == 6 ? "" : gstr(a)); fflush(stdout); r = (uint32_t)pexec(m == 6 ? 4 : m, nm, cmd, c); break; }
-    case 0x45: r = stk(2, 2) == 1 ? 30 : 31; break; case 0x46: { int h1 = (int)stk(2, 2), h2 = (int)stk(4, 2); if (h1 == 1) { if (redir) fflush(redir); redir = h2 >= 30 && h2 < 34 ? NULL : fh[h2]; } r = 0; break; }
+    case 0x45: r = stk(2, 2) == 1 ? 30 : 31; break; case 0x46: { int h1 = (int)stk(2, 2), h2 = (int)stk(4, 2); if (!h1) on_tty = h2 >= 6 && h2 < 30 && tty_[h2] < 0 ? h2 : 0; if (on_tty) { r = 0; break; } if (h1 == 1) { if (redir) fflush(redir); redir = h2 >= 30 && h2 < 34 ? NULL : fh[h2]; } r = 0; break; }
     case 0x4e: { char t[1200]; strcpy(t, host(gstr(stk(2, 4)))); char *q = strrchr(t, '/'); snprintf(spat, sizeof spat, "%.60s", q ? q + 1 : t); if (q) q[1] = 0; strcpy(sdir, t); if (sd) closedir(sd); sd = opendir(sdir); r = sd ? (uint32_t)snext() : (uint32_t)-33; break; }
     case 0x4f: r = (uint32_t)snext(); break;
     case 0x56: { char t[1200]; strcpy(t, host(gstr(stk(4, 4)))); r = rename(t, host(gstr(stk(8, 4)))) ? (uint32_t)-33 : 0; break; }
@@ -171,14 +192,15 @@ static void gemdos(void) {
     case 0x12b: if (ld) closedir(ld); ld = NULL; r = 0; break;
     case 0x12c: { struct stat st; uint32_t b = stk(8, 4); r = (uint32_t)-32; if (!lfn) break; r = (uint32_t)-33; if (stat(host(gstr(stk(4, 4))), &st)) break; for (int i = 0; i < 52; i++) wr(b + (uint32_t)i, 0, 1); wr(b, S_ISDIR(st.st_mode) ? 0x41ff : 0x81ff, 2); wr(b + 16, (uint32_t)st.st_size, 4); { uint32_t w_ = when(&st); wr(b + 28, w_ & 0xffff, 2); wr(b + 30, w_ >> 16, 2); } wr(b + 40, S_ISDIR(st.st_mode) ? 0x10 : 0, 2); r = 0; break; }
     case 0x10b: r = mint ? 5 : (uint32_t)-32; break;
-    case 0x13a: { int want = (int)(int16_t)stk(2, 2); r = !mint ? (uint32_t)-32 : 0; if (mint) for (h = 0; h < 64; h++) if (kids[h].pid && !kids[h].seen && (want <= 0 || want == kids[h].pid)) { bool busy = false; for (int i = 6; i < 40; i++) if (piped[i] == kids[h].pid && fh[i]) { long at = ftell(fh[i]); fseek(fh[i], 0, SEEK_END); busy = ftell(fh[i]) > at; fseek(fh[i], at, SEEK_SET); } if (busy) continue; kids[h].seen = true; r = (uint32_t)kids[h].pid << 16 | (uint32_t)(kids[h].code & 255); break; } break; }         /* as MiNT 1.0 does */
-    case 0x105: { r = !mint ? (uint32_t)-32 : (uint32_t)-37; h = (int)stk(2, 2); if (h >= 6 && h < 40 && fh[h]) { long at = ftell(fh[h]), n; fseek(fh[h], 0, SEEK_END); n = ftell(fh[h]) - at; fseek(fh[h], at, SEEK_SET); if (getenv("EMU_PIPE") && n > atoi(getenv("EMU_PIPE"))) n = atoi(getenv("EMU_PIPE")); r = (uint32_t)n; } break; }
+    case 0x104: h = (int)stk(2, 2); r = mint && h >= 6 && h < 40 && tty_[h] > 0 && stk(8, 2) < 0x5400 ? 0 : (uint32_t)-32; break;
+    case 0x11c: case 0x13a: { int want = f == 0x11c ? -1 : (int)(int16_t)stk(2, 2); for (h = 0; h < 64; h++) if (kids[h].real > 0) { int st = 0; if (waitpid(kids[h].real, &st, WNOHANG) > 0) { kids[h].code = WEXITSTATUS(st); kids[h].real = 0; } } r = !mint ? (uint32_t)-32 : 0; if (mint) for (h = 0; h < 64; h++) if (kids[h].pid && !kids[h].seen && !kids[h].real && (want <= 0 || want == kids[h].pid)) { bool busy = false; for (int i = 6; i < 40; i++) if (piped[i] == kids[h].pid && fh[i]) { long at = ftell(fh[i]); fseek(fh[i], 0, SEEK_END); busy = ftell(fh[i]) > at; fseek(fh[i], at, SEEK_SET); } if (busy) continue; kids[h].seen = true; r = (uint32_t)kids[h].pid << 16 | (uint32_t)(kids[h].code & 255); break; } break; }         /* as MiNT 1.0 does */
+    case 0x105: { r = !mint ? (uint32_t)-32 : (uint32_t)-37; h = (int)stk(2, 2); if (h >= 6 && h < 40 && tty_[h] > 0) { r = (uint32_t)tty_waits(h); break; } if (h >= 6 && h < 40 && fh[h]) { long at = ftell(fh[h]), n; fseek(fh[h], 0, SEEK_END); n = ftell(fh[h]) - at; fseek(fh[h], at, SEEK_SET); if (getenv("EMU_PIPE") && n > atoi(getenv("EMU_PIPE"))) n = atoi(getenv("EMU_PIPE")); r = (uint32_t)n; } break; }
     case 0x10e: r = mint ? 0 : (uint32_t)-32; break;
-    case 0x11d: r = mint ? 0 : (uint32_t)-32; if (mint && fs_.on) fs_time(((int)stk(2, 2) + 4) / 5); break; case 0x112: if (mint) { r = fs_.term; fs_.term = stk(4, 4); } else r = (uint32_t)-32; break;
+    case 0x11d: r = mint ? 0 : (uint32_t)-32; if (mint && stk(4, 4)) { uint32_t a = stk(4, 4), m = rd(a, 4), got = 0; for (int k = 0; k < 20 && !got; k++) for (h = 6; h < 32; h++) if (m >> h & 1 && tty_[h] > 0 && tty_waits(h) > 0) { got |= 1u << h; r++; } wr(a, got, 4); break; } if (mint && fs_.on) fs_time(((int)stk(2, 2) + 4) / 5); break; case 0x112: if (mint) { r = fs_.term; fs_.term = stk(4, 4); } else r = (uint32_t)-32; break;
     case 0xff: r = mint ? 0 : (uint32_t)-32; break;
     case 0x1fe: { FILE *f = fopen("SPRLIST", "rb"); r = (uint32_t)-32; if (f && stk(2, 2) == 1) { uint32_t a = stk(4, 4), most = stk(8, 2), i; int c; for (i = 0; i < 44 * most && (c = getc(f)) >= 0; i++) wr(a + i, (uint32_t)c, 1); r = i / 44; } if (f) fclose(f); break; }     /* SpriNT's spr_list(1, ...): the answer is in a file */
     case 0x127: { static int nice_; nice_ += (int)(int16_t)stk(4, 2); printf("PRENICE %d %d\n", (int)(int16_t)stk(2, 2), (int)(int16_t)stk(4, 2)); r = (uint32_t)nice_; break; }
-    case 0x111: { int who = (int)(int16_t)stk(2, 2); if (who < 0) who = -who; printf("PKILL %d %d\n", who, (int)stk(4, 2)); for (int i = 6; i < 40; i++) if (piped[i] == who && fh[i]) fseek(fh[i], 0, SEEK_END); for (h = 0; h < 64; h++) if (kids[h].pid == who) kids[h].code = 15; r = 0; break; }
+    case 0x111: { int who = (int)(int16_t)stk(2, 2); if (who < 0) who = -who; printf("PKILL %d %d\n", who, (int)stk(4, 2)); for (int i = 6; i < 40; i++) if (piped[i] == who && fh[i]) fseek(fh[i], 0, SEEK_END); for (h = 0; h < 64; h++) if (kids[h].pid == who) { kids[h].code = 15; if (kids[h].real > 0) kill(-kids[h].real, (int)stk(4, 2)); } r = 0; break; }
     default: r = (uint32_t)-32;         /* no MiNT calls: programs must cope */
     }
     R[0] = r;

@@ -1,4 +1,4 @@
-spcc1 9980
+spcc1 10869
 00_vsprintf
 _vsprintf:
 	link	a6,#0
@@ -904,18 +904,139 @@ _sleep:
 .l108:
 	unlk	a6
 	rts
+00_dos_s714
+_dos_s714:
+	link	a6,#-4
+	movem.l	d3/a2-a3,-(sp)
+	move.l	12(a6),a3
+	move.l	8(a6),a2
+	move.l	#47,-(sp)
+	move.l	a2,-(sp)
+	jsr	_strchr
+	add.l	#8,sp
+	tst.l	d0
+	beq	.l113
+	move.l	a2,-(sp)
+	jsr	_strlen
+	add.l	#4,sp
+	cmp.l	#259,d0
+	bls	.l112
+.l113:
+	move.l	a2,d0
+	bra	.l111
+.l112:
+	move.l	#0,d3
+	bra	.l115
+.l114:
+	move.l	d3,d0
+	lea	(a2),a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	cmp.l	#47,d0
+	bne	.l116
+	move.l	#92,d0
+	bra	.l117
+.l116:
+	move.l	d3,d0
+	lea	(a2),a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+.l117:
+	ext.w	d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	move.l	d3,d0
+	lea	(a3),a0
+	add.l	d0,a0
+	move.l	(sp)+,d0
+	move.b	d0,(a0)
+.l110:
+	add.l	#1,d3
+.l115:
+	move.l	d3,d0
+	lea	(a2),a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	tst.l	d0
+	bne	.l114
+.l109:
+	move.l	d3,d0
+	lea	(a3),a0
+	add.l	d0,a0
+	move.b	#0,(a0)
+	move.l	a3,d0
+.l111:
+	movem.l	(sp)+,d3/a2-a3
+	unlk	a6
+	rts
+00_port_fopen
+_port_fopen:
+	link	a6,#-260
+	move.l	12(a6),-(sp)
+	pea	-260(a6)
+	move.l	8(a6),-(sp)
+	jsr	_dos_s714
+	add.l	#8,sp
+	move.l	d0,-(sp)
+	jsr	_fopen
+	add.l	#8,sp
+.l118:
+	unlk	a6
+	rts
+00_port_remove
+_port_remove:
+	link	a6,#-260
+	pea	-260(a6)
+	move.l	8(a6),-(sp)
+	jsr	_dos_s714
+	add.l	#8,sp
+	move.l	d0,-(sp)
+	jsr	_remove
+	add.l	#4,sp
+.l119:
+	unlk	a6
+	rts
+00_port_rename
+_port_rename:
+	link	a6,#-520
+	pea	-520(a6)
+	move.l	12(a6),-(sp)
+	jsr	_dos_s714
+	add.l	#8,sp
+	move.l	d0,-(sp)
+	pea	-260(a6)
+	move.l	8(a6),-(sp)
+	jsr	_dos_s714
+	add.l	#8,sp
+	move.l	d0,-(sp)
+	jsr	_rename
+	add.l	#8,sp
+.l120:
+	unlk	a6
+	rts
 00_stat
 _stat:
-	link	a6,#-316
+	link	a6,#-576
 	movem.l	d3/a2-a3,-(sp)
 	move.l	12(a6),a2
 	move.l	8(a6),a3
 	jsr	_Fgetdta
-	move.l	d0,-48(a6)
+	move.l	d0,-308(a6)
 	move.l	a3,-(sp)
 	jsr	_strlen
 	add.l	#4,sp
 	move.l	d0,d3
+	pea	-260(a6)
+	move.l	a3,-(sp)
+	jsr	_dos_s714
+	add.l	#8,sp
+	move.l	d0,a3
 	move.l	#28,-(sp)
 	move.l	#0,-(sp)
 	move.l	a2,-(sp)
@@ -923,12 +1044,12 @@ _stat:
 	add.l	#12,sp
 	move.w	#1,22(a2)
 	cmp.l	#2,d3
-	bne	.l112
+	bne	.l124
 	cmp.b	#58,1(a3)
-	beq	.l111
-.l112:
+	beq	.l123
+.l124:
 	tst.l	d3
-	beq	.l110
+	beq	.l122
 	move.l	d3,d0
 	add.l	#-1,d0
 	lea	(a3),a0
@@ -937,7 +1058,7 @@ _stat:
 	ext.w	d0
 	ext.l	d0
 	cmp.l	#92,d0
-	beq	.l113
+	beq	.l125
 	move.l	d3,d0
 	add.l	#-1,d0
 	lea	(a3),a0
@@ -946,81 +1067,81 @@ _stat:
 	ext.w	d0
 	ext.l	d0
 	cmp.l	#47,d0
-	bne	.l110
-.l113:
-.l111:
+	bne	.l122
+.l125:
+.l123:
 	cmp.l	#250,d3
-	ble	.l114
+	ble	.l126
 	move.l	#-1,d0
-	bra	.l109
-.l114:
+	bra	.l121
+.l126:
 	move.l	a3,-(sp)
-	pea	-316(a6)
+	pea	-576(a6)
 	jsr	_strcpy
 	add.l	#8,sp
 	cmp.l	#3,d3
-	ble	.l115
+	ble	.l127
 	move.l	d3,d0
 	add.l	#-1,d0
-	lea	-316(a6),a0
+	lea	-576(a6),a0
 	add.l	d0,a0
 	move.b	#0,(a0)
 	move.l	a2,-(sp)
-	pea	-316(a6)
+	pea	-576(a6)
 	jsr	_stat
 	add.l	#8,sp
-	bra	.l109
-.l115:
+	bra	.l121
+.l127:
 	move.w	#16895,(a2)
 	move.l	#0,d0
-	bra	.l109
-.l110:
-	pea	-44(a6)
+	bra	.l121
+.l122:
+	pea	-304(a6)
 	jsr	_Fsetdta
 	add.l	#4,sp
 	move.l	#23,-(sp)
 	move.l	a3,-(sp)
 	jsr	_Fsfirst
 	add.l	#8,sp
-	move.l	d0,-56(a6)
-	move.l	-48(a6),-(sp)
+	move.l	d0,-316(a6)
+	move.l	-308(a6),-(sp)
 	jsr	_Fsetdta
 	add.l	#4,sp
-	tst.l	-56(a6)
-	bge	.l116
+	tst.l	-316(a6)
+	bge	.l128
 	move.l	#-1,d0
-	bra	.l109
-.l116:
-	move.b	-23(a6),d0
+	bra	.l121
+.l128:
+	move.b	-283(a6),d0
 	ext.w	d0
 	ext.l	d0
 	and.l	#16,d0
 	tst.l	d0
-	beq	.l117
+	beq	.l129
 	move.l	#16895,d0
-	bra	.l118
-.l117:
-	move.b	-23(a6),d0
+	bra	.l130
+.l129:
+	move.b	-283(a6),d0
 	ext.w	d0
 	ext.l	d0
 	and.l	#1,d0
 	tst.l	d0
-	beq	.l119
+	beq	.l131
 	move.l	#292,d0
-	bra	.l120
-.l119:
+	bra	.l132
+.l131:
 	move.l	#438,d0
-.l120:
+.l132:
 	or.l	#32768,d0
-.l118:
+.l130:
 	and.l	#$ffff,d0
 	move.w	d0,(a2)
-	move.l	-18(a6),2(a2)
+	move.l	-278(a6),2(a2)
 	moveq	#0,d0
-	move.w	-22(a6),d0
+	move.w	-282(a6),d0
 	move.l	d0,-(sp)
 	moveq	#0,d0
-	move.w	-20(a6),d0
+	move.w	-280(a6),d0
 	move.l	d0,-(sp)
 	jsr	_from_dos_s714
 	add.l	#8,sp
@@ -1028,13 +1149,13 @@ _stat:
 	move.l	d0,10(a2)
 	move.l	d0,6(a2)
 	move.l	#0,d0
-.l109:
+.l121:
 	movem.l	(sp)+,d3/a2-a3
 	unlk	a6
 	rts
 00_opendir
 _opendir:
-	link	a6,#-282
+	link	a6,#-542
 	movem.l	d3/a2-a3,-(sp)
 	move.l	8(a6),a3
 	move.l	#182,-(sp)
@@ -1046,18 +1167,23 @@ _opendir:
 	jsr	_strlen
 	add.l	#4,sp
 	move.l	d0,d3
+	pea	-534(a6)
+	move.l	a3,-(sp)
+	jsr	_dos_s714
+	add.l	#8,sp
+	move.l	d0,a3
 	move.l	a2,d0
 	tst.l	d0
-	beq	.l123
+	beq	.l135
 	cmp.l	#250,d3
-	ble	.l122
-.l123:
+	ble	.l134
+.l135:
 	move.l	a2,-(sp)
 	jsr	_free
 	add.l	#4,sp
 	move.l	#0,d0
-	bra	.l121
-.l122:
+	bra	.l133
+.l134:
 	move.l	#0,-(sp)
 	move.l	a3,-(sp)
 	jsr	_Dopendir
@@ -1066,13 +1192,13 @@ _opendir:
 	move.l	(a2),d0
 	and.l	#-16777216,d0
 	cmp.l	#-16777216,d0
-	bne	.l124
+	bne	.l136
 	jsr	_Fgetdta
-	move.l	d0,-282(a6)
+	move.l	d0,-542(a6)
 	move.l	#0,(a2)
 	move.l	a3,-(sp)
 	tst.l	d3
-	beq	.l125
+	beq	.l137
 	move.l	d3,d0
 	add.l	#-1,d0
 	lea	(a3),a0
@@ -1081,7 +1207,7 @@ _opendir:
 	ext.w	d0
 	ext.l	d0
 	cmp.l	#92,d0
-	beq	.l127
+	beq	.l139
 	move.l	d3,d0
 	add.l	#-1,d0
 	lea	(a3),a0
@@ -1090,13 +1216,13 @@ _opendir:
 	ext.w	d0
 	ext.l	d0
 	cmp.l	#47,d0
-	bne	.l125
-.l127:
+	bne	.l137
+.l139:
 	move.l	#S714_1,d0
-	bra	.l126
-.l125:
+	bra	.l138
+.l137:
 	move.l	#S714_2,d0
-.l126:
+.l138:
 	move.l	d0,-(sp)
 	pea	-274(a6)
 	jsr	_sprintf
@@ -1110,24 +1236,24 @@ _opendir:
 	add.l	#8,sp
 	ext.l	d0
 	move.w	d0,48(a2)
-	move.l	-282(a6),-(sp)
+	move.l	-542(a6),-(sp)
 	jsr	_Fsetdta
 	add.l	#4,sp
 	tst.w	48(a2)
-	beq	.l128
+	beq	.l140
 	cmp.w	#-33,48(a2)
-	beq	.l128
+	beq	.l140
 	cmp.w	#-49,48(a2)
-	beq	.l128
+	beq	.l140
 	move.l	a2,-(sp)
 	jsr	_free
 	add.l	#4,sp
 	move.l	#0,d0
-	bra	.l121
-.l128:
-.l124:
+	bra	.l133
+.l140:
+.l136:
 	move.l	a2,d0
-.l121:
+.l133:
 	movem.l	(sp)+,d3/a2-a3
 	unlk	a6
 	rts
@@ -1141,28 +1267,28 @@ _readdir:
 	movem.l	a2,-(sp)
 	move.l	8(a6),a2
 	tst.l	(a2)
-	beq	.l130
+	beq	.l142
 	pea	-136(a6)
 	move.l	(a2),-(sp)
 	move.l	#136,-(sp)
 	jsr	_Dreaddir
 	add.l	#12,sp
 	tst.l	d0
-	beq	.l131
+	beq	.l143
 	move.l	#0,d0
-	bra	.l129
-.l131:
+	bra	.l141
+.l143:
 	pea	-132(a6)
 	pea	52(a2)
 	jsr	_strcpy
 	add.l	#8,sp
-	bra	.l132
-.l130:
+	bra	.l144
+.l142:
 	tst.w	48(a2)
-	beq	.l133
+	beq	.l145
 	move.l	#0,d0
-	bra	.l129
-.l133:
+	bra	.l141
+.l145:
 	pea	34(a2)
 	pea	52(a2)
 	jsr	_strcpy
@@ -1178,10 +1304,10 @@ _readdir:
 	move.l	-140(a6),-(sp)
 	jsr	_Fsetdta
 	add.l	#4,sp
-.l132:
+.l144:
 	move.l	a2,d0
 	add.l	#50,d0
-.l129:
+.l141:
 	movem.l	(sp)+,a2
 	unlk	a6
 	rts
@@ -1191,49 +1317,53 @@ _closedir:
 	movem.l	a2,-(sp)
 	move.l	8(a6),a2
 	tst.l	(a2)
-	beq	.l135
+	beq	.l147
 	move.l	(a2),-(sp)
 	jsr	_Dclosedir
 	add.l	#4,sp
-.l135:
+.l147:
 	move.l	a2,-(sp)
 	jsr	_free
 	add.l	#4,sp
 	move.l	#0,d0
-.l134:
+.l146:
 	movem.l	(sp)+,a2
 	unlk	a6
 	rts
 00_utime
 _utime:
-	link	a6,#-16
+	link	a6,#-276
 	movem.l	d3/a2,-(sp)
 	tst.l	12(a6)
-	beq	.l137
+	beq	.l149
 	move.l	12(a6),a0
 	lea	4(a0),a0
 	move.l	(a0),d0
-	bra	.l138
-.l137:
+	bra	.l150
+.l149:
 	move.l	#0,-(sp)
 	jsr	_time
 	add.l	#4,sp
-.l138:
+.l150:
 	move.l	d0,-4(a6)
 	pea	-4(a6)
 	jsr	_localtime
 	add.l	#4,sp
 	move.l	d0,a2
 	move.l	#2,-(sp)
+	pea	-272(a6)
 	move.l	8(a6),-(sp)
+	jsr	_dos_s714
+	add.l	#8,sp
+	move.l	d0,-(sp)
 	jsr	_Fopen
 	add.l	#8,sp
 	move.l	d0,d3
 	tst.l	d3
-	bge	.l139
+	bge	.l151
 	move.l	#-1,d0
-	bra	.l136
-.l139:
+	bra	.l148
+.l151:
 	move.l	(a2),d0
 	move.l	#2,d1
 	jsr	__divsi
@@ -1272,7 +1402,7 @@ _utime:
 	jsr	_Fclose
 	add.l	#4,sp
 	move.l	#0,d0
-.l136:
+.l148:
 	movem.l	(sp)+,d3/a2
 	unlk	a6
 	rts
@@ -1287,63 +1417,75 @@ _port_ftruncate:
 	jsr	_gemdos_call
 	add.l	#20,sp
 	tst.l	d0
-	bge	.l141
+	bge	.l153
 	move.l	#-1,d0
-	bra	.l142
-.l141:
+	bra	.l154
+.l153:
 	move.l	#0,d0
-.l142:
-.l140:
+.l154:
+.l152:
 	unlk	a6
 	rts
 10S714_3
 S714_3:	dc.b	119,108,119,0
 00_unlink
 _unlink:
-	link	a6,#0
+	link	a6,#-260
+	pea	-260(a6)
 	move.l	8(a6),-(sp)
+	jsr	_dos_s714
+	add.l	#8,sp
+	move.l	d0,-(sp)
 	jsr	_Fdelete
 	add.l	#4,sp
 	tst.l	d0
-	bge	.l144
+	bge	.l156
 	move.l	#-1,d0
-	bra	.l145
-.l144:
+	bra	.l157
+.l156:
 	move.l	#0,d0
-.l145:
-.l143:
+.l157:
+.l155:
 	unlk	a6
 	rts
 00_mkdir
 _mkdir:
-	link	a6,#0
+	link	a6,#-260
+	pea	-260(a6)
 	move.l	8(a6),-(sp)
+	jsr	_dos_s714
+	add.l	#8,sp
+	move.l	d0,-(sp)
 	jsr	_Dcreate
 	add.l	#4,sp
 	tst.l	d0
-	bge	.l147
+	bge	.l159
 	move.l	#-1,d0
-	bra	.l148
-.l147:
+	bra	.l160
+.l159:
 	move.l	#0,d0
-.l148:
-.l146:
+.l160:
+.l158:
 	unlk	a6
 	rts
 00_rmdir
 _rmdir:
-	link	a6,#0
+	link	a6,#-260
+	pea	-260(a6)
 	move.l	8(a6),-(sp)
+	jsr	_dos_s714
+	add.l	#8,sp
+	move.l	d0,-(sp)
 	jsr	_Ddelete
 	add.l	#4,sp
 	tst.l	d0
-	bge	.l150
+	bge	.l162
 	move.l	#-1,d0
-	bra	.l151
-.l150:
+	bra	.l163
+.l162:
 	move.l	#0,d0
-.l151:
-.l149:
+.l163:
+.l161:
 	unlk	a6
 	rts
 00_access
@@ -1354,23 +1496,23 @@ _access:
 	jsr	_stat
 	add.l	#8,sp
 	tst.l	d0
-	bne	.l155
+	bne	.l167
 	move.l	12(a6),d0
 	and.l	#2,d0
 	tst.l	d0
-	beq	.l153
+	beq	.l165
 	moveq	#0,d0
 	move.w	-28(a6),d0
 	and.l	#128,d0
 	tst.l	d0
-	bne	.l153
-.l155:
+	bne	.l165
+.l167:
 	move.l	#-1,d0
-	bra	.l154
-.l153:
+	bra	.l166
+.l165:
 	move.l	#0,d0
-.l154:
-.l152:
+.l166:
+.l164:
 	unlk	a6
 	rts
 00_getcwd
@@ -1387,25 +1529,25 @@ _getcwd:
 	jsr	_Dgetpath
 	add.l	#8,sp
 	tst.b	-258(a6)
-	bne	.l157
+	bne	.l169
 	move.l	#S714_4,-(sp)
 	pea	-258(a6)
 	jsr	_strcpy
 	add.l	#8,sp
-.l157:
+.l169:
 	pea	-260(a6)
 	jsr	_strlen
 	add.l	#4,sp
 	cmp.l	12(a6),d0
-	blt	.l158
+	blt	.l170
 	move.l	#0,d0
-	bra	.l156
-.l158:
+	bra	.l168
+.l170:
 	pea	-260(a6)
 	move.l	8(a6),-(sp)
 	jsr	_strcpy
 	add.l	#8,sp
-.l156:
+.l168:
 	unlk	a6
 	rts
 10S714_4
@@ -1413,7 +1555,7 @@ S714_4:	dc.b	92,0
 00_getpid
 _getpid:
 	jsr	_Pgetpid
-.l159:
+.l171:
 	rts
 00_signal
 _signal:
@@ -1425,13 +1567,13 @@ _signal:
 	add.l	#8,sp
 	move.l	d0,d3
 	cmp.l	#-32,d3
-	bne	.l161
+	bne	.l173
 	move.l	#0,d0
-	bra	.l162
-.l161:
+	bra	.l174
+.l173:
 	move.l	d3,d0
-.l162:
-.l160:
+.l174:
+.l172:
 	movem.l	(sp)+,d3
 	unlk	a6
 	rts

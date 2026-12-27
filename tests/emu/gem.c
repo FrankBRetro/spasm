@@ -1,7 +1,7 @@
 /* A stand-in for GEM, for tests: windows, menus, dialogs and drawing in memory, driven by a script.
  *   menu Title|Item   click X Y [clicks]   clicktext TEXT [clicks]   drag X1 Y1 X2 Y2   type TEXT   key ^S|Return|F1...
  *   near DX DY TEXT (a click so many letters from where a text starts)
- *   alert N   fsel PATH   shot FILE   idle N   expect TEXT   close   print TEXT
+ *   right X Y (the right button)   alert N   fsel PATH   shot FILE   idle N   expect TEXT   close   print TEXT
  * Copyright (c) 2026 Francis C Bullen. MIT licence. */
 #include "emu68.h"
 #include "cpu.h"
@@ -21,7 +21,7 @@ enum { F_AES, F_SMALL, F_FIXED, F_BIG };        /* F_FIXED: the VDI's own 8 x 16
 static int cwid(int f, int c) { if (f == F_SMALL) return 6; if (f == F_FIXED) return 8; if (prop) return strchr("il.,:;'!| ", c) && c ? 4 : c == 'm' || c == 'W' || c == 'M' || c == 'w' ? 10 : 7; return fw; }
 static int chei(int f) { return f == F_SMALL ? 6 : f == F_FIXED ? 16 : fh; }
 static int twid(int f, const char *s, int n) { int w = 0; while (n-- > 0) w += cwid(f, (unsigned char)*s++); return w; }
-static int locks, multi_;                        /* wind_update calls that are open; EMU_MULTI: a multitasking AES */
+static int right_, locks, multi_;                        /* wind_update calls that are open; EMU_MULTI: a multitasking AES */
 typedef struct { int x, y, w, h; } Rc;
 static uint8_t pal[16][3] = { {255,255,255},{0,0,0},{255,0,0},{0,220,0},{0,0,255},{0,200,200},{230,230,0},{220,0,220},{204,204,204},{136,136,136},{136,0,0},{0,136,0},{0,0,136},{0,136,136},{136,136,0},{136,0,136} };
 static uint8_t scr[MAXH][MAXW]; static FILE *sc; static int mono; static short pens[256][3];         /* EMU_COLOURS=256: the pens from 16 on can be changed */
@@ -280,6 +280,7 @@ static int multi(void) {
         if (cmd("glass", &a)) { setenv("EMU_GLASS", a, 1); msg(0x5448, 0, 0, 0, 0, 0); held = false; continue; }         /* the user has changed it in SpriNTtoMac */
         if (cmd("theme", &a)) { setenv("EMU_THEME", a, 1); msg(21, nz_ ? z[0] : 0, 0, 0, 0, 0); held = false; continue; }         /* chosen in SpriNTtoMac's panel; then a click on our window */
         if (cmd("host", &a)) { if (system(a)) stop("that went wrong"); held = false; continue; }          /* a command of this computer: files change while the program runs */
+        if (cmd("right", &a)) { if (sscanf(a, "%d %d", &mx, &my) != 2) stop("numbers expected"); right_ = 2; held = false; continue; }          /* the right button, for programs that look at it themselves */
         if (cmd("idle", &a)) { idle = atoi(a); held = false; if (!(f & 32)) idle = 0; continue; }
         if (cmd("until", &a)) { bool on = false; for (int i = 0; i < ntxt && !on; i++) on = strstr(txt[i].s, a); if (on) { held = false; s0 = 0; continue; } if (!s0) s0 = steps; if (steps - s0 > 3000000000u) stop("never appeared"); if (f & 32) { ev |= 32; break; } if (th_alive()) { gem_later = true; return 0; } stop("waiting without a timer"); }
         if (cmd("key", &a) && f & 1) { key = keycode(a); held = false; ev |= 1; break; }
@@ -296,10 +297,10 @@ int depth_apps(void) { return app; }
 static void aes(void) {
     int op = (int)rd(cb, 2), w = gi(0); uint32_t t = rd(ai, 4); int r = 1, x, y; Rc q = { gi(1), gi(2), gi(3), gi(4) };
     switch (op) {
-    case 10: { app++; menu[app] = newdesk[app] = 0; uint32_t g = rd(R[1] + 4, 4); wr(g, 0x0340, 2); wr(g + 2, multi_ ? 0xffff : 1, 2); if (fw != 8 || fh != 16 || getenv("EMU_GLASS")) wr(g, 0x0400, 2); wr(g + 4, (uint32_t)app, 2); r = app; break; }
+    case 10: { app++; menu[app] = newdesk[app] = 0; uint32_t g = rd(R[1] + 4, 4); wr(g, 0x0340, 2); wr(g + 2, multi_ ? 0xffff : 1, 2); if (fw != 8 || fh != 16 || getenv("EMU_GLASS")) wr(g, 0x0400, 2); if (getenv("EMU_AES")) wr(g, (uint32_t)strtol(getenv("EMU_AES"), NULL, 16), 2); wr(g + 4, (uint32_t)app, 2); r = app; break; }
     case 19: for (int i = 1; i < 24; i++) if (win[i].used && win[i].app == app) { printf("WARNING: window %d left open\n", i); if (win[i].open) { rez(i); win[i].open = false; redraw(win[i].cur); } win[i].used = false; } if (app > 1) { app--; redraw((Rc){ 0, 0, W, H }); if (menu[app]) odraw(menu[app], of(menu[app], 0, HD), 8, 0, 0); } else app = 0; break;
     case 12: { uint32_t p = t; if (w >= 50 && w < 90) { printf("TO %d: %d %d\n", w, (short)g16(p), (short)g16(p + 6)); break; } if (w >= 90) { rx_write(w, p); break; } if (nmq < 200) { for (int i = 0; i < 8; i++) mq[nmq].m[i] = (short)g16(p + 2u * (unsigned)i); nmq++; } break; } case 13: { char nm[10]; snprintf(nm, sizeof nm, "%s", gstr(t)); r = getenv("EMU_REXX") && !strcmp(nm, "REXXD   ") ? 90 : -1; nm[strcspn(nm, " ")] = 0; char *q = getenv("EMU_RUNS"); if (q && *nm && (q = strstr(q, nm)) && strchr(",", q[strlen(nm)])) r = 50 + (int)(q - getenv("EMU_RUNS")); break; }          /* EMU_RUNS=EDWORD,FPAINT: other programs that seem to run; the first has window 40 */ case 130: if (w == 0x5753 && getenv("EMU_GLASS")) { so(1, 1); so(2, 1); so(3, 1); so(4, 0); r = 1; break; } if (!w && rd(rd(R[1] + 4, 4), 2) >= 0x400) { so(1, fh == 8 ? 6 : fh == 16 ? 13 : 16); so(2, prop ? 2 : 1); so(3, prop); so(4, 0); r = 1; break; } so(1, 0); so(2, 0); so(3, 0); so(4, 0); r = 1; break;
-    case 24: r = 1; break; case 25: multi(); return; case 21: if (!gi(2)) { endpath(); so(1, mx); so(2, my); so(3, 0); so(4, 0); r = 1; break; } for (;;) { if (common()) continue; if (mouse()) { so(1, mx); so(2, my); so(3, 1); so(4, 0); r = 1; break; } stop("a click is expected"); } break;
+    case 24: r = 1; break; case 26: r = 3; break; case 25: multi(); return; case 21: if (!gi(2)) { endpath(); so(1, mx); so(2, my); so(3, 0); so(4, 0); r = 1; break; } for (;;) { if (common()) continue; if (mouse()) { so(1, mx); so(2, my); so(3, 1); so(4, 0); r = 1; break; } stop("a click is expected"); } break;
     case 30: if ((short)w == -1) { r = g16(rd(R[1] + 4, 4) + 4); break; }          /* whose menu is it? Ours */
         if (w) menusize(t); menu[app] = w ? t : 0; clip = (Rc){ 0, 0, W, H }; box((Rc){ 0, 0, W, BAR }, 0, 0, 1); box((Rc){ 0, BAR - 1, W, 1 }, 1, 8, 1); if (w) odraw(t, of(t, 0, HD), 8, 0, 0); break;
     case 31: os(t, w, ST, gi(1) ? of(t, w, ST) | 4 : of(t, w, ST) & ~4); break; case 32: w &= 0x7fff; os(t, w, ST, gi(1) ? of(t, w, ST) & ~8 : of(t, w, ST) | 8); break; case 33: os(t, w, ST, gi(1) ? of(t, w, ST) & ~1 : of(t, w, ST) | 1); offs(t, w, &x, &y); box((Rc){ x, y, of(t, w, OW), of(t, w, OH) - 1 }, 0, 0, 1); show(t, w); break;
@@ -314,7 +315,7 @@ static void aes(void) {
     case 56: { int n; r = obutton(t, w, gi(1), &n); so(1, n); break; }
     case 70: { int x0 = w, y0 = gi(1); endpath(); so(1, mx - x0 < gi(2) ? gi(2) : mx - x0); so(2, my - y0 < gi(3) ? gi(3) : my - y0); break; }
     case 71: { int sx = path[0][0], sy = path[0][1]; endpath(); x = gi(2) + mx - sx; y = gi(3) + my - sy; if (x > gi(4) + gi(6) - w) x = gi(4) + gi(6) - w; if (y > gi(5) + gi(7) - gi(1)) y = gi(5) + gi(7) - gi(1); if (x < gi(4)) x = gi(4); if (y < gi(5)) y = gi(5); so(1, x); so(2, y); break; }
-    case 77: so(1, fw); so(2, fh); so(3, BAR); so(4, BAR); r = 1; break; case 78: break; case 79: track(); so(1, mx); so(2, my); so(3, mb); so(4, mk_); break;
+    case 77: so(1, fw); so(2, fh); so(3, BAR); so(4, BAR); r = 1; break; case 78: break; case 79: track(); so(1, mx); so(2, my); so(3, mb | (right_ > 0 ? 2 : 0)); if (right_ > 0) right_--; so(4, mk_); break;
     case 80: { const char *c = "C:\\CLIPBRD\\"; for (int i = 0;; i++) { wr(t + (unsigned)i, (uint8_t)c[i], 1); if (!c[i]) break; } break; } case 81: break;
     case 90: case 91: { char *a; if (multi_) stop("the system's file selector stops all other programs"); while (common()) ; printf("FSEL %s\n", op == 91 ? gstr(ga(2)) : ""); if (!cmd("fsel", &a)) stop("a file selector is open"); if (!strcmp(a, "cancel")) so(1, 0); else { char p[300]; snprintf(p, sizeof p, "%s", a); char *b = strrchr(p, '\\'); const char *n = b ? b + 1 : p; uint32_t d = ga(1); for (int i = 0;; i++) { wr(d + (unsigned)i, (uint8_t)n[i], 1); if (!n[i]) break; } if (b) { b[1] = 0; strcat(p, "*.*"); for (int i = 0;; i++) { wr(t + (unsigned)i, (uint8_t)p[i], 1); if (!p[i]) break; } } so(1, 1); } held = false; break; }
     case 100: r = -1; for (int i = 1; i < 24; i++) if (!win[i].used) { memset(&win[i], 0, sizeof win[i]); win[i].used = true; win[i].kind = w & 0xffff; win[i].full = q; win[i].app = app; win[i].hz = win[i].vz = 1000; r = i; break; } break;
@@ -328,7 +329,7 @@ static void aes(void) {
     case 17: case 109: break;
     case 114: { int s[4] = { fw, fh, fw, fh }; for (int i = 0; i < 4; i++) { int v = of(t, w, OX + i * 2) & 0xffff; os(t, w, OX + i * 2, (v & 255) * s[i] + (int8_t)(v >> 8)); } break; }
     case 121: { if (w == 0x57 && gi(1) == 6) { r = getenv("EMU_SPRINT") && atoi(getenv("EMU_SPRINT")) == 1 ? 5 : 0; printf("WORKSPACE %x\n", gi(2)); if (r) fs_workspace(gi(2)); break; } if (w == 0x57) { r = getenv("EMU_GLASS") && gi(1) == 5 && gi(2) == 0x8ff ? 0x100 | atoi(getenv("EMU_GLASS")) : getenv("EMU_GLASS") && getenv("EMU_THEME") && gi(1) == 5 && gi(2) == 0x7ff ? 0x100 | atoi(getenv("EMU_THEME")) : 0; break; } int n = (int)rd(ga(1), 1); printf("SHEL_WRITE %d %d %d %s %.*s\n", w, gi(1), gi(2), gstr(t), n, gstr(ga(1) + 1)); break; } case 124: { FILE *f = NULL; (void)f; r = 0; break; } case 125: wr(t, 0, 4); break;
-    default: if (op == 120) { wr(ga(0), 0, 1); wr(ga(1), 0, 1); break; }         /* shel_read: it does not know */
+    default: if (op == 120) { const char *q = getenv("EMU_CMD"); int i = 0; for (; q && q[i]; i++) wr(ga(0) + (uint32_t)i, (uint8_t)q[i], 1); wr(ga(0) + (uint32_t)i, 0, 1); wr(ga(1), 0, 1); break; }         /* shel_read: it only knows what EMU_CMD says */
         fflush(stdout); fprintf(stderr, "AES call %d is not simulated\n", op); exit(96);
     }
     so(0, r);

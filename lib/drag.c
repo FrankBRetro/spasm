@@ -21,7 +21,7 @@ static int land(FORM *f, CONTROL *c, int x, int y, int w)
 {
     int r = 0; CONTROL *t = NULL; HANDLER h = NULL; GRECT d;
     if (w) t = _form_at(f, x, y); else desk_hook(DESK_LOOK, f, NULL, &t);
-    if (t == c && t && c->type != CT_FILES) return 0;
+    if (t == c && t && c->type != CT_FILES && !(c->type == CT_TABLE && c->drop)) return 0;
     if (t) { GRECT r_; ctl_rect(t, &r_); f->x = x - r_.x; f->y = y - r_.y; h = t->drop; } if (t && !h && t->type == CT_FILES) { r = object_hook[CT_FILES - CT_IMAGE](t, O_DROP, NULL); return r; }
     if (!h) { h = f->drop; wind_rect(w, WF_WORKXYWH, &d); f->x = x - d.x; f->y = y - d.y; t = NULL; } if (h) { h(f, t); r = 1; } return r;
 }
