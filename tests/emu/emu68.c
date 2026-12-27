@@ -4,6 +4,7 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
+#include <math.h>
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
@@ -157,23 +158,25 @@ static bool th_gem(void) {
     pc -= 2; th_keep(); th_take(n); return true;
 }
 static struct { uint8_t r[64]; uint32_t from, to, at; bool on; FILE *f; } snd; static int snd_kind;
-/* SpriNTtoMac's U:\DEV\AUDIO, version 2 (EMU_SOUND=3): written from its description in AUDIO-FOR-FMIDI.txt. Time goes by with every question for MIDI */
-static struct { uint32_t s; int h, tick; bool in, sent; } aud;
+/* SpriNTtoMac's U:\DEV\AUDIO, version 2 (EMU_SOUND=3): written from its description in AUDIO-FOR-FMIDI.txt. Time goes by with every question for MIDI, or for a program that never asks, with its timer */
+static struct { uint32_t s; int h, tick; bool in, sent, midi; uint32_t vol; } aud;
 static void aud_go(int n) {
     uint32_t s = aud.s, len, played; if (!s) return; len = rd(s + 4, 4); played = rd(s + 36, 4);
     while (n--) { uint32_t o = rd(s + 8, 4), i = rd(s + 12, 4), at = played & (len - 1); if (o) { bool there = (int32_t)(rd(s + 32, 4) - played) > 0; if (!there) wr(s + 40, rd(s + 40, 4) + 1, 4); if (snd.f) for (int k = 0; k < 4; k++) fputc(there ? (int)rd(o + at * 4 + (uint32_t)k, 1) : 0, snd.f); }
         if (i) { uint32_t v = played / 60 & 1 ? 6000 : 59536, w = rd(s + 16, 4); wr(i + at * 2 * w, v, 2); if (w == 2) wr(i + at * 4 + 2, v, 2); } played++; }
     wr(s + 36, played, 4); wr(s + 44, played, 4);
 }
+void sound_time(int ms) { static int left; if (nat_hook) { left += ms; wr(0x4ba, rd(0x4ba, 4) + (uint32_t)(left / 5), 4); left %= 5; } if (aud.s && !aud.midi) aud_go((int)rd(aud.s, 4) / 1000 * ms); }
 static void aud_port(uint32_t p, int n) { static const char *const nm[] = { "Mac's Instruments", "Test Synth", "Test Keyboard" }; wr(p, (uint32_t)n + 1, 4); wr(p + 4, n == 2, 2); wr(p + 6, 1, 2); for (int k = 0; k < 64; k++) wr(p + 8 + (uint32_t)k, k < (int)strlen(nm[n]) ? (uint8_t)nm[n][k] : 0, 1); }
 static uint32_t aud_ctl(uint32_t p, int cmd) {
     uint32_t v; switch (cmd) {
     case 0x4130: wr(p, 2, 4); return 0;
+    case 0x4104: v = rd(p, 4); if (v != 0xffffffffu) { if (v != aud.vol) printf("VOLUME %u %u\n", v >> 16, v & 0xffff); aud.vol = v; } wr(p, aud.vol, 4); return 0;
     case 0x4131: v = rd(p + 4, 4); if (rd(p, 4) < 8000 || rd(p, 4) > 96000 || v < 256 || v & (v - 1) || p & 3) return (uint32_t)-25; aud.s = p; wr(p + 52, 480, 4); wr(p + 56, 240, 4); wr(p + 60, rd(p + 12, 4) ? 2 : 0, 4); if (!snd.f) snd.f = fopen("SOUND.OUT", "wb"); printf("SOUND %u daemon, ring of %u%s\n", rd(p, 4), v * 4, rd(p + 12, 4) ? ", microphone" : ""); return 0;
     case 0x4140: v = rd(p, 4); if (v > 2) return 0; aud_port(p, (int)v); return 1;
-    case 0x4141: v = rd(p, 4); if (v < 1 || v > 3) return (uint32_t)-33; if (v == 3) aud.in = true; printf("MIDI port %u is opened\n", v); return 0;
+    case 0x4141: v = rd(p, 4); if (v < 1 || v > 3) return (uint32_t)-33; aud.midi = true; if (v == 3) aud.in = true; printf("MIDI port %u is opened\n", v); return 0;
     case 0x4143: if (!aud.s) return (uint32_t)-32; if (aud.tick < 0) aud.tick = 0; if (aud.tick++ < 40) { printf("MIDI to %u in %d:", rd(p, 4), (int32_t)(rd(p + 4, 4) - rd(aud.s + 36, 4))); for (uint32_t k = 0; k < rd(p + 8, 4); k++) printf(" %02x", rd(rd(p + 12, 4) + k, 1)); puts(""); } return 0;
-    case 0x4144: if (!aud.s) return (uint32_t)-32; v = rd(aud.s + 36, 4); if (aud.in && !aud.sent && v > 30000) { uint32_t b = rd(p + 12, 4); static const uint8_t m[] = { 0x90, 64, 100, 0x90, 67, 100, 0x80, 64, 0 }; aud.sent = true; wr(p, 3, 4); wr(p + 4, v - 100, 4); wr(p + 8, 9, 4); for (uint32_t k = 0; k < 9; k++) wr(b + k, m[k], 1); return 1; } aud_go(300); return 0;
+    case 0x4144: if (!aud.s) return (uint32_t)-32; aud.midi = true; v = rd(aud.s + 36, 4); if (aud.in && !aud.sent && v > 30000) { uint32_t b = rd(p + 12, 4); static const uint8_t m[] = { 0x90, 64, 100, 0x90, 67, 100, 0x80, 64, 0 }; aud.sent = true; wr(p, 3, 4); wr(p + 4, v - 100, 4); wr(p + 8, 9, 4); for (uint32_t k = 0; k < 9; k++) wr(b + k, m[k], 1); return 1; } aud_go(300); return 0;
     case 0x4145: return 0; } return (uint32_t)-32;
 }
 static void gemdos(void) {
@@ -191,8 +194,8 @@ static void gemdos(void) {
     case 0x36: { uint32_t b = stk(2, 4); if (floppy_size() && stk(6, 2) == 1) { wr(b, (uint32_t)(floppy_free() / 1024), 4); wr(b + 4, (uint32_t)(floppy_size() / 1024), 4); wr(b + 8, 512, 4); wr(b + 12, 2, 4); break; } wr(b, 20000, 4); wr(b + 4, 60000, 4); wr(b + 8, 512, 4); wr(b + 12, 2, 4); break; }          /* Dfree: 60 MB, 20 of them free */
     case 0x3a: r = rmdir(host(gstr(stk(2, 4)))) ? (uint32_t)-36 : 0; break;
     case 0x39: r = mkdir(host(gstr(stk(2, 4))), 0777) ? (uint32_t)-36 : 0; break; case 0x3b: { char n[260]; struct stat st; const char *g = gstr(stk(2, 4)); r = 0; if (g[0] && g[1] == ':') g += 2; if (!strcmp(g, "..")) { char *q = strrchr(cwd_, '\\'); if (q) *q = 0; break; } if (*g == '\\') snprintf(n, sizeof n, "%s", g); else if (!*g || !strcmp(g, ".")) break; else snprintf(n, sizeof n, "%s\\%s", cwd_, g); { size_t k = strlen(n); while (k && n[k-1] == '\\') n[--k] = 0; } if (*n && (stat(host(n), &st) || !S_ISDIR(st.st_mode))) { r = (uint32_t)-34; break; } snprintf(cwd_, sizeof cwd_, "%s", n); break; }
-    case 0x3c: case 0x3d: { const char *n = gstr(stk(2, 4)); int md = (int)stk(6, 2) & 7; if (snd_kind == 3 && !strcasecmp(n, "U:\\DEV\\AUDIO")) { for (h = 6; h < 40 && fh[h]; h++) ; if (aud.h || h == 40) { r = (uint32_t)-36; break; } fh[h] = fopen("/dev/null", "r+b"); aud.h = h; r = (uint32_t)h; break; } if (mint && (h = tty_open(n, f == 0x3c))) { r = (uint32_t)h; break; } if (!strncasecmp(n, "U:\\PIPE\\", 8)) { static char at[300]; if (!mint) { r = (uint32_t)-34; break; } snprintf(at, sizeof at, "/tmp/emupipe%d-%.100s", (int)getpid(), n + 8); for (h = 6; h < 40 && fh[h]; h++) ; if (h == 40 || !(fh[h] = fopen(at, f == 0x3c ? "w+b" : "r+b"))) { r = (uint32_t)-35; break; } if (f == 0x3c) { piped[h] = 6 + nkid; strcpy(pipes[h], at); } r = (uint32_t)h; break; } if (!strcasecmp(n, "con:")) { r = (uint32_t)-1; break; } for (h = 6; h < 40 && fh[h]; h++) ; p = h < 40 ? fopen(host(n), f == 0x3c ? "w+b" : md ? "r+b" : "rb") : NULL; struct stat st; if (p && !fstat(fileno(p), &st) && S_ISDIR(st.st_mode)) { fclose(p); p = NULL; } if (!p) r = (uint32_t)(h == 40 ? -35 : -33); else { fh[h] = p; r = (uint32_t)h; snprintf(fnames[h], sizeof fnames[h], "%s", host(n)); f_on_a[h] = on_a(n); fdates[h] = 0; } break; }
-    case 0x3e: h = (int)stk(2, 2); if (h < 6 || h >= 40 || !fh[h]) r = h < 6 ? 0 : (uint32_t)-37; else { if (h == aud.h) { if (aud.s) { printf("SOUND ends, %u missed\n", rd(aud.s + 40, 4)); if (snd.f) fflush(snd.f); } aud.h = 0; aud.s = 0; aud.in = false; } if (tty_[h] > 0) close(tty_[h]); tty_[h] = 0; fclose(fh[h]); if (fdates[h]) { uint32_t w_ = fdates[h]; struct tm t = { 0 }; t.tm_year = (int)(w_ >> 25) + 80; t.tm_mon = (int)(w_ >> 21 & 15) - 1; t.tm_mday = (int)(w_ >> 16 & 31); t.tm_hour = (int)(w_ >> 11 & 31); t.tm_min = (int)(w_ >> 5 & 63); t.tm_sec = (int)(w_ & 31) * 2; struct timespec ts[2]; ts[0].tv_sec = ts[1].tv_sec = timegm(&t); ts[0].tv_nsec = ts[1].tv_nsec = 0; utimensat(AT_FDCWD, fnames[h], ts, 0); fdates[h] = 0; } fh[h] = NULL; if (piped[h]) unlink(pipes[h]); piped[h] = 0; } break;
+    case 0x3c: case 0x3d: { const char *n = gstr(stk(2, 4)); int md = (int)stk(6, 2) & 7; if (snd_kind == 3 && !strcasecmp(n, "U:\\DEV\\AUDIO")) { for (h = 6; h < 40 && fh[h]; h++) ; if (aud.h || h == 40) { r = (uint32_t)-36; break; } fh[h] = fopen("/dev/null", "r+b"); aud.h = h; aud.vol = 256 << 16 | 256; r = (uint32_t)h; break; } if (mint && (h = tty_open(n, f == 0x3c))) { r = (uint32_t)h; break; } if (!strncasecmp(n, "U:\\PIPE\\", 8)) { static char at[300]; if (!mint) { r = (uint32_t)-34; break; } snprintf(at, sizeof at, "/tmp/emupipe%d-%.100s", (int)getpid(), n + 8); for (h = 6; h < 40 && fh[h]; h++) ; if (h == 40 || !(fh[h] = fopen(at, f == 0x3c ? "w+b" : "r+b"))) { r = (uint32_t)-35; break; } if (f == 0x3c) { piped[h] = 6 + nkid; strcpy(pipes[h], at); } r = (uint32_t)h; break; } if (!strcasecmp(n, "con:")) { r = (uint32_t)-1; break; } for (h = 6; h < 40 && fh[h]; h++) ; p = h < 40 ? fopen(host(n), f == 0x3c ? "w+b" : md ? "r+b" : "rb") : NULL; struct stat st; if (p && !fstat(fileno(p), &st) && S_ISDIR(st.st_mode)) { fclose(p); p = NULL; } if (!p) r = (uint32_t)(h == 40 ? -35 : -33); else { fh[h] = p; r = (uint32_t)h; snprintf(fnames[h], sizeof fnames[h], "%s", host(n)); f_on_a[h] = on_a(n); fdates[h] = 0; } break; }
+    case 0x3e: h = (int)stk(2, 2); if (h < 6 || h >= 40 || !fh[h]) r = h < 6 ? 0 : (uint32_t)-37; else { if (h == aud.h) { if (aud.s) { printf("SOUND ends, %u missed\n", rd(aud.s + 40, 4)); if (snd.f) fflush(snd.f); } aud.h = 0; aud.s = 0; aud.in = aud.midi = false; } if (tty_[h] > 0) close(tty_[h]); tty_[h] = 0; fclose(fh[h]); if (fdates[h]) { uint32_t w_ = fdates[h]; struct tm t = { 0 }; t.tm_year = (int)(w_ >> 25) + 80; t.tm_mon = (int)(w_ >> 21 & 15) - 1; t.tm_mday = (int)(w_ >> 16 & 31); t.tm_hour = (int)(w_ >> 11 & 31); t.tm_min = (int)(w_ >> 5 & 63); t.tm_sec = (int)(w_ & 31) * 2; struct timespec ts[2]; ts[0].tv_sec = ts[1].tv_sec = timegm(&t); ts[0].tv_nsec = ts[1].tv_nsec = 0; utimensat(AT_FDCWD, fnames[h], ts, 0); fdates[h] = 0; } fh[h] = NULL; if (piped[h]) unlink(pipes[h]); piped[h] = 0; } break;
     case 0x3f: case 0x40: { h = (int)stk(2, 2); uint32_t n = stk(4, 4), a = stk(8, 4); if (h >= 6 && h < 40 && tty_[h] > 0) { ssize_t k = f == 0x3f ? read(tty_[h], mem + a, n) : write(tty_[h], mem + a, n); r = k < 0 ? 0 : (uint32_t)k; break; } p = h < 6 ? (f == 0x3f ? stdin : h == 2 ? stderr : OUT) : h < 40 ? fh[h] : NULL; if (!p) { r = (uint32_t)-37; break; } if (a + n > memsize) { r = (uint32_t)-1; break; } if (h >= 6) fseek(p, 0, SEEK_CUR);
         if (f == 0x3f && h < 6) { fflush(stdout); int c = 0; r = 0; while (r < n && (c = getchar()) != EOF && c != '\n') mem[a + r++] = (uint8_t)c; break; } if (f == 0x40 && h >= 6 && f_on_a[h]) { fflush(p); long left = floppy_free(); if ((long)n > left) n = (uint32_t)left; } r = (uint32_t)(f == 0x3f ? fread(mem + a, 1, n, p) : fwrite(mem + a, 1, n, p)); break; }
     case 0x41: r = unlink(host(gstr(stk(2, 4)))) ? (uint32_t)-33 : 0; break;
@@ -264,6 +267,9 @@ void trap_hook(int n) {
     uint32_t v = rd((32u + (uint32_t)n) * 4, 4); if (v) { exception(32 + n); return; }
     if (n == 1) gemdos(); else if (n == 14) xbios(); else if (n == 13) bios(); else if (n == 2) { if (!th_gem()) gem_trap(); if (gem_later) { gem_later = false; int k = th_next(0); pc -= 2; th_keep(); th_take(k); } } else fault(32 + n, " trap without a handler");
 }
+#include "gl.h"
+static uint32_t nat(int call, uint32_t sp) { return !call ? !strcmp(gstr(rd(sp + 4, 4)), "SPRINTTOMAC") ? 0x10000 : 0 : rd(sp + 4, 4) == 0x10000 + 112 ? gl_call(sp + 4) : 0; }
+static void nat_init(void) { uint32_t j = 0x600; const char *n = getenv("EMU_GL"); if (!n) return; gl.every = atoi(n); while (rd(j, 4)) j += 8; wr(j, 0x5f5f4e46, 4); wr(j + 4, 0x740, 4); wr(j + 8, 0, 4); wr(0x740, 0x20021021, 4); wr(0x744, 0x750, 4); wr(0x748, 0x758, 4); wr(0x750, 0x73004e75, 4); wr(0x758, 0x73014e75, 4); nat_hook = nat; }
 int main(int argc, char **argv) {
     int i = 1; const char *script = NULL;
     for (; i < argc && argv[i][0] == '-'; i += 2) { if (!strcmp(argv[i], "-max") && i + 1 < argc) maxsteps = strtoull(argv[i+1], NULL, 0) * 1000000; else if (!strcmp(argv[i], "-gem") && i + 1 < argc) script = argv[i+1]; else break; }
@@ -271,7 +277,7 @@ int main(int argc, char **argv) {
     memsize = 0x400000; { const char *mb = getenv("EMU_KB"); if (mb) memsize = (uint32_t)atoi(mb) * 1024; } mem = calloc(1, memsize); brk_ = 0x10000; ssp_ = 0x8000; dta = 0x780; { const char *c = getenv("EMU_CPU"); if (c) { cpu_model = atoi(c) % 100; has_fpu = cpu_model == 40 || strstr(c, "fpu"); } }      /* EMU_CPU=68030, 68030fpu or 68040; the cookies say so */
     wr(0x5a0, 0x600, 4); wr(0x600, 0x5f435055, 4); wr(0x604, (uint32_t)cpu_model, 4); wr(0x608, 0x5f465055, 4); wr(0x60c, !has_fpu ? 0 : cpu_model == 40 ? 0x80000 : 0x60000, 4); { const char *c = getenv("EMU_SOUND"); snd_kind = c ? atoi(c) : 0; if (snd_kind) { wr(0x610, 0x5f534e44, 4); wr(0x614, snd_kind >= 2 ? 0x27 : 3, 4); wr(0x618, 0, 4); if (snd_kind == 1) { io_rd = snd_rd; io_wr = snd_wr; } } else wr(0x610, 0, 4); } mem[0x4f2] = 0; gem_init(script); mint = getenv("EMU_MINT") != NULL; if (mint) { uint32_t j = 0x600; while (rd(j, 4)) j += 8; wr(j, 0x4d694e54, 4); wr(j + 4, 0x10c, 4); wr(j + 8, 0, 4); } lfn = getenv("EMU_LONG") != NULL;
     const char *prog = argv[i++]; char cmd[200] = ""; for (; i < argc; i++) { if (strlen(cmd) + strlen(argv[i]) > 124) break; if (*cmd) strcat(cmd, " "); strcat(cmd, argv[i]); }
-    fs_init();
+    fs_init(); nat_init();
     if (getenv("EMU_PROF")) prof = calloc(0x200000, 4);
     int32_t rc = pexec(0, prog, cmd, 0); fflush(stdout); if (nth) printf("THREADS %d still run\n", nth); fs_done(); gem_done(); if (rc < 0) { fprintf(stderr, "can't run %s: error %d\n", prog, rc); return 97; } if (prof) { FILE *f = fopen(getenv("EMU_PROF"), "w"); for (uint32_t k = 0; k < 0x200000; k++) if (prof[k]) fprintf(f, "%x %u\n", k * 2, prof[k]); fclose(f); }
     if (getenv("EMU_STEPS")) fprintf(stderr, "%llu instructions\n", (unsigned long long)steps); return rc & 255;

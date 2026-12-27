@@ -288,6 +288,7 @@ static int multi(void) {
         if (f & 32 && ms < 100000 && spin == 0 && depth_apps() > 1) { ev |= 32; break; }
         fflush(stdout); exit(0);                /* the end of the script */
     }
+    if (ev & 32) sound_time(ms > 0 && ms < 200 ? (int)ms : 50);
     so(0, ev); so(1, mx); so(2, my); so(3, mb); so(4, mk_); so(5, key); so(6, br); if (!(ev & 1)) mk_ = 0; return ev;
 }
 int depth_apps(void) { return app; }

@@ -145,6 +145,7 @@ static void fpu(uint32_t op) {
     }
     fline();
 }
+uint32_t (*nat_hook)(int call, uint32_t sp);      /* native features: $7300 asks for the number of one, $7301 calls it */
 uint32_t *prof;                                 /* EMU_PROF: how often each address was run */
 void step(void) {
     static const int zs[] = { 1, 2, 4, 0 };
@@ -231,7 +232,7 @@ void step(void) {
         if (m == 7 && r > 1) ill();
         a = m ? ea(m, r, z) : 0; d = m ? rd(a, z) : mk(R[r], z); v = op & 0x100 ? sub(s, d, z, true) : add(s, d, z); if (m) wr(a, v, z); else setd(r, v, z); break;
     case 6: { a = pc; s = sx(op & 0xff, 1); if (!(op & 0xff)) s = sx(f16(), 2); else if ((op & 0xff) == 0xff && cpu_model) s = f32(); int c = op >> 8 & 15; if (c == 1) { R[15] -= 4; wr(R[15], pc, 4); pc = a + s; } else if (cc(c)) pc = a + s; if (pc & 1) { pc0 = pc; exception(3); return; } break; }
-    case 7: if (op & 0x100) ill(); R[x] = sx(op & 0xff, 1); nz(R[x], 4); break;
+    case 7: if ((op & 0xfffe) == 0x7300 && nat_hook) { R[0] = nat_hook(op & 1, R[15]); break; } if (op & 0x100) ill(); R[x] = sx(op & 0xff, 1); nz(R[x], 4); break;
     case 8: case 12:
         if (!z) {
             s = get(m, r, 2); if (m == 1) ill();
