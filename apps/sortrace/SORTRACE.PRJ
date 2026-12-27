@@ -1,0 +1,21 @@
+; Sort Race is a SpIDE project
+project "Sort Race"
+version "1.0"
+type c
+forms 1
+kind form
+multitask 1
+init app_start
+with hints keyboard themes looks glass
+file "MAIN.FRM"
+file "ABOUT.FRM"
+file "MAIN.C"
+file "PLOT.C"
+menu "Race"
+ item "Start\t^R" click=on_start
+ item "Stop\t^T" click=on_stop
+ line
+ item "Quit\t^Q" click=app_quit
+menu "Options"
+ item "Theme..." click=theme_choose
+ item "Show hints" click=hints_menu

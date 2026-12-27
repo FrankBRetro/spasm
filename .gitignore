@@ -13,6 +13,7 @@ FORMS.S
 FORMS.H
 tests/gui/*.PRG
 examples/*/*.PRG
+apps/*/*.PRG
 lib/*.lib
 EXPORTS.H
 atari-mac/

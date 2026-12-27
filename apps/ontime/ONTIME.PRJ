@@ -1,0 +1,23 @@
+; On Time is a SpIDE project
+project "On Time"
+version "1.0"
+type c
+forms 1
+kind form
+multitask 1
+init app_start
+with hints keyboard themes looks glass
+file "MAIN.FRM"
+file "DETAILS.FRM"
+file "ABOUT.FRM"
+file "MAIN.C"
+file "PLOT.C"
+menu "Test"
+ item "Start or stop\t^R" click=on_go
+ item "Start again\t^L" click=on_clear
+ item "Details...\t^D" click=on_more
+ line
+ item "Quit\t^Q" click=app_quit
+menu "Options"
+ item "Theme..." click=theme_choose
+ item "Show hints" click=hints_menu

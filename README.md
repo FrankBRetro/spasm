@@ -71,7 +71,8 @@ Programs made with it are friendly to MultiTOS and other multitasking systems. D
 ordinary windows, waiting or not, and `app_poll` keeps a program alive during long work. Besides the GEM objects there are
 combo boxes, spin boxes, sliders, progress bars and tabs (`lib/widget.c`), tables, tool bars, dates and pages. A program can have a
 background of its own with icons, and windows that show folders, with drag and drop: *New project*,
-*Window + background*. `examples` has a calculator, a clock, a calendar and a small desktop. All are drawn by the VDI and AES, inside the
+*Window + background*. `examples` has a calculator, a clock, a calendar and a small desktop, and [apps](apps/README.md) shows what SpriNT's threads and
+priorities are good for. All are drawn by the VDI and AES, inside the
 window's visible rectangles, never straight to the screen. Sizes follow the system's font, proportional ones included.
 
 SpIDE has a STREX port, `SPIDE.1`, for REXX scripts: they can open, build and run projects and work the dialogs. Any program made
