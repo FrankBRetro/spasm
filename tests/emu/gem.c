@@ -275,6 +275,7 @@ static int multi(void) {
         if (common() || overs()) continue;
         if (cmd("disk", &a)) { floppy = atoi(a); held = false; continue; } if (cmd("menu", &a)) { domenu(a); continue; } if (cmd("close", &a)) { if (!nz_) stop("no window"); held = false; msg(22, z[0], 0, 0, 0, 0); continue; } if (cmd("message", &a)) { if (atoi(a) == 41) while (nz_) { int w_ = z[0]; rez(w_); win[w_].open = win[w_].used = false; redraw((Rc){ 0, 0, W, H }); }        /* AC_CLOSE: the AES has taken the windows away */
             int n_ = 0, q_[4] = { 0, 0, 0, 0 }; sscanf(a, "%d %d %d %d %d", &n_, q_, q_ + 1, q_ + 2, q_ + 3); msg(n_, nz_ ? z[0] : 0, q_[0], q_[1], q_[2], q_[3]); held = false; continue; }
+        if (cmd("drop", &a)) { int n_ = 0; if (sscanf(a, "%d %d %n", &mx, &my, &n_) < 2 || !n_ || !drop_paths(a + n_)) stop("a place and paths expected"); msg(63, wfind(mx, my), mx, my, 0, 0x5a5a); held = false; continue; }         /* from another program: AP_DRAGDROP */
         if (cmd("glass", &a)) { setenv("EMU_GLASS", a, 1); msg(0x5448, 0, 0, 0, 0, 0); held = false; continue; }         /* the user has changed it in SpriNTtoMac */
         if (cmd("theme", &a)) { setenv("EMU_THEME", a, 1); msg(21, nz_ ? z[0] : 0, 0, 0, 0, 0); held = false; continue; }         /* chosen in SpriNTtoMac's panel; then a click on our window */
         if (cmd("host", &a)) { if (system(a)) stop("that went wrong"); held = false; continue; }          /* a command of this computer: files change while the program runs */

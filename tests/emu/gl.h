@@ -1,9 +1,9 @@
 /* SpriNTtoMac's SprGL for the simulated Atari: EMU_GL=n draws every nth picture, with the processor, and writes it as GL1.PPM, GL2.PPM... Written from SPRGLOP.H and
- * SPRGL.TXT. What it does not have: textures, fog, culling. Copyright (c) 2026 Francis C Bullen. MIT licence. */
+ * SPRGL.TXT. What it does not have: textures, culling, fog other than linear. Copyright (c) 2026 Francis C Bullen. MIT licence. */
 typedef struct { float x, y, z, w, r, g, b, a; } GLV;
 static struct {
     int every, shown, files, w, h, mode, nv, tri, vp[4]; bool blend, light, depth, zwrite, mat, on[8]; int src, dst, mm, sp[2], list, lmode;
-    float m[2][32][16], col[4], nor[3], ps, clr[4], lpos[8][4], ldif[8][4], amb[4], mdif[4], mamb[4], mem[4]; bool far;
+    float m[2][32][16], col[4], nor[3], ps, clr[4], lpos[8][4], ldif[8][4], amb[4], mdif[4], mamb[4], mem[4]; bool far, fog; float fcol[4], f0, f1;
     GLV *v; int room; uint32_t *cmd[1000]; int cn[1000], cr[1000];
     float *pix, *zb; int pw, ph;
 } gl;
@@ -39,6 +39,7 @@ static void gl_vertex(const float *p) {
     if (gl.light) { float n[3], l = 0, *d = gl.mat ? gl.col : gl.mdif, *am = gl.mat ? gl.col : gl.mamb; for (int i = 0; i < 3; i++) { n[i] = m[i] * gl.nor[0] + m[4+i] * gl.nor[1] + m[8+i] * gl.nor[2]; l += n[i] * n[i]; } l = sqrtf(l); if (l > 0) for (int i = 0; i < 3; i++) n[i] /= l;
         for (int i = 0; i < 3; i++) o[i] = gl.mem[i] + am[i] * gl.amb[i]; o[3] = d[3];
         for (int k = 0; k < 8; k++) if (gl.on[k]) { float t[3], s = 0; for (int i = 0; i < 3; i++) { t[i] = gl.lpos[k][i] - (gl.lpos[k][3] ? e[i] : 0); s += t[i] * t[i]; } s = sqrtf(s); s = s > 0 ? (t[0] * n[0] + t[1] * n[1] + t[2] * n[2]) / s : 0; if (s > 0) for (int i = 0; i < 3; i++) o[i] += d[i] * gl.ldif[k][i] * s; } }
+    if (gl.fog) { float d = sqrtf(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]), k = gl.f1 == gl.f0 ? 1 : (gl.f1 - d) / (gl.f1 - gl.f0); k = k < 0 ? 0 : k > 1 ? 1 : k; for (int i = 0; i < 3; i++) o[i] = o[i] * k + gl.fcol[i] * (1 - k); }
     v->r = o[0]; v->g = o[1]; v->b = o[2]; v->a = o[3];
 }
 static void gl_end(void) {
@@ -56,10 +57,10 @@ static void gl_do(int op, const uint32_t *p, int n) {
     case 7: gl.mm = p[0] == 0x1701; break; case 8: memcpy(gl_top(), f, 64); break; case 9: gl_mul(f); break; case 10: if (gl.sp[gl.mm] < 31) { gl.sp[gl.mm]++; memcpy(gl_top(), gl_top() - 16, 64); } break; case 11: if (gl.sp[gl.mm]) gl.sp[gl.mm]--; else fault(0, " glPopMatrix() without glPushMatrix()"); break;
     case 12: { float m[16]; gl_id(m); memcpy(m + 12, f, 12); gl_mul(m); break; } case 14: { float m[16]; gl_id(m); m[0] = f[0]; m[5] = f[1]; m[10] = f[2]; gl_mul(m); break; }
     case 13: { float m[16], l = sqrtf(f[1] * f[1] + f[2] * f[2] + f[3] * f[3]), x = f[1] / l, y = f[2] / l, z = f[3] / l, c = cosf(f[0] * .01745329f), s = sinf(f[0] * .01745329f), k = 1 - c; gl_id(m); m[0] = x*x*k+c; m[1] = y*x*k+z*s; m[2] = x*z*k-y*s; m[4] = x*y*k-z*s; m[5] = y*y*k+c; m[6] = y*z*k+x*s; m[8] = x*z*k+y*s; m[9] = y*z*k-x*s; m[10] = z*z*k+c; gl_mul(m); break; }
-    case 15: { bool on = p[1]; switch (p[0]) { case 0xBE2: gl.blend = on; break; case 0xB50: gl.light = on; break; case 0xB71: gl.depth = on; break; case 0xB57: gl.mat = on; break; case 0x5301: gl.far = on; break; default: if (p[0] >= 0x4000 && p[0] < 0x4008) gl.on[p[0] - 0x4000] = on; } break; }
+    case 15: { bool on = p[1]; switch (p[0]) { case 0xBE2: gl.blend = on; break; case 0xB50: gl.light = on; break; case 0xB71: gl.depth = on; break; case 0xB57: gl.mat = on; break; case 0x5301: gl.far = on; break; case 0xB60: gl.fog = on; break; default: if (p[0] >= 0x4000 && p[0] < 0x4008) gl.on[p[0] - 0x4000] = on; } break; }
     case 16: if (p[1] == 0x1203) gl_xf(gl.m[0][gl.sp[0]], f + 2, gl.lpos[p[0]]); else if (p[1] == 0x1201) memcpy(gl.ldif[p[0]], f + 2, 16); break;
     case 17: if (p[0] == 0x1201 || p[0] == 0x1602) memcpy(gl.mdif, f + 1, 16); if (p[0] == 0x1200 || p[0] == 0x1602) memcpy(gl.mamb, f + 1, 16); if (p[0] == 0x1600) memcpy(gl.mem, f + 1, 16); break;
-    case 18: if (p[0] == 0xB53) memcpy(gl.amb, f + 1, 16); break; case 20: gl.src = (int)p[0]; gl.dst = (int)p[1]; break; case 22: gl.zwrite = p[0]; break; case 26: gl.ps = f[0]; break; case 27: memcpy(gl.clr, f, 16); break;
+    case 18: if (p[0] == 0xB53) memcpy(gl.amb, f + 1, 16); break; case 19: if (p[0] == 0xB63) gl.f0 = f[1]; if (p[0] == 0xB64) gl.f1 = f[1]; if (p[0] == 0xB66) memcpy(gl.fcol, f + 1, 16); break; case 20: gl.src = (int)p[0]; gl.dst = (int)p[1]; break; case 22: gl.zwrite = p[0]; break; case 26: gl.ps = f[0]; break; case 27: memcpy(gl.clr, f, 16); break;
     case 28: if (gl.pix) for (i = 0; i < gl.pw * gl.ph; i++) { if (p[0] & 0x4000) for (int k = 0; k < 3; k++) gl.pix[i*3+k] = gl.clr[k]; if (p[0] & 0x100) gl.zb[i] = 1; } break;
     case 29: for (i = 0; i < 4; i++) gl.vp[i] = (int)p[i]; break;
     case 33: if (p[0] > 0 && p[0] < 1000) { gl.list = (int)p[0]; gl.cn[gl.list] = 0; gl.lmode = (int)p[1]; } break; case 34: gl.list = 0; break;
