@@ -118,12 +118,14 @@ static int fs_idle; static void fs_time(int n) { wr(0x4ba, rd(0x4ba, 4) + (uint3
 void fs_workspace(int mode) { if (fs_.on && mode & 0x4000) { fs_.rez = mode & 3; } else if (fs_.on) fs_.rez = 1; }
 /* EMU_THREADS=n: SpriNT's threads (GEMDOS $1f8 to $1fd). They take turns; the first one gets on with its events when the others have had n thousand instructions, or wait */
 enum { T_NONE, T_READY, T_WAIT, T_JOIN, T_ENDED };
-static struct Thread { int state; uint32_t r[16], pc, usp, at, value, to; uint16_t sr; double f[8]; uint64_t until; int who; } th[16];
-static int cur; static uint64_t given, th_share;
+static struct Thread { int state; uint32_t r[16], pc, usp, at, value, to; uint16_t sr; double f[8]; uint64_t until; int who, nice; } th[16];
+static int cur, in_turn; static uint64_t given, th_share;           /* in_turn: the last one that did not go first */
 static void th_keep(void) { struct Thread *t = &th[cur]; memcpy(t->r, R, sizeof t->r); memcpy(t->f, F, sizeof t->f); t->pc = pc; t->usp = usp_; t->sr = get_sr(); }
-static void th_take(int n) { struct Thread *t = &th[n]; uint32_t s = ssp_; set_sr(t->sr); memcpy(R, t->r, sizeof t->r); memcpy(F, t->f, sizeof t->f); pc = t->pc; usp_ = t->usp; ssp_ = s; cur = n; }
+static void th_take(int n) { if (steps / 5000 > rd(0x4ba, 4)) wr(0x4ba, (uint32_t)(steps / 5000), 4);          /* a millisecond is a thousand instructions here */ struct Thread *t = &th[n]; uint32_t s = ssp_; set_sr(t->sr); memcpy(R, t->r, sizeof t->r); memcpy(F, t->f, sizeof t->f); pc = t->pc; usp_ = t->usp; ssp_ = s; cur = n; if (!n || t->nice >= 0) in_turn = n; }
 static int th_next(int but) {                   /* another one that can go on, or -1 */
-    for (int i = 1; i <= 16; i++) { int n = (cur + i) & 15; struct Thread *t = &th[n];
+    for (int n = 1, best = 0, least = 0; n <= 16; n++) { if (n == 16) { if (best) return best; break; } struct Thread *t = &th[n];          /* those with a nice value below 0 go first, as SpriNT has it; the first thread has its events */
+        if (t->nice < least && n != but && (t->state == T_READY || (t->state == T_WAIT && t->until && steps > t->until))) { best = n; least = t->nice; if (t->state == T_WAIT) { t->state = T_READY; t->r[0] = (uint32_t)-320; } } }
+    for (int i = 1; i <= 16; i++) { int n = (in_turn + i) & 15; struct Thread *t = &th[n];
         if ((t->state == T_WAIT || t->state == T_JOIN) && t->until && steps > t->until) { t->state = T_READY; t->r[0] = (uint32_t)-320; }
         if (n != but && t->state == T_READY) return n; }
     return -1;
@@ -144,7 +146,7 @@ static bool threads(int f) {
     return false;
 }
 bool th_alive(void) { return nth && th_next(0) >= 0; }
-static void th_turn(void) { int n; if (nth && !fS && (n = th_next(cur)) >= 0) { th_keep(); th_take(n); } }
+static void th_turn(void) { static uint64_t since; int n; if (nth && !fS && (n = th_next(cur)) >= 0 && (th[n].nice < th[cur].nice && n || steps - since > 10000)) { since = steps; th_keep(); th_take(n); } }          /* a turn has 10 ms, as with SpriNT, but who has a better nice value does not wait for its end */
 /* trap #2: only the first thread, but for appl_write. When it waits for events the others go on. true: later */
 static bool th_gem(void) {
     if (!nth && !cur) return false;
@@ -219,7 +221,7 @@ static void gemdos(void) {
     case 0x11d: r = mint ? 0 : (uint32_t)-32; if (mint && stk(4, 4)) { uint32_t a = stk(4, 4), m = rd(a, 4), got = 0; for (int k = 0; k < 20 && !got; k++) for (h = 6; h < 32; h++) if (m >> h & 1 && tty_[h] > 0 && tty_waits(h) > 0) { got |= 1u << h; r++; } wr(a, got, 4); break; } if (mint && fs_.on) fs_time(((int)stk(2, 2) + 4) / 5); break; case 0x112: if (mint) { r = fs_.term; fs_.term = stk(4, 4); } else r = (uint32_t)-32; break;
     case 0xff: r = mint ? 0 : (uint32_t)-32; break;
     case 0x1fe: { FILE *f = fopen("SPRLIST", "rb"); r = (uint32_t)-32; if (f && stk(2, 2) == 1) { uint32_t a = stk(4, 4), most = stk(8, 2), i; int c; for (i = 0; i < 44 * most && (c = getc(f)) >= 0; i++) wr(a + i, (uint32_t)c, 1); r = i / 44; } if (f) fclose(f); break; }     /* SpriNT's spr_list(1, ...): the answer is in a file */
-    case 0x127: { static int nice_; nice_ += (int)(int16_t)stk(4, 2); printf("PRENICE %d %d\n", (int)(int16_t)stk(2, 2), (int)(int16_t)stk(4, 2)); r = (uint32_t)nice_; break; }
+    case 0x127: { static int nice_[256]; int *n = &nice_[stk(2, 2) & 255]; *n += (int)(int16_t)stk(4, 2); if (stk(2, 2) >= 100 && stk(2, 2) < 116) th[stk(2, 2) - 100].nice = *n; if (stk(4, 2)) printf("PRENICE %d %d\n", (int)(int16_t)stk(2, 2), (int)(int16_t)stk(4, 2)); r = (uint32_t)(-*n & 0xffff); break; }          /* it returns the priority: the nice value the other way round */
     case 0x111: { int who = (int)(int16_t)stk(2, 2); if (who < 0) who = -who; printf("PKILL %d %d\n", who, (int)stk(4, 2)); for (int i = 6; i < 40; i++) if (piped[i] == who && fh[i]) fseek(fh[i], 0, SEEK_END); for (h = 0; h < 64; h++) if (kids[h].pid == who) { kids[h].code = 15; if (kids[h].real > 0) kill(-kids[h].real, (int)stk(4, 2)); } r = 0; break; }
     default: r = (uint32_t)-32;         /* no MiNT calls: programs must cope */
     }

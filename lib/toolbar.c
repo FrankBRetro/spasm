@@ -13,7 +13,7 @@
 typedef struct
 {
     const char *s, *caption, *menu, *hint;
-    short n, ncap, nhint, x, y, w, h, kind, down, grey, mark, ink, paper;      /* kind: 0 plain, 1 !, 2 ?, 3 menu, 4 gap. paper: -1 as usual */
+    short n, ncap, nhint, x, y, w, h, kind, down, grey, mark, ink, paper, aside;       /* kind: 0 plain, 1 !, 2 ?, 3 menu, 4 gap. paper: -1 as usual */
     IMAGE *own, *half;
     const void *half_of;
 } BUTTON;
@@ -120,6 +120,118 @@ static int flat(CONTROL *c, const IMAGE *im)
     return r.h < im->h + 3 || (r.h < 2 * (im->h + 3) && B(c)->n * (im->w + 10) > r.w);
 }
 
+static int line_used(const IMAGE *im, int y)
+{
+    int x, k;
+    for (k = 0; k < im->n; k++)
+    {
+        for (x = 0; x < im->words; x++)
+        {
+            if (im->bits[k][y * im->words + x])
+            {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+/* in how many words two lines differ */
+static int unlike(const IMAGE *im, int y, int z)
+{
+    int x, k, n = 0;
+    for (k = 0; k < im->n; k++)
+    {
+        for (x = 0; x < im->words; x++)
+        {
+            n += im->bits[k][y * im->words + x] != im->bits[k][z * im->words + x];
+        }
+    }
+    return n;
+}
+
+/* ST medium has room for 8 lines. So what is empty at the top and bottom is left out first, and of 17 or 18 lines those that are most like the next one */
+static IMAGE *half_high(const IMAGE *im)
+{
+    enum { MOST = 16 };
+    char line[20];
+    IMAGE t, *half = NULL;
+    int y, k, n = 0, first = 0, last = im->h - 1;
+    while (first < last && !line_used(im, first))
+    {
+        first++;
+    }
+    while (last > first && !line_used(im, last))
+    {
+        last--;
+    }
+    for (y = first; y <= last && n < 20; y++)
+    {
+        line[n++] = (char)y;
+    }
+    while (n > MOST)
+    {
+        int best = 1, least = 30000;
+        for (y = 1; y < n - 1; y++)             /* the first and the last one stay */
+        {
+            k = unlike(im, line[y], line[y+1]);
+            if (k < least)
+            {
+                least = k;
+                best = y;
+            }
+        }
+        n--;
+        memmove(line + best, line + best + 1, n - best);
+    }
+    t = *im;
+    t.h = (n + 1) / 2 * 2;
+    t.mask = t.dark = NULL;
+    memset(t.bits, 0, sizeof t.bits);
+    for (k = 0; k < im->n; k++)
+    {
+        t.bits[k] = calloc(t.h, im->words * 2L);
+        for (y = 0; t.bits[k] && y < n; y++)
+        {
+            memcpy(t.bits[k] + y * im->words, im->bits[k] + line[y] * im->words, im->words * 2);
+        }
+        if (!t.bits[k])
+        {
+            break;
+        }
+    }
+    if (k == im->n)
+    {
+        half = image_flat(&t);
+    }
+    for (k = 0; k < im->n; k++)
+    {
+        free(t.bits[k]);
+    }
+    return half;
+}
+
+/* how far a picture has to be moved to be in the middle, if it is not in the middle of its own room */
+static int aside(const IMAGE *im)
+{
+    int y, x, k, left = im->w, right = 0;
+    for (k = 0; k < im->n; k++)
+    {
+        for (y = 0; y < im->h; y++)
+        {
+            for (x = 0; x < im->w; x++)
+            {
+                if (im->bits[k][y * im->words + (x >> 4)] & (0x8000 >> (x & 15)))
+                {
+                    left = x < left ? x : left;
+                    right = x > right ? x : right;
+                }
+            }
+        }
+    }
+    return left > right ? 0 : (im->w - 1 - right - left) / 2;
+}
+
 static IMAGE *look(CONTROL *c, int i)
 {
     const PICTURE_ *const *t = c->picture;
@@ -132,7 +244,8 @@ static IMAGE *look(CONTROL *c, int i)
     if (k->half_of != im)
     {
         image_free(k->half);
-        k->half = flat(c, im) ? image_flat(im) : image_half(im);
+        k->half = flat(c, im) ? half_high(im) : image_half(im);
+        k->aside = k->half && flat(c, im) ? aside(k->half) : 0;
         k->half_of = im;
     }
     return k->half ? k->half : im;
@@ -218,7 +331,7 @@ static void in_columns(CONTROL *c, const GRECT *r)
 static void place(CONTROL *c, const GRECT *r)
 {
     BAR *b = B(c);
-    int i, x = 2, y = 2, border = app_ch > 8 ? 6 : 3, high = app_ch + border, rows, equal, named;
+    int i, x = 2, y = 2, gap = app_ch > 8 || app_3d || _theme_part ? 2 : -1, border = app_ch > 8 ? 6 : 3, high = app_ch + border, rows, equal, named;
     if (b->w == r->w && b->h == r->h)
     {
         return;
@@ -280,7 +393,7 @@ static void place(CONTROL *c, const GRECT *r)
         k->y = y;
         k->w = w;
         k->h = high;
-        x += w + 2;
+        x += w + gap;                           /* ST medium: one line between two buttons is enough */
     }
     b->more = !rows && x > r->w;
     if (!b->more)
@@ -390,7 +503,7 @@ static void button(CONTROL *c, int i, const GRECT *r)
     }
     if (k->kind == 4)
     {
-        if (!c->max)
+        if (!c->max && (app_ch > 8 || app_3d || _theme_part))          /* ST medium: the lines of the buttons beside it are enough */
         {
             edge(x + k->w / 2, y + 1, 1, k->h - 2, 1, 1);
         }
@@ -439,7 +552,7 @@ static void button(CONTROL *c, int i, const GRECT *r)
             box(x + 1, y + 1, k->w - 2, k->h - 2, 0);
         }
         _image_outline(im);
-        _image_icon(im, tx, iy, k->grey || c->flags & CF_DISABLED ? 2 : on && !app_3d);
+        _image_icon(im, tx + (im == k->half ? k->aside : 0), iy, k->grey || c->flags & CF_DISABLED ? 2 : on && !app_3d);
         tx += im->w;
     }
     else if (*k->s != '=')

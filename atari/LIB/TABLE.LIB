@@ -1,4 +1,4 @@
-spcc1 19323
+spcc1 19502
 00_copy_s1076
 _copy_s1076:
 	link	a6,#-4
@@ -3348,6 +3348,26 @@ _drag_s1076:
 	movem.l	(sp)+,d3-d5/a2-a5
 	unlk	a6
 	rts
+00_from_line_s1076
+_from_line_s1076:
+	link	a6,#0
+	move.l	8(a6),a0
+	lea	78(a0),a0
+	move.l	(a0),d0
+	move.l	d0,a0
+	lea	364(a0),a0
+	move.l	(a0),d0
+	move.l	d0,-(sp)
+	move.l	12(a6),d0
+	move.l	(sp)+,d1
+	sub.l	d1,d0
+	move.l	d0,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	_scroll_s1076
+	add.l	#8,sp
+.l335:
+	unlk	a6
+	rts
 00_click_s1076
 _click_s1076:
 	link	a6,#-100
@@ -3361,9 +3381,9 @@ _click_s1076:
 	move.l	__form_shift,-56(a6)
 	move.l	a2,d0
 	tst.l	d0
-	bne	.l342
-	bra	.l341
-.l342:
+	bne	.l343
+	bra	.l342
+.l343:
 	pea	-16(a6)
 	move.l	a3,-(sp)
 	jsr	_ctl_rect
@@ -3387,26 +3407,26 @@ _click_s1076:
 	ext.l	d0
 	and.l	#128,d0
 	tst.l	d0
-	beq	.l344
+	beq	.l345
 	move.l	#0,d0
-	bra	.l345
-.l344:
+	bra	.l346
+.l345:
 	move.l	_app_cw,d0
 	lsl.l	#1,d0
-.l345:
+.l346:
 	tst.l	d0
-	beq	.l343
+	beq	.l344
 	move.w	10(a3),d0
 	ext.l	d0
 	and.l	#128,d0
 	tst.l	d0
-	beq	.l346
+	beq	.l347
 	move.l	#0,d0
-	bra	.l347
-.l346:
+	bra	.l348
+.l347:
 	move.l	_app_cw,d0
 	lsl.l	#1,d0
-.l347:
+.l348:
 	move.l	d0,-(sp)
 	move.w	-16(a6),d0
 	ext.l	d0
@@ -3418,7 +3438,7 @@ _click_s1076:
 	move.l	d0,-(sp)
 	move.l	d4,d0
 	cmp.l	(sp)+,d0
-	blt	.l343
+	blt	.l344
 	move.w	-14(a6),d0
 	ext.l	d0
 	add.l	_app_ch,d0
@@ -3426,10 +3446,10 @@ _click_s1076:
 	move.l	d0,-(sp)
 	move.l	-48(a6),d0
 	cmp.l	(sp)+,d0
-	bge	.l348
+	bge	.l349
 	move.l	#-1,d0
-	bra	.l349
-.l348:
+	bra	.l350
+.l349:
 	move.w	-14(a6),d0
 	ext.l	d0
 	move.w	-10(a6),d1
@@ -3440,13 +3460,13 @@ _click_s1076:
 	move.l	d0,-(sp)
 	move.l	-48(a6),d0
 	cmp.l	(sp)+,d0
-	blt	.l350
+	blt	.l351
 	move.l	#1,d0
-	bra	.l351
-.l350:
-	move.l	#0,d0
+	bra	.l352
 .l351:
-.l349:
+	move.l	#0,d0
+.l352:
+.l350:
 	move.l	d0,-68(a6)
 	move.w	-18(a6),d0
 	ext.l	d0
@@ -3460,14 +3480,40 @@ _click_s1076:
 	move.l	d0,-76(a6)
 	move.l	#250,d6
 	tst.l	-68(a6)
-	bne	.l352
+	bne	.l353
+	move.l	#_from_line_s1076,-(sp)
+	move.l	-76(a6),-(sp)
+	move.l	-72(a6),-(sp)
+	move.l	364(a2),-(sp)
+	move.l	_app_ch,d0
+	lsl.l	#1,d0
+	move.l	d0,-(sp)
+	move.w	-10(a6),d0
+	ext.l	d0
+	move.l	(sp)+,d1
+	sub.l	d1,d0
+	move.l	d0,-(sp)
+	move.w	-14(a6),d0
+	ext.l	d0
+	add.l	_app_ch,d0
+	move.l	d0,-(sp)
+	move.l	-48(a6),-(sp)
+	move.l	a3,-(sp)
+	jsr	__theme_drag
+	add.l	#32,sp
+	tst.l	d0
+	beq	.l353
+	bra	.l342
+.l353:
+	tst.l	-68(a6)
+	bne	.l354
 	tst.l	-76(a6)
-	beq	.l355
+	beq	.l357
 	move.l	-76(a6),d0
-	bra	.l356
-.l355:
+	bra	.l358
+.l357:
 	move.l	#1,d0
-.l356:
+.l358:
 	move.l	d0,-(sp)
 	move.l	_app_ch,d0
 	lsl.l	#1,d0
@@ -3487,33 +3533,33 @@ _click_s1076:
 	sub.l	d1,d0
 	sub.l	_app_ch,d0
 	cmp.l	(sp)+,d0
-	bge	.l353
+	bge	.l355
 	move.l	#1,d0
 	sub.l	-72(a6),d0
-	bra	.l354
-.l353:
+	bra	.l356
+.l355:
 	move.l	-72(a6),d0
 	add.l	#-1,d0
-.l354:
+.l356:
 	move.l	d0,-68(a6)
-.l352:
+.l354:
 	tst.l	-68(a6)
-	bne	.l357
+	bne	.l359
 	move.l	#1,-68(a6)
-.l357:
+.l359:
 	move.l	#3,-(sp)
 	jsr	_wind_update
 	add.l	#4,sp
-.l358:
+.l360:
 	move.l	364(a2),d7
 	move.l	-68(a6),-(sp)
 	move.l	a3,-(sp)
 	jsr	_scroll_s1076
 	add.l	#8,sp
 	cmp.l	364(a2),d7
-	bne	.l359
-	bra	.l335
-.l359:
+	bne	.l361
+	bra	.l336
+.l361:
 	move.l	d6,-(sp)
 	jsr	_evnt_timer
 	add.l	#4,sp
@@ -3524,29 +3570,29 @@ _click_s1076:
 	pea	-58(a6)
 	jsr	_graf_mkstate
 	add.l	#16,sp
-.l336:
+.l337:
 	move.w	-62(a6),d0
 	ext.l	d0
 	and.l	#1,d0
 	tst.l	d0
-	bne	.l358
-.l335:
+	bne	.l360
+.l336:
 	move.l	#2,-(sp)
 	jsr	_wind_update
 	add.l	#4,sp
-	bra	.l341
-.l343:
+	bra	.l342
+.l344:
 	move.l	-48(a6),d0
 	move.w	-22(a6),d1
 	ext.l	d1
 	cmp.l	d1,d0
-	bge	.l360
+	bge	.l362
 	move.w	-24(a6),d0
 	ext.l	d0
 	sub.l	d0,d4
 	move.l	#0,d3
-	bra	.l362
-.l361:
+	bra	.l364
+.l363:
 	move.l	d3,d0
 	move.l	d0,d1
 	lsl.l	#3,d0
@@ -3562,23 +3608,23 @@ _click_s1076:
 	add.l	_app_cw,d0
 	sub.l	d0,d4
 	tst.l	d4
-	blt	.l364
+	blt	.l366
 	move.l	348(a2),d0
 	add.l	#-1,d0
 	move.l	d0,-(sp)
 	move.l	d3,d0
 	cmp.l	(sp)+,d0
-	bne	.l363
-.l364:
+	bne	.l365
+.l366:
 	move.l	352(a2),d0
 	cmp.l	d3,d0
-	bne	.l365
+	bne	.l367
 	tst.l	356(a2)
-	bne	.l365
+	bne	.l367
 	moveq	#1,d0
-	bra	.l366
-.l365:	moveq	#0,d0
-.l366:
+	bra	.l368
+.l367:	moveq	#0,d0
+.l368:
 	move.l	d0,-(sp)
 	move.l	d3,-(sp)
 	move.l	a3,-(sp)
@@ -3587,28 +3633,28 @@ _click_s1076:
 	move.l	a3,-(sp)
 	jsr	_ctl_redraw
 	add.l	#4,sp
-	bra	.l341
-.l363:
-.l338:
+	bra	.l342
+.l365:
+.l339:
 	add.l	#1,d3
-.l362:
+.l364:
 	cmp.l	348(a2),d3
-	blt	.l361
-.l337:
-	bra	.l341
-.l360:
+	blt	.l363
+.l338:
+	bra	.l342
+.l362:
 	tst.l	360(a2)
-	beq	.l367
+	beq	.l369
 	move.l	d4,d0
 	move.w	-24(a6),d1
 	ext.l	d1
 	sub.l	d1,d0
 	move.l	-32(a6),d1
 	jsr	__divsi
-	bra	.l368
-.l367:
+	bra	.l370
+.l369:
 	move.l	#0,d0
-.l368:
+.l370:
 	move.l	d0,-(sp)
 	move.l	-48(a6),d0
 	move.w	-22(a6),d1
@@ -3623,7 +3669,7 @@ _click_s1076:
 	add.l	d1,d0
 	move.l	d0,d3
 	tst.l	360(a2)
-	beq	.l369
+	beq	.l371
 	move.l	d4,d0
 	move.w	-24(a6),d1
 	ext.l	d1
@@ -3631,21 +3677,21 @@ _click_s1076:
 	move.l	-32(a6),d1
 	jsr	__divsi
 	cmp.l	-36(a6),d0
-	blt	.l369
+	blt	.l371
 	move.l	4(a2),d3
-.l369:
+.l371:
 	cmp.l	4(a2),d3
-	blt	.l370
+	blt	.l372
 	move.l	-56(a6),d0
 	and.l	#3,d0
 	tst.l	d0
-	bne	.l371
+	bne	.l373
 	move.l	#-1,-(sp)
 	move.l	a3,-(sp)
 	jsr	_table_picked
 	add.l	#8,sp
 	tst.l	d0
-	blt	.l371
+	blt	.l373
 	move.l	#0,-(sp)
 	move.l	#-1,-(sp)
 	move.l	a3,-(sp)
@@ -3656,17 +3702,17 @@ _click_s1076:
 	jsr	_ctl_redraw
 	add.l	#4,sp
 	tst.l	22(a3)
-	beq	.l372
+	beq	.l374
 	move.l	a3,-(sp)
 	move.l	a4,-(sp)
 	move.l	22(a3),d0
 	move.l	d0,a0
 	jsr	(a0)
 	add.l	#8,sp
+.l374:
+.l373:
+	bra	.l342
 .l372:
-.l371:
-	bra	.l341
-.l370:
 	move.l	d3,d0
 	lsl.l	#4,d0
 	move.l	(a2),d1
@@ -3678,31 +3724,31 @@ _click_s1076:
 	move.l	-56(a6),d0
 	and.l	#3,d0
 	tst.l	d0
-	beq	.l373
+	beq	.l375
 	tst.l	360(a2)
-	bne	.l373
+	bne	.l375
 	tst.l	368(a2)
-	blt	.l373
-	move.l	368(a2),d0
-	cmp.l	d3,d0
-	bge	.l374
-	move.l	368(a2),d0
-	bra	.l375
-.l374:
-	move.l	d3,d0
-.l375:
-	move.l	d0,d5
+	blt	.l375
 	move.l	368(a2),d0
 	cmp.l	d3,d0
 	bge	.l376
-	move.l	d3,d0
+	move.l	368(a2),d0
 	bra	.l377
 .l376:
-	move.l	368(a2),d0
+	move.l	d3,d0
 .l377:
-	move.l	d0,-100(a6)
+	move.l	d0,d5
+	move.l	368(a2),d0
+	cmp.l	d3,d0
+	bge	.l378
+	move.l	d3,d0
 	bra	.l379
 .l378:
+	move.l	368(a2),d0
+.l379:
+	move.l	d0,-100(a6)
+	bra	.l381
+.l380:
 	move.l	d5,d0
 	add.l	#1,d5
 	lsl.l	#4,d0
@@ -3710,75 +3756,75 @@ _click_s1076:
 	add.l	d0,a0
 	lea	6(a0),a0
 	move.w	#1,(a0)
-.l340:
-.l379:
+.l341:
+.l381:
 	cmp.l	-100(a6),d5
-	ble	.l378
-.l339:
-	bra	.l380
-.l373:
+	ble	.l380
+.l340:
+	bra	.l382
+.l375:
 	move.l	-56(a6),d0
 	and.l	#7,d0
 	tst.l	d0
-	beq	.l381
+	beq	.l383
 	tst.l	-92(a6)
-	bne	.l382
+	bne	.l384
 	moveq	#1,d0
-	bra	.l383
-.l382:	moveq	#0,d0
-.l383:
+	bra	.l385
+.l384:	moveq	#0,d0
+.l385:
 	ext.l	d0
 	move.w	d0,6(a5)
 	move.l	d3,368(a2)
-	bra	.l384
-.l381:
+	bra	.l386
+.l383:
 	tst.l	-92(a6)
-	bne	.l385
+	bne	.l387
 	move.l	#0,-(sp)
 	move.l	#-1,-(sp)
 	move.l	a3,-(sp)
 	jsr	_table_pick
 	add.l	#12,sp
 	move.w	#1,6(a5)
-.l385:
+.l387:
 	move.l	d3,368(a2)
-.l384:
-.l380:
-	tst.w	6(a5)
-	beq	.l386
-	move.l	d3,d0
-	bra	.l387
 .l386:
+.l382:
+	tst.w	6(a5)
+	beq	.l388
+	move.l	d3,d0
+	bra	.l389
+.l388:
 	move.l	#-1,-(sp)
 	move.l	a3,-(sp)
 	jsr	_table_picked
 	add.l	#8,sp
-.l387:
+.l389:
 	move.l	d0,34(a3)
 	tst.l	-92(a6)
-	beq	.l389
+	beq	.l391
 	move.l	-56(a6),d0
 	and.l	#7,d0
 	tst.l	d0
-	beq	.l388
-.l389:
+	beq	.l390
+.l391:
 	move.l	a3,-(sp)
 	jsr	_ctl_redraw
 	add.l	#4,sp
 	tst.l	22(a3)
-	beq	.l390
+	beq	.l392
 	move.l	a3,-(sp)
 	move.l	a4,-(sp)
 	move.l	22(a3),d0
 	move.l	d0,a0
 	jsr	(a0)
 	add.l	#8,sp
+.l392:
 .l390:
-.l388:
 	cmp.l	#1,-52(a6)
-	ble	.l391
+	ble	.l393
 	tst.l	394(a2)
-	beq	.l392
+	beq	.l394
 	move.l	d3,-(sp)
 	move.l	a3,-(sp)
 	move.l	394(a2),d0
@@ -3786,20 +3832,20 @@ _click_s1076:
 	jsr	(a0)
 	add.l	#8,sp
 	tst.l	d0
-	beq	.l392
-	bra	.l341
-.l392:
+	beq	.l394
+	bra	.l342
+.l394:
 	tst.l	18(a3)
-	beq	.l393
+	beq	.l395
 	move.l	a3,-(sp)
 	move.l	a4,-(sp)
 	move.l	18(a3),d0
 	move.l	d0,a0
 	jsr	(a0)
 	add.l	#8,sp
+.l395:
+	bra	.l342
 .l393:
-	bra	.l341
-.l391:
 	pea	-64(a6)
 	pea	-62(a6)
 	pea	-60(a6)
@@ -3810,21 +3856,21 @@ _click_s1076:
 	ext.l	d0
 	and.l	#1,d0
 	tst.l	d0
-	beq	.l394
+	beq	.l396
 	tst.w	6(a5)
-	beq	.l394
+	beq	.l396
 	move.l	d3,-(sp)
 	move.l	a3,-(sp)
 	jsr	_drag_s1076
 	add.l	#8,sp
-	bra	.l341
-.l394:
+	bra	.l342
+.l396:
 	tst.l	-92(a6)
-	beq	.l395
+	beq	.l397
 	move.l	-56(a6),d0
 	and.l	#7,d0
 	tst.l	d0
-	bne	.l395
+	bne	.l397
 	move.l	#-1,-(sp)
 	move.l	a3,-(sp)
 	jsr	_table_picked
@@ -3834,7 +3880,7 @@ _click_s1076:
 	jsr	_table_picked
 	add.l	#8,sp
 	tst.l	d0
-	blt	.l395
+	blt	.l397
 	move.l	#0,-(sp)
 	move.l	#-1,-(sp)
 	move.l	a3,-(sp)
@@ -3849,16 +3895,16 @@ _click_s1076:
 	jsr	_ctl_redraw
 	add.l	#4,sp
 	tst.l	22(a3)
-	beq	.l396
+	beq	.l398
 	move.l	a3,-(sp)
 	move.l	a4,-(sp)
 	move.l	22(a3),d0
 	move.l	d0,a0
 	jsr	(a0)
 	add.l	#8,sp
-.l396:
-.l395:
-.l341:
+.l398:
+.l397:
+.l342:
 	movem.l	(sp)+,d3-d7/a2-a5
 	unlk	a6
 	rts
@@ -3867,16 +3913,16 @@ _begins_s1076:
 	link	a6,#0
 	movem.l	a2,-(sp)
 	move.l	8(a6),a2
-	bra	.l401
-.l400:
+	bra	.l403
+.l402:
 	add.l	#1,a2
-.l398:
-.l401:
+.l400:
+.l403:
 	cmp.b	#32,(a2)
-	beq	.l400
+	beq	.l402
 	cmp.b	#7,(a2)
-	beq	.l400
-.l397:
+	beq	.l402
+.l399:
 	move.b	(a2),d0
 	ext.w	d0
 	ext.l	d0
@@ -3884,7 +3930,7 @@ _begins_s1076:
 	move.l	d0,-(sp)
 	jsr	_toupper
 	add.l	#4,sp
-.l399:
+.l401:
 	movem.l	(sp)+,a2
 	unlk	a6
 	rts
@@ -3907,12 +3953,12 @@ _key_s1076:
 	move.l	34(a3),d4
 	move.l	a2,d0
 	tst.l	d0
-	beq	.l406
+	beq	.l408
 	tst.l	4(a2)
-	bne	.l405
-.l406:
-	bra	.l404
-.l405:
+	bne	.l407
+.l408:
+	bra	.l406
+.l407:
 	pea	-28(a6)
 	pea	-24(a6)
 	pea	-20(a6)
@@ -3928,15 +3974,15 @@ _key_s1076:
 	jsr	__mulsi
 	move.l	d0,-44(a6)
 	cmp.l	#1,-44(a6)
-	bge	.l407
+	bge	.l409
 	move.l	#1,-44(a6)
-.l407:
+.l409:
 	cmp.l	#13,d5
-	bne	.l408
+	bne	.l410
 	tst.l	d4
-	blt	.l409
+	blt	.l411
 	tst.l	394(a2)
-	beq	.l410
+	beq	.l412
 	move.l	d4,-(sp)
 	move.l	a3,-(sp)
 	move.l	394(a2),d0
@@ -3944,148 +3990,148 @@ _key_s1076:
 	jsr	(a0)
 	add.l	#8,sp
 	tst.l	d0
-	beq	.l410
-	bra	.l404
-.l410:
+	beq	.l412
+	bra	.l406
+.l412:
 	tst.l	18(a3)
-	beq	.l411
+	beq	.l413
 	move.l	a3,-(sp)
 	move.l	a4,-(sp)
 	move.l	18(a3),d0
 	move.l	d0,a0
 	jsr	(a0)
 	add.l	#8,sp
+.l413:
 .l411:
-.l409:
-	bra	.l404
-.l408:
+	bra	.l406
+.l410:
 	cmp.l	#72,d6
-	bne	.l412
+	bne	.l414
 	tst.l	d4
-	bge	.l413
+	bge	.l415
 	move.l	4(a2),d0
 	add.l	#-1,d0
-	bra	.l414
-.l413:
+	bra	.l416
+.l415:
 	move.l	12(a6),d0
 	and.l	#3,d0
 	tst.l	d0
-	beq	.l415
+	beq	.l417
 	move.l	-44(a6),d0
-	bra	.l416
-.l415:
+	bra	.l418
+.l417:
 	move.l	-28(a6),d0
-.l416:
+.l418:
 	move.l	d0,-(sp)
 	move.l	d4,d0
 	move.l	(sp)+,d1
 	sub.l	d1,d0
-.l414:
+.l416:
 	move.l	d0,d4
-	bra	.l417
-.l412:
+	bra	.l419
+.l414:
 	cmp.l	#80,d6
-	bne	.l418
+	bne	.l420
 	tst.l	d4
-	bge	.l419
+	bge	.l421
 	move.l	#0,d0
-	bra	.l420
-.l419:
+	bra	.l422
+.l421:
 	move.l	12(a6),d0
 	and.l	#3,d0
 	tst.l	d0
-	beq	.l421
+	beq	.l423
 	move.l	-44(a6),d0
-	bra	.l422
-.l421:
+	bra	.l424
+.l423:
 	move.l	-28(a6),d0
-.l422:
+.l424:
 	move.l	d4,d1
 	add.l	d1,d0
-.l420:
+.l422:
 	move.l	d0,d4
-	bra	.l423
-.l418:
-	cmp.l	#75,d6
-	bne	.l424
-	tst.l	360(a2)
-	beq	.l424
-	sub.l	#1,d4
 	bra	.l425
-.l424:
-	cmp.l	#77,d6
+.l420:
+	cmp.l	#75,d6
 	bne	.l426
 	tst.l	360(a2)
 	beq	.l426
-	add.l	#1,d4
+	sub.l	#1,d4
 	bra	.l427
 .l426:
-	cmp.l	#71,d6
+	cmp.l	#77,d6
 	bne	.l428
+	tst.l	360(a2)
+	beq	.l428
+	add.l	#1,d4
+	bra	.l429
+.l428:
+	cmp.l	#71,d6
+	bne	.l430
 	move.l	12(a6),d0
 	and.l	#3,d0
 	tst.l	d0
-	bne	.l431
+	bne	.l433
 	tst.l	d5
-	beq	.l429
-.l431:
+	beq	.l431
+.l433:
 	move.l	4(a2),d0
 	add.l	#-1,d0
-	bra	.l430
-.l429:
-	move.l	#0,d0
-.l430:
-	move.l	d0,d4
 	bra	.l432
-.l428:
+.l431:
+	move.l	#0,d0
+.l432:
+	move.l	d0,d4
+	bra	.l434
+.l430:
 	tst.l	d5
-	bne	.l433
+	bne	.l435
 	cmp.l	#120,d6
-	blt	.l433
+	blt	.l435
 	cmp.l	#128,d6
-	bgt	.l433
+	bgt	.l435
 	move.l	d6,d0
 	add.l	#-120,d0
 	cmp.l	348(a2),d0
-	bge	.l433
+	bge	.l435
 	tst.l	360(a2)
-	bne	.l433
+	bne	.l435
 	add.l	#-120,d6
 	move.l	352(a2),d0
 	cmp.l	d6,d0
-	bne	.l434
+	bne	.l436
 	tst.l	356(a2)
-	bne	.l434
+	bne	.l436
 	moveq	#1,d0
-	bra	.l435
-.l434:	moveq	#0,d0
-.l435:
+	bra	.l437
+.l436:	moveq	#0,d0
+.l437:
 	move.l	d0,-(sp)
 	move.l	d6,-(sp)
 	move.l	a3,-(sp)
 	jsr	_table_sort
 	add.l	#12,sp
 	tst.l	34(a3)
-	blt	.l436
+	blt	.l438
 	move.l	34(a3),-(sp)
 	move.l	a3,-(sp)
 	jsr	_show_s1076
 	add.l	#8,sp
-.l436:
+.l438:
 	move.l	a3,-(sp)
 	jsr	_ctl_redraw
 	add.l	#4,sp
-	bra	.l404
-	bra	.l437
-.l433:
+	bra	.l406
+	bra	.l439
+.l435:
 	cmp.l	#32,d5
-	ble	.l438
+	ble	.l440
 	cmp.l	#127,d5
-	bge	.l438
+	bge	.l440
 	move.l	d4,d7
 	move.l	#1,d3
-	bra	.l440
-.l439:
+	bra	.l442
+.l441:
 	move.l	d5,d0
 	and.l	#255,d0
 	move.l	d0,-(sp)
@@ -4104,44 +4150,44 @@ _key_s1076:
 	jsr	_begins_s1076
 	add.l	#4,sp
 	cmp.l	(sp)+,d0
-	bne	.l441
-	bra	.l402
-.l441:
-.l403:
-	add.l	#1,d3
-.l440:
-	cmp.l	4(a2),d3
-	ble	.l439
-.l402:
-	cmp.l	4(a2),d3
-	ble	.l442
+	bne	.l443
 	bra	.l404
+.l443:
+.l405:
+	add.l	#1,d3
 .l442:
+	cmp.l	4(a2),d3
+	ble	.l441
+.l404:
+	cmp.l	4(a2),d3
+	ble	.l444
+	bra	.l406
+.l444:
 	move.l	d7,d0
 	add.l	d3,d0
 	move.l	4(a2),d1
 	jsr	__modsi
 	move.l	d0,d4
-	bra	.l443
-.l438:
-	bra	.l404
-.l443:
-.l437:
-.l432:
+	bra	.l445
+.l440:
+	bra	.l406
+.l445:
+.l439:
+.l434:
+.l429:
 .l427:
 .l425:
-.l423:
-.l417:
+.l419:
 	tst.l	d4
-	bge	.l444
+	bge	.l446
 	move.l	#0,d4
-.l444:
+.l446:
 	cmp.l	4(a2),d4
-	blt	.l445
+	blt	.l447
 	move.l	4(a2),d0
 	add.l	#-1,d0
 	move.l	d0,d4
-.l445:
+.l447:
 	move.l	#0,-(sp)
 	move.l	#-1,-(sp)
 	move.l	a3,-(sp)
@@ -4161,15 +4207,15 @@ _key_s1076:
 	jsr	_ctl_redraw
 	add.l	#4,sp
 	tst.l	22(a3)
-	beq	.l446
+	beq	.l448
 	move.l	a3,-(sp)
 	move.l	a4,-(sp)
 	move.l	22(a3),d0
 	move.l	d0,a0
 	jsr	(a0)
 	add.l	#8,sp
-.l446:
-.l404:
+.l448:
+.l406:
 	movem.l	(sp)+,d3-d7/a2-a4
 	unlk	a6
 	rts
@@ -4184,22 +4230,22 @@ __table_object:
 	move.l	d0,a2
 	move.l	12(a6),d0
 	cmp.l	#9,d0
-	bhi	.l447
+	bhi	.l449
 	add.w	d0,d0
-	move.w	.l464(pc,d0.w),d0
-	jmp	.l464(pc,d0.w)
-.l464:
-	dc.w	.l451-.l464
-	dc.w	.l455-.l464
-	dc.w	.l449-.l464
-	dc.w	.l454-.l464
-	dc.w	.l452-.l464
-	dc.w	.l453-.l464
-	dc.w	.l448-.l464
-	dc.w	.l458-.l464
-	dc.w	.l447-.l464
-	dc.w	.l450-.l464
-.l448:
+	move.w	.l466(pc,d0.w),d0
+	jmp	.l466(pc,d0.w)
+.l466:
+	dc.w	.l453-.l466
+	dc.w	.l457-.l466
+	dc.w	.l451-.l466
+	dc.w	.l456-.l466
+	dc.w	.l454-.l466
+	dc.w	.l455-.l466
+	dc.w	.l450-.l466
+	dc.w	.l460-.l466
+	dc.w	.l449-.l466
+	dc.w	.l452-.l466
+.l450:
 	move.l	#402,-(sp)
 	move.l	#1,-(sp)
 	jsr	_calloc
@@ -4215,7 +4261,7 @@ __table_object:
 	move.l	#-1,(a0)
 	move.l	a2,d0
 	tst.l	d0
-	beq	.l465
+	beq	.l467
 	move.l	#-1,368(a2)
 	move.l	d4,a0
 	lea	14(a0),a0
@@ -4224,12 +4270,12 @@ __table_object:
 	move.l	d4,-(sp)
 	jsr	_table_columns
 	add.l	#8,sp
-.l465:
-	bra	.l447
-.l449:
+.l467:
+	bra	.l449
+.l451:
 	move.l	a2,d0
 	tst.l	d0
-	beq	.l466
+	beq	.l468
 	move.l	d4,-(sp)
 	jsr	_table_clear
 	add.l	#4,sp
@@ -4245,12 +4291,12 @@ __table_object:
 	move.l	d4,a0
 	lea	78(a0),a0
 	move.l	#0,(a0)
-.l466:
-	bra	.l447
-.l450:
+.l468:
+	bra	.l449
+.l452:
 	move.l	a2,d0
 	tst.l	d0
-	beq	.l467
+	beq	.l469
 	move.l	16(a6),d7
 	pea	-28(a6)
 	pea	-24(a6)
@@ -4273,10 +4319,10 @@ __table_object:
 	move.w	(a0),d0
 	ext.l	d0
 	cmp.l	#26,d0
-	bne	.l468
+	bne	.l470
 	move.l	-36(a6),d0
 	cmp.l	-32(a6),d0
-	ble	.l469
+	ble	.l471
 	move.l	d7,a0
 	lea	2(a0),a0
 	move.w	(a0),d0
@@ -4289,78 +4335,78 @@ __table_object:
 	move.l	#1000,d1
 	jsr	__divsi
 	sub.l	364(a2),d0
-	bra	.l470
-.l469:
+	bra	.l472
+.l471:
 	move.l	#0,d0
-.l470:
+.l472:
 	move.l	d0,-(sp)
 	move.l	d4,-(sp)
 	jsr	_scroll_s1076
 	add.l	#8,sp
-	bra	.l471
-.l468:
+	bra	.l473
+.l470:
 	move.l	d7,a0
 	lea	2(a0),a0
 	move.w	(a0),d0
 	ext.l	d0
 	cmp.l	#4,d0
-	bge	.l472
+	bge	.l474
 	move.l	d7,a0
 	lea	2(a0),a0
 	move.w	(a0),d0
 	ext.l	d0
 	tst.l	d0
-	bne	.l473
+	bne	.l475
 	move.l	#1,d0
 	sub.l	-32(a6),d0
-	bra	.l474
-.l473:
-	move.l	d7,a0
-	lea	2(a0),a0
-	move.w	(a0),d0
-	ext.l	d0
-	cmp.l	#1,d0
-	bne	.l475
-	move.l	-32(a6),d0
-	add.l	#-1,d0
 	bra	.l476
 .l475:
 	move.l	d7,a0
 	lea	2(a0),a0
 	move.w	(a0),d0
 	ext.l	d0
-	cmp.l	#2,d0
+	cmp.l	#1,d0
 	bne	.l477
-	move.l	#-1,d0
+	move.l	-32(a6),d0
+	add.l	#-1,d0
 	bra	.l478
 .l477:
+	move.l	d7,a0
+	lea	2(a0),a0
+	move.w	(a0),d0
+	ext.l	d0
+	cmp.l	#2,d0
+	bne	.l479
+	move.l	#-1,d0
+	bra	.l480
+.l479:
 	move.l	#1,d0
+.l480:
 .l478:
 .l476:
-.l474:
 	move.l	d0,-(sp)
 	move.l	d4,-(sp)
 	jsr	_scroll_s1076
 	add.l	#8,sp
-.l472:
-.l471:
-.l467:
-	bra	.l447
-.l451:
+.l474:
+.l473:
+.l469:
+	bra	.l449
+.l453:
 	move.l	16(a6),-(sp)
 	move.l	d4,-(sp)
 	jsr	_draw_s1076
 	add.l	#8,sp
 	move.l	a2,d0
 	tst.l	d0
-	beq	.l479
+	beq	.l481
 	move.l	d4,a0
 	lea	10(a0),a0
 	move.w	(a0),d0
 	ext.l	d0
 	and.l	#128,d0
 	tst.l	d0
-	beq	.l479
+	beq	.l481
 	pea	-56(a6)
 	pea	-52(a6)
 	pea	-48(a6)
@@ -4381,29 +4427,29 @@ __table_object:
 	move.l	d4,-(sp)
 	jsr	_window_bar_s1076
 	add.l	#12,sp
-.l479:
-	bra	.l447
-.l452:
+.l481:
+	bra	.l449
+.l454:
 	move.l	d4,-(sp)
 	jsr	_click_s1076
 	add.l	#4,sp
-	bra	.l447
-.l453:
+	bra	.l449
+.l455:
 	move.l	16(a6),a0
 	move.l	(a0),d0
 	move.l	d0,-(sp)
 	move.l	d4,-(sp)
 	jsr	_key_s1076
 	add.l	#8,sp
-	bra	.l447
-.l454:
+	bra	.l449
+.l456:
 	move.l	d4,a0
 	lea	34(a0),a0
 	move.l	(a0),d0
 	move.l	d0,-60(a6)
 	move.l	a2,d0
 	tst.l	d0
-	beq	.l480
+	beq	.l482
 	move.l	#0,-(sp)
 	move.l	#-1,-(sp)
 	move.l	d4,-(sp)
@@ -4411,12 +4457,12 @@ __table_object:
 	add.l	#12,sp
 	move.l	-60(a6),d0
 	cmp.l	4(a2),d0
-	bge	.l481
+	bge	.l483
 	move.l	-60(a6),d0
-	bra	.l482
-.l481:
+	bra	.l484
+.l483:
 	move.l	#-1,d0
-.l482:
+.l484:
 	move.l	d0,-(sp)
 	move.l	d4,a0
 	lea	34(a0),a0
@@ -4426,7 +4472,7 @@ __table_object:
 	lea	34(a0),a0
 	move.l	(a0),d0
 	tst.l	d0
-	blt	.l483
+	blt	.l485
 	move.l	-60(a6),d0
 	lsl.l	#4,d0
 	move.l	(a2),a0
@@ -4438,16 +4484,16 @@ __table_object:
 	move.l	d4,-(sp)
 	jsr	_show_s1076
 	add.l	#8,sp
-.l483:
-.l480:
-	bra	.l447
-.l455:
+.l485:
+.l482:
+	bra	.l449
+.l457:
 	move.l	16(a6),a3
 	move.l	d4,-(sp)
 	jsr	_table_clear
 	add.l	#4,sp
-	bra	.l485
-.l484:
+	bra	.l487
+.l486:
 	move.l	#S1076_6,-(sp)
 	move.l	a3,-(sp)
 	jsr	_strcspn
@@ -4460,9 +4506,9 @@ __table_object:
 	move.l	d0,a5
 	move.l	a5,d0
 	tst.l	d0
-	bne	.l486
-	bra	.l456
-.l486:
+	bne	.l488
+	bra	.l458
+.l488:
 	move.l	#0,-(sp)
 	move.l	#0,-(sp)
 	move.l	a5,-(sp)
@@ -4475,37 +4521,37 @@ __table_object:
 	move.l	d5,d0
 	add.l	d0,a3
 	tst.b	(a3)
-	beq	.l487
+	beq	.l489
 	add.l	#1,a3
+.l489:
+.l459:
 .l487:
-.l457:
-.l485:
 	tst.b	(a3)
-	bne	.l484
-.l456:
+	bne	.l486
+.l458:
 	move.l	a2,d0
 	tst.l	d0
-	beq	.l488
+	beq	.l490
 	tst.l	352(a2)
-	blt	.l488
+	blt	.l490
 	move.l	356(a2),-(sp)
 	move.l	352(a2),-(sp)
 	move.l	d4,-(sp)
 	jsr	_table_sort
 	add.l	#12,sp
-.l488:
-	bra	.l447
-.l458:
+.l490:
+	bra	.l449
+.l460:
 	move.l	#1,d6
 	move.l	a2,d0
 	tst.l	d0
-	bne	.l489
+	bne	.l491
 	move.l	#S1076_1,d0
-	bra	.l463
-.l489:
+	bra	.l465
+.l491:
 	move.l	#0,d3
-	bra	.l491
-.l490:
+	bra	.l493
+.l492:
 	move.l	d3,d0
 	lsl.l	#4,d0
 	move.l	(a2),a0
@@ -4516,12 +4562,12 @@ __table_object:
 	add.l	#4,sp
 	add.l	#1,d0
 	add.l	d0,d6
-.l460:
+.l462:
 	add.l	#1,d3
-.l491:
+.l493:
 	cmp.l	4(a2),d3
-	blt	.l490
-.l459:
+	blt	.l492
+.l461:
 	move.l	382(a2),-(sp)
 	jsr	_free
 	add.l	#4,sp
@@ -4532,18 +4578,18 @@ __table_object:
 	move.l	d0,382(a2)
 	move.l	a4,d0
 	tst.l	d0
-	bne	.l492
+	bne	.l494
 	move.l	#S1076_1,d0
-	bra	.l463
-.l492:
+	bra	.l465
+.l494:
 	move.b	#0,(a4)
 	move.l	#0,d3
-	bra	.l494
-.l493:
-	tst.l	d3
-	beq	.l495
-	move.b	#10,(a4)+
+	bra	.l496
 .l495:
+	tst.l	d3
+	beq	.l497
+	move.b	#10,(a4)+
+.l497:
 	move.l	d3,d0
 	lsl.l	#4,d0
 	move.l	(a2),a0
@@ -4557,17 +4603,17 @@ __table_object:
 	jsr	_strlen
 	add.l	#4,sp
 	add.l	d0,a4
-.l462:
+.l464:
 	add.l	#1,d3
-.l494:
+.l496:
 	cmp.l	4(a2),d3
-	blt	.l493
-.l461:
-	move.l	382(a2),d0
-	bra	.l463
-.l447:
-	move.l	#0,d0
+	blt	.l495
 .l463:
+	move.l	382(a2),d0
+	bra	.l465
+.l449:
+	move.l	#0,d0
+.l465:
 	movem.l	(sp)+,d3-d7/a2-a5
 	unlk	a6
 	rts

@@ -1,4 +1,4 @@
-spcc1 14933
+spcc1 14971
 00_doc_next
 _doc_next:
 	link	a6,#0
@@ -2299,6 +2299,10 @@ _message_s414:
 	move.l	d0,-(sp)
 	jsr	_wind_rect
 	add.l	#12,sp
+	pea	-12(a6)
+	move.l	a3,-(sp)
+	jsr	__form_snap
+	add.l	#8,sp
 	move.w	-6(a6),d0
 	ext.l	d0
 	move.l	d0,-(sp)
@@ -2371,6 +2375,10 @@ _message_s414:
 	move.w	d0,-6(a6)
 .l257:
 	move.l	#0,28(a2)
+	pea	-12(a6)
+	move.l	a3,-(sp)
+	jsr	__form_snap
+	add.l	#8,sp
 	move.w	-6(a6),d0
 	ext.l	d0
 	move.l	d0,-(sp)

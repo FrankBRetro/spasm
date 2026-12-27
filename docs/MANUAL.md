@@ -795,7 +795,8 @@ If the work has to ask something, `work_call(w, routine, p)` lets the program's 
 In a program built for the debugger the work is not a thread, so breakpoints in it are found.
 
 Threads of one program share one processor, on SpriNTtoMac as well: they keep a program alive, they do not make it faster.
-`SPRTHRD.H` has SpriNT's own calls, with locks, conditions and semaphores. `examples/primes` is a whole program:
+`SPRTHRD.H` has SpriNT's own calls, with locks, conditions and semaphores. `examples/primes` is a whole program, and `apps` has two to look at:
+*Sort Race* (six threads at the same time, or one after another) and *On Time* (what SpriNT's real time priority is good for).
 
 ![Counting primes: one can type, or stop it (simulated)](images/primes.png)
 
@@ -1018,6 +1019,12 @@ It needs a screen with 256 colours or more and layers
 turned on in SpriNTtoMac. Elsewhere the program looks as usual. It adds about 3 KB, and uses the pens 244 and 245.
 
 How solid windows are is the slider *Windows* in SpriNTtoMac's *Screens* panel. Programs notice a change at once.
+
+### Windows on whole bytes
+
+On screens with up to 256 colours the inside of a window begins at a multiple of 8 dots, so that letters lie on whole bytes: the VDI draws them faster then. A window
+that is let go anywhere else moves by 4 dots at most, and only sideways. With SpriNT's AES it is a setting of the control panel; elsewhere it is always so. Programs need nothing for it.
+`form_place` rounds as well.
 
 ### Hints
 

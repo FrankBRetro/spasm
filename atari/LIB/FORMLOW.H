@@ -30,7 +30,7 @@ int _form_away(CONTROL *c);
 enum { GL_START, GL_THEME, GL_WINDOW, GL_BEGIN, GL_END, GL_ON, GL_LEAVE, GL_BACK, GL_SYSTEM, GL_PARTS }; extern long (*glass_hook)(int what, void *p); extern short app_solid, app_blur, app_as_system, app_paper;        /* paper: behind lists, canvases and the like: white, or see-through */
 /* keys.c: everything with the keyboard, if the project has that */
 enum { KH_KEY, KH_DRAW, KH_MENU }; extern int (*keys_hook)(int what, FORM *f, int key, int ks, const GRECT *clip);
-CONTROL *_form_focus(FORM *f); int _menu_where(int n, GRECT *r, MENUITEM **first); void _menu_title(int ob, int on); void _menu_about(void); CONTROL *_form_group(CONTROL *c); int _theme_bar(int x, int y, int w, int h, int from, int seen, int count); extern int _popup_ends;       /* a popup menu: left and right end it too, with -3 and -4 */
+CONTROL *_form_focus(FORM *f); int _menu_where(int n, GRECT *r, MENUITEM **first); void _menu_title(int ob, int on); void _menu_about(void); CONTROL *_form_group(CONTROL *c); int _theme_bar(int x, int y, int w, int h, int from, int seen, int count); int _theme_drag(CONTROL *c, int y, int top, int room, int from, int seen, int count, void (*go)(CONTROL *c, int line)); extern int _popup_ends;       /* a popup menu: left and right end it too, with -3 and -4 */
 /* hint.c; keep: hints_menu remembers whether they are wanted */
 int _hint_over(CONTROL *c, int x, int y); extern int (*hint_keep)(int on);
 
@@ -56,7 +56,8 @@ long _image_object(CONTROL *c, int what, void *p); long _icon_object(CONTROL *c,
 /* the background: desk.c */
 enum { DESK_SHOW, DESK_CLOSE, DESK_CHANGED, DESK_CLICK, DESK_RECT, DESK_LOOK, DESK_RUN };
 extern int (*desk_hook)(int what, FORM *f, CONTROL *c, void *p); int _file_kind(const char *path); int _fits(const char *mask, const char *name);          /* *.TXT, ?A*.* */
-extern FORM *_desk_form; extern short _click_x, _click_y;
+extern FORM *_desk_form; extern short _click_x, _click_y; void _form_snap(FORM *f, GRECT *r);           /* r: a whole window, moved to where its inside begins at a multiple of 8 */
+extern short _click_b, _buttons[3];             /* the mouse button of the last click: 1 left, 2 right; what evnt_multi is asked for: { 2, 1, 1 }. A drawing program sets { 0x101, 3, 0 } while the pointer is over its picture: either button, at once. Only canvases get the right one */
 extern int (*_hint_look)(CONTROL *c, int x, int y);         /* ten times a second; NULL: something has happened; -1, -1: show it now. 1: there was one */ void _form_again(const GRECT *r);        /* what lay there is drawn again */ extern void (*_bury)(void); extern int _form_shift;          /* the Shift keys of the last click */ void _form_windows(int open); CONTROL *_form_at(FORM *f, int x, int y); FORM *_form_window(int w);
 void _pictures_again(void);          /* the colours are others now: those in the program are made again when they are needed */ struct IMAGE *_picture(const PICTURE_ *t); struct IMAGE *_picture_file(const char *s, int len); struct IMAGE *_image_of(CONTROL *c); void _image_outline(struct IMAGE *im); void _image_icon(struct IMAGE *im, int x, int y, int dark);
 int _popup(const GRECT *at, char *lines, int chosen); long _toolbar_object(CONTROL *c, int what, void *p); long _date_object(CONTROL *c, int what, void *p); long _grid_object(CONTROL *c, int what, void *p); int _desk_event(int what, FORM *f, CONTROL *c, void *p);          /* a menu below a place: the line, or -1 */

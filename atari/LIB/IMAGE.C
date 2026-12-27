@@ -146,7 +146,7 @@ static IMAGE *smaller(const IMAGE *s, int across)
                 const unsigned char *a = (const unsigned char *)s->bits[k] + 2L * y * s->words * 2 + (across ? x >> 2 : x >> 3), *b = a + s->words * 2;
                 int sh = across ? 6 - (x & 3) * 2 : 7 - (x & 7), u = *a >> sh & (across ? 3 : 1), v = *b >> sh & (across ? 3 : 1), n = (u & 1) + (u >> 1) + (v & 1) + (v >> 1);
                 all += n;
-                n = n * 2 + (s->pen[k] == 1 && n > 1 ? 3 : 0);
+                n = n * 2 + (s->pen[k] == 1 && n > across ? across ? 3 : 1 : 0);         /* half as high: an outline of one line stays */
                 if (n > most)
                 {
                     most = n;

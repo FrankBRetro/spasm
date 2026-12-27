@@ -122,8 +122,8 @@ static void bar(FORM *f) { GRECT r; int i; for (i = 0; i < f->n && !f->ctl[i].la
 static int message(FORM *f, short *m) {
     struct DOC *d = f->doc; GRECT r, v; view(f, &v); r.x = m[4]; r.y = m[5]; r.w = m[6]; r.h = m[7];
     switch (m[0]) {
-    case WM_FULLED: d->fulled = !d->fulled; wind_rect(f->win, d->fulled ? WF_FULLXYWH : WF_PREVXYWH, &r); wind_set(f->win, WF_CURRXYWH, r.x, r.y, r.w, r.h); fit(f); bar(f); return 1;
-    case WM_SIZED: if (r.w < 16 * app_cw) r.w = 16 * app_cw; if (r.h < f->tree->ob_height + 6 * app_ch) r.h = f->tree->ob_height + 6 * app_ch; d->fulled = 0; wind_set(f->win, WF_CURRXYWH, r.x, r.y, r.w, r.h); fit(f); bar(f); return 1;
+    case WM_FULLED: d->fulled = !d->fulled; wind_rect(f->win, d->fulled ? WF_FULLXYWH : WF_PREVXYWH, &r); _form_snap(f, &r); wind_set(f->win, WF_CURRXYWH, r.x, r.y, r.w, r.h); fit(f); bar(f); return 1;
+    case WM_SIZED: if (r.w < 16 * app_cw) r.w = 16 * app_cw; if (r.h < f->tree->ob_height + 6 * app_ch) r.h = f->tree->ob_height + 6 * app_ch; d->fulled = 0; _form_snap(f, &r); wind_set(f->win, WF_CURRXYWH, r.x, r.y, r.w, r.h); fit(f); bar(f); return 1;
     case WM_VSLID: { long a = most(d->h, v.h), t = a / 1000 * m[4] + a % 1000 * m[4] / 1000; if (m[4] < 1000) t -= t % d->sy; scroll(f, d->left, t); return 1; }
     case WM_HSLID: { long a = most(d->w, v.w), t = a / 1000 * m[4] + a % 1000 * m[4] / 1000; if (m[4] < 1000) t -= t % d->sx; scroll(f, t, d->top); return 1; }
     case WM_ARROWED: {

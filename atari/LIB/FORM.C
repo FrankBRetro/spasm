@@ -126,6 +126,47 @@ int _theme_bar(int x, int y, int w, int h, int from, int seen, int count) {
     int room = h - 2 * app_ch, at = 0, size = room; if (!PART(PT_TRACK, x, y + app_ch, w, room, 0)) return 0; if (count > seen && count > 0) { size = (long)room * seen / count; if (size < 8) size = 8; at = (long)(room - size) * from / (count - seen); }
     PART(PT_KNOB, x, y, w, app_ch, 0); PART(PT_KNOB, x, y + h - app_ch, w, app_ch, 0); if (count > seen) PART(PT_THUMB, x, y + app_ch + at, w, size, 0); return 1;
 }
+/* the thumb of such a bar is dragged, and what it shows follows at once: go(c, line) shows another first line. top, room: where the thumb can be. 0: y is not on it */
+int _theme_drag(CONTROL *c, int y, int top, int room, int from, int seen, int count, void (*go)(CONTROL *c, int line))
+{
+    int size, at, line, now = from;
+    short mx, my, mb, ks;
+    if (count <= seen || count <= 0)
+    {
+        return 0;
+    }
+    size = (long)room * seen / count;
+    size = size < 8 ? 8 : size;
+    at = top + (int)((long)(room - size) * from / (count - seen));
+    if (room <= size || y < at || y >= at + size)
+    {
+        return 0;
+    }
+    wind_update(BEG_MCTRL);
+    for (;;)
+    {
+        graf_mkstate(&mx, &my, &mb, &ks);
+        line = from + (int)(((long)(my - y) * (count - seen) + (my < y ? -(room - size) / 2 : (room - size) / 2)) / (room - size));
+        line = line < 0 ? 0 : line > count - seen ? count - seen : line;
+        if (line != now)
+        {
+            now = line;
+            go(c, line);
+        }
+        if (!(mb & 1))
+        {
+            break;
+        }
+        evnt_timer(20);
+    }
+    wind_update(END_MCTRL);
+    return 1;
+}
+static void list_from(CONTROL *c, int line)
+{
+    c->top = line;
+    ctl_redraw(c);
+}
 static void arrow(int x, int y, int up) { int i, n = app_ch / 4 + 1; short p[4]; x += app_cw; y += (app_ch - n) / 2; vsl_color(app_vdi, app_ink); for (i = 0; i < n; i++) { p[1] = p[3] = up ? y + i : y + n - 1 - i; p[0] = x - i; p[2] = x + i; v_pline(app_vdi, 2, p); } }
 static void draw_list(CONTROL *c, const GRECT *clip) {
     GRECT r, q; int i, bar = 0, signs = strchr(c->text, 7) && PART(PT_FOLDER, 0, 0, 0, 0, 0); char *s; ctl_rect(c, &r); q = r; if (rc_intersect(clip, &q)) { vs_clip(app_vdi, 1, &q); vswr_mode(app_vdi, 1); bar = _theme_bar(r.x + r.w - 2 * app_cw, r.y, 2 * app_cw, r.h, c->top, rows(c), lines(c)); vswr_mode(app_vdi, 1); arrow(r.x + r.w - 2 * app_cw, r.y, 1); arrow(r.x + r.w - 2 * app_cw, r.y + r.h - app_ch, 0); vs_clip(app_vdi, 0, &q); } r.x++; r.y++; r.w -= 2 * app_cw + 2; r.h -= 2; q = r; if (!rc_intersect(clip, &q)) return;
@@ -202,6 +243,56 @@ static int parts_(FORM *f) {                     /* a modal dialog has no closer
     }
     if (f->doc) kind |= FULLER | SIZER | (!f->parts || f->parts & WP_RIGHT ? UPARROW | DNARROW | VSLIDE : 0) | (!f->parts || f->parts & WP_BOTTOM ? LFARROW | RTARROW | HSLIDE : 0); return kind;
 }
+/* The inside of a window begins at a multiple of 8, so that letters lie on whole bytes: the VDI is faster then. Only where a screen has bitplanes, and
+ * only if the user wants it: that is setting 10 of the control panel. It is asked each time, so a change needs no message. r: the whole window */
+void _form_snap(FORM *f, GRECT *r)
+{
+    enum { WORKSPACES = 0x5753, SHW_WORKSPACE = 0x57, SETTING = 5, SNAPPING = 10 };
+    static short planes, system;                /* system: 1 if it has settings, -1 if not */
+    short yes = 0, a, b, c;
+    GRECT in, d;
+    int shift, v;
+    if (!planes)
+    {
+        short *out = malloc(57 * sizeof(short));
+        if (!out)
+        {
+            return;
+        }
+        vq_extnd(app_vdi, 1, out);
+        planes = out[4];
+        free(out);
+        system = aes_version >= 0x400 && appl_getinfo(WORKSPACES, &yes, &a, &b, &c) && yes ? 1 : -1;
+    }
+    if (planes > 8 || f->iconified)
+    {
+        return;
+    }
+    if (system > 0)
+    {
+        v = shel_write(SHW_WORKSPACE, SETTING, SNAPPING << 8 | 0xff, NULL, NULL);
+        if (v == 0x100)
+        {
+            return;                             /* switched off. Without the setting: 0, and it is on */
+        }
+    }
+    wind_calc(WC_WORK, parts(f), r, &in);
+    wind_rect(0, WF_WORKXYWH, &d);
+    shift = ((in.x + 4) & ~7) - in.x;
+    if (shift < 0 && r->x >= d.x && r->x + shift < d.x)
+    {
+        shift += 8;
+    }
+    if (shift > 0 && r->x + r->w <= d.x + d.w && r->x + r->w + shift > d.x + d.w)
+    {
+        shift -= 8;
+        if (r->x >= d.x && r->x + shift < d.x)
+        {
+            return;                             /* it is as wide as the screen */
+        }
+    }
+    r->x += shift;
+}
 /* after the window has got another size */
 #define SCROLLS(f) ((f)->parts & (WP_RIGHT | WP_BOTTOM) && !(f)->doc)
 static void place(FORM *f) { GRECT r; wind_rect(f->win, WF_WORKXYWH, &r); f->tree->ob_x = r.x - (f->iconified ? 0 : f->scroll_x); f->tree->ob_y = r.y - (f->iconified ? 0 : f->scroll_y); }
@@ -233,6 +324,7 @@ int form_show(FORM *f) {
     if (f->kind != FK_DIALOG) nforms = (nforms + 1) % 5;
     if (f->was == 2) { o.x = f->left; o.y = f->top; if (f->wide > 0 && (f->doc || f->sizable)) { o.w = f->wide; o.h = f->high; } if (o.x < desk.x) o.x = desk.x; if (o.y < desk.y) o.y = desk.y; if (o.x > desk.x + desk.w - 16) o.x = desk.x + desk.w - 16; if (o.y > desk.y + desk.h - 16) o.y = desk.y + desk.h - 16; }        /* form_place has been told */
     if (f->remember && place_hook) place_hook(f, &o, 1);
+    _form_snap(f, &o);
     f->win = wind_create(kind, f->doc || f->sizable || SCROLLS(f) ? &desk : &o); if (f->win < 0) { f->win = 0; app_alert(1, "[3][There are no more windows.|Please close one that you|do not need.][OK]"); return 0; }
     if (theme_hook) theme_hook(TH_WINDOW, f, NULL); if (glass_hook) glass_hook(GL_WINDOW, f); wind_str(f->win, WF_NAME, f->title); f->iconified = 0; f->result = 0; f->wide = f->high = f->in_front = f->was = f->scroll_x = f->scroll_y = 0; { EACH(g) if (g->win && g != f && g->tree) cursor(g, 0); }
     if (!f->edit) pages(f); if (f->edit) f->idx = strlen(((TEDINFO *)f->tree[f->edit].ob_spec)->te_ptext);
@@ -339,7 +431,7 @@ static void click(FORM *f, int x, int y, int n) {
     if (gripped(f)) { wind_rect(f->win, WF_WORKXYWH, &r); if (x >= r.x + r.w - 15 && y >= r.y + r.h - 15) { short m[8], w, h; wind_rect(f->win, WF_CURRXYWH, &r); wind_update(BEG_MCTRL); graf_rubberbox(r.x, r.y, 8 * app_cw, 4 * app_ch, &w, &h); wind_update(END_MCTRL); m[0] = WM_SIZED; m[3] = f->win; m[4] = r.x; m[5] = r.y; m[6] = w; m[7] = h; _form_message(m); return; } } if (f->doc && y >= f->tree->ob_y + f->tree->ob_height) { f->clicks = n; f->x = x; f->y = y; doc_hook(DOC_CLICK, f, NULL); return; }
     o = objc_find(f->tree, 0, 8, x, y);
     if (o <= 0) return;
-    c = &f->ctl[f->owner[o]]; if (c->flags & CF_DISABLED) return;
+    c = &f->ctl[f->owner[o]]; if (c->flags & CF_DISABLED || (_click_b == 2 && c->type != CT_CANVAS)) return;
     ctl_rect(c, &r); f->mx = x - r.x; f->my = y - r.y; f->x = f->mx; f->y = f->my; f->clicks = n; drag_c = c;
     if (field(c) && (c->type == CT_EDIT || x - r.x < r.w - 2 * app_cw - 2)) { int i = 0, l = strlen(etext(c)); font(1); while (i < l && measure(etext(c), i + 1) <= x - r.x + app_cw / 4) i++; font(0); cursor(f, 0); f->edit = fob(c); f->idx = i; cursor(f, 1); return; }
     switch (c->type) {
@@ -350,6 +442,7 @@ static void click(FORM *f, int x, int y, int n) {
     case CT_CHECK: ctl_set(c, !c->value); if (c->click) c->click(f, c); return;
     case CT_RADIO: if (!c->value) { ctl_set(c, 1); if (c->click) c->click(f, c); } return;
     case CT_LIST:
+        if (o != c->ob + 1 && o != c->ob + 2 && x >= r.x + r.w - 2 * app_cw && _theme_drag(c, y, r.y + app_ch, r.h - 2 * app_ch, c->top, rows(c), lines(c), list_from)) return;
         if (o == c->ob + 1 || o == c->ob + 2 || x >= r.x + r.w - 2 * app_cw) {     /* the arrows repeat, between them it goes by pages */
             int d = o == c->ob + 1 ? -1 : o == c->ob + 2 ? 1 : 0, all_ = lines(c), v = rows(c), t, wait = 250; if (!d) d = y - r.y - app_ch < (r.h - 2 * app_ch) * c->top / (all_ ? all_ : 1) ? 1 - v : v - 1; wind_update(BEG_MCTRL);
             do { t = c->top + d; if (t > all_ - v) t = all_ - v; if (t < 0) t = 0; if (t == c->top) break; c->top = t; ctl_redraw(c); evnt_timer(wait); wait = 60; graf_mkstate(&mx, &my, &mb, &ks); } while (mb & 1);
@@ -423,11 +516,11 @@ void _form_message(short *m) {
     case WM_TOPPED: { EACH(g) if (g->win && is_top(g)) cursor(g, 0); } wind_set(f->win, WF_TOP, f->win, 0, 0, 0); cursor(f, 1); break;
     case WM_ONTOP: case WM_NEWTOP: cursor(f, 1); break; case WM_UNTOPPED: cursor_on = 0; break;
     case WM_CLOSED: ask_close(f); break; case WM_BOTTOMED: cursor(f, 0); wind_set(f->win, WF_BOTTOM, 0, 0, 0, 0); break;
-    case WM_MOVED: { int on = cursor_on && is_top(f); if (on) cursor(f, 0); wind_set(f->win, WF_CURRXYWH, r.x, r.y, r.w, r.h); place(f); if (on) cursor(f, 1); break; }
+    case WM_MOVED: { int on = cursor_on && is_top(f); if (on) cursor(f, 0); _form_snap(f, &r); wind_set(f->win, WF_CURRXYWH, r.x, r.y, r.w, r.h); place(f); if (on) cursor(f, 1); break; }
     case WM_SIZED: case WM_FULLED:
         if (!f->sizable) break; cursor(f, 0); if (m[0] == WM_FULLED) { wind_rect(f->win, f->fulled ? WF_PREVXYWH : WF_FULLXYWH, &r); f->fulled = !f->fulled; } else f->fulled = 0;
         { GRECT i, o; i.x = i.y = 0; i.w = sx(f->w); i.h = sy(f->h); if (f->parts & WP_BOTTOM) i.w = 12 * app_cw; if (f->parts & WP_RIGHT) i.h = 4 * app_ch; wind_calc(WC_BORDER, parts(f), &i, &o); if (r.w < o.w) r.w = o.w; if (r.h < o.h) r.h = o.h; }          /* never smaller than it was drawn, unless it can scroll */
-        wind_set(f->win, WF_CURRXYWH, r.x, r.y, r.w, r.h); sized(f); place(f); form_redraw(f); cursor(f, 1); break;
+        _form_snap(f, &r); wind_set(f->win, WF_CURRXYWH, r.x, r.y, r.w, r.h); sized(f); place(f); form_redraw(f); cursor(f, 1); break;
     case WM_ARROWED: { int x = f->scroll_x, y = f->scroll_y, dx = r.x; wind_rect(f->win, WF_WORKXYWH, &r); switch (dx) { case 0: y -= r.h - app_ch; break; case 1: y += r.h - app_ch; break; case 2: y -= app_ch; break; case 3: y += app_ch; break; case 4: x -= r.w - 4 * app_cw; break; case 5: x += r.w - 4 * app_cw; break; case 6: x -= 2 * app_cw; break; case 7: x += 2 * app_cw; } form_scroll(f, x, y); break; }
     case WM_VSLID: case WM_HSLID: { int at = r.x; wind_rect(f->win, WF_WORKXYWH, &r); if (m[0] == WM_VSLID) form_scroll(f, f->scroll_x, (int)((long)(f->tree->ob_height - r.h) * at / 1000)); else form_scroll(f, (int)((long)(f->tree->ob_width - r.w) * at / 1000), f->scroll_y); break; }
     case WM_ICONIFY: cursor(f, 0); f->iconified = 1; wind_set(f->win, WF_ICONIFY, r.x, r.y, r.w, r.h); place(f); break;
@@ -477,17 +570,18 @@ void _form_windows(int open) {
     static GRECT keep[24]; int n = 0; EACH(f) { if (!f->win || n == 24) continue; if (!open) { cursor(f, 0); wind_rect(f->win, WF_CURRXYWH, &keep[n++]); wind_close(f->win); wind_delete(f->win); } else { f->win = wind_create(parts(f), f->doc || f->sizable ? &desk : &keep[n]); if (f->win < 0) f->win = 0; else { wind_str(f->win, WF_NAME, f->title); wind_open(f->win, &keep[n]); place(f); cursor(f, 1); } n++; } }
 }
 short _click_x, _click_y;                       /* where the last click was: dragging starts there */
+short _click_b, _buttons[3] = { 2, 1, 1 };      /* which mouse button it was; what the AES is asked for. 0x101, 3, 0: the first click of either, at once, without waiting for a second one */
 static int event(int poll) {
     if (menu_dirty) menu_again();
     { int n_ = 0; while (!quit && windows_changed() && ++n_ < 20) ; if (quit) return 0; }          /* not for ever, if a routine always moves its window */
-    static long waited; int seen = 0; short m[8], x, y, b, ks, key, n; int e; if (_desk_form) desk_hook(DESK_RUN, _desk_form, NULL, NULL); e = evnt_multi(MU_MESAG | MU_BUTTON | MU_KEYBD | (hook_ms || poll || (seen = wants_over() || _hint_look) || (_desk_form && _desk_form->palette) ? MU_TIMER : 0), 2, 1, 1, 0, NULL, 0, NULL, m, poll ? 0 : seen && (!hook_ms || hook_ms > 100) ? 100 : hook_ms ? hook_ms : 1000, &x, &y, &b, &ks, &key, &n);
+    static long waited; int seen = 0; short m[8], x, y, b, ks, key, n; int e; if (_desk_form) desk_hook(DESK_RUN, _desk_form, NULL, NULL); e = evnt_multi(MU_MESAG | MU_BUTTON | MU_KEYBD | (hook_ms || poll || (seen = wants_over() || _hint_look) || (_desk_form && _desk_form->palette) ? MU_TIMER : 0), _buttons[0], _buttons[1], _buttons[2], 0, NULL, 0, NULL, m, poll ? 0 : seen && (!hook_ms || hook_ms > 100) ? 100 : hook_ms ? hook_ms : 1000, &x, &y, &b, &ks, &key, &n);
     if (e & MU_TIMER && !poll) { int go = !seen || hook_ms <= 100; if (!go) { waited += 100; if (waited >= hook_ms) { waited = 0; go = 1; } } if (go && hook_timer && hook_ms) hook_timer(); }
     if (_hint_look && !poll && !quit) { if (e == MU_TIMER) look_hint(x, y); else if (e) _hint_look(NULL, 0, 0); }
     if (seen && !quit) { look_over(x, y); if (e & MU_TIMER && e == MU_TIMER) { if (_bury) _bury(); } }
     if (e & MU_MESAG && hook_first && hook_first(m)) e &= ~MU_MESAG;
     if (e & MU_MESAG && !(hook_message && m[0] != MN_SELECTED && !by_window(m[3]) && (!modal || m[0] == WM_REDRAW || m[0] == WM_MOVED || m[0] == AP_TERM) && hook_message(m))) _form_message(m);
     if (e & MU_KEYBD && !quit) app_key(key, ks);
-    if (e & MU_BUTTON && !quit) { int w = wind_find(x, y); _click_x = x; _click_y = y; FORM *f = by_window(w); if (!f && w && !modal && hook_button) { hook_button(w, x, y, n, ks); return e; } if (!w && _desk_form && !modal) { short at[4]; at[0] = x; at[1] = y; at[2] = n; at[3] = ks; desk_hook(DESK_CLICK, _desk_form, NULL, at); } else if (f && modal && f != modal) modal_front(); else if (f && !f->iconified) { shift = ks; click(f, x, y, n); } }
+    if (e & MU_BUTTON && !quit) { int w = wind_find(x, y); _click_x = x; _click_y = y; _click_b = b; FORM *f = by_window(w); if (!f && w && !modal && hook_button) { hook_button(w, x, y, n, ks); return e; } if (!w && _desk_form && !modal) { short at[4]; at[0] = x; at[1] = y; at[2] = n; at[3] = ks; desk_hook(DESK_CLICK, _desk_form, NULL, at); } else if (f && modal && f != modal) modal_front(); else if (f && !f->iconified) { shift = ks; click(f, x, y, n); } }
     if (_bury) _bury();
     return e & ~MU_TIMER;
 }

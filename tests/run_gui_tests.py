@@ -356,6 +356,30 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
                 for f in glob.glob(os.path.join(d, '*.TMP')): os.remove(f)
                 out = self.script(d, 'until All are ready\nexpect All are ready, 0 wrong\nexpect ' + ('counted' if env.get('EMU_THREADS') == '3000' else 'shown often, counted') + '\nkey ^Q\n', EMU_MULTI='1', **env); self.assertNotIn('still run', out)
                 self.assertEqual(os.path.exists(os.path.join(d, 'STOPPED.TMP')), 'EMU_THREADS' in env)
+    def test_snapping(self):                    # the inside of a window begins at a multiple of 8, if the user wants it and the screen has bitplanes
+        d = tempfile.mkdtemp(dir=WORK)
+        write(d, 'T.PRJ', 'project "T"\ntype c\nforms 1\nmultitask 1\nfile "M.FRM"\nfile "T.C"\nmenu "File"\n item "Quit\\t^Q" click=app_quit\n')
+        write(d, 'M.FRM', '; SpIDE form\nform main "Moved" window 240 160 sizable open=fill\nlist many 16 16 208 128 ""\n')
+        write(d, 'T.C', '#include <stdio.h>\n#include <string.h>\n#include <form.h>\n#include <gem.h>\n#include "FORMS.H"\nstatic void look(FORM *f, CONTROL *c) { GRECT r; FILE *t = fopen("AT.TXT", "w"); wind_rect(frm_main.win, WF_WORKXYWH, &r); fprintf(t, "%d", r.x); fclose(t); }\n'
+              'void fill(FORM *f, CONTROL *c) { char b[1000]; int i; *b = 0; for (i = 1; i < 71; i++) sprintf(b + strlen(b), "%sLine %d.", i > 1 ? "\\n" : "", i); ctl_set_text(&main_many, b); app_every(200, look); }\n')
+        project(d, 'T.PRJ', 'X.PRG')
+        for env, snaps in ({}, 1), ({'EMU_GLASS': '100', 'EMU_SNAP': '1'}, 1), ({'EMU_GLASS': '100', 'EMU_SNAP': '0'}, 0), ({'EMU_COLOURS': '256', 'EMU_DEPTH': '16'}, 0):
+            with self.subTest(env):
+                seen = set()
+                for by in 3, 5, 12, -7:
+                    self.script(d, 'expect Line 1.\nidle\ndrag 300 %d %d 137\nidle 5\nkey ^Q\n' % (124, 300 + by), EMU_MULTI='1', EMU_LOOSE='1', **env)
+                    with open(os.path.join(d, 'AT.TXT')) as h: seen.add(int(h.read()))
+                self.assertEqual({x & 7 for x in seen} == {0}, bool(snaps), seen); self.assertGreater(len(seen), 1)
+        self.script(d, 'expect Line 8.\nabsent Line 9.\ndrag 414 166 414 200\nidle\nexpect Line 30.\nabsent Line 8.\ndrag 414 200 414 390\nidle\nexpect Line 70.\nclick 414 170\nidle\nabsent Line 70.\nkey ^Q\n', EMU_MULTI='1')                # the thumb of a list
+    def test_sort_race(self):                   # apps/sortrace: six threads at the same time, one after another, stopped, and a system without threads
+        d = self.built('../../apps/sortrace', 'SORTRACE.PRJ'); env = {'EMU_MULTI': '1', 'EMU_MINT': '1', 'EMU_LOOSE': '1'}
+        self.script(d, 'clicktext Start\nexpect nobody waits\nidle 5\nclicktext Stop\nuntil Stopped\nclicktext Start\nuntil At the same time: all six\nexpect 1st: \nexpect 6th: \nkey ^Q\n', EMU_THREADS='20', **env)
+        out = self.script(d, 'clicktext One after\nidle\nclicktext Start\nuntil One after another: all six\nabsent 1st\nkey ^Q\n'.replace('clicktext One after\nidle\n', ''), **env)
+    def test_on_time(self):                     # apps/ontime: the jugglers, and what they asked the system for
+        d = self.built('../../apps/ontime', 'ONTIME.PRJ'); env = {'EMU_MULTI': '1', 'EMU_MINT': '1', 'EMU_LOOSE': '1'}
+        out = self.script(d, 'idle 40\nshot a.ppm\nexpect , dropped 0\nabsent Caught 0,\nclicktext Details\nidle 9\nexpect at worst\nclose\nidle\nclicktext Stop\nidle 9\nclicktext Start\nidle 9\nkey ^Q\n', EMU_THREADS='200', **env)
+        self.assertIn('PRENICE 101 -20', out); self.assertIn('PRENICE 100 -6', out)
+        self.script(d, 'expect This needs SpriNT\nkey ^Q\n', **env)
     def test_primes(self):                      # examples/primes: typing while it counts, and stopping it
         d = self.built('../../examples/primes', 'PRIMES.PRJ')
         for env in {}, {'EMU_MINT': '1', 'EMU_THREADS': '20'}:
