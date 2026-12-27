@@ -60,6 +60,7 @@ static void bury(void) { while (dead) { FORM *f = dead; dead = (FORM *)f->tag; f
 static void kill_(FORM *f) { HANDLER h = f->close; f->close = NULL; if (h) h(f, NULL); form_drop(f); f->tag = (long)dead; dead = f; menus(); }
 void doc_error(FORM *f, const char *why) { static char b[200]; char t[90]; int i; f->doc->failed = 1; strncpy(t, why, 80); t[80] = 0; for (i = 0; t[i]; i++) if (t[i] == '[' || t[i] == ']' || t[i] == '|') t[i] = ' '; if (i > 34) { int k = 34; while (k && t[k] != ' ') k--; if (k) t[k] = '|'; if (i - k > 38) t[k + 38] = 0; } sprintf(b, "[3][%.30s:|%s][ OK ]", *f->doc->path ? leaf(f->doc->path) : "Untitled", t); app_alert(1, b); }
 static int begun; extern char *_argv[];         /* the words of the command line, from start.s */
+static int there(const char *p);
 static FORM *make(FORM *kind, const char *path) {
     FORM *f, *old = doc_next(NULL); struct DOC *d; int i; HANDLER h; begun = 1; if (!asking) bury();
     if (app_multidoc) { old = path ? doc_top() : NULL; if (old && (old->doc->dirty || *old->doc->path)) old = NULL; }        /* an untouched new one makes room */
@@ -71,13 +72,14 @@ static FORM *make(FORM *kind, const char *path) {
     if (path && !d->failed) { graf_mouse(BUSYBEE, NULL); if (f->load) f->load(f, NULL); graf_mouse(ARROW, NULL); }
     if (d->failed) { kill_(f); return NULL; }
     if (old) { if (!doc_close(old)) { kill_(f); return NULL; } }        /* the only one is replaced, once we know that the new one is there */
-    d->dirty = 0; title(f); if (!form_show(f)) { kill_(f); return NULL; } menus(); return f;
+    d->dirty = 0; title(f); if (!form_show(f)) { kill_(f); return NULL; } menus(); if (path && there(path)) app_recent(path); return f;
 }
 FORM *doc_new(FORM *kind) { return make(kind, NULL); }
 FORM *doc_open(FORM *kind, const char *path) { FORM *f; for (f = doc_next(NULL); f; f = doc_next(f)) if (!stricmp(f->doc->path, path)) { form_show(f); return f; } return make(kind, path); }
 
 static void ask_path(char *p, const char *old, const char *name) { if (*old) { strcpy(p, old); if (!name) *(char *)leaf(p) = 0; return; } p[0] = 'A' + Dgetdrv(); p[1] = ':'; Dgetpath(p + 2, 0); if (p[strlen(p)-1] != '\\') strcat(p, "\\"); if (name) strcat(p, name); }
-static int there(const char *p) { long h = Fopen(p, 0); if (h < 0) return 0; Fclose(h); return 1; }
+static int there(const char *p)               /* a file, not a folder */
+{ long h = Fopen(p, 0); if (h < 0) return 0; Fclose(h); return 1; }
 /* the files whose names the program was started with: the desktop gives them when they are dropped on its icon. 0: none could be opened */
 static int given(FORM *kind)
 {
@@ -99,7 +101,7 @@ static int given(FORM *kind)
 static const char *mask(FORM *f) { return f && f->files && *f->files ? f->files : "*.*"; }
 int doc_save(FORM *f) {
     struct DOC *d = f->doc; if (!*d->path) return doc_save_as(f); if (!f->save) return 1;
-    d->failed = 0; graf_mouse(BUSYBEE, NULL); f->save(f, NULL); graf_mouse(ARROW, NULL); if (d->failed) return 0; d->dirty = 0; title(f); return 1;
+    d->failed = 0; graf_mouse(BUSYBEE, NULL); f->save(f, NULL); graf_mouse(ARROW, NULL); if (d->failed) return 0; d->dirty = 0; title(f); app_recent(d->path); return 1;
 }
 int doc_save_as(FORM *f) {
     struct DOC *d = f->doc; char p[140], old[130]; ask_path(p, d->path, ""); if (!file_pick(p, "Save as", mask(f)) || !*leaf(p)) return 0;

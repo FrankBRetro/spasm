@@ -7,6 +7,7 @@ int app_run(void);|Opens the first form and handles events until app_quit. A pro
 void app_quit(void);|Ends the program. Documents with changes ask first.
 void app_suspend(void);|Closes everything before another program is started with Pexec under single-tasking TOS. No window may be open.
 void app_resume(void);|Brings everything back after app_suspend.
+void app_recent(const char *path);|Puts a document that the program has opened or saved into the desktop's list of recent documents (SpriNT). A Document form does it itself.|path=the file
 int form_show(FORM *f);|Opens a form, or brings it to the front if it is open. A modal one waits, like form_modal.|=0 if it could not be opened
 int form_modal(FORM *f);|Opens a form and waits until it is closed. The program's other windows do not answer meanwhile.|=0 for Cancel, or the number of the button, counting all objects from 1
 int form_wait(FORM *f);|Opens a form and waits until it is closed, while the other windows and the menu bar go on working. 0 at once if it is open already: then it comes to the front.|=0 for Cancel, or the number of the button, counting all objects from 1

@@ -865,6 +865,9 @@ the question whether changes are to be saved. Your routines, named in the form's
 | `doc_new(NULL)`, `doc_open(NULL, path)`, `doc_save(f)`, `doc_close(f)` | for your own code; the menu has them already |
 | `doc_top()`, `doc_next(f)` | the document in front; all of them, one after the other |
 
+A document that is opened or saved comes into the list of recent documents on SpriNT's desktop. A program that opens files itself, without a form of the kind
+*Document*, calls `app_recent(path)` when the user has opened or saved one. Elsewhere that does nothing.
+
 ![Two documents (simulated)](images/documents.png)
 
 *The program that New project makes, with two documents open (simulated).*
@@ -1025,6 +1028,11 @@ How solid windows are is the slider *Windows* in SpriNTtoMac's *Screens* panel. 
 On screens with up to 256 colours the inside of a window begins at a multiple of 8 dots, so that letters lie on whole bytes: the VDI draws them faster then. A window
 that is let go anywhere else moves by 4 dots at most, and only sideways. With SpriNT's AES it is a setting of the control panel; elsewhere it is always so. Programs need nothing for it.
 `form_place` rounds as well.
+
+### Scrolling
+
+The thumbs of the scroll bars that the library draws, in lists, tables and long texts, can be dragged. An outline follows the mouse, and the contents
+scroll when it is let go. If the control panel of SpriNT says that windows scroll at once, the contents follow the thumb.
 
 ### Hints
 

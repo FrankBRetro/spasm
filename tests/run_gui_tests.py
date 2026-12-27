@@ -370,7 +370,8 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
                     self.script(d, 'expect Line 1.\nidle\ndrag 300 %d %d 137\nidle 5\nkey ^Q\n' % (124, 300 + by), EMU_MULTI='1', EMU_LOOSE='1', **env)
                     with open(os.path.join(d, 'AT.TXT')) as h: seen.add(int(h.read()))
                 self.assertEqual({x & 7 for x in seen} == {0}, bool(snaps), seen); self.assertGreater(len(seen), 1)
-        self.script(d, 'expect Line 8.\nabsent Line 9.\ndrag 414 166 414 200\nidle\nexpect Line 30.\nabsent Line 8.\ndrag 414 200 414 390\nidle\nexpect Line 70.\nclick 414 170\nidle\nabsent Line 70.\nkey ^Q\n', EMU_MULTI='1')                # the thumb of a list
+        for env in {}, {'EMU_GLASS': '100', 'EMU_SCROLL': '1'}, {'EMU_GLASS': '100', 'EMU_SCROLL': '0'}:
+            self.script(d, 'expect Line 8.\nabsent Line 9.\ndrag 414 166 414 200\nidle\nexpect Line 30.\nabsent Line 8.\ndrag 414 200 414 390\nidle\nexpect Line 70.\nclick 414 170\nidle\nabsent Line 70.\nkey ^Q\n', EMU_MULTI='1', **env)                # the thumb of a list: it follows at once, or at the end
     def test_sort_race(self):                   # apps/sortrace: six threads at the same time, one after another, stopped, and a system without threads
         d = self.built('../../apps/sortrace', 'SORTRACE.PRJ'); env = {'EMU_MULTI': '1', 'EMU_MINT': '1', 'EMU_LOOSE': '1'}
         self.script(d, 'clicktext Start\nexpect nobody waits\nidle 5\nclicktext Stop\nuntil Stopped\nclicktext Start\nuntil At the same time: all six\nexpect 1st: \nexpect 6th: \nkey ^Q\n', EMU_THREADS='20', **env)
@@ -380,6 +381,11 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
         out = self.script(d, 'idle 40\nshot a.ppm\nexpect , dropped 0\nabsent Caught 0,\nclicktext Details\nidle 9\nexpect at worst\nclose\nidle\nclicktext Stop\nidle 9\nclicktext Start\nidle 9\nkey ^Q\n', EMU_THREADS='200', **env)
         self.assertIn('PRENICE 101 -20', out); self.assertIn('PRENICE 100 -6', out)
         self.script(d, 'expect This needs SpriNT\nkey ^Q\n', **env)
+    def test_recent(self):                      # documents that are opened and written come into the desktop's list, with all of their path
+        d = self.built('docs', 'DOCS.PRJ'); write(d, 'F.TXT', 'One line\r\n')
+        with open(os.path.join(d, 'script'), 'w') as h: h.write('idle\nkey ^Q\n')
+        r = run([EMU, '-max', 4000, '-gem', 'script', 'X.PRG', 'F.TXT'], d, EMU_MULTI='1', EMU_GLASS='100'); self.assertEqual(r.returncode, 0, r.stdout); self.assertIn(b'RECENT C:\\F.TXT', r.stdout)
+        r = run([EMU, '-max', 4000, '-gem', 'script', 'X.PRG', 'F.TXT'], d, EMU_MULTI='1'); self.assertNotIn(b'RECENT', r.stdout)            # not in another AES
     def test_primes(self):                      # examples/primes: typing while it counts, and stopping it
         d = self.built('../../examples/primes', 'PRIMES.PRJ')
         for env in {}, {'EMU_MINT': '1', 'EMU_THREADS': '20'}:

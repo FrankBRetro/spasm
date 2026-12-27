@@ -100,7 +100,7 @@ void prj_changed(void) {                        /* the project window's list */
 }
 static int prj_add(const char *f) { int i; for (i = 0; i < prj.nfile; i++) if (!stricmp(prj.file[i], f)) return 1; if (prj.nfile == MAXFILE) { cannot("the file cannot be added", "A project has room for 40 files."); return 0; } if (strlen(f) > 63) { cannot("the file cannot be added", "Its name with the folder has more than 63 letters. Copy it into the project's folder."); return 0; } strcpy(prj.file[prj.nfile++], f); prj_dirty = 1; return 1; }
 static void set_dir(void) { strcpy(prj_dir, prj_path); *(char *)leaf(prj_dir) = 0; }
-static void load_project(const char *p) { const char *e; if (!close_all()) return; e = prj_load(&prj, p); if (e) { cannot(leaf(p), e); return; } strcpy(prj_path, p); set_dir(); have_prj = 1; prj_dirty = 0; prj_changed(); menus(); }
+static void load_project(const char *p) { const char *e; if (!close_all()) return; e = prj_load(&prj, p); if (e) { cannot(leaf(p), e); return; } strcpy(prj_path, p); set_dir(); have_prj = 1; prj_dirty = 0; prj_changed(); menus(); app_recent(p); }
 static int put_file(const char *name, const char *text) { char p[140]; FILE *f; path_of(p, name); if (exists(p)) return 1; f = fopen(p, "w"); if (!f) return 0; for (; *text; text++) { if (*text == '\n') fputc('\r', f); fputc(*text, f); } return !fclose(f); }
 /* a file to start with, from the library's folder; C gets the chosen brace style */
 static int put_source(const char *name, const char *text) { char *t = has_ext(name, ".C") ? braces(text, kr_braces, 0) : NULL; int ok = put_file(name, t ? t : text); free(t); return ok; }

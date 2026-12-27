@@ -1,4 +1,5 @@
 #include <formlow.h>
+#include <tos.h>
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
@@ -126,7 +127,55 @@ int _theme_bar(int x, int y, int w, int h, int from, int seen, int count) {
     int room = h - 2 * app_ch, at = 0, size = room; if (!PART(PT_TRACK, x, y + app_ch, w, room, 0)) return 0; if (count > seen && count > 0) { size = (long)room * seen / count; if (size < 8) size = 8; at = (long)(room - size) * from / (count - seen); }
     PART(PT_KNOB, x, y, w, app_ch, 0); PART(PT_KNOB, x, y + h - app_ch, w, app_ch, 0); if (count > seen) PART(PT_THUMB, x, y + app_ch + at, w, size, 0); return 1;
 }
-/* the thumb of such a bar is dragged, and what it shows follows at once: go(c, line) shows another first line. top, room: where the thumb can be. 0: y is not on it */
+/* what SpriNT's AES knows, on the ST as on the Mac: settings of the control panel, and the documents that were used last */
+enum { WORKSPACES = 0x5753, SHW_WORKSPACE = 0x57, SETTING = 5, DOCUMENT_USED = 16, SNAPPING = 10, SCROLLING = 14 };
+static int sprint(void)                         /* is it that one? */
+{
+    static short known;
+    short a = 0, b, c, d;
+    if (!known)
+    {
+        known = aes_version >= 0x400 && appl_getinfo(WORKSPACES, &a, &b, &c, &d) && a ? 1 : -1;
+    }
+    return known > 0;
+}
+static int setting(int which, int otherwise)    /* 0 or 1; otherwise: it has no such setting, or it is another AES. Asked each time, so a change needs no message */
+{
+    int v = sprint() ? shel_write(SHW_WORKSPACE, SETTING, which << 8 | 0xff, NULL, NULL) : 0;
+    return (v & 0xff00) == 0x100 ? v & 0xff : otherwise;
+}
+/* a document has been opened or written: it comes into the desktop's list of recent ones */
+void app_recent(const char *path)
+{
+    char p[128];
+    int n = 0;
+    if (!path || !*path || !sprint())
+    {
+        return;
+    }
+    if (path[1] != ':')                         /* the list wants all of it */
+    {
+        p[0] = 'A' + Dgetdrv();
+        p[1] = ':';
+        p[2] = 0;
+        n = 2;
+        if (*path != '\\')
+        {
+            Dgetpath(p + 2, 0);
+            n = strlen(p);
+            if (p[n - 1] != '\\')
+            {
+                p[n++] = '\\';
+            }
+        }
+    }
+    if (n + strlen(path) < sizeof p)
+    {
+        strcpy(p + n, path);
+        shel_write(SHW_WORKSPACE, DOCUMENT_USED, 0, p, "");
+    }
+}
+/* the thumb of such a bar is dragged, and what it shows follows at once if the user has chosen that in the control panel, otherwise at the end: go(c, line) shows another first line. top, room: where the thumb can be. 0: y is not on it */
 int _theme_drag(CONTROL *c, int y, int top, int room, int from, int seen, int count, void (*go)(CONTROL *c, int line))
 {
     int size, at, line, now = from;
@@ -143,6 +192,25 @@ int _theme_drag(CONTROL *c, int y, int top, int room, int from, int seen, int co
         return 0;
     }
     wind_update(BEG_MCTRL);
+    if (!setting(SCROLLING, 0))                 /* an outline moves, and the list when it is let go */
+    {
+        GRECT r, track;
+        short x;
+        ctl_rect(c, &r);
+        track.x = r.x + r.w - 2 * app_cw;
+        track.y = top;
+        track.w = 2 * app_cw;
+        track.h = room;
+        graf_dragbox(track.w, size, track.x, at, &track, &x, &my);
+        wind_update(END_MCTRL);
+        line = (int)(((long)(my - top) * (count - seen) + (room - size) / 2) / (room - size));
+        line = my == at ? from : line < 0 ? 0 : line > count - seen ? count - seen : line;
+        if (line != from)
+        {
+            go(c, line);
+        }
+        return 1;
+    }
     for (;;)
     {
         graf_mkstate(&mx, &my, &mb, &ks);
@@ -244,14 +312,12 @@ static int parts_(FORM *f) {                     /* a modal dialog has no closer
     if (f->doc) kind |= FULLER | SIZER | (!f->parts || f->parts & WP_RIGHT ? UPARROW | DNARROW | VSLIDE : 0) | (!f->parts || f->parts & WP_BOTTOM ? LFARROW | RTARROW | HSLIDE : 0); return kind;
 }
 /* The inside of a window begins at a multiple of 8, so that letters lie on whole bytes: the VDI is faster then. Only where a screen has bitplanes, and
- * only if the user wants it: that is setting 10 of the control panel. It is asked each time, so a change needs no message. r: the whole window */
+ * only if the user wants it. r: the whole window */
 void _form_snap(FORM *f, GRECT *r)
 {
-    enum { WORKSPACES = 0x5753, SHW_WORKSPACE = 0x57, SETTING = 5, SNAPPING = 10 };
-    static short planes, system;                /* system: 1 if it has settings, -1 if not */
-    short yes = 0, a, b, c;
+    static short planes;
     GRECT in, d;
-    int shift, v;
+    int shift;
     if (!planes)
     {
         short *out = malloc(57 * sizeof(short));
@@ -262,19 +328,10 @@ void _form_snap(FORM *f, GRECT *r)
         vq_extnd(app_vdi, 1, out);
         planes = out[4];
         free(out);
-        system = aes_version >= 0x400 && appl_getinfo(WORKSPACES, &yes, &a, &b, &c) && yes ? 1 : -1;
     }
-    if (planes > 8 || f->iconified)
+    if (planes > 8 || f->iconified || !setting(SNAPPING, 1))
     {
         return;
-    }
-    if (system > 0)
-    {
-        v = shel_write(SHW_WORKSPACE, SETTING, SNAPPING << 8 | 0xff, NULL, NULL);
-        if (v == 0x100)
-        {
-            return;                             /* switched off. Without the setting: 0, and it is on */
-        }
     }
     wind_calc(WC_WORK, parts(f), r, &in);
     wind_rect(0, WF_WORKXYWH, &d);
