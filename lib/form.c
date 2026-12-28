@@ -22,11 +22,12 @@ static int sy(int y) { return y * app_ch / 16; }
 static char *copy(const char *s, int room) { int n = strlen(s); char *p = malloc((n > room ? n : room) + 1); if (p) strcpy(p, s); return p; }
 
 /* ---- the font ---- the AES's own, which may be proportional and need a GDOS; app_vdi's is otherwise the fixed one */
-static int ui_id, ui_size, fonts;
+static int ui_id, ui_size, fonts; void font(int on);
 static void find_font(void) {
     short h = 0, id = 1, t, d, w, c; vqt_cell(app_vdi, &w, &c); app_tw = w; app_th = c; ui_id = 0;
     if (aes_version >= 0x400 || appl_find("?AGI") >= 0) { appl_getinfo(0, &h, &id, &t, &d); if (h > 0) { ui_id = id; ui_size = h; } }
     if (ui_id > 1) { if (!vq_gdos()) ui_id = 0; else { if (!fonts) fonts = vst_load_fonts(app_vdi) + 1; if (vst_font(app_vdi, ui_id) != ui_id) ui_id = 0; vst_font(app_vdi, 1); } }
+    if (ui_id == 1) { short x, y, cw = 0, ch = 0; vst_height(app_vdi, ui_size, &x, &y, &cw, &ch); if (cw == app_tw && ch == app_th && app_cw == cw) ui_id = 0; else font(0); }          /* the one that app_vdi has anyway: nothing to switch */
     if (!ui_id && app_ch != c) { ui_id = 1; ui_size = app_ch == 8 ? 6 : app_ch * 13 / 16; }
 }
 void font(int on) { if (!ui_id) return; vst_font(app_vdi, on ? ui_id : 1); vst_height(app_vdi, on ? ui_size : app_th == 8 ? 6 : app_th * 13 / 16, NULL, NULL, NULL, NULL); }
@@ -260,8 +261,9 @@ static void cursor(FORM *f, int on) {           /* the edit field's cursor: only
     cursor_on = on; objc_edit(f->tree, f->edit, 0, &f->idx, on ? ED_INIT : ED_END);
 }
 int _form_away(CONTROL *c) { return away(c); }
+static int by_cursor(FORM *f, const GRECT *area) { GRECT e; short x, y; if (!f->tree) return 1; objc_offset(f->tree, f->edit, &x, &y); e.x = x - 8; e.y = y - 8; e.w = f->tree[f->edit].ob_width + 16; e.h = f->tree[f->edit].ob_height + 16; return rc_intersect(area, &e); }
 void _form_paint(FORM *f, const GRECT *area) {
-    GRECT r, w, o; int i, on = cursor_on && is_top(f);
+    GRECT r, w, o; int i, on = cursor_on && f->edit && by_cursor(f, area) && is_top(f);
     if (!f->win || !f->tree) return;
     wind_update(BEG_UPDATE); graf_mouse(M_OFF, NULL); if (on) cursor(f, 0);
     wind_rect(f->win, WF_WORKXYWH, &w); wind_rect(f->win, WF_FIRSTXYWH, &r);
@@ -432,7 +434,7 @@ static void grid_keys(FORM *f, CONTROL *c) { CONTROL *was = keys_hook && !f->edi
 void ctl_focus(CONTROL *c) { FORM *f = c->form; CONTROL *was; if (build(f) && (c->type == CT_GRID || (keys_hook && !field(c) && !(c->flags & CF_DISABLED))) && !away(c)) { grid_keys(f, c); if (f->win && keys_hook) into_view(f, c); return; } if (!build(f) || !field(c) || c->flags & CF_DISABLED || away(c)) return; if (f->win) cursor(f, 0); was = keys_hook && !f->edit ? _form_focus(f) : NULL; f->edit = fob(c); f->idx = strlen(etext(c)); if (was) ctl_redraw(was); if (f->win) { into_view(f, c); cursor(f, 1); } }
 static int menu_dirty;
 void menu_label(MENUITEM *m, const char *s) { if (!strcmp(m->text, s)) return; m->text = copy(s, 0); menu_dirty = 1; }       /* the menu is made again before the next event */
-void menu_enable(MENUITEM *m, int on) { if (on) m->flags &= ~CF_DISABLED; else m->flags |= CF_DISABLED; if (menu_tree && m->ob) menu_ienable(menu_tree, m->ob, on); }
+void menu_enable(MENUITEM *m, int on) { if (!(m->flags & CF_DISABLED) == !!on) return; if (on) m->flags &= ~CF_DISABLED; else m->flags |= CF_DISABLED; if (menu_tree && m->ob) menu_ienable(menu_tree, m->ob, on); }
 void menu_check(MENUITEM *m, int on) { if (on) m->flags |= CF_CHECKED; else m->flags &= ~CF_CHECKED; if (menu_tree && m->ob) menu_icheck(menu_tree, m->ob, on); }
 
 /* ---- the menu bar ---- */

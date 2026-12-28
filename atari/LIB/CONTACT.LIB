@@ -9,11 +9,11 @@ _which_s134:
 	move.l	8(a6),a4
 	move.l	a4,a2
 	move.l	#_show_L234,a3
-	move.l	#10,-(sp)
+	pea	10.w
 	move.l	a4,-(sp)
 	jsr	_strchr
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#8,sp
 	bne	.l6
 	move.l	a4,-(sp)
 	jsr	_atoi
@@ -25,23 +25,23 @@ _which_s134:
 	move.l	#S134_1,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strcspn
-	add.l	#8,sp
 	move.l	d0,d5
 	move.l	#S134_2,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strcspn
-	add.l	#8,sp
 	add.l	#1,d0
 	move.l	d0,d4
 	move.l	d5,d0
 	sub.l	d4,d0
 	move.l	d0,d3
 	tst.l	d3
+	add.l	#16,sp
 	bge	.l9
 	move.l	#0,d0
 	bra	.l10
 .l9:
-	cmp.l	#80,d3
+	moveq	#80,d0
+	cmp.l	d0,d3
 	ble	.l11
 	move.l	#80,d0
 	bra	.l12
@@ -60,12 +60,12 @@ _which_s134:
 	move.l	d0,-(sp)
 	move.l	a3,-(sp)
 	jsr	_memcpy
-	add.l	#12,sp
 	move.l	d3,d0
 	add.l	d0,a3
 	move.l	d5,d0
 	add.l	d0,a2
 	cmp.b	#10,(a2)
+	add.l	#12,sp
 	bne	.l14
 	moveq	#1,d0
 	bra	.l15
@@ -86,12 +86,10 @@ _which_s134:
 	pea	-12(a6)
 	pea	-10(a6)
 	jsr	_graf_mkstate
-	add.l	#16,sp
 	pea	-8(a6)
-	move.l	#4,-(sp)
-	move.l	#0,-(sp)
+	pea	4.w
+	clr.l	-(sp)
 	jsr	_wind_rect
-	add.l	#12,sp
 	move.w	-8(a6),d0
 	ext.l	d0
 	move.w	-4(a6),d1
@@ -102,6 +100,7 @@ _which_s134:
 	move.w	-10(a6),d0
 	ext.l	d0
 	cmp.l	(sp)+,d0
+	add.l	#28,sp
 	ble	.l17
 	move.w	-8(a6),d0
 	ext.l	d0
@@ -114,7 +113,6 @@ _which_s134:
 	move.w	-10(a6),d0
 	ext.l	d0
 .l18:
-	ext.l	d0
 	move.w	d0,-8(a6)
 	tst.w	-8(a6)
 	bge	.l19
@@ -124,7 +122,6 @@ _which_s134:
 	move.w	-8(a6),d0
 	ext.l	d0
 .l20:
-	ext.l	d0
 	move.w	d0,-8(a6)
 	move.w	-2(a6),d0
 	ext.l	d0
@@ -150,31 +147,29 @@ _which_s134:
 	move.w	-12(a6),d0
 	ext.l	d0
 .l22:
-	ext.l	d0
 	move.w	d0,-6(a6)
 	move.l	_app_cw,d0
 	move.l	d0,d1
 	lsl.l	#2,d0
 	add.l	d1,d0
 	lsl.l	#2,d0
-	ext.l	d0
 	move.w	d0,-4(a6)
 	move.w	#1,-2(a6)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	#_show_L234,-(sp)
 	pea	-8(a6)
 	jsr	__popup
-	add.l	#12,sp
 	move.l	d0,d6
 	move.l	a4,a2
+	add.l	#12,sp
 	bra	.l24
 .l23:
-	move.l	#10,-(sp)
+	pea	10.w
 	move.l	a2,-(sp)
 	jsr	_strchr
-	add.l	#8,sp
 	add.l	#1,d0
 	move.l	d0,a2
+	add.l	#8,sp
 .l4:
 	sub.l	#1,d6
 .l24:
@@ -205,13 +200,13 @@ _name_L334:	ds.b	42
 _contact_ask:
 	link	a6,#-136
 	movem.l	d3-d4,-(sp)
-	move.l	#0,-128(a6)
-	move.l	#40,-(sp)
+	clr.l	-128(a6)
+	pea	40.w
 	move.l	#_name_L334,-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_app_ask
-	add.l	#12,sp
 	tst.l	d0
+	add.l	#12,sp
 	beq	.l29
 	tst.b	_name_L334
 	bne	.l28
@@ -223,22 +218,19 @@ _contact_ask:
 	move.l	#S134_3,-(sp)
 	pea	-120(a6)
 	jsr	_sprintf
-	add.l	#12,sp
-	move.l	#0,-(sp)
-	move.l	#2,-(sp)
+	clr.l	-(sp)
+	pea	2.w
 	jsr	_graf_mouse
-	add.l	#8,sp
 	pea	-124(a6)
 	pea	-120(a6)
 	move.l	#S134_4,-(sp)
 	jsr	_strex_ask
-	add.l	#12,sp
 	move.l	d0,d4
-	move.l	#0,-(sp)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
+	clr.l	-(sp)
 	jsr	_graf_mouse
-	add.l	#8,sp
 	tst.l	d4
+	add.l	#40,sp
 	beq	.l30
 	tst.l	d4
 	bge	.l31
@@ -249,11 +241,10 @@ _contact_ask:
 .l32:
 	move.l	d0,-(sp)
 	jsr	_app_say
-	add.l	#4,sp
 	move.l	-124(a6),-(sp)
 	jsr	_free
-	add.l	#4,sp
 	move.l	#0,d0
+	add.l	#8,sp
 	bra	.l27
 .l30:
 	tst.l	-124(a6)
@@ -262,31 +253,27 @@ _contact_ask:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	tst.l	d0
 	bne	.l33
 .l34:
 	move.l	#_name_L334,-(sp)
 	move.l	#S134_7,-(sp)
 	pea	-120(a6)
 	jsr	_sprintf
-	add.l	#12,sp
 	pea	-120(a6)
 	jsr	_app_say
-	add.l	#4,sp
 	move.l	-124(a6),-(sp)
 	jsr	_free
-	add.l	#4,sp
 	move.l	#0,d0
+	add.l	#20,sp
 	bra	.l27
 .l33:
 	move.l	-124(a6),-(sp)
 	jsr	_which_s134
-	add.l	#4,sp
 	move.l	d0,d3
 	move.l	-124(a6),-(sp)
 	jsr	_free
-	add.l	#4,sp
 	tst.l	d3
+	add.l	#8,sp
 	bne	.l35
 	move.l	#0,d0
 	bra	.l27
@@ -296,13 +283,12 @@ _contact_ask:
 	move.l	#S134_8,-(sp)
 	pea	-120(a6)
 	jsr	_sprintf
-	add.l	#16,sp
 	pea	-128(a6)
 	pea	-120(a6)
 	move.l	#S134_4,-(sp)
 	jsr	_strex_ask
-	add.l	#12,sp
 	tst.l	d0
+	add.l	#28,sp
 	bne	.l37
 	tst.l	-128(a6)
 	beq	.l37
@@ -310,16 +296,14 @@ _contact_ask:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	tst.l	d0
 	bne	.l36
 .l37:
 	move.l	#S134_9,-(sp)
 	jsr	_app_say
-	add.l	#4,sp
 	move.l	-128(a6),-(sp)
 	jsr	_free
-	add.l	#4,sp
 	move.l	#0,d0
+	add.l	#8,sp
 	bra	.l27
 .l36:
 	move.l	-128(a6),d0

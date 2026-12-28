@@ -6,7 +6,8 @@ _give_s488:
 	move.l	8(a6),d0
 	add.l	#-8,d0
 	move.l	d0,a3
-	cmp.l	#1,(a3)
+	moveq	#1,d0
+	cmp.l	(a3),d0
 	bne	.l4
 	move.l	a3,-(sp)
 	jsr	_Mfree
@@ -81,7 +82,8 @@ _take_s488:
 	move.l	d3,d0
 	add.l	#8,d0
 	add.l	#7,d0
-	and.l	#-8,d0
+	moveq	#-8,d1
+	and.l	d1,d0
 	move.l	d0,d3
 	cmp.l	#16384,d3
 	blo	.l18
@@ -89,24 +91,25 @@ _take_s488:
 	bne	.l18
 	move.l	d3,-(sp)
 	jsr	_Malloc
-	add.l	#4,sp
 	move.l	d0,a2
 	tst.l	d0
+	add.l	#4,sp
 	beq	.l18
 	move.l	d3,4(a2)
-	move.l	#1,(a2)
+	moveq	#1,d0
+	move.l	d0,(a2)
 	move.l	a2,d0
 	add.l	#8,d0
 	bra	.l15
 .l18:
 	move.l	a4,d0
-	tst.l	d0
 	bne	.l19
 	move.l	#_base_s488,d0
 	move.l	d0,a4
 	move.l	d0,_freep_s488
 	move.l	d0,_base_s488
-	move.l	#0,_base_s488+4
+	moveq	#0,d0
+	move.l	d0,_base_s488+4
 .l19:
 	move.l	(a4),a2
 .l20:
@@ -114,7 +117,8 @@ _take_s488:
 	cmp.l	d3,d0
 	blo	.l22
 	move.l	d3,d0
-	add.l	#16,d0
+	moveq	#16,d1
+	add.l	d1,d0
 	move.l	d0,-(sp)
 	move.l	4(a2),d0
 	cmp.l	(sp)+,d0
@@ -130,7 +134,8 @@ _take_s488:
 	move.l	d3,4(a2)
 .l24:
 	move.l	a4,_freep_s488
-	move.l	#0,(a2)
+	moveq	#0,d0
+	move.l	d0,(a2)
 	move.l	a2,d0
 	add.l	#8,d0
 	bra	.l15
@@ -156,7 +161,6 @@ _take_s488:
 .l29:
 	move.l	d0,a3
 	move.l	a3,d0
-	tst.l	d0
 	bne	.l30
 	cmp.l	d3,d4
 	bls	.l30
@@ -166,21 +170,21 @@ _take_s488:
 	move.l	d0,d4
 	move.l	d0,-(sp)
 	jsr	_Malloc
-	add.l	#4,sp
 	move.l	d0,a3
+	add.l	#4,sp
 .l30:
 	move.l	a3,d0
-	tst.l	d0
 	bne	.l31
 	move.l	#0,d0
 	bra	.l15
 .l31:
 	move.l	d4,4(a3)
-	move.l	#0,(a3)
+	moveq	#0,d0
+	move.l	d0,(a3)
 	pea	8(a3)
 	jsr	_give_s488
-	add.l	#4,sp
 	move.l	_freep_s488,a2
+	add.l	#4,sp
 .l25:
 .l14:
 	move.l	a2,a4
@@ -197,25 +201,20 @@ _free:
 	movem.l	a2,-(sp)
 	move.l	8(a6),a2
 	move.l	a2,d0
-	tst.l	d0
 	bne	.l33
 	bra	.l32
 .l33:
 	tst.l	__lib_lock
 	beq	.l34
-	move.l	#1,-(sp)
-	move.l	__lib_lock,d0
-	move.l	d0,a0
+	pea	1.w
+	move.l	__lib_lock,a0
 	jsr	(a0)
-	add.l	#4,sp
 	move.l	a2,-(sp)
 	jsr	_give_s488
-	add.l	#4,sp
-	move.l	#0,-(sp)
-	move.l	__lib_lock,d0
-	move.l	d0,a0
+	clr.l	-(sp)
+	move.l	__lib_lock,a0
 	jsr	(a0)
-	add.l	#4,sp
+	add.l	#12,sp
 	bra	.l32
 .l34:
 	move.l	a2,-(sp)
@@ -230,21 +229,17 @@ _malloc:
 	link	a6,#-4
 	tst.l	__lib_lock
 	beq	.l36
-	move.l	#1,-(sp)
-	move.l	__lib_lock,d0
-	move.l	d0,a0
+	pea	1.w
+	move.l	__lib_lock,a0
 	jsr	(a0)
-	add.l	#4,sp
 	move.l	8(a6),-(sp)
 	jsr	_take_s488
-	add.l	#4,sp
 	move.l	d0,-4(a6)
-	move.l	#0,-(sp)
-	move.l	__lib_lock,d0
-	move.l	d0,a0
+	clr.l	-(sp)
+	move.l	__lib_lock,a0
 	jsr	(a0)
-	add.l	#4,sp
 	move.l	-4(a6),d0
+	add.l	#12,sp
 	bra	.l35
 .l36:
 	move.l	8(a6),-(sp)
@@ -262,16 +257,15 @@ _calloc:
 	jsr	__mulsi
 	move.l	d0,-(sp)
 	jsr	_malloc
-	add.l	#4,sp
 	move.l	d0,a2
 	move.l	a2,d0
-	tst.l	d0
+	add.l	#4,sp
 	beq	.l38
 	move.l	8(a6),d0
 	move.l	12(a6),d1
 	jsr	__mulsi
 	move.l	d0,-(sp)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	a2,-(sp)
 	jsr	_memset
 	add.l	#12,sp
@@ -288,7 +282,6 @@ _realloc:
 	move.l	12(a6),d3
 	move.l	8(a6),a2
 	move.l	a2,d0
-	tst.l	d0
 	bne	.l40
 	move.l	d3,-(sp)
 	jsr	_malloc
@@ -305,10 +298,9 @@ _realloc:
 .l41:
 	move.l	d3,-(sp)
 	jsr	_malloc
-	add.l	#4,sp
 	move.l	d0,a3
 	move.l	a3,d0
-	tst.l	d0
+	add.l	#4,sp
 	bne	.l42
 	move.l	#0,d0
 	bra	.l39
@@ -317,11 +309,10 @@ _realloc:
 	move.l	a2,-(sp)
 	move.l	a3,-(sp)
 	jsr	_memcpy
-	add.l	#12,sp
 	move.l	a2,-(sp)
 	jsr	_free
-	add.l	#4,sp
 	move.l	a3,d0
+	add.l	#16,sp
 .l39:
 	movem.l	(sp)+,d3-d4/a2-a3
 	unlk	a6
@@ -349,8 +340,8 @@ _strtol:
 	add.l	d0,a0
 	moveq	#0,d0
 	move.b	(a0),d0
-	and.l	#8,d0
-	tst.l	d0
+	moveq	#8,d1
+	and.l	d1,d0
 	bne	.l48
 .l43:
 	cmp.b	#45,(a2)
@@ -368,7 +359,8 @@ _strtol:
 .l50:
 	tst.l	d4
 	beq	.l55
-	cmp.l	#16,d4
+	moveq	#16,d0
+	cmp.l	d0,d4
 	bne	.l54
 .l55:
 	cmp.b	#48,(a2)
@@ -403,13 +395,14 @@ _strtol:
 	add.l	d0,a0
 	moveq	#0,d0
 	move.b	(a0),d0
-	and.l	#4,d0
-	tst.l	d0
+	moveq	#4,d1
+	and.l	d1,d0
 	beq	.l63
 	move.b	(a2),d0
 	ext.w	d0
 	ext.l	d0
-	add.l	#-48,d0
+	moveq	#-48,d1
+	add.l	d1,d0
 	move.l	d0,d3
 	bra	.l64
 .l63:
@@ -421,18 +414,20 @@ _strtol:
 	add.l	d0,a0
 	moveq	#0,d0
 	move.b	(a0),d0
-	and.l	#3,d0
-	tst.l	d0
+	moveq	#3,d1
+	and.l	d1,d0
 	beq	.l65
 	move.b	(a2),d0
 	ext.w	d0
 	ext.l	d0
 	move.l	d0,-(sp)
 	jsr	_toupper
-	add.l	#4,sp
-	add.l	#-65,d0
-	add.l	#10,d0
+	moveq	#-65,d1
+	add.l	d1,d0
+	moveq	#10,d1
+	add.l	d1,d0
 	move.l	d0,d3
+	add.l	#4,sp
 	bra	.l66
 .l65:
 	bra	.l45
@@ -498,7 +493,8 @@ _strtoull:
 	movem.l	d0-d1,-8(a6)
 	tst.l	d4
 	beq	.l78
-	cmp.l	#16,d4
+	moveq	#16,d0
+	cmp.l	d0,d4
 	bne	.l77
 .l78:
 	cmp.b	#48,(a2)
@@ -526,13 +522,14 @@ _strtoull:
 	add.l	d0,a0
 	moveq	#0,d0
 	move.b	(a0),d0
-	and.l	#4,d0
-	tst.l	d0
+	moveq	#4,d1
+	and.l	d1,d0
 	beq	.l84
 	move.b	(a2),d0
 	ext.w	d0
 	ext.l	d0
-	add.l	#-48,d0
+	moveq	#-48,d1
+	add.l	d1,d0
 	move.l	d0,d3
 	bra	.l85
 .l84:
@@ -544,18 +541,20 @@ _strtoull:
 	add.l	d0,a0
 	moveq	#0,d0
 	move.b	(a0),d0
-	and.l	#3,d0
-	tst.l	d0
+	moveq	#3,d1
+	and.l	d1,d0
 	beq	.l86
 	move.b	(a2),d0
 	ext.w	d0
 	ext.l	d0
 	move.l	d0,-(sp)
 	jsr	_toupper
-	add.l	#4,sp
-	add.l	#-65,d0
-	add.l	#10,d0
+	moveq	#-65,d1
+	add.l	d1,d0
+	moveq	#10,d1
+	add.l	d1,d0
 	move.l	d0,d3
+	add.l	#4,sp
 	bra	.l87
 .l86:
 	bra	.l74
@@ -603,8 +602,8 @@ _strtoull:
 00_atol
 _atol:
 	link	a6,#0
-	move.l	#10,-(sp)
-	move.l	#0,-(sp)
+	pea	10.w
+	clr.l	-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_strtol
 	add.l	#12,sp
@@ -614,8 +613,8 @@ _atol:
 00_atoi
 _atoi:
 	link	a6,#0
-	move.l	#10,-(sp)
-	move.l	#0,-(sp)
+	pea	10.w
+	clr.l	-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_strtol
 	add.l	#12,sp
@@ -693,8 +692,7 @@ _swap_s488:
 	ext.w	d3
 	ext.l	d3
 	move.b	(a2),(a3)+
-	move.l	d3,d0
-	move.b	d0,(a2)+
+	move.b	d3,(a2)+
 .l101:
 .l104:
 	move.l	d4,d0
@@ -714,7 +712,8 @@ _qsort:
 	move.l	16(a6),d4
 	move.l	12(a6),d6
 	move.l	8(a6),a2
-	cmp.l	#2,d6
+	moveq	#2,d0
+	cmp.l	d0,d6
 	bhs	.l114
 	bra	.l113
 .l114:
@@ -743,11 +742,9 @@ _qsort:
 	move.l	a2,d1
 	add.l	d1,d0
 	move.l	d0,-(sp)
-	move.l	a3,d0
-	move.l	d0,a0
-	jsr	(a0)
-	add.l	#8,sp
+	jsr	(a3)
 	tst.l	d0
+	add.l	#8,sp
 	bge	.l119
 	add.l	#1,d3
 .l119:
@@ -763,11 +760,9 @@ _qsort:
 	move.l	a2,d1
 	add.l	d1,d0
 	move.l	d0,-(sp)
-	move.l	a3,d0
-	move.l	d0,a0
-	jsr	(a0)
-	add.l	#8,sp
+	jsr	(a3)
 	tst.l	d0
+	add.l	#8,sp
 	blt	.l120
 	bra	.l107
 .l120:
@@ -814,8 +809,8 @@ _qsort:
 	move.l	d0,-(sp)
 	move.l	a2,-(sp)
 	jsr	_swap_s488
-	add.l	#12,sp
 	move.l	#0,d5
+	add.l	#12,sp
 	bra	.l124
 .l123:
 	move.l	d3,d0
@@ -835,11 +830,9 @@ _qsort:
 	move.l	a2,d1
 	add.l	d1,d0
 	move.l	d0,-(sp)
-	move.l	a3,d0
-	move.l	d0,a0
-	jsr	(a0)
-	add.l	#8,sp
+	jsr	(a3)
 	tst.l	d0
+	add.l	#8,sp
 	bge	.l125
 	add.l	#1,d3
 .l125:
@@ -855,11 +848,9 @@ _qsort:
 	move.l	a2,d1
 	add.l	d1,d0
 	move.l	d0,-(sp)
-	move.l	a3,d0
-	move.l	d0,a0
-	jsr	(a0)
-	add.l	#8,sp
+	jsr	(a3)
 	tst.l	d0
+	add.l	#8,sp
 	blt	.l126
 	bra	.l111
 .l126:
@@ -892,7 +883,6 @@ _qsort:
 .l122:
 	sub.l	#1,d6
 	move.l	d6,d0
-	tst.l	d0
 	bhi	.l121
 .l109:
 .l113:
@@ -922,12 +912,10 @@ _bsearch:
 	add.l	d1,d0
 	move.l	d0,-(sp)
 	move.l	a4,-(sp)
-	move.l	a3,d0
-	move.l	d0,a0
-	jsr	(a0)
-	add.l	#8,sp
+	jsr	(a3)
 	move.l	d0,d6
 	tst.l	d6
+	add.l	#8,sp
 	bne	.l132
 	move.l	d3,d0
 	move.l	d7,d1

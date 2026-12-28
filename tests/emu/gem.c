@@ -294,8 +294,10 @@ static int multi(void) {
 }
 int depth_apps(void) { return app; }
 
+long aes_n[256];                                /* EMU_AES=1: how often each call was made, at the end */
 static void aes(void) {
     int op = (int)rd(cb, 2), w = gi(0); uint32_t t = rd(ai, 4); int r = 1, x, y; Rc q = { gi(1), gi(2), gi(3), gi(4) };
+    aes_n[op & 255]++;
     switch (op) {
     case 10: { app++; menu[app] = newdesk[app] = 0; uint32_t g = rd(R[1] + 4, 4); wr(g, 0x0340, 2); wr(g + 2, multi_ ? 0xffff : 1, 2); if (fw != 8 || fh != 16 || getenv("EMU_GLASS")) wr(g, 0x0400, 2); if (getenv("EMU_AES")) wr(g, (uint32_t)strtol(getenv("EMU_AES"), NULL, 16), 2); wr(g + 4, (uint32_t)app, 2); r = app; break; }
     case 19: for (int i = 1; i < 24; i++) if (win[i].used && win[i].app == app) { printf("WARNING: window %d left open\n", i); if (win[i].open) { rez(i); win[i].open = false; redraw(win[i].cur); } win[i].used = false; } if (app > 1) { app--; redraw((Rc){ 0, 0, W, H }); if (menu[app]) odraw(menu[app], of(menu[app], 0, HD), 8, 0, 0); } else app = 0; break;

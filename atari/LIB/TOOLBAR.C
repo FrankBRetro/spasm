@@ -740,6 +740,27 @@ static void press(CONTROL *c, int i, int down)
     }
 }
 
+/* one button again, and nothing else */
+static void only(CONTROL *c, int i)
+{
+    GRECT r;
+    if (!c->form || !c->form->win || c->form->iconified || c->form->kind == FK_DESKTOP || _form_away(c))
+    {
+        ctl_redraw(c);
+        return;
+    }
+    ctl_rect(c, &r);
+    place(c, &r);
+    r.x += B(c)->b[i].x;
+    r.y += B(c)->b[i].y;
+    r.w = B(c)->b[i].w;
+    r.h = B(c)->b[i].h;
+    if (r.w > 0 && r.h > 0)
+    {
+        _form_paint(c->form, &r);
+    }
+}
+
 void toolbar_press(CONTROL *c, int i, int down)
 {
     press(c, i, down);
@@ -748,10 +769,10 @@ void toolbar_press(CONTROL *c, int i, int down)
 
 void toolbar_enable(CONTROL *c, int i, int on)
 {
-    if (B(c) && i >= 0 && i < B(c)->n)
+    if (B(c) && i >= 0 && i < B(c)->n && B(c)->b[i].grey != !on)
     {
         B(c)->b[i].grey = !on;
-        ctl_redraw(c);
+        only(c, i);
     }
 }
 
@@ -762,7 +783,7 @@ static void one_again(CONTROL *c, int i, int down)
 {
     int old = B(c)->b[i].down;
     B(c)->b[i].down = down;
-    ctl_redraw(c);
+    only(c, i);
     B(c)->b[i].down = old;
 }
 
@@ -1055,7 +1076,15 @@ long _toolbar_object(CONTROL *c, int what, void *p)
             }
             for (i = 0; i < b->n; i++)
             {
-                button(c, i, &r);
+                GRECT one;
+                one.x = r.x + b->b[i].x;
+                one.y = r.y + b->b[i].y;
+                one.w = b->b[i].w;
+                one.h = b->b[i].h;
+                if (rc_intersect(p, &one))      /* half a second for all of them, on an ST */
+                {
+                    button(c, i, &r);
+                }
             }
             if (b->more)
             {

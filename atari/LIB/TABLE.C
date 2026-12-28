@@ -12,7 +12,29 @@
 #define BARW(c) ((c)->flags & CF_BAR ? 0 : 2 * app_cw)       /* its own scroll bar */
 static char *copy(const char *s, int n) { char *p = malloc(n + 1); if (p) { memcpy(p, s, n); p[n] = 0; } return p; }
 static const char *past(const char *s) { return *s == 1 && s[1] && s[2] ? s + 3 : s; }          /* a coloured box before the text */
-static double amount(const char *s) { char b[40]; int n = 0; for (; *s && *s != '\t' && n < 39; s++) if ((*s >= '0' && *s <= '9') || *s == '.' || *s == '-') b[n++] = *s; else if (n && *s != ',' && *s != '\'') break; b[n] = 0; return strtod(b, NULL); }        /* 1,234.50 too, and with a pound sign before it */
+/* a number in a cell, 1,234.50 too, and with a pound sign before it. Its digits are compared as they are: no calculation, and so no need for the fractions' library */
+typedef struct { int neg, whole; char b[40]; const char *fraction; } AMOUNT;
+static void amount(const char *s, AMOUNT *a) {
+    int n = 0, dot = 0; a->neg = 0; a->whole = 0; a->fraction = "";
+    for (; *s && *s != '\t' && n < 38; s++) {
+        if (*s >= '0' && *s <= '9') { if (n || *s != '0') a->b[n++] = *s; if (!(dot & 1)) a->whole = n; dot |= 2; }
+        else if (*s == '.' && !(dot & 1)) { a->b[n++] = 0; a->fraction = a->b + n; dot = 3; }
+        else if (*s == '-' && !dot) a->neg = 1;
+        else if (dot && *s != ',' && *s != '\'') break;
+    }
+    a->b[n] = 0;
+}
+static int bigger(const AMOUNT *f, const AMOUNT *g) {         /* without the signs */
+    int i, r = f->whole - g->whole; const char *p = f->fraction, *q = g->fraction; if (r) return r;
+    for (i = 0; i < f->whole; i++) if ((r = f->b[i] - g->b[i]) != 0) return r;
+    while (*p || *q) if ((r = (*p ? *p++ : '0') - (*q ? *q++ : '0')) != 0) return r;
+    return 0;
+}
+static int nothing(const AMOUNT *f) { const char *p = f->fraction; while (*p == '0') p++; return !f->whole && !*p; }
+static int by_amount(const char *p, const char *q) {
+    AMOUNT f, g; amount(p, &f); amount(q, &g); if (nothing(&f)) f.neg = 0; if (nothing(&g)) g.neg = 0;
+    return f.neg != g.neg ? g.neg - f.neg : f.neg ? bigger(&g, &f) : bigger(&f, &g);
+}
 static const char *cell(const char *s, int k) { while (k-- && s) { s = strchr(s, '\t'); if (s) s++; } return s ? s : ""; }
 void table_columns(CONTROL *c, const char *s) {
     TABLE *t = T(c); if (!t) return; t->ncol = 0; while (*s && t->ncol < MAXCOL) { COL *k = &t->col[t->ncol]; int n = strcspn(s, ":\n"), m = n > 23 ? 23 : n; if (!n) break; memcpy(k->name, s, m); k->name[m] = 0; s += n; k->width = 10; k->right = 0; if (*s == ':') { k->width = strtol(s + 1, (char **)&s, 10); if (k->width < 1) k->width = 1; if (*s == '>') { k->right = 1; s++; } } t->ncol++; while (*s && *s != '\n') s++; if (*s) s++; } t->sort = -1; t->first = 0;
@@ -40,7 +62,7 @@ void table_view(CONTROL *c, int icons) { if (T(c) && T(c)->icons != (icons != 0)
 static CONTROL *sc; static int sk, sd;
 static int compare(const void *a, const void *b) {
     const ROW *x = a, *y = b; TABLE *t = T(sc); int r = 0; const char *p, *q; if (t->order) { r = t->order(x, y, sk, sd); return r; } p = past(cell(x->text, sk)); q = past(cell(y->text, sk));
-    if (sk < t->ncol && t->col[sk].right) { double f = amount(p), g = amount(q); r = f < g ? -1 : f > g; } else { while (*p && *p != '\t' && toupper_(*p) == toupper_(*q)) p++, q++; r = (*p == '\t' ? 0 : toupper_(*p)) - (*q == '\t' ? 0 : toupper_(*q)); } return sd ? -r : r;
+    if (sk < t->ncol && t->col[sk].right) r = by_amount(p, q); else { while (*p && *p != '\t' && toupper_(*p) == toupper_(*q)) p++, q++; r = (*p == '\t' ? 0 : toupper_(*p)) - (*q == '\t' ? 0 : toupper_(*q)); } return sd ? -r : r;
 }
 void table_sort(CONTROL *c, int k, int down) { TABLE *t = T(c); if (!t || k < 0) return; sc = c; sk = k; sd = down; t->sort = k; t->down = down; if (t->n > 1) qsort(t->row, t->n, sizeof(ROW), compare); if (c->value >= 0) c->value = table_picked(c, -1); t->last = c->value; }
 
@@ -66,18 +88,28 @@ static void window_bar(CONTROL *c, int vis, int all) {
     TABLE *t = T(c); int win = c->form ? c->form->win : 0, size = all > vis ? vis * 1000L / all : 1000, at = all > vis ? t->first * 1000L / (all - vis) : 0; if (!win) return; if (size < 1) size = 1; if (win != t->bar_win) t->bar_size = t->bar_at = -1; t->bar_win = win;
     if (size != t->bar_size) { t->bar_size = size; wind_set(win, WF_VSLSIZE, size, 0, 0, 0); } if (at != t->bar_at) { t->bar_at = at; wind_set(win, WF_VSLIDE, at, 0, 0, 0); }
 }
-static void draw(CONTROL *c, const GRECT *clip) {
-    TABLE *t = T(c); GRECT r, o, q; int high, wide, across, i, k, vis, all, x, head = app_ch + 1, lined = 1; if (!t) return; hold(c); ctl_rect(c, &o); inside(c, &r, &high, &wide, &across); all = lines_of(t, across); vis = r.h / high; fill(o.x, o.y, o.w, o.h, app_paper, 0);
-    if (!t->icons && t->ncol) { if (!PART(PT_HEAD, o.x + 1, o.y + 1, o.w - 2, head - 1, PS_FLAT) && app_face) fill(o.x + 1, o.y + 1, o.w - 2, head - 1, app_face, 0); vswr_mode(V, 2); vst_color(V, app_ink); for (x = r.x, k = 0; k < t->ncol; k++) { int w = t->col[k].width * app_cw + app_cw, last = k == t->ncol - 1; if (last && !t->col[k].right && x + w < r.x + r.w) w = r.x + r.w - x; if (x + w > r.x + r.w) w = r.x + r.w - x; if (w <= 0) break; if (PART(PT_HEAD, x, o.y + 1, w, head - 1, t->sort == k ? PS_ON : 0)) { lined = 0; vswr_mode(V, 2); vst_color(V, app_ink); } vst_effects(V, t->sort == k ? 8 : 0); text(x + app_cw / 2, o.y + 1, t->col[k].name, strlen(t->col[k].name), w - app_cw, t->col[k].right); vst_effects(V, 0); x += w; if (lined) line(x - 1, o.y + 1, x - 1, o.y + head - 1); vswr_mode(V, 2); } line(o.x, o.y + head, o.x + o.w - 1, o.y + head); }
-    q = r; if (rc_intersect(clip, &q)) {
-        vs_clip(V, 1, &q);
+/* what each row on the screen looked like when it was drawn: a sum, or 0 for "not known" */
+static unsigned long sum(const ROW *w) { unsigned long h = 5381 + w->picked * 7 + w->color; const char *p; for (p = w->text; *p; p++) h = (h << 5) + h + (*p & 255); return h ? h : 1; }
+static void forget(TABLE *t) { t->shown = 0; }
+static void remember(TABLE *t, int n, int across) { int i; t->shown = 0; if (t->icons || across != 1 || n > ROWS_SEEN) return; for (i = 0; i < n; i++) t->looks[i] = t->first + i < t->n ? sum(&t->row[t->first + i]) : 0; t->shown = n; t->shown_n = t->n; t->shown_first = t->first; }
+static int same(TABLE *t, int i) { i -= t->first; return i >= 0 && i < t->shown && t->looks[i] == sum(&t->row[t->first + i]); }
+/* the rows from the first one that can be seen; only: those that look different from the last time, on their own paper */
+static void rows(CONTROL *c, const GRECT *in, const GRECT *clip, int high, int wide, int across, int only) {
+    TABLE *t = T(c); GRECT r = *in, q = *clip; int i, x, k;
         for (i = t->first * across; i < t->n && (i / across - t->first) * high < r.h; i++) {
-            ROW *w = &t->row[i]; int y = r.y + (i / across - t->first) * high; if (y + high <= q.y || y >= q.y + q.h) continue; 
+            ROW *w = &t->row[i]; int y = r.y + (i / across - t->first) * high; if (y + high <= q.y || y >= q.y + q.h || (only && same(t, i))) continue; if (only) fill(r.x, y, r.w, high, app_paper, 0);
             if (t->icons) { IMAGE *im = w->picture ? _picture(w->picture) : NULL; int n = strcspn(w->text, "\t"); x = r.x + i % across * wide; if (im) { _image_outline(im); _image_icon(im, x + (wide - im->w) / 2, y + 2 + (32 - im->h) / 2, w->picked); } caption(w->text, n, x, y + 36, wide, t->tall ? 2 : 1, w->color, w->picked); continue; }
             if (w->picked) fill(r.x, y, r.w, high, app_pick, 0); vswr_mode(V, 2); vst_color(V, w->picked ? app_pickink : w->color ? w->color : 1);
             if (!t->ncol) { text(r.x + app_cw / 2, y, w->text, strcspn(w->text, "\t"), r.w - app_cw, 0); continue; }
             { const char *s = w->text; for (x = r.x, k = 0; k < t->ncol && x < r.x + r.w; k++) { int m = strcspn(s, "\t"), cw = t->col[k].width * app_cw, in = 0, put = -1; if (*s == 1 && m >= 3) { put = s[1] & 15; in = 2 * app_cw; } if (k == t->ncol - 1 && !t->col[k].right) cw = r.x + r.w - x - app_cw; if (cw > r.x + r.w - x - app_cw) cw = r.x + r.w - x - app_cw; if (put >= 0) { int st = s[2] & 15, left = x + app_cw / 2; fill(left, y + 1, app_cw + app_cw / 2, high - 2, 1, 0); fill(left + 1, y + 2, app_cw + app_cw / 2 - 2, high - 4, 0, 0); fill(left + 1, y + 2, app_cw + app_cw / 2 - 2, high - 4, put, st); vswr_mode(V, 2); vst_color(V, w->picked ? app_pickink : w->color ? w->color : 1); s += 3; m -= 3; } text(x + app_cw / 2 + in, y, s, m, cw - in, t->col[k].right); x += cw + app_cw; s += m; if (*s) s++; } }
         }
+}
+static void draw(CONTROL *c, const GRECT *clip) {
+    TABLE *t = T(c); GRECT r, o, q; int high, wide, across, k, vis, all, x, head = app_ch + 1, lined = 1, whole; if (!t) return; hold(c); ctl_rect(c, &o); inside(c, &r, &high, &wide, &across); all = lines_of(t, across); vis = r.h / high; fill(o.x, o.y, o.w, o.h, app_paper, 0);
+    if (!t->icons && t->ncol) { if (!PART(PT_HEAD, o.x + 1, o.y + 1, o.w - 2, head - 1, PS_FLAT) && app_face) fill(o.x + 1, o.y + 1, o.w - 2, head - 1, app_face, 0); vswr_mode(V, 2); vst_color(V, app_ink); for (x = r.x, k = 0; k < t->ncol; k++) { int w = t->col[k].width * app_cw + app_cw, last = k == t->ncol - 1; if (last && !t->col[k].right && x + w < r.x + r.w) w = r.x + r.w - x; if (x + w > r.x + r.w) w = r.x + r.w - x; if (w <= 0) break; if (PART(PT_HEAD, x, o.y + 1, w, head - 1, t->sort == k ? PS_ON : 0)) { lined = 0; vswr_mode(V, 2); vst_color(V, app_ink); } vst_effects(V, t->sort == k ? 8 : 0); text(x + app_cw / 2, o.y + 1, t->col[k].name, strlen(t->col[k].name), w - app_cw, t->col[k].right); vst_effects(V, 0); x += w; if (lined) line(x - 1, o.y + 1, x - 1, o.y + head - 1); vswr_mode(V, 2); } line(o.x, o.y + head, o.x + o.w - 1, o.y + head); }
+    whole = clip->x <= o.x && clip->y <= o.y && clip->x + clip->w >= o.x + o.w && clip->y + clip->h >= o.y + o.h; if (!whole) forget(t);          /* a part: nobody knows what the others look like */
+    q = r; if (rc_intersect(clip, &q)) {
+        vs_clip(V, 1, &q); rows(c, &r, &q, high, wide, across, 0); if (whole) remember(t, r.h / high + 1, across);
         vst_color(V, 1); vs_clip(V, 1, clip);
     }
     if (c->flags & CF_BAR) { line(o.x, o.y, o.x + o.w - 1, o.y); return; }
@@ -104,6 +136,15 @@ static void caption(const char *s, int n, int x, int y, int w, int lines, int co
         l = vqt_width(V, b, k); if (picked) fill(x + (w - l) / 2 - 2, y, l + 4, app_ch, app_pick, 0);
         vswr_mode(V, 2); vst_color(V, picked ? app_pickink : color ? color : 1); v_gtextn(V, x + (w - l) / 2, y, b, k); y += app_ch;
     }
+}
+
+/* after table_set_cell, table_color and table_pick: only the rows that look different now are drawn */
+void table_refresh(CONTROL *c) {
+    TABLE *t = T(c); FORM *f = c->form; GRECT r, q, desk; int high, wide, across; if (!t || !f || !f->win || f->iconified || _form_away(c)) return;
+    if (!t->shown || t->shown_n != t->n || t->shown_first != t->first || (glass_hook && glass_hook(GL_ON, NULL))) { ctl_redraw(c); return; }
+    inside(c, &r, &high, &wide, &across); wind_rect(0, WF_WORKXYWH, &desk); wind_update(BEG_UPDATE); graf_mouse(M_OFF, NULL);
+    for (wind_rect(f->win, WF_FIRSTXYWH, &q); q.w && q.h; wind_rect(f->win, WF_NEXTXYWH, &q)) if (rc_intersect(&desk, &q) && rc_intersect(&r, &q)) { vs_clip(V, 1, &q); _form_font(1); rows(c, &r, &q, high, wide, across, 1); _form_font(0); vs_clip(V, 0, &q); }
+    remember(t, r.h / high + 1, across); vst_color(V, 1); vswr_mode(V, 1); graf_mouse(M_ON, NULL); wind_update(END_UPDATE);
 }
 
 /* ---- the mouse and the keys ---- */

@@ -8,6 +8,8 @@ int main(int argc, char **argv) {
     if (!f || with < 0 || without < 0) { puts("usage: spform [-g] [-Llibdir] [-with=LIST] [-without=LIST] NAME.PRJ\nLIST: hints, keyboard, themes, looks, glass, svg, with commas between them. They change what the project says."); return 1; }
     e = prj_load(&p, f); strcpy(dir, f); s = strrchr(dir, '/'); if (!s) s = strrchr(dir, '\\'); if (s) s[1] = 0; else *dir = 0;
     p.with = (short)((p.with | with) & ~without); p.without = (short)((p.without | without) & ~with);
+    /* make SPIDE_CPU=68000: the version of a SpriNTtoMac program for an ST. Memory counts there: of the themes it only has the colours */
+    s = getenv("SPIDE_CPU"); if (s && !strcmp(s, "68000")) { p.with &= (short)~(OP_HINTS | OP_LOOKS | OP_GLASS | OP_SVG); p.without |= OP_HINTS | OP_LOOKS | OP_GLASS | OP_SVG; }
     if (!e) e = prj_generate(&p, dir, lib, g);
     if (e) { fprintf(stderr, "error: %s: %s\n", f, e); return 1; }
     return 0;

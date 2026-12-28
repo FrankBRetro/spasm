@@ -370,6 +370,8 @@ ctl_redraw(&main_list);
 for (i = table_picked(c, -1); i >= 0; i = table_picked(c, i)) ...
 ```
 
+After cells have changed, `table_refresh(c)` draws only the rows that look different now. In a list that is measured again and again, such as TaskMan's, that is much less work than `ctl_redraw(c)`.
+
 Money is sorted as such, also when it is written `£1,234.50`. A coloured box at the beginning of a cell shows what a row belongs to, as in the list of
 EdCounts: `strcpy(table_swatch(cell, RED, SOLID), "Food")`.
 
@@ -1371,7 +1373,7 @@ widget demo this way, and logs what it finds:
     make project PRJ=dir/NAME.PRJ WITH=keyboard,looks WITHOUT=hints
 
 In SpIDE on the Atari the same choice is in *Project > Settings*: tick or clear the parts, then *Build*. `WITH` and `WITHOUT` decide about parts of the library, whatever the project says: `hints`, `keyboard`, `themes`, `looks`, `glass`, `svg`. So one project gives a small program for an ST
-and one with all of them for SpriNTtoMac. Menu entries that need a missing part are left out. `make spide-mac` makes such a SpIDE, in `atari-mac/`.
+and one with all of them for SpriNTtoMac. Menu entries that need a missing part are left out. With `SPIDE_CPU=68000` in the environment or on the command line, as programs with a version for each processor have it, `spform` leaves out `hints`, `looks`, `glass` and `svg` by itself; the themes stay. `make spide-mac` makes such a SpIDE, in `atari-mac/`.
 
 Or use the tools by themselves:
 

@@ -76,6 +76,7 @@ void table_icon(CONTROL *c, int row, const PICTURE *picture);|Gives a row the pi
 int table_picked(CONTROL *c, int after);|Goes through the picked rows: for (i = table_picked(c, -1); i >= 0; i = table_picked(c, i)).|after=the one before, -1 for the first|=the row, -1 at the end
 void table_pick(CONTROL *c, int row, int on);|Picks a row, or not.|row=-1 for all|on=1 or 0
 void table_sort(CONTROL *c, int column, int down);|Sorts the rows, as a click on a column's head does.|down=1: the largest first
+void table_refresh(CONTROL *c);|Draws the rows that look different now, and no others: in place of ctl_redraw after cells have changed
 int table_sorted(CONTROL *c, int *down);|By which column is it sorted?|down=gets 1 if it is the other way round; or NULL|=the column from 0, or -1
 void table_view(CONTROL *c, int icons);|Shows the rows as icons or as text.|icons=1 or 0
 int table_icons(CONTROL *c);|Tells whether a table shows icons.|=1 or 0

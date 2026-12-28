@@ -14,25 +14,21 @@ _call_s344:
 	move.w	#5,_control_L444
 	move.w	#1,_control_L444+2
 	move.w	#0,_control_L444+4
-	move.l	12(a6),d0
-	ext.l	d0
-	move.w	d0,_control_L444+6
+	move.w	14(a6),_control_L444+6
 	move.w	#0,_control_L444+8
 	move.w	#21320,_control_L444+10
-	move.l	8(a6),d0
-	ext.l	d0
-	move.w	d0,_control_L444+12
+	move.w	10(a6),_control_L444+12
 	move.w	#0,_out_L544
 	move.l	#_control_L444,_pb_L644
 	move.l	16(a6),_pb_L644+4
 	move.l	20(a6),_pb_L644+8
 	move.l	#_out_L544,_pb_L644+12
 	move.l	#_out_L544+4,_pb_L644+16
-	move.l	#115,-(sp)
+	pea	115.w
 	move.l	#_pb_L644,-(sp)
 	jsr	_gemtrap
-	add.l	#8,sp
 	cmp.w	#1,_control_L444+8
+	add.l	#8,sp
 	bne	.l2
 	cmp.w	#1,_out_L544
 	bne	.l2
@@ -51,7 +47,7 @@ _shp_there:
 	link	a6,#0
 	move.l	#_none_L744,-(sp)
 	move.l	#_none_L744,-(sp)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_call_s344
 	add.l	#16,sp
@@ -63,12 +59,8 @@ _shp_begin:
 	link	a6,#0
 	movem.l	a2,-(sp)
 	move.l	8(a6),a2
-	move.l	12(a6),d0
-	ext.l	d0
-	move.w	d0,(a2)
-	move.l	16(a6),d0
-	ext.l	d0
-	move.w	d0,2(a2)
+	move.w	14(a6),(a2)
+	move.w	18(a6),2(a2)
 	move.l	#0,d0
 	move.w	d0,8(a2)
 	move.w	d0,4(a2)
@@ -87,13 +79,12 @@ _shp_draw:
 	beq	.l7
 	move.l	a2,-(sp)
 	pea	10(a2)
-	move.w	4(a2),d0
-	ext.l	d0
-	move.l	d0,-(sp)
+	move.w	4(a2),a0
+	move.l	a0,-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_call_s344
-	add.l	#16,sp
 	tst.l	d0
+	add.l	#16,sp
 	beq	.l7
 	moveq	#1,d0
 	bra	.l8
@@ -152,11 +143,10 @@ _put_s344:
 _shp_pen:
 	link	a6,#0
 	move.l	12(a6),-(sp)
-	move.l	#1,-(sp)
-	move.l	#2,-(sp)
+	pea	1.w
+	pea	2.w
 	move.l	8(a6),-(sp)
 	jsr	_put_s344
-	add.l	#16,sp
 .l15:
 	unlk	a6
 	rts
@@ -170,11 +160,10 @@ _shp_rgb:
 	swap	d0
 	ext.l	d0
 	move.l	d0,-(sp)
-	move.l	#2,-(sp)
-	move.l	#3,-(sp)
+	pea	2.w
+	pea	3.w
 	move.l	8(a6),-(sp)
 	jsr	_put_s344
-	add.l	#20,sp
 .l16:
 	unlk	a6
 	rts
@@ -182,11 +171,10 @@ _shp_rgb:
 _shp_alpha:
 	link	a6,#0
 	move.l	12(a6),-(sp)
-	move.l	#3,-(sp)
-	move.l	#2,-(sp)
+	pea	3.w
+	pea	2.w
 	move.l	8(a6),-(sp)
 	jsr	_put_s344
-	add.l	#16,sp
 .l17:
 	unlk	a6
 	rts
@@ -195,21 +183,20 @@ _shp_linear:
 	link	a6,#0
 	movem.l	a2,-(sp)
 	move.l	8(a6),a2
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	24(a6),-(sp)
 	move.l	20(a6),-(sp)
 	move.l	16(a6),-(sp)
 	move.l	12(a6),-(sp)
-	move.l	#4,-(sp)
-	move.l	#6,-(sp)
+	pea	4.w
+	pea	6.w
 	move.l	a2,-(sp)
 	jsr	_put_s344
-	add.l	#32,sp
 	move.w	4(a2),d0
 	ext.l	d0
 	add.l	#-1,d0
-	ext.l	d0
 	move.w	d0,6(a2)
+	add.l	#32,sp
 .l18:
 	movem.l	(sp)+,a2
 	unlk	a6
@@ -219,20 +206,19 @@ _shp_radial:
 	link	a6,#0
 	movem.l	a2,-(sp)
 	move.l	8(a6),a2
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	20(a6),-(sp)
 	move.l	16(a6),-(sp)
 	move.l	12(a6),-(sp)
-	move.l	#5,-(sp)
-	move.l	#5,-(sp)
+	pea	5.w
+	pea	5.w
 	move.l	a2,-(sp)
 	jsr	_put_s344
-	add.l	#28,sp
 	move.w	4(a2),d0
 	ext.l	d0
 	add.l	#-1,d0
-	ext.l	d0
 	move.w	d0,6(a2)
+	add.l	#28,sp
 .l19:
 	movem.l	(sp)+,a2
 	unlk	a6
@@ -252,16 +238,16 @@ _shp_stop:
 	move.l	d0,-(sp)
 	move.l	16(a6),-(sp)
 	move.l	12(a6),-(sp)
-	move.l	#4,-(sp)
+	pea	4.w
 	move.l	a2,-(sp)
 	jsr	_put_s344
-	add.l	#24,sp
 	move.w	6(a2),d0
 	ext.l	d0
 	lsl.l	#1,d0
 	lea	10(a2),a0
 	add.l	d0,a0
 	add.w	#1,(a0)
+	add.l	#24,sp
 .l20:
 	movem.l	(sp)+,a2
 	unlk	a6
@@ -269,11 +255,10 @@ _shp_stop:
 00_shp_fill
 _shp_fill:
 	link	a6,#0
-	move.l	#6,-(sp)
-	move.l	#1,-(sp)
+	pea	6.w
+	pea	1.w
 	move.l	8(a6),-(sp)
 	jsr	_put_s344
-	add.l	#12,sp
 .l21:
 	unlk	a6
 	rts
@@ -282,11 +267,10 @@ _shp_stroke:
 	link	a6,#0
 	move.l	16(a6),-(sp)
 	move.l	12(a6),-(sp)
-	move.l	#7,-(sp)
-	move.l	#3,-(sp)
+	pea	7.w
+	pea	3.w
 	move.l	8(a6),-(sp)
 	jsr	_put_s344
-	add.l	#20,sp
 .l22:
 	unlk	a6
 	rts
@@ -294,11 +278,10 @@ _shp_stroke:
 _shp_rule:
 	link	a6,#0
 	move.l	12(a6),-(sp)
-	move.l	#8,-(sp)
-	move.l	#2,-(sp)
+	pea	8.w
+	pea	2.w
 	move.l	8(a6),-(sp)
 	jsr	_put_s344
-	add.l	#16,sp
 .l23:
 	unlk	a6
 	rts
@@ -309,11 +292,10 @@ _shp_box:
 	move.l	20(a6),-(sp)
 	move.l	16(a6),-(sp)
 	move.l	12(a6),-(sp)
-	move.l	#10,-(sp)
-	move.l	#5,-(sp)
+	pea	10.w
+	pea	5.w
 	move.l	8(a6),-(sp)
 	jsr	_put_s344
-	add.l	#28,sp
 .l24:
 	unlk	a6
 	rts
@@ -325,11 +307,10 @@ _shp_round:
 	move.l	20(a6),-(sp)
 	move.l	16(a6),-(sp)
 	move.l	12(a6),-(sp)
-	move.l	#11,-(sp)
-	move.l	#6,-(sp)
+	pea	11.w
+	pea	6.w
 	move.l	8(a6),-(sp)
 	jsr	_put_s344
-	add.l	#32,sp
 .l25:
 	unlk	a6
 	rts
@@ -344,11 +325,10 @@ _shp_corners:
 	move.l	20(a6),-(sp)
 	move.l	16(a6),-(sp)
 	move.l	12(a6),-(sp)
-	move.l	#12,-(sp)
-	move.l	#9,-(sp)
+	pea	12.w
+	pea	9.w
 	move.l	8(a6),-(sp)
 	jsr	_put_s344
-	add.l	#44,sp
 .l26:
 	unlk	a6
 	rts
@@ -359,11 +339,10 @@ _shp_ellipse:
 	move.l	20(a6),-(sp)
 	move.l	16(a6),-(sp)
 	move.l	12(a6),-(sp)
-	move.l	#13,-(sp)
-	move.l	#5,-(sp)
+	pea	13.w
+	pea	5.w
 	move.l	8(a6),-(sp)
 	jsr	_put_s344
-	add.l	#28,sp
 .l27:
 	unlk	a6
 	rts
@@ -376,11 +355,10 @@ _shp_shadow:
 	move.l	20(a6),-(sp)
 	move.l	16(a6),-(sp)
 	move.l	12(a6),-(sp)
-	move.l	#16,-(sp)
-	move.l	#7,-(sp)
+	pea	16.w
+	pea	7.w
 	move.l	8(a6),-(sp)
 	jsr	_put_s344
-	add.l	#36,sp
 .l28:
 	unlk	a6
 	rts
@@ -408,8 +386,8 @@ _shp_svg:
 	move.l	20(a6),-(sp)
 	move.l	16(a6),-(sp)
 	move.l	12(a6),-(sp)
-	move.l	#15,-(sp)
-	move.l	#9,-(sp)
+	pea	15.w
+	pea	9.w
 	move.l	8(a6),-(sp)
 	jsr	_put_s344
 	add.l	#44,sp
@@ -422,17 +400,16 @@ _shp_path:
 	link	a6,#0
 	movem.l	a2,-(sp)
 	move.l	8(a6),a2
-	move.l	#0,-(sp)
-	move.l	#14,-(sp)
-	move.l	#2,-(sp)
+	clr.l	-(sp)
+	pea	14.w
+	pea	2.w
 	move.l	a2,-(sp)
 	jsr	_put_s344
-	add.l	#16,sp
 	move.w	4(a2),d0
 	ext.l	d0
 	add.l	#-1,d0
-	ext.l	d0
 	move.w	d0,6(a2)
+	add.l	#16,sp
 .l30:
 	movem.l	(sp)+,a2
 	unlk	a6
@@ -442,11 +419,10 @@ _shp_to:
 	link	a6,#0
 	move.l	16(a6),-(sp)
 	move.l	12(a6),-(sp)
-	move.l	#1,-(sp)
-	move.l	#3,-(sp)
+	pea	1.w
+	pea	3.w
 	move.l	8(a6),-(sp)
 	jsr	_put_s344
-	add.l	#20,sp
 .l31:
 	unlk	a6
 	rts
@@ -455,11 +431,10 @@ _shp_line:
 	link	a6,#0
 	move.l	16(a6),-(sp)
 	move.l	12(a6),-(sp)
-	move.l	#2,-(sp)
-	move.l	#3,-(sp)
+	pea	2.w
+	pea	3.w
 	move.l	8(a6),-(sp)
 	jsr	_put_s344
-	add.l	#20,sp
 .l32:
 	unlk	a6
 	rts
@@ -472,22 +447,20 @@ _shp_curve:
 	move.l	20(a6),-(sp)
 	move.l	16(a6),-(sp)
 	move.l	12(a6),-(sp)
-	move.l	#4,-(sp)
-	move.l	#7,-(sp)
+	pea	4.w
+	pea	7.w
 	move.l	8(a6),-(sp)
 	jsr	_put_s344
-	add.l	#36,sp
 .l33:
 	unlk	a6
 	rts
 00_shp_close
 _shp_close:
 	link	a6,#0
-	move.l	#0,-(sp)
-	move.l	#1,-(sp)
+	clr.l	-(sp)
+	pea	1.w
 	move.l	8(a6),-(sp)
 	jsr	_put_s344
-	add.l	#12,sp
 .l34:
 	unlk	a6
 	rts

@@ -3,17 +3,17 @@ spcc1 1102
 _bury_s706:
 	link	a6,#-12
 	movem.l	a2-a4,-(sp)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	jsr	_form_next
-	add.l	#4,sp
 	move.l	d0,a2
+	add.l	#4,sp
 	bra	.l5
 .l4:
 	move.l	a2,-(sp)
 	jsr	_form_next
-	add.l	#4,sp
 	move.l	d0,a4
 	cmp.w	#2,142(a2)
+	add.l	#4,sp
 	bne	.l6
 	tst.w	38(a2)
 	bne	.l6
@@ -22,19 +22,16 @@ _bury_s706:
 	move.l	16(a2),a3
 	move.l	a2,-(sp)
 	jsr	_form_drop
-	add.l	#4,sp
 	move.l	a3,-(sp)
 	jsr	_free
-	add.l	#4,sp
 	move.l	a2,-(sp)
 	jsr	_free
-	add.l	#4,sp
+	add.l	#12,sp
 .l6:
 .l2:
 	move.l	a4,a2
 .l5:
 	move.l	a2,d0
-	tst.l	d0
 	bne	.l4
 .l1:
 .l3:
@@ -46,12 +43,11 @@ _form_new:
 	link	a6,#-12
 	movem.l	d3/a2-a4,-(sp)
 	move.l	8(a6),a4
-	move.l	#184,-(sp)
+	pea	184.w
 	jsr	_malloc
-	add.l	#4,sp
 	move.l	d0,a3
 	move.l	a3,d0
-	tst.l	d0
+	add.l	#4,sp
 	bne	.l10
 	move.l	#0,d0
 	bra	.l9
@@ -69,14 +65,14 @@ _form_new:
 	add.l	#1,d0
 	move.l	d0,-(sp)
 	jsr	_malloc
-	add.l	#4,sp
 	move.l	d0,16(a3)
 	tst.l	16(a3)
+	add.l	#4,sp
 	bne	.l12
 	move.l	a3,-(sp)
 	jsr	_free
-	add.l	#4,sp
 	move.l	#0,d0
+	add.l	#4,sp
 	bra	.l9
 .l12:
 	move.w	14(a4),d0
@@ -86,19 +82,24 @@ _form_new:
 	move.l	16(a4),-(sp)
 	move.l	16(a3),-(sp)
 	jsr	_memcpy
-	add.l	#12,sp
 	move.l	#0,d0
 	move.w	d0,40(a3)
 	move.w	d0,52(a3)
 	move.w	d0,56(a3)
 	move.w	d0,38(a3)
-	move.l	#0,62(a3)
-	move.l	#0,66(a3)
-	move.l	#0,70(a3)
-	move.l	#0,74(a3)
-	move.l	#0,98(a3)
+	moveq	#0,d0
+	move.l	d0,62(a3)
+	moveq	#0,d0
+	move.l	d0,66(a3)
+	moveq	#0,d0
+	move.l	d0,70(a3)
+	moveq	#0,d0
+	move.l	d0,74(a3)
+	moveq	#0,d0
+	move.l	d0,98(a3)
 	move.w	#1,142(a3)
 	move.l	#0,d3
+	add.l	#12,sp
 	bra	.l14
 .l13:
 	move.l	d3,d0
@@ -110,10 +111,14 @@ _form_new:
 	add.l	d1,d0
 	move.l	d0,a2
 	and.w	#16383,10(a2)
-	move.l	#0,78(a2)
-	move.l	#0,74(a2)
-	move.l	#0,60(a2)
-	move.l	#0,34(a2)
+	moveq	#0,d0
+	move.l	d0,78(a2)
+	moveq	#0,d0
+	move.l	d0,74(a2)
+	moveq	#0,d0
+	move.l	d0,60(a2)
+	moveq	#0,d0
+	move.l	d0,34(a2)
 	move.w	#0,44(a2)
 	move.w	#0,42(a2)
 .l8:
@@ -128,16 +133,15 @@ _form_new:
 	move.l	#_bury_s706,__bury
 	move.l	a3,-(sp)
 	jsr	_form_add
-	add.l	#4,sp
 	tst.l	d0
+	add.l	#4,sp
 	bne	.l15
 	move.l	16(a3),-(sp)
 	jsr	_free
-	add.l	#4,sp
 	move.l	a3,-(sp)
 	jsr	_free
-	add.l	#4,sp
 	move.l	#0,d0
+	add.l	#8,sp
 	bra	.l9
 .l15:
 	move.l	a3,d0

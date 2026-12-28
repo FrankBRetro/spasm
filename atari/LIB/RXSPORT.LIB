@@ -6,7 +6,6 @@ _command_s340:
 	move.l	12(a6),a3
 	move.l	a3,-(sp)
 	jsr	_strlen
-	add.l	#4,sp
 	move.l	d0,-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_strlen
@@ -16,10 +15,9 @@ _command_s340:
 	add.l	#2,d0
 	move.l	d0,-(sp)
 	jsr	_malloc
-	add.l	#4,sp
 	move.l	d0,a2
 	move.l	a2,d0
-	tst.l	d0
+	add.l	#8,sp
 	bne	.l2
 	move.l	#S340_1,-(sp)
 	jsr	_strex_fail
@@ -29,35 +27,31 @@ _command_s340:
 	move.l	8(a6),-(sp)
 	move.l	a2,-(sp)
 	jsr	_strcpy
-	add.l	#8,sp
 	tst.b	(a3)
+	add.l	#8,sp
 	beq	.l3
 	move.l	#S340_2,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strcat
-	add.l	#8,sp
 	move.l	a3,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strcat
-	add.l	#8,sp
+	add.l	#16,sp
 .l3:
-	move.l	#12,-(sp)
-	move.l	#0,-(sp)
+	pea	12.w
+	clr.l	-(sp)
 	pea	-12(a6)
 	jsr	_memset
-	add.l	#12,sp
 	pea	-12(a6)
 	move.l	a2,-(sp)
 	move.l	_owner_s340,-(sp)
-	move.l	_handler_s340,d0
-	move.l	d0,a0
+	move.l	_handler_s340,a0
 	jsr	(a0)
-	add.l	#12,sp
 	move.l	d0,-20(a6)
 	move.l	a2,-(sp)
 	jsr	_free
-	add.l	#4,sp
 	move.l	-20(a6),d0
+	add.l	#28,sp
 .l1:
 	movem.l	(sp)+,a2-a3
 	unlk	a6
@@ -75,8 +69,8 @@ _rxs_open:
 	move.l	#_command_s340,-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_strex_open
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#8,sp
 	beq	.l5
 	move.l	#_handler_s340,d0
 	bra	.l6
@@ -109,10 +103,11 @@ _rxs_name:
 S340_3:	dc.b	0
 00_rxs_available
 _rxs_available:
-	move.l	#1,-(sp)
+	pea	1.w
 	jsr	_aes_info
+	moveq	#1,d1
+	cmp.l	d1,d0
 	add.l	#4,sp
-	cmp.l	#1,d0
 	beq	.l12
 	moveq	#1,d0
 	bra	.l13
@@ -134,16 +129,14 @@ _rxs_set_result:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	tst.l	d0
 	beq	.l15
 	move.l	d3,d0
 	add.l	#1,d0
 	move.l	d0,-(sp)
 	jsr	_malloc
-	add.l	#4,sp
 	move.l	d0,a2
 	move.l	a2,d0
-	tst.l	d0
+	add.l	#4,sp
 	bne	.l16
 	move.l	#0,d0
 	bra	.l14
@@ -152,24 +145,22 @@ _rxs_set_result:
 	move.l	a3,-(sp)
 	move.l	a2,-(sp)
 	jsr	_memcpy
-	add.l	#12,sp
 	move.l	d3,d0
 	lea	(a2),a0
 	add.l	d0,a0
 	move.b	#0,(a0)
 	move.l	a2,-(sp)
 	jsr	_strex_result
-	add.l	#4,sp
 	move.l	a2,-(sp)
 	jsr	_free
-	add.l	#4,sp
 	move.l	#1,d0
+	add.l	#20,sp
 	bra	.l14
 .l15:
 	move.l	a3,-(sp)
 	jsr	_strex_result
-	add.l	#4,sp
 	move.l	#1,d0
+	add.l	#4,sp
 .l14:
 	movem.l	(sp)+,d3/a2-a3
 	unlk	a6
@@ -198,8 +189,8 @@ _rxs_reply:
 	move.l	16(a6),-(sp)
 	move.l	12(a6),-(sp)
 	jsr	_strex_answer
-	add.l	#12,sp
 	move.l	#1,d0
+	add.l	#12,sp
 .l18:
 	unlk	a6
 	rts

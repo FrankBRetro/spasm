@@ -4,42 +4,41 @@ _file_read:
 	link	a6,#-12
 	movem.l	d3-d4/a2-a3,-(sp)
 	move.l	12(a6),a3
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_Fopen
-	add.l	#8,sp
 	move.l	d0,d4
 	move.l	#0,a2
 	move.l	a3,d0
-	tst.l	d0
+	add.l	#8,sp
 	beq	.l2
-	move.l	#0,(a3)
+	moveq	#0,d0
+	move.l	d0,(a3)
 .l2:
 	tst.l	d4
 	bge	.l3
 	move.l	#0,d0
 	bra	.l1
 .l3:
-	move.l	#2,-(sp)
+	pea	2.w
 	move.l	d4,-(sp)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	jsr	_Fseek
-	add.l	#12,sp
 	move.l	d0,d3
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	d4,-(sp)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	jsr	_Fseek
-	add.l	#12,sp
 	tst.l	d3
+	add.l	#24,sp
 	blt	.l4
 	move.l	d3,d0
 	add.l	#1,d0
 	move.l	d0,-(sp)
 	jsr	_malloc
-	add.l	#4,sp
 	move.l	d0,a2
 	tst.l	d0
+	add.l	#4,sp
 	beq	.l4
 	tst.l	d3
 	beq	.l5
@@ -47,13 +46,13 @@ _file_read:
 	move.l	d3,-(sp)
 	move.l	d4,-(sp)
 	jsr	_Fread
-	add.l	#12,sp
 	cmp.l	d3,d0
+	add.l	#12,sp
 	beq	.l5
 	move.l	a2,-(sp)
 	jsr	_free
-	add.l	#4,sp
 	move.l	#0,a2
+	add.l	#4,sp
 	bra	.l6
 .l5:
 	move.l	d3,d0
@@ -61,7 +60,6 @@ _file_read:
 	add.l	d0,a0
 	move.b	#0,(a0)
 	move.l	a3,d0
-	tst.l	d0
 	beq	.l7
 	move.l	d3,(a3)
 .l7:
@@ -69,8 +67,8 @@ _file_read:
 .l4:
 	move.l	d4,-(sp)
 	jsr	_Fclose
-	add.l	#4,sp
 	move.l	a2,d0
+	add.l	#4,sp
 .l1:
 	movem.l	(sp)+,d3-d4/a2-a3
 	unlk	a6
@@ -79,20 +77,20 @@ _file_read:
 _file_exists:
 	link	a6,#-4
 	movem.l	d3,-(sp)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_Fopen
-	add.l	#8,sp
 	move.l	d0,d3
 	tst.l	d3
+	add.l	#8,sp
 	bge	.l9
 	move.l	#0,d0
 	bra	.l8
 .l9:
 	move.l	d3,-(sp)
 	jsr	_Fclose
-	add.l	#4,sp
 	move.l	#1,d0
+	add.l	#4,sp
 .l8:
 	movem.l	(sp)+,d3
 	unlk	a6
@@ -106,8 +104,9 @@ _file_write:
 	move.l	a4,a3
 	move.l	a4,-(sp)
 	jsr	_strlen
+	moveq	#126,d1
+	cmp.l	d1,d0
 	add.l	#4,sp
-	cmp.l	#126,d0
 	bls	.l13
 	move.l	#0,d0
 	bra	.l12
@@ -143,7 +142,6 @@ _file_write:
 	move.l	a4,-(sp)
 	pea	-140(a6)
 	jsr	_memcpy
-	add.l	#12,sp
 	move.l	#S104_1,-(sp)
 	move.l	a3,d0
 	sub.l	a4,d0
@@ -154,13 +152,12 @@ _file_write:
 	add.l	d1,d0
 	move.l	d0,-(sp)
 	jsr	_strcpy
-	add.l	#8,sp
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	pea	-140(a6)
 	jsr	_Fcreate
-	add.l	#8,sp
 	move.l	d0,d4
 	tst.l	d4
+	add.l	#28,sp
 	bge	.l19
 	move.l	#0,d0
 	bra	.l12
@@ -171,8 +168,8 @@ _file_write:
 	move.l	d5,-(sp)
 	move.l	d4,-(sp)
 	jsr	_Fwrite
-	add.l	#12,sp
 	cmp.l	d5,d0
+	add.l	#12,sp
 	bne	.l20
 .l22:
 	moveq	#1,d0
@@ -182,8 +179,8 @@ _file_write:
 	move.l	d0,d3
 	move.l	d4,-(sp)
 	jsr	_Fclose
-	add.l	#4,sp
 	tst.l	d0
+	add.l	#4,sp
 	bge	.l23
 	move.l	#0,d3
 .l23:
@@ -191,13 +188,13 @@ _file_write:
 	beq	.l24
 	move.l	a4,-(sp)
 	jsr	_file_exists
-	add.l	#4,sp
 	tst.l	d0
+	add.l	#4,sp
 	beq	.l24
 	move.l	a4,-(sp)
 	jsr	_Fdelete
-	add.l	#4,sp
 	tst.l	d0
+	add.l	#4,sp
 	bge	.l24
 	move.l	#0,d3
 .l24:
@@ -205,10 +202,10 @@ _file_write:
 	beq	.l25
 	move.l	a4,-(sp)
 	pea	-140(a6)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	jsr	_Frename
-	add.l	#12,sp
 	tst.l	d0
+	add.l	#12,sp
 	bge	.l25
 	move.l	#0,d0
 	bra	.l12
@@ -235,18 +232,15 @@ _load_s104:
 	bra	.l29
 .l30:
 	jsr	_Dgetdrv
-	add.l	#65,d0
-	ext.w	d0
-	ext.l	d0
+	moveq	#65,d1
+	add.l	d1,d0
 	move.b	d0,_file_s104
 	move.b	#58,_file_s104+1
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	#_file_s104+2,-(sp)
 	jsr	_Dgetpath
-	add.l	#8,sp
 	move.l	#_file_s104,-(sp)
 	jsr	_strlen
-	add.l	#4,sp
 	move.l	d0,d4
 	move.l	d4,d0
 	add.l	#-1,d0
@@ -255,7 +249,9 @@ _load_s104:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	cmp.l	#92,d0
+	moveq	#92,d1
+	cmp.l	d1,d0
+	add.l	#12,sp
 	beq	.l31
 	move.l	d4,d0
 	add.l	#1,d4
@@ -282,7 +278,8 @@ _load_s104:
 .l28:
 	add.l	#1,d3
 .l33:
-	cmp.l	#8,d3
+	moveq	#8,d0
+	cmp.l	d0,d3
 	bge	.l34
 	move.l	d3,d0
 	lea	__prog_name,a0
@@ -290,7 +287,6 @@ _load_s104:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	tst.l	d0
 	bne	.l32
 .l34:
 .l27:
@@ -299,19 +295,18 @@ _load_s104:
 	add.l	d4,d0
 	move.l	d0,-(sp)
 	jsr	_strcpy
-	add.l	#8,sp
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	#_file_s104,-(sp)
 	jsr	_file_read
-	add.l	#8,sp
 	move.l	d0,_all_s104
 	tst.l	_all_s104
+	add.l	#16,sp
 	bne	.l35
-	move.l	#1,-(sp)
-	move.l	#1,-(sp)
+	pea	1.w
+	pea	1.w
 	jsr	_calloc
-	add.l	#8,sp
 	move.l	d0,_all_s104
+	add.l	#8,sp
 .l35:
 .l29:
 	movem.l	(sp)+,d3-d4
@@ -326,18 +321,18 @@ _find_s104:
 	move.l	8(a6),a3
 	move.l	a3,-(sp)
 	jsr	_strlen
-	add.l	#4,sp
 	move.l	d0,d3
 	jsr	_load_s104
 	move.l	_all_s104,a2
+	add.l	#4,sp
 	bra	.l40
 .l39:
 	move.l	d3,-(sp)
 	move.l	a3,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strncmp
-	add.l	#12,sp
 	tst.l	d0
+	add.l	#12,sp
 	bne	.l41
 	move.l	d3,d0
 	lea	(a2),a0
@@ -345,25 +340,24 @@ _find_s104:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	cmp.l	#61,d0
+	moveq	#61,d1
+	cmp.l	d1,d0
 	bne	.l41
 	move.l	a2,d0
 	bra	.l38
 .l41:
-	move.l	#10,-(sp)
+	pea	10.w
 	move.l	a2,-(sp)
 	jsr	_strchr
-	add.l	#8,sp
 	move.l	d0,a2
 	move.l	a2,d0
-	tst.l	d0
+	add.l	#8,sp
 	beq	.l42
 	add.l	#1,a2
 .l42:
 .l37:
 .l40:
 	move.l	a2,d0
-	tst.l	d0
 	beq	.l43
 	tst.b	(a2)
 	bne	.l39
@@ -386,17 +380,17 @@ _setting_text:
 	movem.l	d3/a2-a3,-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_find_s104
-	add.l	#4,sp
 	move.l	d0,a2
 	move.l	a2,d0
-	tst.l	d0
+	add.l	#4,sp
 	bne	.l45
 	move.l	12(a6),d0
 	bra	.l44
 .l45:
 	move.l	_at_L304,d0
 	add.l	#1,_at_L304
-	and.l	#3,d0
+	moveq	#3,d1
+	and.l	d1,d0
 	move.l	#200,d1
 	jsr	__mulsi
 	move.l	#_ring_L204,d1
@@ -404,15 +398,14 @@ _setting_text:
 	move.l	d0,a3
 	move.l	8(a6),-(sp)
 	jsr	_strlen
-	add.l	#4,sp
 	add.l	#1,d0
 	add.l	d0,a2
 	move.l	#S104_3,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strcspn
-	add.l	#8,sp
 	move.l	d0,d3
 	cmp.l	#199,d3
+	add.l	#12,sp
 	ble	.l46
 	move.l	#199,d3
 .l46:
@@ -420,12 +413,12 @@ _setting_text:
 	move.l	a2,-(sp)
 	move.l	a3,-(sp)
 	jsr	_memcpy
-	add.l	#12,sp
 	move.l	d3,d0
 	lea	(a3),a0
 	add.l	d0,a0
 	move.b	#0,(a0)
 	move.l	a3,d0
+	add.l	#12,sp
 .l44:
 	movem.l	(sp)+,d3/a2-a3
 	unlk	a6
@@ -436,13 +429,12 @@ S104_3:	dc.b	13,10,0
 _setting_number:
 	link	a6,#-4
 	movem.l	a2,-(sp)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_setting_text
-	add.l	#8,sp
 	move.l	d0,a2
 	move.l	a2,d0
-	tst.l	d0
+	add.l	#8,sp
 	beq	.l48
 	tst.b	(a2)
 	beq	.l48
@@ -465,14 +457,13 @@ _set_setting_text:
 	move.l	8(a6),a4
 	move.l	a4,-(sp)
 	jsr	_find_s104
-	add.l	#4,sp
 	move.l	d0,a3
 	move.l	#S104_3,-(sp)
 	move.l	d5,-(sp)
 	jsr	_strcspn
-	add.l	#8,sp
 	move.l	d0,d4
 	tst.l	_all_s104
+	add.l	#12,sp
 	bne	.l51
 	move.l	#0,d0
 	bra	.l50
@@ -482,7 +473,6 @@ _set_setting_text:
 	move.l	#199,d4
 .l52:
 	move.l	a3,d0
-	tst.l	d0
 	beq	.l53
 	move.l	#S104_3,-(sp)
 	move.l	a4,-(sp)
@@ -493,8 +483,8 @@ _set_setting_text:
 	add.l	#1,d0
 	move.l	d0,-(sp)
 	jsr	_strcspn
-	add.l	#8,sp
 	cmp.l	d4,d0
+	add.l	#8,sp
 	bne	.l53
 	move.l	d4,-(sp)
 	move.l	d5,-(sp)
@@ -506,16 +496,15 @@ _set_setting_text:
 	add.l	#1,d0
 	move.l	d0,-(sp)
 	jsr	_strncmp
-	add.l	#12,sp
 	tst.l	d0
+	add.l	#12,sp
 	bne	.l53
 	move.l	#1,d0
 	bra	.l50
 .l53:
 	move.l	a3,d0
-	tst.l	d0
 	beq	.l54
-	move.l	#10,-(sp)
+	pea	10.w
 	move.l	a3,-(sp)
 	jsr	_strchr
 	add.l	#8,sp
@@ -525,20 +514,18 @@ _set_setting_text:
 .l55:
 	move.l	d0,a5
 	move.l	a3,d0
-	tst.l	d0
 	bne	.l56
 	move.l	_all_s104,-(sp)
 	jsr	_strlen
-	add.l	#4,sp
 	move.l	_all_s104,d1
 	add.l	d1,d0
 	move.l	d0,a3
+	add.l	#4,sp
 .l56:
 	move.l	a3,d0
 	sub.l	_all_s104,d0
 	move.l	d0,d6
 	move.l	a5,d0
-	tst.l	d0
 	beq	.l57
 	move.l	a5,d0
 	add.l	#1,d0
@@ -546,14 +533,13 @@ _set_setting_text:
 .l57:
 	move.l	a3,-(sp)
 	jsr	_strlen
-	add.l	#4,sp
 	move.l	a3,d1
 	add.l	d1,d0
+	add.l	#4,sp
 .l58:
 	move.l	d0,a5
 	move.l	a4,-(sp)
 	jsr	_strlen
-	add.l	#4,sp
 	move.l	d0,-(sp)
 	move.l	_all_s104,-(sp)
 	jsr	_strlen
@@ -564,10 +550,9 @@ _set_setting_text:
 	add.l	#6,d0
 	move.l	d0,-(sp)
 	jsr	_malloc
-	add.l	#4,sp
 	move.l	d0,a2
 	move.l	a2,d0
-	tst.l	d0
+	add.l	#8,sp
 	bne	.l59
 	move.l	#0,d0
 	bra	.l50
@@ -576,9 +561,9 @@ _set_setting_text:
 	move.l	_all_s104,-(sp)
 	move.l	a2,-(sp)
 	jsr	_memcpy
-	add.l	#12,sp
 	move.l	d6,d3
 	tst.l	d3
+	add.l	#12,sp
 	beq	.l60
 	move.l	d3,d0
 	add.l	#-1,d0
@@ -587,7 +572,8 @@ _set_setting_text:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	cmp.l	#10,d0
+	moveq	#10,d1
+	cmp.l	d1,d0
 	beq	.l60
 	move.l	d3,d0
 	add.l	#1,d3
@@ -605,10 +591,8 @@ _set_setting_text:
 	add.l	d3,d0
 	move.l	d0,-(sp)
 	jsr	_strcpy
-	add.l	#8,sp
 	move.l	a4,-(sp)
 	jsr	_strlen
-	add.l	#4,sp
 	add.l	d0,d3
 	move.l	d3,d0
 	add.l	#1,d3
@@ -621,7 +605,6 @@ _set_setting_text:
 	add.l	d3,d0
 	move.l	d0,-(sp)
 	jsr	_memcpy
-	add.l	#12,sp
 	move.l	d4,d0
 	add.l	d0,d3
 	move.l	d3,d0
@@ -639,19 +622,16 @@ _set_setting_text:
 	add.l	d3,d0
 	move.l	d0,-(sp)
 	jsr	_strcpy
-	add.l	#8,sp
 	move.l	_all_s104,-(sp)
 	jsr	_free
-	add.l	#4,sp
 	move.l	a2,_all_s104
 	move.l	_all_s104,-(sp)
 	jsr	_strlen
-	add.l	#4,sp
 	move.l	d0,-(sp)
 	move.l	_all_s104,-(sp)
 	move.l	#_file_s104,-(sp)
 	jsr	_file_write
-	add.l	#12,sp
+	add.l	#52,sp
 .l50:
 	movem.l	(sp)+,d3-d6/a2-a5
 	unlk	a6
@@ -663,11 +643,10 @@ _set_setting_number:
 	move.l	#S104_4,-(sp)
 	pea	-14(a6)
 	jsr	_sprintf
-	add.l	#12,sp
 	pea	-14(a6)
 	move.l	8(a6),-(sp)
 	jsr	_set_setting_text
-	add.l	#8,sp
+	add.l	#20,sp
 .l61:
 	unlk	a6
 	rts

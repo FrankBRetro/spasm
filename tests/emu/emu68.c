@@ -306,5 +306,6 @@ int main(int argc, char **argv) {
     fs_init(); nat_init();
     if (getenv("EMU_PROF")) prof = calloc(0x200000, 4);
     int32_t rc = pexec(0, prog, cmd, 0); fflush(stdout); if (nth) printf("THREADS %d still run\n", nth); fs_done(); gem_done(); if (rc < 0) { fprintf(stderr, "can't run %s: error %d\n", prog, rc); return 97; } if (prof) { FILE *f = fopen(getenv("EMU_PROF"), "w"); for (uint32_t k = 0; k < 0x200000; k++) if (prof[k]) fprintf(f, "%x %u\n", k * 2, prof[k]); fclose(f); }
+    if (getenv("EMU_AES")) { extern long aes_n[256]; long all = 0; for (int i = 0; i < 256; i++) { all += aes_n[i]; if (aes_n[i]) fprintf(stderr, "%d:%ld ", i, aes_n[i]); } fprintf(stderr, "= %ld AES calls\n", all); }
     if (getenv("EMU_STEPS")) fprintf(stderr, "%llu instructions\n", (unsigned long long)steps); return rc & 255;
 }

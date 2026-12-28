@@ -6,7 +6,6 @@ _b_readfile:
 	move.l	8(a6),a2
 	pea	-4(a6)
 	move.l	a2,d0
-	tst.l	d0
 	beq	.l2
 	move.l	a2,d0
 	bra	.l3
@@ -15,13 +14,11 @@ _b_readfile:
 .l3:
 	move.l	d0,-(sp)
 	jsr	_file_read
-	add.l	#8,sp
 	move.l	d0,a3
 	move.l	a3,d0
-	tst.l	d0
+	add.l	#8,sp
 	bne	.l4
 	move.l	a2,d0
-	tst.l	d0
 	beq	.l5
 	move.l	a2,d0
 	bra	.l6
@@ -32,16 +29,15 @@ _b_readfile:
 	move.l	#S636_3,-(sp)
 	pea	-192(a6)
 	jsr	_sprintf
-	add.l	#12,sp
 	pea	-192(a6)
 	jsr	_b_error
-	add.l	#4,sp
+	add.l	#16,sp
 .l4:
 	move.l	-4(a6),-(sp)
 	jsr	_b_space
-	add.l	#4,sp
 	move.l	d0,a4
 	tst.l	-4(a6)
+	add.l	#4,sp
 	beq	.l7
 	move.l	-4(a6),-(sp)
 	move.l	a3,-(sp)
@@ -51,8 +47,8 @@ _b_readfile:
 .l7:
 	move.l	a3,-(sp)
 	jsr	_free
-	add.l	#4,sp
 	move.l	a4,d0
+	add.l	#4,sp
 .l1:
 	movem.l	(sp)+,a2-a4
 	unlk	a6
@@ -72,10 +68,8 @@ _b_writefile:
 	move.l	8(a6),a2
 	move.l	a3,-(sp)
 	jsr	_b_length
-	add.l	#4,sp
 	move.l	d0,-(sp)
 	move.l	a3,d0
-	tst.l	d0
 	beq	.l10
 	move.l	a3,d0
 	bra	.l11
@@ -84,7 +78,6 @@ _b_writefile:
 .l11:
 	move.l	d0,-(sp)
 	move.l	a2,d0
-	tst.l	d0
 	beq	.l12
 	move.l	a2,d0
 	bra	.l13
@@ -93,11 +86,10 @@ _b_writefile:
 .l13:
 	move.l	d0,-(sp)
 	jsr	_file_write
-	add.l	#12,sp
 	tst.l	d0
+	add.l	#16,sp
 	bne	.l9
 	move.l	a2,d0
-	tst.l	d0
 	beq	.l14
 	move.l	a2,d0
 	bra	.l15
@@ -108,10 +100,9 @@ _b_writefile:
 	move.l	#S636_4,-(sp)
 	pea	-180(a6)
 	jsr	_sprintf
-	add.l	#12,sp
 	pea	-180(a6)
 	jsr	_b_error
-	add.l	#4,sp
+	add.l	#16,sp
 .l9:
 .l8:
 	movem.l	(sp)+,a2-a3
@@ -124,7 +115,7 @@ S636_4:	dc.b	99,97,110,39,116,32,119,114,105,116,101,32,116,104,101,32
 _b_setting:
 	link	a6,#-4
 	movem.l	a2,-(sp)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	tst.l	8(a6)
 	beq	.l17
 	move.l	8(a6),d0
@@ -134,10 +125,9 @@ _b_setting:
 .l18:
 	move.l	d0,-(sp)
 	jsr	_setting_text
-	add.l	#8,sp
 	move.l	d0,a2
 	move.l	a2,d0
-	tst.l	d0
+	add.l	#8,sp
 	beq	.l19
 	move.l	a2,d0
 	bra	.l20

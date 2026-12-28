@@ -62,27 +62,26 @@ __date_name:
 	sub.l	#1,d3
 	tst.l	d0
 	ble	.l11
-	move.l	#59,-(sp)
+	pea	59.w
 	move.l	a2,-(sp)
 	jsr	_strchr
-	add.l	#8,sp
 	move.l	d0,a2
 	tst.l	d0
+	add.l	#8,sp
 	bne	.l9
 .l11:
 .l4:
 	move.l	a2,d0
-	tst.l	d0
 	bne	.l12
 	move.l	#S1044_3,a2
 .l12:
 	move.l	#S1044_4,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strcspn
-	add.l	#8,sp
 	move.l	16(a6),a0
 	move.l	d0,(a0)
 	move.l	a2,d0
+	add.l	#8,sp
 .l6:
 	movem.l	(sp)+,d3/a2
 	unlk	a6
@@ -121,19 +120,17 @@ _date_make:
 	movem.l	d3-d6,-(sp)
 	move.l	12(a6),d3
 	move.l	8(a6),d4
-	move.l	#12,-(sp)
+	pea	12.w
 	move.l	d3,d0
 	add.l	#-1,d0
 	move.l	d0,-(sp)
 	jsr	_down_s1044
-	add.l	#8,sp
 	add.l	d0,d4
-	move.l	#12,-(sp)
+	pea	12.w
 	move.l	d3,d0
 	add.l	#-1,d0
 	move.l	d0,-(sp)
 	jsr	_down_s1044
-	add.l	#8,sp
 	move.l	d0,d1
 	lsl.l	#1,d0
 	add.l	d1,d0
@@ -145,14 +142,15 @@ _date_make:
 	sub.l	d1,d0
 	add.l	#1,d0
 	move.l	d0,d3
-	cmp.l	#2,d3
+	moveq	#2,d0
+	cmp.l	d0,d3
+	add.l	#16,sp
 	bgt	.l17
 	sub.l	#1,d4
 .l17:
-	move.l	#400,-(sp)
+	pea	400.w
 	move.l	d4,-(sp)
 	jsr	_down_s1044
-	add.l	#8,sp
 	move.l	d0,d6
 	move.l	d6,d0
 	move.l	#400,d1
@@ -162,14 +160,17 @@ _date_make:
 	move.l	(sp)+,d1
 	sub.l	d1,d0
 	move.l	d0,d5
-	cmp.l	#2,d3
+	moveq	#2,d0
+	cmp.l	d0,d3
+	add.l	#8,sp
 	ble	.l18
 	move.l	d3,d0
 	add.l	#-3,d0
 	bra	.l19
 .l18:
 	move.l	d3,d0
-	add.l	#9,d0
+	moveq	#9,d1
+	add.l	d1,d0
 .l19:
 	move.l	#153,d1
 	jsr	__mulsi
@@ -216,7 +217,6 @@ _date_split:
 	move.l	#146097,-(sp)
 	move.l	d6,-(sp)
 	jsr	_down_s1044
-	add.l	#8,sp
 	move.l	d0,-4(a6)
 	move.l	-4(a6),d0
 	move.l	#146097,d1
@@ -277,6 +277,7 @@ _date_split:
 	jsr	__divsi
 	move.l	d0,d3
 	tst.l	20(a6)
+	add.l	#8,sp
 	beq	.l21
 	move.l	d3,d0
 	move.l	#153,d1
@@ -292,14 +293,16 @@ _date_split:
 	move.l	20(a6),a0
 	move.l	d0,(a0)
 .l21:
-	cmp.l	#10,d3
+	moveq	#10,d0
+	cmp.l	d0,d3
 	bge	.l22
 	move.l	d3,d0
 	add.l	#3,d0
 	bra	.l23
 .l22:
 	move.l	d3,d0
-	add.l	#-9,d0
+	moveq	#-9,d1
+	add.l	d1,d0
 .l23:
 	move.l	d0,d3
 	tst.l	16(a6)
@@ -310,7 +313,8 @@ _date_split:
 .l24:
 	tst.l	12(a6)
 	beq	.l25
-	cmp.l	#2,d3
+	moveq	#2,d0
+	cmp.l	d0,d3
 	bgt	.l26
 	moveq	#1,d0
 	bra	.l27
@@ -334,12 +338,11 @@ _date_split:
 00_date_weekday
 _date_weekday:
 	link	a6,#0
-	move.l	#7,-(sp)
+	pea	7.w
 	move.l	8(a6),d0
 	add.l	#3,d0
 	move.l	d0,-(sp)
 	jsr	_down_s1044
-	add.l	#8,sp
 	move.l	d0,d1
 	lsl.l	#3,d0
 	sub.l	d1,d0
@@ -348,6 +351,7 @@ _date_weekday:
 	add.l	#3,d0
 	move.l	(sp)+,d1
 	sub.l	d1,d0
+	add.l	#8,sp
 .l28:
 	unlk	a6
 	rts
@@ -357,24 +361,21 @@ _date_week:
 	movem.l	d3,-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_date_weekday
-	add.l	#4,sp
 	move.l	d0,-(sp)
 	move.l	8(a6),d0
 	move.l	(sp)+,d1
 	sub.l	d1,d0
 	add.l	#3,d0
 	move.l	d0,d3
-	move.l	#0,-(sp)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
+	clr.l	-(sp)
 	pea	-4(a6)
 	move.l	d3,-(sp)
 	jsr	_date_split
-	add.l	#16,sp
-	move.l	#1,-(sp)
-	move.l	#1,-(sp)
+	pea	1.w
+	pea	1.w
 	move.l	-4(a6),-(sp)
 	jsr	_date_make
-	add.l	#12,sp
 	move.l	d0,-(sp)
 	move.l	d3,d0
 	move.l	(sp)+,d1
@@ -382,6 +383,7 @@ _date_week:
 	move.l	#7,d1
 	jsr	__divsi
 	add.l	#1,d0
+	add.l	#32,sp
 .l29:
 	movem.l	(sp)+,d3
 	unlk	a6
@@ -389,13 +391,12 @@ _date_week:
 00_date_month_length
 _date_month_length:
 	link	a6,#0
-	move.l	#1,-(sp)
+	pea	1.w
 	move.l	12(a6),-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_date_make
-	add.l	#12,sp
 	move.l	d0,-(sp)
-	move.l	#1,-(sp)
+	pea	1.w
 	move.l	12(a6),d0
 	add.l	#1,d0
 	move.l	d0,-(sp)
@@ -404,6 +405,7 @@ _date_month_length:
 	add.l	#12,sp
 	move.l	(sp)+,d1
 	sub.l	d1,d0
+	add.l	#12,sp
 .l30:
 	unlk	a6
 	rts
@@ -416,28 +418,25 @@ _date_add_months:
 	pea	-4(a6)
 	move.l	8(a6),-(sp)
 	jsr	_date_split
-	add.l	#16,sp
-	move.l	#1,-(sp)
+	pea	1.w
 	move.l	-8(a6),d0
 	add.l	12(a6),d0
 	move.l	d0,-(sp)
 	move.l	-4(a6),-(sp)
 	jsr	_date_make
-	add.l	#12,sp
 	move.l	d0,d3
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	pea	-8(a6)
 	pea	-4(a6)
 	move.l	d3,-(sp)
 	jsr	_date_split
-	add.l	#16,sp
 	move.l	-8(a6),-(sp)
 	move.l	-4(a6),-(sp)
 	jsr	_date_month_length
-	add.l	#8,sp
 	move.l	d0,d4
 	move.l	-12(a6),d0
 	cmp.l	d4,d0
+	add.l	#52,sp
 	ble	.l32
 	move.l	d4,d0
 	bra	.l33
@@ -458,16 +457,19 @@ _date_today:
 	jsr	_Tgetdate
 	move.l	d0,d3
 	move.l	d3,d0
-	and.l	#31,d0
+	moveq	#31,d1
+	and.l	d1,d0
 	move.l	d0,-(sp)
 	move.l	d3,d0
 	asr.l	#5,d0
-	and.l	#15,d0
+	moveq	#15,d1
+	and.l	d1,d0
 	move.l	d0,-(sp)
 	move.l	d3,d0
 	asr.l	#8,d0
 	asr.l	#1,d0
-	and.l	#127,d0
+	moveq	#127,d1
+	and.l	d1,d0
 	add.l	#1980,d0
 	move.l	d0,-(sp)
 	jsr	_date_make
@@ -483,12 +485,14 @@ _time_now:
 	jsr	_Tgettime
 	move.l	d0,d3
 	move.l	d3,d0
-	and.l	#31,d0
+	moveq	#31,d1
+	and.l	d1,d0
 	lsl.l	#1,d0
 	move.l	d0,-(sp)
 	move.l	d3,d0
 	asr.l	#5,d0
-	and.l	#63,d0
+	moveq	#63,d1
+	and.l	d1,d0
 	move.l	d0,d1
 	lsl.l	#4,d0
 	sub.l	d1,d0
@@ -497,7 +501,8 @@ _time_now:
 	move.l	d3,d0
 	asr.l	#8,d0
 	asr.l	#3,d0
-	and.l	#31,d0
+	moveq	#31,d1
+	and.l	d1,d0
 	move.l	#3600,d1
 	jsr	__mulsi
 	move.l	(sp)+,d1
@@ -533,8 +538,8 @@ _date_parse:
 	add.l	d0,a0
 	moveq	#0,d0
 	move.b	(a0),d0
-	and.l	#4,d0
-	tst.l	d0
+	moveq	#4,d1
+	and.l	d1,d0
 	bne	.l49
 	move.l	#-2147483648,d0
 	bra	.l44
@@ -562,7 +567,8 @@ _date_parse:
 	lsl.l	#1,d0
 	move.l	(sp)+,d1
 	add.l	d1,d0
-	add.l	#-48,d0
+	moveq	#-48,d1
+	add.l	d1,d0
 	move.l	d0,-(sp)
 	move.l	d3,d0
 	lsl.l	#2,d0
@@ -581,22 +587,25 @@ _date_parse:
 	add.l	d0,a0
 	moveq	#0,d0
 	move.b	(a0),d0
-	and.l	#4,d0
-	tst.l	d0
+	moveq	#4,d1
+	and.l	d1,d0
 	beq	.l52
-	cmp.l	#5,d4
+	moveq	#5,d0
+	cmp.l	d0,d4
 	blt	.l50
 .l52:
 .l40:
 	tst.l	d3
 	bne	.l53
-	cmp.l	#2,d4
+	moveq	#2,d0
+	cmp.l	d0,d4
 	ble	.l53
 	move.l	#9,d4
 .l53:
 	tst.l	d3
 	bne	.l54
-	cmp.l	#9,d4
+	moveq	#9,d0
+	cmp.l	d0,d4
 	bne	.l55
 	move.l	-12(a6),d0
 	neg.l	d0
@@ -606,7 +615,8 @@ _date_parse:
 .l56:
 	move.l	d0,-12(a6)
 .l54:
-	cmp.l	#2,d3
+	moveq	#2,d0
+	cmp.l	d0,d3
 	bge	.l57
 	tst.b	(a2)
 	bne	.l58
@@ -618,7 +628,8 @@ _date_parse:
 .l39:
 	add.l	#1,d3
 .l48:
-	cmp.l	#3,d3
+	moveq	#3,d0
+	cmp.l	d0,d3
 	blt	.l47
 .l38:
 	bra	.l60
@@ -641,7 +652,8 @@ _date_parse:
 	move.l	d0,-12(a6)
 	bra	.l63
 .l62:
-	cmp.l	#4,d4
+	moveq	#4,d0
+	cmp.l	d0,d4
 	bge	.l64
 	move.l	#-2147483648,d0
 	bra	.l44
@@ -650,21 +662,25 @@ _date_parse:
 	move.l	-4(a6),-12(a6)
 	move.l	d3,-4(a6)
 .l63:
-	cmp.l	#1,-12(a6)
-	blt	.l66
-	cmp.l	#1,-8(a6)
-	blt	.l66
-	cmp.l	#12,-8(a6)
+	moveq	#1,d0
+	cmp.l	-12(a6),d0
 	bgt	.l66
-	cmp.l	#1,-4(a6)
+	moveq	#1,d0
+	cmp.l	-8(a6),d0
+	bgt	.l66
+	moveq	#12,d0
+	cmp.l	-8(a6),d0
 	blt	.l66
+	moveq	#1,d0
+	cmp.l	-4(a6),d0
+	bgt	.l66
 	move.l	-8(a6),-(sp)
 	move.l	-12(a6),-(sp)
 	jsr	_date_month_length
-	add.l	#8,sp
 	move.l	d0,-(sp)
 	move.l	-4(a6),d0
 	cmp.l	(sp)+,d0
+	add.l	#8,sp
 	ble	.l65
 .l66:
 	move.l	#-2147483648,d0
@@ -700,7 +716,8 @@ _date_format:
 	move.l	a0,d0
 	move.l	d0,a3
 	move.b	(a2),-36(a6)
-	move.l	#1,-20(a6)
+	moveq	#1,d0
+	move.l	d0,-20(a6)
 	cmp.b	#37,(a2)
 	bne	.l83
 	tst.b	1(a2)
@@ -711,23 +728,32 @@ _date_format:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	cmp.l	#65,d0
+	moveq	#65,d1
+	cmp.l	d1,d0
 	beq	.l78
-	cmp.l	#97,d0
+	moveq	#97,d1
+	cmp.l	d1,d0
 	beq	.l77
-	cmp.l	#66,d0
+	moveq	#66,d1
+	cmp.l	d1,d0
 	beq	.l76
-	cmp.l	#98,d0
+	moveq	#98,d1
+	cmp.l	d1,d0
 	beq	.l75
-	cmp.l	#68,d0
+	moveq	#68,d1
+	cmp.l	d1,d0
 	beq	.l74
-	cmp.l	#87,d0
+	moveq	#87,d1
+	cmp.l	d1,d0
 	beq	.l73
-	cmp.l	#121,d0
+	moveq	#121,d1
+	cmp.l	d1,d0
 	beq	.l72
-	cmp.l	#109,d0
+	moveq	#109,d1
+	cmp.l	d1,d0
 	beq	.l71
-	cmp.l	#100,d0
+	moveq	#100,d1
+	cmp.l	d1,d0
 	beq	.l70
 	bra	.l79
 .l70:
@@ -735,43 +761,42 @@ _date_format:
 	move.l	#S1044_5,-(sp)
 	pea	-36(a6)
 	jsr	_sprintf
-	add.l	#12,sp
 	move.l	d0,-20(a6)
+	add.l	#12,sp
 	bra	.l69
 .l71:
 	move.l	-8(a6),-(sp)
 	move.l	#S1044_6,-(sp)
 	pea	-36(a6)
 	jsr	_sprintf
-	add.l	#12,sp
 	move.l	d0,-20(a6)
+	add.l	#12,sp
 	bra	.l69
 .l72:
 	move.l	-4(a6),-(sp)
 	move.l	#S1044_7,-(sp)
 	pea	-36(a6)
 	jsr	_sprintf
-	add.l	#12,sp
 	move.l	d0,-20(a6)
+	add.l	#12,sp
 	bra	.l69
 .l73:
 	move.l	d5,-(sp)
 	jsr	_date_week
-	add.l	#4,sp
 	move.l	d0,-(sp)
 	move.l	#S1044_5,-(sp)
 	pea	-36(a6)
 	jsr	_sprintf
-	add.l	#12,sp
 	move.l	d0,-20(a6)
+	add.l	#16,sp
 	bra	.l69
 .l74:
 	move.l	-12(a6),-(sp)
 	move.l	#S1044_6,-(sp)
 	pea	-36(a6)
 	jsr	_sprintf
-	add.l	#12,sp
 	move.l	d0,-20(a6)
+	add.l	#12,sp
 	bra	.l69
 .l75:
 .l76:
@@ -779,15 +804,17 @@ _date_format:
 	move.l	-8(a6),d0
 	add.l	#-1,d0
 	move.l	d0,-(sp)
-	move.l	#1,-(sp)
+	pea	1.w
 	jsr	__date_name
-	add.l	#12,sp
 	move.l	d0,a3
 	cmp.b	#98,(a2)
+	add.l	#12,sp
 	bne	.l84
-	cmp.l	#3,-20(a6)
-	ble	.l84
-	move.l	#3,-20(a6)
+	moveq	#3,d0
+	cmp.l	-20(a6),d0
+	bge	.l84
+	moveq	#3,d0
+	move.l	d0,-20(a6)
 .l84:
 	bra	.l69
 .l77:
@@ -797,15 +824,17 @@ _date_format:
 	jsr	_date_weekday
 	add.l	#4,sp
 	move.l	d0,-(sp)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	jsr	__date_name
-	add.l	#12,sp
 	move.l	d0,a3
 	cmp.b	#97,(a2)
+	add.l	#12,sp
 	bne	.l85
-	cmp.l	#3,-20(a6)
-	ble	.l85
-	move.l	#3,-20(a6)
+	moveq	#3,d0
+	cmp.l	-20(a6),d0
+	bge	.l85
+	moveq	#3,d0
+	move.l	d0,-20(a6)
 .l85:
 	bra	.l69
 .l79:
@@ -832,9 +861,9 @@ _date_format:
 	add.l	d3,d0
 	move.l	d0,-(sp)
 	jsr	_memcpy
-	add.l	#12,sp
 	move.l	-20(a6),d0
 	add.l	d0,d3
+	add.l	#12,sp
 .l87:
 .l68:
 	add.l	#1,a2

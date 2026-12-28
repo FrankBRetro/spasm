@@ -57,8 +57,9 @@ _big_mul_s868:
 .l9:
 	tst.l	d3
 	beq	.l10
-	cmp.l	#100,200(a2)
-	blt	.l8
+	moveq	#100,d0
+	cmp.l	200(a2),d0
+	bgt	.l8
 .l10:
 .l3:
 .l5:
@@ -194,7 +195,7 @@ _big_shl_s868:
 .l27:
 	tst.l	d5
 	beq	.l32
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	#1,d0
 	move.l	d5,d1
 	lsl.l	d1,d0
@@ -401,21 +402,22 @@ _big_ten_s868:
 	move.l	8(a6),a2
 	bra	.l68
 .l67:
-	move.l	#0,-(sp)
-	move.l	#10000,-(sp)
+	clr.l	-(sp)
+	pea	10000.w
 	move.l	a2,-(sp)
 	jsr	_big_mul_s868
 	add.l	#12,sp
 .l63:
 	add.l	#-4,d3
 .l68:
-	cmp.l	#4,d3
+	moveq	#4,d0
+	cmp.l	d0,d3
 	bge	.l67
 .l62:
 	bra	.l70
 .l69:
-	move.l	#0,-(sp)
-	move.l	#10,-(sp)
+	clr.l	-(sp)
+	pea	10.w
 	move.l	a2,-(sp)
 	jsr	_big_mul_s868
 	add.l	#12,sp
@@ -442,12 +444,12 @@ __fp_atod:
 	movem.l	d3-d7/a2-a4,-(sp)
 	move.l	12(a6),a4
 	move.l	8(a6),a2
-	move.l	#0,-12(a6)
-	move.l	#0,-16(a6)
+	clr.l	-12(a6)
+	clr.l	-16(a6)
 	move.l	#0,d6
 	move.l	#0,d5
 	move.l	#0,d4
-	move.l	#0,-32(a6)
+	clr.l	-32(a6)
 	move.l	#0,d0
 	move.l	#0,d1
 	movem.l	d0-d1,-52(a6)
@@ -477,7 +479,8 @@ __fp_atod:
 .l86:
 	move.l	d0,-12(a6)
 .l83:
-	move.l	#0,_num_L968+200
+	moveq	#0,d0
+	move.l	d0,_num_L968+200
 .l87:
 	cmp.b	#46,(a2)
 	bne	.l89
@@ -493,8 +496,10 @@ __fp_atod:
 .l91:
 	bra	.l73
 .l90:
-	move.l	#1,-16(a6)
-	cmp.l	#60,d5
+	moveq	#1,d0
+	move.l	d0,-16(a6)
+	moveq	#60,d0
+	cmp.l	d0,d5
 	bge	.l92
 	tst.l	d5
 	bne	.l94
@@ -505,9 +510,10 @@ __fp_atod:
 	move.b	(a2),d0
 	ext.w	d0
 	ext.l	d0
-	add.l	#-48,d0
+	moveq	#-48,d1
+	add.l	d1,d0
 	move.l	d0,-(sp)
-	move.l	#10,-(sp)
+	pea	10.w
 	move.l	#_num_L968,-(sp)
 	jsr	_big_mul_s868
 	add.l	#12,sp
@@ -520,7 +526,8 @@ __fp_atod:
 .l92:
 	cmp.b	#48,(a2)
 	beq	.l97
-	move.l	#1,-32(a6)
+	moveq	#1,d0
+	move.l	d0,-32(a6)
 .l97:
 	tst.l	d4
 	bne	.l98
@@ -534,7 +541,6 @@ __fp_atod:
 	tst.l	-16(a6)
 	bne	.l99
 	move.l	a4,d0
-	tst.l	d0
 	beq	.l100
 	move.l	8(a6),(a4)
 .l100:
@@ -582,7 +588,8 @@ __fp_atod:
 	ext.w	d1
 	ext.l	d1
 	add.l	d1,d0
-	add.l	#-48,d0
+	moveq	#-48,d1
+	add.l	d1,d0
 	move.l	d0,d3
 .l110:
 .l76:
@@ -607,18 +614,17 @@ __fp_atod:
 .l107:
 .l101:
 	move.l	a4,d0
-	tst.l	d0
 	beq	.l114
 	move.l	a2,(a4)
 .l114:
 	tst.l	-32(a6)
 	beq	.l115
-	move.l	#1,-(sp)
-	move.l	#10,-(sp)
+	pea	1.w
+	pea	10.w
 	move.l	#_num_L968,-(sp)
 	jsr	_big_mul_s868
-	add.l	#12,sp
 	sub.l	#1,d6
+	add.l	#12,sp
 .l115:
 	tst.l	_num_L968+200
 	beq	.l117
@@ -661,7 +667,8 @@ __fp_atod:
 	bra	.l79
 .l118:
 	move.w	#1,_den_L1068
-	move.l	#1,_den_L1068+200
+	moveq	#1,d0
+	move.l	d0,_den_L1068+200
 	tst.l	d6
 	blt	.l119
 	move.l	d6,-(sp)
@@ -679,7 +686,6 @@ __fp_atod:
 .l120:
 	move.l	#_den_L1068,-(sp)
 	jsr	_big_bits_s868
-	add.l	#4,sp
 	move.l	d0,-(sp)
 	move.l	#_num_L968,-(sp)
 	jsr	_big_bits_s868
@@ -688,6 +694,7 @@ __fp_atod:
 	sub.l	d1,d0
 	move.l	d0,-44(a6)
 	tst.l	-44(a6)
+	add.l	#4,sp
 	blt	.l121
 	move.l	-44(a6),-(sp)
 	move.l	#_den_L1068,-(sp)
@@ -705,20 +712,21 @@ __fp_atod:
 	move.l	#_den_L1068,-(sp)
 	move.l	#_num_L968,-(sp)
 	jsr	_big_cmp_s868
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#8,sp
 	bge	.l123
-	move.l	#0,-(sp)
-	move.l	#2,-(sp)
+	clr.l	-(sp)
+	pea	2.w
 	move.l	#_num_L968,-(sp)
 	jsr	_big_mul_s868
-	add.l	#12,sp
 	sub.l	#1,-44(a6)
+	add.l	#12,sp
 .l123:
 	cmp.l	#-1022,-44(a6)
 	bge	.l124
 	move.l	-44(a6),d0
-	add.l	#53,d0
+	moveq	#53,d1
+	add.l	d1,d0
 	add.l	#1022,d0
 	bra	.l125
 .l124:
@@ -753,13 +761,12 @@ __fp_atod:
 	move.l	#_den_L1068,-(sp)
 	move.l	#_num_L968,-(sp)
 	jsr	_big_cmp_s868
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#8,sp
 	blt	.l129
 	move.l	#_den_L1068,-(sp)
 	move.l	#_num_L968,-(sp)
 	jsr	_big_sub_s868
-	add.l	#8,sp
 	move.l	#0,d0
 	move.l	#1,d1
 	movem.l	d0-d1,-(sp)
@@ -768,9 +775,10 @@ __fp_atod:
 	or.l	(sp)+,d0
 	or.l	(sp)+,d1
 	movem.l	d0-d1,(a0)
+	add.l	#8,sp
 .l129:
-	move.l	#0,-(sp)
-	move.l	#2,-(sp)
+	clr.l	-(sp)
+	pea	2.w
 	move.l	#_num_L968,-(sp)
 	jsr	_big_mul_s868
 	add.l	#12,sp
@@ -783,9 +791,9 @@ __fp_atod:
 	move.l	#_den_L1068,-(sp)
 	move.l	#_num_L968,-(sp)
 	jsr	_big_cmp_s868
-	add.l	#8,sp
 	move.l	d0,d3
 	tst.l	d3
+	add.l	#8,sp
 	bgt	.l131
 	tst.l	d3
 	bne	.l130
@@ -894,7 +902,7 @@ __fp_digits:
 	and.l	#2047,d0
 	move.l	d0,-4(a6)
 	move.l	#0,d7
-	move.l	#0,-16(a6)
+	clr.l	-16(a6)
 	move.l	#1048575,d0
 	move.l	#-1,d1
 	movem.l	d0-d1,-(sp)
@@ -914,7 +922,8 @@ __fp_digits:
 	movem.l	d0-d1,(a0)
 	bra	.l172
 .l171:
-	move.l	#1,-4(a6)
+	moveq	#1,d0
+	move.l	d0,-4(a6)
 .l172:
 	add.l	#-1075,-4(a6)
 	move.l	28(a6),a0
@@ -952,10 +961,12 @@ __fp_digits:
 .l143:
 	add.l	#1,d4
 .l175:
-	cmp.l	#4,d4
+	moveq	#4,d0
+	cmp.l	d0,d4
 	blt	.l174
 .l142:
-	move.l	#4,_in_L1168+200
+	moveq	#4,d0
+	move.l	d0,_in_L1168+200
 	bra	.l177
 .l176:
 	sub.l	#1,_in_L1168+200
@@ -976,13 +987,14 @@ __fp_digits:
 	move.l	-4(a6),-(sp)
 	move.l	#_in_L1168,-(sp)
 	jsr	_big_shl_s868
+	clr.l	-24(a6)
 	add.l	#8,sp
-	move.l	#0,-24(a6)
 	bra	.l179
 .l178:
 	move.l	-4(a6),d0
 	neg.l	d0
-	add.l	#15,d0
+	moveq	#15,d1
+	add.l	d1,d0
 	asr.l	#4,d0
 	move.l	d0,-24(a6)
 	move.l	-24(a6),d0
@@ -991,12 +1003,12 @@ __fp_digits:
 	move.l	d0,-(sp)
 	move.l	#_in_L1168,-(sp)
 	jsr	_big_shl_s868
-	add.l	#8,sp
 	lea	_in_L1168,a0
 	move.l	a0,d0
 	move.l	d0,a1
 	lea	_fr_L1268,a0
 	move.w	#50,d1
+	add.l	#8,sp
 .l180:	move.l	(a1)+,(a0)+
 	dbra	d1,.l180
 	move.l	_fr_L1268+200,d0
@@ -1052,24 +1064,26 @@ __fp_digits:
 	sub.l	d0,_in_L1168+200
 	bra	.l188
 .l185:
-	move.l	#0,_in_L1168+200
+	moveq	#0,d0
+	move.l	d0,_in_L1168+200
 .l188:
 .l179:
 	move.l	#0,d6
 	bra	.l190
 .l189:
-	move.l	#10000,-(sp)
+	pea	10000.w
 	move.l	#_in_L1168,-(sp)
 	jsr	_big_div_s868
-	add.l	#8,sp
 	move.l	d0,d3
 	move.l	#0,d5
+	add.l	#8,sp
 	bra	.l192
 .l191:
 	move.l	d3,d0
 	move.l	#10,d1
 	jsr	__umodsi
-	add.l	#48,d0
+	moveq	#48,d1
+	add.l	d1,d0
 	ext.w	d0
 	ext.l	d0
 	move.l	d0,-(sp)
@@ -1086,7 +1100,8 @@ __fp_digits:
 .l153:
 	add.l	#1,d5
 .l192:
-	cmp.l	#4,d5
+	moveq	#4,d0
+	cmp.l	d0,d5
 	blt	.l191
 .l152:
 .l151:
@@ -1108,12 +1123,14 @@ __fp_digits:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	cmp.l	#48,d0
+	moveq	#48,d1
+	cmp.l	d1,d0
 	beq	.l193
 .l195:
 .l154:
 	move.l	d6,-16(a6)
-	cmp.l	#102,16(a6)
+	moveq	#102,d0
+	cmp.l	16(a6),d0
 	bne	.l196
 	move.l	-16(a6),d0
 	add.l	20(a6),d0
@@ -1153,7 +1170,8 @@ __fp_digits:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	add.l	#-53,d0
+	moveq	#-53,d1
+	add.l	d1,d0
 	bra	.l202
 .l201:
 	move.l	#-1,d0
@@ -1172,9 +1190,11 @@ __fp_digits:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	cmp.l	#48,d0
+	moveq	#48,d1
+	cmp.l	d1,d0
 	beq	.l206
-	move.l	#1,-28(a6)
+	moveq	#1,d0
+	move.l	d0,-28(a6)
 .l206:
 .l159:
 	add.l	#1,d4
@@ -1184,7 +1204,8 @@ __fp_digits:
 .l158:
 	tst.l	_fr_L1268+200
 	beq	.l207
-	move.l	#1,-28(a6)
+	moveq	#1,d0
+	move.l	d0,-28(a6)
 .l207:
 .l203:
 	tst.l	-20(a6)
@@ -1203,14 +1224,14 @@ __fp_digits:
 	bne	.l213
 	bra	.l160
 .l213:
-	move.l	#0,-(sp)
-	move.l	#10,-(sp)
+	clr.l	-(sp)
+	pea	10.w
 	move.l	#_fr_L1268,-(sp)
 	jsr	_big_mul_s868
-	add.l	#12,sp
 	move.l	#0,d3
 	move.l	_fr_L1268+200,d0
 	cmp.l	-24(a6),d0
+	add.l	#12,sp
 	ble	.l214
 	move.l	-24(a6),d0
 	lsl.l	#1,d0
@@ -1244,7 +1265,8 @@ __fp_digits:
 	tst.l	d3
 	bne	.l218
 	sub.l	#1,-16(a6)
-	cmp.l	#102,16(a6)
+	moveq	#102,d0
+	cmp.l	16(a6),d0
 	bne	.l219
 	sub.l	#1,-20(a6)
 	move.l	20(a6),d0
@@ -1259,7 +1281,8 @@ __fp_digits:
 	bra	.l161
 .l218:
 	move.l	d3,d0
-	add.l	#48,d0
+	moveq	#48,d1
+	add.l	d1,d0
 	ext.w	d0
 	ext.l	d0
 	move.l	d0,-(sp)
@@ -1273,7 +1296,8 @@ __fp_digits:
 .l212:
 	cmp.l	-20(a6),d7
 	blt	.l211
-	cmp.l	#102,16(a6)
+	moveq	#102,d0
+	cmp.l	16(a6),d0
 	bne	.l221
 	tst.l	d7
 	bne	.l221
@@ -1284,22 +1308,24 @@ __fp_digits:
 	cmp.l	(sp)+,d0
 	bgt	.l211
 .l221:
-	cmp.l	#102,16(a6)
+	moveq	#102,d0
+	cmp.l	16(a6),d0
 	beq	.l222
 	tst.l	d7
 	beq	.l211
 .l222:
 .l160:
-	move.l	#-1,-28(a6)
+	moveq	#-1,d0
+	move.l	d0,-28(a6)
 	tst.l	_fr_L1268+200
 	beq	.l223
-	move.l	#0,-(sp)
-	move.l	#2,-(sp)
+	clr.l	-(sp)
+	pea	2.w
 	move.l	#_fr_L1268,-(sp)
 	jsr	_big_mul_s868
-	add.l	#12,sp
 	move.l	_fr_L1268+200,d0
 	cmp.l	-24(a6),d0
+	add.l	#12,sp
 	ble	.l224
 	move.l	-24(a6),_fr_L1268+200
 	bra	.l226
@@ -1344,8 +1370,8 @@ __fp_digits:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	and.l	#1,d0
-	tst.l	d0
+	moveq	#1,d1
+	and.l	d1,d0
 	beq	.l230
 .l231:
 	move.l	d7,d0
@@ -1368,7 +1394,8 @@ __fp_digits:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	cmp.l	#57,d0
+	moveq	#57,d1
+	cmp.l	d1,d0
 	beq	.l232
 .l234:
 .l166:
@@ -1404,7 +1431,8 @@ __fp_digits:
 .l168:
 	move.b	#49,(a2)
 	add.l	#1,-16(a6)
-	cmp.l	#102,16(a6)
+	moveq	#102,d0
+	cmp.l	16(a6),d0
 	beq	.l240
 	tst.l	d7
 	bne	.l239
@@ -1433,9 +1461,10 @@ __fp_format:
 	movem.l	d3-d7/a2,-(sp)
 	move.l	20(a6),d6
 	move.l	#_o_L1468,a2
-	move.l	#0,-8(a6)
-	cmp.l	#97,16(a6)
-	bge	.l252
+	clr.l	-8(a6)
+	moveq	#97,d0
+	cmp.l	16(a6),d0
+	ble	.l252
 	moveq	#1,d0
 	bra	.l253
 .l252:	moveq	#0,d0
@@ -1503,7 +1532,8 @@ __fp_format:
 .l242:
 	add.l	#1,d3
 .l259:
-	cmp.l	#3,d3
+	moveq	#3,d0
+	cmp.l	d0,d3
 	blt	.l258
 .l241:
 	move.b	#0,_o_L1468+3
@@ -1514,7 +1544,8 @@ __fp_format:
 	ble	.l262
 	move.l	#500,d6
 .l262:
-	cmp.l	#103,16(a6)
+	moveq	#103,d0
+	cmp.l	16(a6),d0
 	bne	.l263
 	tst.l	d6
 	bne	.l264
@@ -1524,13 +1555,13 @@ __fp_format:
 	pea	-16(a6)
 	move.l	#_d_L1368,-(sp)
 	move.l	d6,-(sp)
-	move.l	#101,-(sp)
+	pea	101.w
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_digits
-	add.l	#24,sp
 	move.l	d0,d4
 	tst.l	d4
+	add.l	#24,sp
 	beq	.l265
 	move.l	-16(a6),d0
 	add.l	#-1,d0
@@ -1539,18 +1570,21 @@ __fp_format:
 	move.l	#0,d0
 .l266:
 	move.l	d0,d5
-	cmp.l	#-4,d5
+	moveq	#-4,d0
+	cmp.l	d0,d5
 	blt	.l268
 	cmp.l	-8(a6),d5
 	blt	.l267
 .l268:
-	move.l	#101,16(a6)
+	moveq	#101,d0
+	move.l	d0,16(a6)
 	move.l	-8(a6),d0
 	add.l	#-1,d0
 	move.l	d0,d6
 	bra	.l269
 .l267:
-	move.l	#102,16(a6)
+	moveq	#102,d0
+	move.l	d0,16(a6)
 	move.l	-8(a6),d0
 	add.l	#-1,d0
 	sub.l	d5,d0
@@ -1560,7 +1594,8 @@ __fp_format:
 .l263:
 	pea	-16(a6)
 	move.l	#_d_L1368,-(sp)
-	cmp.l	#101,16(a6)
+	moveq	#101,d0
+	cmp.l	16(a6),d0
 	bne	.l271
 	move.l	d6,d0
 	add.l	#1,d0
@@ -1573,9 +1608,9 @@ __fp_format:
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_digits
-	add.l	#24,sp
 	move.l	d0,d4
 	tst.l	d4
+	add.l	#24,sp
 	beq	.l273
 	move.l	-16(a6),d0
 	add.l	#-1,d0
@@ -1603,11 +1638,13 @@ __fp_format:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	cmp.l	#48,d0
+	moveq	#48,d1
+	cmp.l	d1,d0
 	beq	.l276
 .l278:
 .l243:
-	cmp.l	#101,16(a6)
+	moveq	#101,d0
+	cmp.l	16(a6),d0
 	bne	.l279
 	move.l	d4,d0
 	add.l	#-1,d0
@@ -1632,7 +1669,8 @@ __fp_format:
 	move.l	d0,d6
 .l281:
 .l275:
-	cmp.l	#101,16(a6)
+	moveq	#101,d0
+	cmp.l	16(a6),d0
 	bne	.l285
 	tst.l	d4
 	beq	.l286
@@ -1643,8 +1681,6 @@ __fp_format:
 .l286:
 	move.l	#48,d0
 .l287:
-	ext.w	d0
-	ext.l	d0
 	move.b	d0,(a2)+
 	tst.l	d6
 	bne	.l289
@@ -1668,8 +1704,6 @@ __fp_format:
 .l292:
 	move.l	#48,d0
 .l293:
-	ext.w	d0
-	ext.l	d0
 	move.b	d0,(a2)+
 .l246:
 	add.l	#1,d3
@@ -1684,8 +1718,6 @@ __fp_format:
 .l294:
 	move.l	#101,d0
 .l295:
-	ext.w	d0
-	ext.l	d0
 	move.b	d0,(a2)+
 	tst.l	d5
 	bge	.l296
@@ -1694,8 +1726,6 @@ __fp_format:
 .l296:
 	move.l	#43,d0
 .l297:
-	ext.w	d0
-	ext.l	d0
 	move.b	d0,(a2)+
 	tst.l	d5
 	bge	.l298
@@ -1703,14 +1733,14 @@ __fp_format:
 	neg.l	d0
 	move.l	d0,d5
 .l298:
-	cmp.l	#100,d5
+	moveq	#100,d0
+	cmp.l	d0,d5
 	blt	.l299
 	move.l	d5,d0
 	move.l	#100,d1
 	jsr	__divsi
-	add.l	#48,d0
-	ext.w	d0
-	ext.l	d0
+	moveq	#48,d1
+	add.l	d1,d0
 	move.b	d0,(a2)+
 .l299:
 	move.l	d5,d0
@@ -1718,16 +1748,14 @@ __fp_format:
 	jsr	__divsi
 	move.l	#10,d1
 	jsr	__modsi
-	add.l	#48,d0
-	ext.w	d0
-	ext.l	d0
+	moveq	#48,d1
+	add.l	d1,d0
 	move.b	d0,(a2)+
 	move.l	d5,d0
 	move.l	#10,d1
 	jsr	__modsi
-	add.l	#48,d0
-	ext.w	d0
-	ext.l	d0
+	moveq	#48,d1
+	add.l	d1,d0
 	move.b	d0,(a2)+
 	bra	.l300
 .l285:
@@ -1754,8 +1782,6 @@ __fp_format:
 .l306:
 	move.l	#48,d0
 .l307:
-	ext.w	d0
-	ext.l	d0
 	move.b	d0,(a2)+
 .l248:
 	add.l	#1,d3
@@ -1793,8 +1819,6 @@ __fp_format:
 .l312:
 	move.l	#48,d0
 .l313:
-	ext.w	d0
-	ext.l	d0
 	move.b	d0,(a2)+
 .l250:
 	add.l	#1,d3

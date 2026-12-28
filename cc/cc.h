@@ -90,7 +90,7 @@ int str_const(const char *s, int n);       /* 4 or 8 bytes as they are, on an ev
 void compile_file(const char *name, bool lib);
 
 /* ---- output, one chunk per function or variable, so that unused ones can be left out ---- */
-typedef struct Chunk { const char *lab; int sect; char *text; size_t n, cap; bool root, live, lib; int file; struct Chunk *next, *hnext; } Chunk;
+typedef struct Chunk { const char *lab; int sect; char *text; size_t n, cap; bool root, live, lib; int file, no; struct Chunk *next, *hnext; } Chunk;
 extern Chunk *chunks, *ch;
 Chunk *new_chunk(const char *lab, int sect, bool root);
 void out(const char *fmt, ...);

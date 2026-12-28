@@ -47,8 +47,8 @@ _strcat:
 	add.l	d1,d0
 	move.l	d0,-(sp)
 	jsr	_strcpy
-	add.l	#8,sp
 	move.l	a2,d0
+	add.l	#8,sp
 .l11:
 	movem.l	(sp)+,a2
 	unlk	a6
@@ -62,10 +62,10 @@ _strncat:
 	move.l	8(a6),a4
 	move.l	a4,-(sp)
 	jsr	_strlen
-	add.l	#4,sp
 	move.l	a4,d1
 	add.l	d1,d0
 	move.l	d0,a3
+	add.l	#4,sp
 	bra	.l16
 .l15:
 	move.b	(a2)+,(a3)+
@@ -108,7 +108,6 @@ _strnicmp:
 	ext.l	d0
 	move.l	d0,-(sp)
 	jsr	_toupper
-	add.l	#4,sp
 	move.l	d0,-(sp)
 	move.b	(a2),d0
 	ext.w	d0
@@ -117,6 +116,7 @@ _strnicmp:
 	jsr	_toupper
 	add.l	#4,sp
 	cmp.l	(sp)+,d0
+	add.l	#4,sp
 	beq	.l21
 .l23:
 .l18:
@@ -127,7 +127,6 @@ _strnicmp:
 	ext.l	d0
 	move.l	d0,-(sp)
 	jsr	_toupper
-	add.l	#4,sp
 	move.l	d0,-(sp)
 	move.b	(a2),d0
 	ext.w	d0
@@ -137,6 +136,7 @@ _strnicmp:
 	add.l	#4,sp
 	move.l	(sp)+,d1
 	sub.l	d1,d0
+	add.l	#4,sp
 	bra	.l25
 .l24:
 	move.l	#0,d0
@@ -164,7 +164,6 @@ _stricmp:
 	ext.l	d0
 	move.l	d0,-(sp)
 	jsr	_toupper
-	add.l	#4,sp
 	move.l	d0,-(sp)
 	move.b	(a2),d0
 	ext.w	d0
@@ -173,6 +172,7 @@ _stricmp:
 	jsr	_toupper
 	add.l	#4,sp
 	cmp.l	(sp)+,d0
+	add.l	#4,sp
 	beq	.l29
 .l31:
 .l26:
@@ -181,7 +181,6 @@ _stricmp:
 	ext.l	d0
 	move.l	d0,-(sp)
 	jsr	_toupper
-	add.l	#4,sp
 	move.l	d0,-(sp)
 	move.b	(a2),d0
 	ext.w	d0
@@ -191,6 +190,7 @@ _stricmp:
 	add.l	#4,sp
 	move.l	(sp)+,d1
 	sub.l	d1,d0
+	add.l	#4,sp
 .l28:
 	movem.l	(sp)+,a2-a3
 	unlk	a6
@@ -231,16 +231,16 @@ _strstr:
 	move.l	8(a6),a2
 	move.l	a3,-(sp)
 	jsr	_strlen
-	add.l	#4,sp
 	move.l	d0,d3
+	add.l	#4,sp
 	bra	.l41
 .l40:
 	move.l	d3,-(sp)
 	move.l	a3,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strncmp
-	add.l	#12,sp
 	tst.l	d0
+	add.l	#12,sp
 	bne	.l42
 	move.l	a2,d0
 	bra	.l39
@@ -280,7 +280,6 @@ _strspn:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	tst.l	d0
 	beq	.l50
 	move.l	d3,d0
 	lea	(a2),a0
@@ -291,8 +290,8 @@ _strspn:
 	move.l	d0,-(sp)
 	move.l	a3,-(sp)
 	jsr	_strchr
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#8,sp
 	bne	.l48
 .l50:
 .l45:
@@ -319,7 +318,6 @@ _strcspn:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	tst.l	d0
 	beq	.l56
 	move.l	d3,d0
 	lea	(a2),a0
@@ -330,8 +328,8 @@ _strcspn:
 	move.l	d0,-(sp)
 	move.l	a3,-(sp)
 	jsr	_strchr
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#8,sp
 	beq	.l54
 .l56:
 .l51:
@@ -346,14 +344,12 @@ _strdup:
 	movem.l	a2,-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_strlen
-	add.l	#4,sp
 	add.l	#1,d0
 	move.l	d0,-(sp)
 	jsr	_malloc
-	add.l	#4,sp
 	move.l	d0,a2
 	move.l	a2,d0
-	tst.l	d0
+	add.l	#8,sp
 	beq	.l58
 	move.l	8(a6),-(sp)
 	move.l	a2,-(sp)
@@ -375,9 +371,9 @@ _strpbrk:
 	move.l	12(a6),-(sp)
 	move.l	a2,-(sp)
 	jsr	_strcspn
-	add.l	#8,sp
 	add.l	d0,a2
 	tst.b	(a2)
+	add.l	#8,sp
 	beq	.l61
 	move.l	a2,d0
 	bra	.l62
@@ -406,13 +402,12 @@ _strtok:
 	move.l	12(a6),-(sp)
 	move.l	_p_L219,-(sp)
 	jsr	_strspn
-	add.l	#8,sp
 	add.l	d0,_p_L219
 	move.l	_p_L219,a0
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	tst.l	d0
+	add.l	#8,sp
 	bne	.l66
 	move.l	#0,d0
 	move.l	d0,_p_L219
@@ -422,13 +417,12 @@ _strtok:
 	move.l	12(a6),-(sp)
 	move.l	_p_L219,-(sp)
 	jsr	_strcspn
-	add.l	#8,sp
 	add.l	d0,_p_L219
 	move.l	_p_L219,a0
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	tst.l	d0
+	add.l	#8,sp
 	beq	.l67
 	move.l	_p_L219,d0
 	add.l	#1,_p_L219
@@ -436,7 +430,7 @@ _strtok:
 	move.b	#0,(a0)
 	bra	.l68
 .l67:
-	move.l	#0,_p_L219
+	clr.l	_p_L219
 .l68:
 	move.l	-4(a6),d0
 .l63:

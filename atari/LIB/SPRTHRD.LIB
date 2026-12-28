@@ -15,28 +15,28 @@ _thr_lock:
 	link	a6,#0
 	movem.l	a2,-(sp)
 	move.l	8(a6),a2
-	move.l	#1,-(sp)
+	pea	1.w
 	move.l	a2,-(sp)
 	jsr	_thr_swap
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#8,sp
 	bne	.l7
 	bra	.l6
 .l7:
 	bra	.l9
 .l8:
-	move.l	#-1,-(sp)
-	move.l	#2,-(sp)
+	pea	-1.w
+	pea	2.w
 	move.l	a2,-(sp)
 	jsr	_spr_wait
 	add.l	#12,sp
 .l5:
 .l9:
-	move.l	#2,-(sp)
+	pea	2.w
 	move.l	a2,-(sp)
 	jsr	_thr_swap
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#8,sp
 	bne	.l8
 .l4:
 .l6:
@@ -46,13 +46,14 @@ _thr_lock:
 00_thr_unlock
 _thr_unlock:
 	link	a6,#0
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_thr_swap
+	moveq	#2,d1
+	cmp.l	d1,d0
 	add.l	#8,sp
-	cmp.l	#2,d0
 	bne	.l11
-	move.l	#1,-(sp)
+	pea	1.w
 	move.l	8(a6),-(sp)
 	jsr	_spr_wakeup
 	add.l	#8,sp
@@ -69,17 +70,15 @@ _thr_wait:
 	move.l	d0,-4(a6)
 	move.l	12(a6),-(sp)
 	jsr	_thr_unlock
-	add.l	#4,sp
 	move.l	16(a6),-(sp)
 	move.l	-4(a6),-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_spr_wait
-	add.l	#12,sp
 	move.l	d0,d3
 	move.l	12(a6),-(sp)
 	jsr	_thr_lock
-	add.l	#4,sp
 	cmp.l	#-320,d3
+	add.l	#20,sp
 	bne	.l13
 	move.l	d3,d0
 	bra	.l14
@@ -99,7 +98,7 @@ _thr_signal:
 	add.l	#1,d0
 	and.l	#1073741823,d0
 	move.l	d0,(a2)
-	move.l	#1,-(sp)
+	pea	1.w
 	move.l	a2,-(sp)
 	jsr	_spr_wakeup
 	add.l	#8,sp
@@ -131,14 +130,12 @@ _thr_post:
 	move.l	8(a6),a2
 	move.l	a2,-(sp)
 	jsr	_thr_lock
-	add.l	#4,sp
 	add.l	#1,8(a2)
 	pea	4(a2)
 	jsr	_thr_signal
-	add.l	#4,sp
 	move.l	a2,-(sp)
 	jsr	_thr_unlock
-	add.l	#4,sp
+	add.l	#12,sp
 .l17:
 	movem.l	(sp)+,a2
 	unlk	a6
@@ -159,8 +156,8 @@ _thr_take:
 	move.l	a2,-(sp)
 	pea	4(a2)
 	jsr	_thr_wait
-	add.l	#12,sp
 	move.l	d0,d3
+	add.l	#12,sp
 .l19:
 .l22:
 	tst.l	8(a2)
@@ -176,8 +173,8 @@ _thr_take:
 .l24:
 	move.l	a2,-(sp)
 	jsr	_thr_unlock
-	add.l	#4,sp
 	move.l	d3,d0
+	add.l	#4,sp
 .l20:
 	movem.l	(sp)+,d3-d4/a2
 	unlk	a6
@@ -197,7 +194,8 @@ _thr_message:
 .l26:
 	add.l	#1,d3
 .l29:
-	cmp.l	#16,d3
+	moveq	#16,d0
+	cmp.l	d0,d3
 	blt	.l28
 .l25:
 	move.w	#12,-10(a6)
@@ -229,9 +227,9 @@ _thr_message:
 	move.l	d0,-102(a6)
 	pea	-122(a6)
 	jsr	_thr_aes
-	add.l	#4,sp
 	move.w	-74(a6),d0
 	ext.l	d0
+	add.l	#4,sp
 .l27:
 	movem.l	(sp)+,d3
 	unlk	a6

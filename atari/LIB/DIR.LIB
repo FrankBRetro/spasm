@@ -36,16 +36,17 @@ _drive_there:
 	move.l	8(a6),d3
 	tst.l	d3
 	blt	.l9
-	cmp.l	#32,d3
+	moveq	#32,d0
+	cmp.l	d0,d3
 	bge	.l9
 	jsr	_Dgetdrv
 	move.l	d0,-(sp)
 	jsr	_Dsetdrv
-	add.l	#4,sp
 	move.l	d3,d1
 	asr.l	d1,d0
-	and.l	#1,d0
-	tst.l	d0
+	moveq	#1,d1
+	and.l	d1,d0
+	add.l	#4,sp
 	beq	.l9
 	moveq	#1,d0
 	bra	.l10
@@ -88,10 +89,10 @@ _add_s243:
 	movem.l	d3/a2-a4,-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_strlen
-	add.l	#4,sp
 	add.l	#1,d0
 	move.l	d0,d3
 	tst.l	_L_s243+24
+	add.l	#4,sp
 	beq	.l14
 	bra	.l13
 .l14:
@@ -103,24 +104,26 @@ _add_s243:
 	jsr	__divsi
 	move.l	_L_s243+8,d1
 	add.l	d1,d0
-	add.l	#32,d0
+	moveq	#32,d1
+	add.l	d1,d0
 	lsl.l	#4,d0
 	move.l	d0,-(sp)
 	move.l	_L_s243,-(sp)
 	jsr	_realloc
-	add.l	#8,sp
 	move.l	d0,a4
 	move.l	a4,d0
-	tst.l	d0
+	add.l	#8,sp
 	bne	.l16
-	move.l	#1,_L_s243+24
+	moveq	#1,d0
+	move.l	d0,_L_s243+24
 	bra	.l13
 .l16:
 	move.l	a4,_L_s243
 	move.l	_L_s243+8,d0
 	move.l	#2,d1
 	jsr	__divsi
-	add.l	#32,d0
+	moveq	#32,d1
+	add.l	d1,d0
 	add.l	d0,_L_s243+8
 .l15:
 	move.l	_L_s243+16,d0
@@ -136,12 +139,12 @@ _add_s243:
 	move.l	d0,-(sp)
 	move.l	_L_s243+12,-(sp)
 	jsr	_realloc
-	add.l	#8,sp
 	move.l	d0,a3
 	move.l	a3,d0
-	tst.l	d0
+	add.l	#8,sp
 	bne	.l18
-	move.l	#1,_L_s243+24
+	moveq	#1,d0
+	move.l	d0,_L_s243+24
 	bra	.l13
 .l18:
 	move.l	a3,_L_s243+12
@@ -163,22 +166,14 @@ _add_s243:
 	add.l	_L_s243+16,d0
 	move.l	d0,-(sp)
 	jsr	_strcpy
-	add.l	#8,sp
 	move.l	d3,d0
 	add.l	d0,_L_s243+16
-	move.l	12(a6),d0
-	ext.l	d0
-	move.w	d0,4(a2)
-	move.l	16(a6),d0
-	ext.l	d0
-	move.w	d0,6(a2)
+	move.w	14(a6),4(a2)
+	move.w	18(a6),6(a2)
 	move.l	20(a6),8(a2)
-	move.l	24(a6),d0
-	and.l	#$ffff,d0
-	move.w	d0,12(a2)
-	move.l	28(a6),d0
-	and.l	#$ffff,d0
-	move.w	d0,14(a2)
+	move.w	26(a6),12(a2)
+	move.w	30(a6),14(a2)
+	add.l	#8,sp
 .l13:
 	movem.l	(sp)+,d3/a2-a4
 	unlk	a6
@@ -188,36 +183,37 @@ _folder_read:
 	link	a6,#-496
 	movem.l	d3-d7/a2-a5,-(sp)
 	move.l	8(a6),a4
-	move.l	#92,-(sp)
+	pea	92.w
 	move.l	a4,-(sp)
 	jsr	_strrchr
-	add.l	#8,sp
 	move.l	d0,a5
 	move.l	12(a6),a0
 	move.l	#0,(a0)
 	move.l	a5,d0
-	tst.l	d0
+	add.l	#8,sp
 	beq	.l27
 	move.l	a4,-(sp)
 	jsr	_strlen
+	moveq	#126,d1
+	cmp.l	d1,d0
 	add.l	#4,sp
-	cmp.l	#126,d0
 	bls	.l26
 .l27:
 	move.l	#-1,d0
 	bra	.l25
 .l26:
-	move.l	#28,-(sp)
-	move.l	#0,-(sp)
+	pea	28.w
+	clr.l	-(sp)
 	move.l	#_L_s243,-(sp)
 	jsr	_memset
-	add.l	#12,sp
 	tst.b	1(a5)
+	add.l	#12,sp
 	beq	.l28
 	pea	1(a5)
 	jsr	_strlen
+	moveq	#64,d1
+	cmp.l	d1,d0
 	add.l	#4,sp
-	cmp.l	#64,d0
 	bhs	.l28
 	move.l	a5,d0
 	add.l	#1,d0
@@ -228,7 +224,6 @@ _folder_read:
 	move.l	d0,-(sp)
 	pea	-208(a6)
 	jsr	_strcpy
-	add.l	#8,sp
 	move.l	a5,d0
 	sub.l	a4,d0
 	add.l	#1,d0
@@ -237,14 +232,16 @@ _folder_read:
 	move.l	a4,-(sp)
 	pea	-144(a6)
 	jsr	_memcpy
-	add.l	#12,sp
 	move.l	d6,d0
 	lea	-144(a6),a0
 	add.l	d0,a0
 	move.b	#0,(a0)
-	cmp.l	#1,d6
+	moveq	#1,d0
+	cmp.l	d0,d6
+	add.l	#20,sp
 	ble	.l30
-	cmp.l	#3,d6
+	moveq	#3,d0
+	cmp.l	d0,d6
 	bne	.l31
 	cmp.b	#58,-143(a6)
 	beq	.l30
@@ -255,12 +252,13 @@ _folder_read:
 	add.l	d0,a0
 	move.b	#0,(a0)
 .l30:
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	pea	-144(a6)
 	jsr	_Dopendir
-	add.l	#8,sp
 	move.l	d0,-364(a6)
-	cmp.l	#-32,-364(a6)
+	moveq	#-32,d0
+	cmp.l	-364(a6),d0
+	add.l	#8,sp
 	bne	.l32
 	jsr	_Fgetdta
 	move.l	d0,-424(a6)
@@ -268,32 +266,31 @@ _folder_read:
 	move.l	a4,-(sp)
 	pea	-144(a6)
 	jsr	_memcpy
-	add.l	#12,sp
 	move.l	#S243_1,-(sp)
 	lea	-144(a6),a0
 	move.l	a0,d0
 	add.l	d6,d0
 	move.l	d0,-(sp)
 	jsr	_strcpy
-	add.l	#8,sp
 	pea	-420(a6)
 	jsr	_Fsetdta
-	add.l	#4,sp
-	move.l	#23,-(sp)
+	pea	23.w
 	pea	-144(a6)
 	jsr	_Fsfirst
-	add.l	#8,sp
 	move.l	d0,d3
 	tst.l	d3
+	add.l	#32,sp
 	bge	.l33
-	cmp.l	#-33,d3
+	moveq	#-33,d0
+	cmp.l	d0,d3
 	beq	.l33
-	cmp.l	#-49,d3
+	moveq	#-49,d0
+	cmp.l	d0,d3
 	beq	.l33
 	move.l	-424(a6),-(sp)
 	jsr	_Fsetdta
-	add.l	#4,sp
 	move.l	#-1,d0
+	add.l	#4,sp
 	bra	.l25
 .l33:
 	bra	.l35
@@ -301,8 +298,8 @@ _folder_read:
 	move.b	-399(a6),d0
 	ext.w	d0
 	ext.l	d0
-	and.l	#16,d0
-	tst.l	d0
+	moveq	#16,d1
+	and.l	d1,d0
 	beq	.l36
 	moveq	#1,d0
 	bra	.l37
@@ -316,8 +313,8 @@ _folder_read:
 	pea	-390(a6)
 	pea	-208(a6)
 	jsr	__fits
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#8,sp
 	bne	.l38
 .l39:
 	bra	.l20
@@ -366,8 +363,8 @@ _folder_read:
 	move.l	a4,-(sp)
 	pea	-144(a6)
 	jsr	_memcpy
+	clr.l	-376(a6)
 	add.l	#12,sp
-	move.l	#0,-376(a6)
 	bra	.l44
 .l43:
 	lea	-352(a6),a0
@@ -376,11 +373,12 @@ _folder_read:
 	move.l	d0,a2
 	pea	-352(a6)
 	move.l	-364(a6),-(sp)
-	move.l	#144,-(sp)
+	pea	144.w
 	jsr	_Dreaddir
-	add.l	#12,sp
 	move.l	d0,d3
-	cmp.l	#-64,d3
+	moveq	#-64,d0
+	cmp.l	d0,d3
+	add.l	#12,sp
 	bne	.l45
 	move.l	-376(a6),d0
 	add.l	#1,-376(a6)
@@ -395,21 +393,22 @@ _folder_read:
 	move.l	#S243_2,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strcmp
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#8,sp
 	beq	.l48
 	move.l	#S243_3,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strcmp
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#8,sp
 	beq	.l48
 	move.l	a2,-(sp)
 	jsr	_strlen
-	add.l	#4,sp
 	move.l	d6,d1
 	add.l	d1,d0
-	cmp.l	#126,d0
+	moveq	#126,d1
+	cmp.l	d1,d0
+	add.l	#4,sp
 	bls	.l47
 .l48:
 	bra	.l22
@@ -420,23 +419,22 @@ _folder_read:
 	add.l	d6,d0
 	move.l	d0,-(sp)
 	jsr	_strcpy
-	add.l	#8,sp
 	pea	-484(a6)
 	pea	-144(a6)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	jsr	_Fxattr
-	add.l	#12,sp
 	tst.l	d0
+	add.l	#20,sp
 	bge	.l49
 	pea	-484(a6)
 	pea	-144(a6)
-	move.l	#1,-(sp)
+	pea	1.w
 	jsr	_Fxattr
-	add.l	#12,sp
 	tst.l	d0
+	add.l	#12,sp
 	bge	.l49
-	move.l	#56,-(sp)
-	move.l	#0,-(sp)
+	pea	56.w
+	clr.l	-(sp)
 	pea	-484(a6)
 	jsr	_memset
 	add.l	#12,sp
@@ -456,8 +454,8 @@ _folder_read:
 	move.l	a2,-(sp)
 	pea	-208(a6)
 	jsr	__fits
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#8,sp
 	beq	.l52
 .l53:
 	moveq	#0,d0
@@ -513,18 +511,16 @@ _folder_read:
 	move.l	d0,-(sp)
 	move.l	_L_s243,-(sp)
 	jsr	_realloc
-	add.l	#8,sp
 	move.l	d0,a3
 	move.l	a3,d0
-	tst.l	d0
+	add.l	#8,sp
 	bne	.l59
 	move.l	_L_s243,-(sp)
 	jsr	_free
-	add.l	#4,sp
 	move.l	_L_s243+12,-(sp)
 	jsr	_free
-	add.l	#4,sp
 	move.l	#-1,d0
+	add.l	#8,sp
 	bra	.l25
 .l59:
 	move.l	_L_s243+16,-(sp)
@@ -535,8 +531,8 @@ _folder_read:
 	add.l	d1,d0
 	move.l	d0,-(sp)
 	jsr	_memcpy
-	add.l	#12,sp
 	move.l	#0,d4
+	add.l	#12,sp
 	bra	.l61
 .l60:
 	move.l	d4,d0
@@ -564,10 +560,11 @@ _folder_read:
 	cmp.l	_L_s243+4,d4
 	blt	.l60
 .l23:
-	cmp.l	#1,_L_s243+4
-	ble	.l62
+	moveq	#1,d0
+	cmp.l	_L_s243+4,d0
+	bge	.l62
 	move.l	#_by_name_s243,-(sp)
-	move.l	#16,-(sp)
+	pea	16.w
 	move.l	_L_s243+4,-(sp)
 	move.l	a3,-(sp)
 	jsr	_qsort
@@ -584,8 +581,8 @@ _folder_read:
 .l63:
 	move.l	_L_s243+12,-(sp)
 	jsr	_free
-	add.l	#4,sp
 	move.l	_L_s243+4,d0
+	add.l	#4,sp
 .l25:
 	movem.l	(sp)+,d3-d7/a2-a5
 	unlk	a6
@@ -602,11 +599,12 @@ __file_kind:
 	movem.l	d3-d4,-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_strlen
-	add.l	#4,sp
 	move.l	d0,d3
 	tst.l	d3
+	add.l	#4,sp
 	beq	.l66
-	cmp.l	#126,d3
+	moveq	#126,d0
+	cmp.l	d0,d3
 	ble	.l65
 .l66:
 	move.l	#0,d0
@@ -615,7 +613,6 @@ __file_kind:
 	move.l	8(a6),-(sp)
 	pea	-256(a6)
 	jsr	_strcpy
-	add.l	#8,sp
 	move.l	d3,d0
 	add.l	#-1,d0
 	lea	-256(a6),a0
@@ -623,7 +620,9 @@ __file_kind:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	cmp.l	#92,d0
+	moveq	#92,d1
+	cmp.l	d1,d0
+	add.l	#8,sp
 	bne	.l67
 	sub.l	#1,d3
 	move.l	d3,d0
@@ -631,7 +630,8 @@ __file_kind:
 	add.l	d0,a0
 	move.b	#0,(a0)
 .l67:
-	cmp.l	#2,d3
+	moveq	#2,d0
+	cmp.l	d0,d3
 	bne	.l68
 	cmp.b	#58,-255(a6)
 	bne	.l68
@@ -641,12 +641,12 @@ __file_kind:
 	and.l	#255,d0
 	move.l	d0,-(sp)
 	jsr	_toupper
-	add.l	#4,sp
-	add.l	#-65,d0
+	moveq	#-65,d1
+	add.l	d1,d0
 	move.l	d0,-(sp)
 	jsr	_drive_there
-	add.l	#4,sp
 	tst.l	d0
+	add.l	#8,sp
 	beq	.l69
 	move.l	#2,d0
 	bra	.l70
@@ -657,11 +657,12 @@ __file_kind:
 .l68:
 	pea	-56(a6)
 	pea	-256(a6)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	jsr	_Fxattr
-	add.l	#12,sp
 	move.l	d0,d4
-	cmp.l	#-32,d4
+	moveq	#-32,d0
+	cmp.l	d0,d4
+	add.l	#12,sp
 	beq	.l71
 	tst.l	d4
 	bge	.l72
@@ -685,16 +686,14 @@ __file_kind:
 	move.l	d0,-104(a6)
 	pea	-100(a6)
 	jsr	_Fsetdta
-	add.l	#4,sp
-	move.l	#23,-(sp)
+	pea	23.w
 	pea	-256(a6)
 	jsr	_Fsfirst
-	add.l	#8,sp
 	move.l	d0,d4
 	move.l	-104(a6),-(sp)
 	jsr	_Fsetdta
-	add.l	#4,sp
 	tst.l	d4
+	add.l	#16,sp
 	bge	.l76
 	move.l	#0,d0
 	bra	.l77
@@ -702,8 +701,8 @@ __file_kind:
 	move.b	-79(a6),d0
 	ext.w	d0
 	ext.l	d0
-	and.l	#16,d0
-	tst.l	d0
+	moveq	#16,d1
+	and.l	d1,d0
 	beq	.l78
 	move.l	#2,d0
 	bra	.l79
@@ -720,8 +719,9 @@ _file_is_folder:
 	link	a6,#0
 	move.l	8(a6),-(sp)
 	jsr	__file_kind
+	moveq	#2,d1
+	cmp.l	d1,d0
 	add.l	#4,sp
-	cmp.l	#2,d0
 	bne	.l81
 	moveq	#1,d0
 	bra	.l82
@@ -737,10 +737,11 @@ _file_name_max:
 	move.l	8(a6),a2
 	move.l	a2,-(sp)
 	jsr	_file_name
-	add.l	#4,sp
 	sub.l	a2,d0
 	move.l	d0,d3
-	cmp.l	#126,d3
+	moveq	#126,d0
+	cmp.l	d0,d3
+	add.l	#4,sp
 	ble	.l84
 	move.l	#12,d0
 	bra	.l83
@@ -749,12 +750,12 @@ _file_name_max:
 	move.l	a2,-(sp)
 	pea	-144(a6)
 	jsr	_memcpy
-	add.l	#12,sp
 	move.l	d3,d0
 	lea	-144(a6),a0
 	add.l	d0,a0
 	move.b	#0,(a0)
 	tst.l	d3
+	add.l	#12,sp
 	bne	.l85
 	move.l	#S243_2,-(sp)
 	pea	-144(a6)
@@ -762,7 +763,8 @@ _file_name_max:
 	add.l	#8,sp
 	bra	.l86
 .l85:
-	cmp.l	#1,d3
+	moveq	#1,d0
+	cmp.l	d0,d3
 	ble	.l87
 	move.l	d3,d0
 	add.l	#-1,d0
@@ -771,9 +773,11 @@ _file_name_max:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	cmp.l	#92,d0
+	moveq	#92,d1
+	cmp.l	d1,d0
 	bne	.l87
-	cmp.l	#3,d3
+	moveq	#3,d0
+	cmp.l	d0,d3
 	bne	.l88
 	cmp.b	#58,-143(a6)
 	beq	.l87
@@ -785,17 +789,19 @@ _file_name_max:
 	move.b	#0,(a0)
 .l87:
 .l86:
-	move.l	#3,-(sp)
+	pea	3.w
 	pea	-144(a6)
 	jsr	_Dpathconf
-	add.l	#8,sp
 	move.l	d0,d4
-	cmp.l	#12,d4
+	moveq	#12,d0
+	cmp.l	d0,d4
+	add.l	#8,sp
 	bgt	.l89
 	move.l	#12,d0
 	bra	.l90
 .l89:
-	cmp.l	#126,d4
+	moveq	#126,d0
+	cmp.l	d0,d4
 	ble	.l91
 	move.l	#126,d0
 	bra	.l92
@@ -814,21 +820,20 @@ _file_name_fit:
 	move.l	8(a6),a4
 	move.l	a4,-(sp)
 	jsr	_file_name
-	add.l	#4,sp
 	move.l	d0,a2
 	move.l	#0,d4
 	move.l	a2,-(sp)
 	jsr	_strlen
-	add.l	#4,sp
-	cmp.l	#12,d0
+	moveq	#12,d1
+	cmp.l	d1,d0
+	add.l	#8,sp
 	bhi	.l98
-	move.l	#46,-(sp)
+	pea	46.w
 	move.l	a2,-(sp)
 	jsr	_strchr
-	add.l	#8,sp
 	move.l	d0,a3
 	move.l	a3,d0
-	tst.l	d0
+	add.l	#8,sp
 	beq	.l99
 	move.l	a3,d0
 	sub.l	a2,d0
@@ -841,32 +846,33 @@ _file_name_fit:
 	move.l	d0,d5
 	tst.l	d5
 	ble	.l98
-	cmp.l	#8,d5
+	moveq	#8,d0
+	cmp.l	d0,d5
 	bgt	.l98
 	move.l	a3,d0
-	tst.l	d0
 	beq	.l101
 	move.l	a3,-(sp)
 	jsr	_strlen
+	moveq	#4,d1
+	cmp.l	d1,d0
 	add.l	#4,sp
-	cmp.l	#4,d0
 	bhi	.l98
-	move.l	#46,-(sp)
+	pea	46.w
 	pea	1(a3)
 	jsr	_strchr
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#8,sp
 	bne	.l98
 .l101:
 	move.l	a2,-(sp)
 	jsr	_strlen
-	add.l	#4,sp
 	move.l	d0,-(sp)
 	move.l	#S243_4,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strcspn
 	add.l	#8,sp
 	cmp.l	(sp)+,d0
+	add.l	#4,sp
 	bne	.l98
 	bra	.l97
 .l98:
@@ -874,28 +880,28 @@ _file_name_fit:
 	beq	.l103
 	move.l	a4,-(sp)
 	jsr	_file_name_max
+	moveq	#12,d1
+	cmp.l	d1,d0
 	add.l	#4,sp
-	cmp.l	#12,d0
 	bgt	.l103
 	move.l	a4,-(sp)
 	jsr	__file_kind
-	add.l	#4,sp
 	tst.l	d0
+	add.l	#4,sp
 	beq	.l102
 .l103:
 	bra	.l97
 .l102:
-	move.l	#46,-(sp)
+	pea	46.w
 	move.l	a2,-(sp)
 	jsr	_strrchr
-	add.l	#8,sp
 	move.l	d0,a3
 	cmp.l	a2,a3
+	add.l	#8,sp
 	bne	.l104
 	move.l	#0,a3
 .l104:
 	move.l	a3,d0
-	tst.l	d0
 	beq	.l105
 	move.l	a3,d0
 	sub.l	a2,d0
@@ -915,7 +921,8 @@ _file_name_fit:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	cmp.l	#46,d0
+	moveq	#46,d1
+	cmp.l	d1,d0
 	beq	.l109
 	move.l	d3,d0
 	lea	(a2),a0
@@ -923,7 +930,8 @@ _file_name_fit:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	cmp.l	#32,d0
+	moveq	#32,d1
+	cmp.l	d1,d0
 	beq	.l109
 	move.l	d3,d0
 	lea	(a2),a0
@@ -934,8 +942,8 @@ _file_name_fit:
 	move.l	d0,-(sp)
 	move.l	#S243_5,-(sp)
 	jsr	_strchr
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#8,sp
 	beq	.l110
 	move.l	#95,d0
 	bra	.l111
@@ -962,7 +970,8 @@ _file_name_fit:
 .l108:
 	cmp.l	d5,d3
 	bge	.l112
-	cmp.l	#8,d4
+	moveq	#8,d0
+	cmp.l	d0,d4
 	blt	.l107
 .l112:
 .l93:
@@ -975,7 +984,6 @@ _file_name_fit:
 	move.b	#95,(a0)
 .l113:
 	move.l	a3,d0
-	tst.l	d0
 	beq	.l114
 	tst.b	1(a3)
 	beq	.l114
@@ -996,8 +1004,8 @@ _file_name_fit:
 	move.l	d0,-(sp)
 	move.l	#S243_6,-(sp)
 	jsr	_strchr
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#8,sp
 	beq	.l117
 	move.l	#95,d0
 	bra	.l118
@@ -1027,9 +1035,9 @@ _file_name_fit:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	tst.l	d0
 	beq	.l119
-	cmp.l	#4,d3
+	moveq	#4,d0
+	cmp.l	d0,d3
 	blt	.l115
 .l119:
 .l95:

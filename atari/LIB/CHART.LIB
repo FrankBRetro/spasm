@@ -9,8 +9,7 @@ _words_s1092:
 	move.l	a2,-(sp)
 	move.l	12(a6),-(sp)
 	move.l	8(a6),-(sp)
-	move.l	_write__s1092,d0
-	move.l	d0,a0
+	move.l	_write__s1092,a0
 	jsr	(a0)
 	add.l	#12,sp
 	bra	.l1
@@ -19,8 +18,8 @@ _words_s1092:
 	move.l	#S1092_1,-(sp)
 	move.l	a2,-(sp)
 	jsr	_sprintf
-	add.l	#12,sp
 	move.l	a2,d0
+	add.l	#12,sp
 .l1:
 	movem.l	(sp)+,a2
 	unlk	a6
@@ -33,7 +32,6 @@ _hit_s1092:
 	movem.l	a2,-(sp)
 	move.l	8(a6),a2
 	move.l	a2,d0
-	tst.l	d0
 	beq	.l4
 	cmp.w	#80,(a2)
 	bge	.l4
@@ -256,8 +254,9 @@ _chart_color:
 	move.l	d3,d0
 .l13:
 	move.l	d0,d3
-	cmp.l	#16,_app_colours
-	blt	.l14
+	moveq	#16,d0
+	cmp.l	_app_colours,d0
+	bgt	.l14
 	move.l	d3,d0
 	move.l	#14,d1
 	jsr	__modsi
@@ -286,12 +285,12 @@ _chart_color:
 .l15:
 	move.l	#0,d0
 .l16:
-	ext.l	d0
 	move.w	d0,(a2)
 	bra	.l17
 .l14:
-	cmp.l	#4,_app_colours
-	blt	.l18
+	moveq	#4,d0
+	cmp.l	_app_colours,d0
+	bgt	.l18
 	move.l	d3,d0
 	move.l	#3,d1
 	jsr	__modsi
@@ -303,7 +302,8 @@ _chart_color:
 	move.l	d3,d0
 	move.l	#3,d1
 	jsr	__modsi
-	cmp.l	#1,d0
+	moveq	#1,d1
+	cmp.l	d1,d0
 	bne	.l21
 	move.l	#3,d0
 	bra	.l22
@@ -311,7 +311,6 @@ _chart_color:
 	move.l	#1,d0
 .l22:
 .l20:
-	ext.l	d0
 	move.w	d0,(a3)
 	move.l	d3,d0
 	move.l	#3,d1
@@ -347,28 +346,22 @@ _chart_swatch:
 	link	a6,#0
 	move.l	24(a6),-(sp)
 	jsr	_draw_color
-	add.l	#4,sp
 	move.l	28(a6),-(sp)
 	jsr	_draw_pattern
-	add.l	#4,sp
 	move.l	20(a6),-(sp)
 	move.l	16(a6),-(sp)
 	move.l	12(a6),-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_draw_box
-	add.l	#16,sp
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	jsr	_draw_pattern
-	add.l	#4,sp
-	move.l	#1,-(sp)
+	pea	1.w
 	jsr	_draw_color
-	add.l	#4,sp
 	move.l	20(a6),-(sp)
 	move.l	16(a6),-(sp)
 	move.l	12(a6),-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_draw_frame
-	add.l	#16,sp
 .l24:
 	unlk	a6
 	rts
@@ -380,8 +373,8 @@ _text_s1092:
 	move.l	16(a6),a2
 	move.l	a2,-(sp)
 	jsr	_strlen
-	add.l	#4,sp
 	move.l	d0,d3
+	add.l	#4,sp
 	bra	.l29
 .l28:
 	sub.l	#1,d3
@@ -392,15 +385,14 @@ _text_s1092:
 	move.l	d3,-(sp)
 	move.l	a2,-(sp)
 	jsr	_draw_textn_width
-	add.l	#8,sp
 	cmp.l	d4,d0
+	add.l	#8,sp
 	bgt	.l28
 .l30:
 .l25:
 	move.l	d3,-(sp)
 	move.l	a2,-(sp)
 	jsr	_draw_textn_width
-	add.l	#8,sp
 	move.l	d0,-8(a6)
 	move.l	d3,-(sp)
 	move.l	a2,-(sp)
@@ -416,15 +408,16 @@ _text_s1092:
 .l32:
 	move.l	d0,-(sp)
 	jsr	_draw_textn
-	add.l	#16,sp
+	add.l	#24,sp
 .l27:
 	movem.l	(sp)+,d3-d4/a2
 	unlk	a6
 	rts
 00_few_s1092
 _few_s1092:
-	cmp.l	#16,_app_colours
-	bge	.l34
+	moveq	#16,d0
+	cmp.l	_app_colours,d0
+	ble	.l34
 	moveq	#1,d0
 	bra	.l35
 .l34:	moveq	#0,d0
@@ -476,10 +469,9 @@ _part_s1092:
 _tall_s1092:
 	link	a6,#-8
 	pea	-8(a6)
-	move.l	#5,-(sp)
-	move.l	#0,-(sp)
+	pea	5.w
+	clr.l	-(sp)
 	jsr	_wind_rect
-	add.l	#12,sp
 	move.w	-2(a6),d0
 	ext.l	d0
 	move.l	#2,d1
@@ -494,6 +486,7 @@ _tall_s1092:
 	move.w	-4(a6),d0
 	ext.l	d0
 	cmp.l	(sp)+,d0
+	add.l	#12,sp
 	blt	.l40
 	moveq	#1,d0
 	bra	.l41
@@ -553,17 +546,17 @@ _chart_pie:
 	move.l	d0,-4(a6)
 	move.l	#S1092_2,-(sp)
 	jsr	_draw_text_width
-	add.l	#4,sp
 	move.l	d0,-8(a6)
 	move.l	-4(a6),d0
 	add.l	#3,d0
 	move.l	d0,-12(a6)
-	move.l	#1,-72(a6)
-	move.l	#0,-76(a6)
-	move.l	#0,-80(a6)
+	moveq	#1,d0
+	move.l	d0,-72(a6)
+	clr.l	-76(a6)
+	clr.l	-80(a6)
 	move.l	28(a6),_write__s1092
 	move.l	a3,d0
-	tst.l	d0
+	add.l	#4,sp
 	beq	.l53
 	move.w	#0,(a3)
 .l53:
@@ -576,7 +569,6 @@ _chart_pie:
 	add.l	d0,a0
 	lea	4(a0),a0
 	move.l	(a0),d0
-	tst.l	d0
 	ble	.l56
 	move.l	d3,d0
 	lsl.l	#4,d0
@@ -642,13 +634,15 @@ _chart_pie:
 	move.l	(sp)+,d1
 	jsr	__divsi
 	move.l	d0,-72(a6)
-	cmp.l	#1,-72(a6)
-	bge	.l63
+	moveq	#1,d0
+	cmp.l	-72(a6),d0
+	ble	.l63
 	move.l	#1,d0
 	bra	.l64
 .l63:
-	cmp.l	#3,-72(a6)
-	ble	.l65
+	moveq	#3,d0
+	cmp.l	-72(a6),d0
+	bge	.l65
 	move.l	#3,d0
 	bra	.l66
 .l65:
@@ -689,7 +683,7 @@ _chart_pie:
 	move.l	16(a6),d0
 	sub.l	-28(a6),d0
 	move.l	d0,-36(a6)
-	move.l	#0,-16(a6)
+	clr.l	-16(a6)
 	move.l	-36(a6),-20(a6)
 	move.l	12(a6),-24(a6)
 .l62:
@@ -760,15 +754,13 @@ _chart_pie:
 	add.l	d0,a0
 	lea	4(a0),a0
 	move.l	(a0),d0
-	tst.l	d0
 	bgt	.l77
 	bra	.l49
 .l77:
-	move.l	#360,-(sp)
+	pea	360.w
 	move.l	-76(a6),-(sp)
 	move.l	-80(a6),-(sp)
 	jsr	_part_s1092
-	add.l	#12,sp
 	move.l	d0,d6
 	move.l	d3,d0
 	lsl.l	#4,d0
@@ -777,14 +769,14 @@ _chart_pie:
 	lea	4(a0),a0
 	move.l	(a0),d0
 	add.l	d0,-80(a6)
-	move.l	#360,-(sp)
+	pea	360.w
 	move.l	-76(a6),-(sp)
 	move.l	-80(a6),-(sp)
 	jsr	_part_s1092
-	add.l	#12,sp
 	move.l	d0,-64(a6)
 	move.l	-64(a6),d0
 	cmp.l	d6,d0
+	add.l	#24,sp
 	bgt	.l78
 	bra	.l49
 .l78:
@@ -797,7 +789,6 @@ _chart_pie:
 	ext.l	d0
 	move.l	d0,-(sp)
 	jsr	_draw_color
-	add.l	#4,sp
 	move.l	d3,d0
 	lsl.l	#4,d0
 	lea	(a2),a0
@@ -807,7 +798,6 @@ _chart_pie:
 	ext.l	d0
 	move.l	d0,-(sp)
 	jsr	_draw_pattern
-	add.l	#4,sp
 	move.l	-64(a6),-(sp)
 	move.l	d6,-(sp)
 	move.l	d5,-(sp)
@@ -815,13 +805,10 @@ _chart_pie:
 	move.l	-52(a6),-(sp)
 	move.l	-48(a6),-(sp)
 	jsr	_draw_slice
-	add.l	#24,sp
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	jsr	_draw_pattern
-	add.l	#4,sp
-	move.l	#1,-(sp)
+	pea	1.w
 	jsr	_draw_color
-	add.l	#4,sp
 	move.l	d6,d0
 	add.l	-64(a6),d0
 	move.l	#2,d1
@@ -829,19 +816,20 @@ _chart_pie:
 	move.l	d0,-168(a6)
 	move.l	-168(a6),-(sp)
 	jsr	_sine_s1092
-	add.l	#4,sp
 	move.l	d0,-172(a6)
 	move.l	-168(a6),d0
-	add.l	#90,d0
+	moveq	#90,d1
+	add.l	d1,d0
 	move.l	d0,-(sp)
 	jsr	_sine_s1092
-	add.l	#4,sp
 	move.l	d0,-176(a6)
 	move.l	-64(a6),d0
 	sub.l	d6,d0
-	cmp.l	#18,d0
+	moveq	#18,d1
+	cmp.l	d1,d0
+	add.l	#48,sp
 	blt	.l79
-	move.l	#100,-(sp)
+	pea	100.w
 	move.l	-76(a6),-(sp)
 	move.l	d3,d0
 	lsl.l	#4,d0
@@ -851,12 +839,10 @@ _chart_pie:
 	move.l	(a0),d0
 	move.l	d0,-(sp)
 	jsr	_part_s1092
-	add.l	#12,sp
 	move.l	d0,-(sp)
 	move.l	#S1092_3,-(sp)
 	pea	-140(a6)
 	jsr	_sprintf
-	add.l	#12,sp
 	pea	-140(a6)
 	move.l	-4(a6),d0
 	move.l	#2,d1
@@ -919,17 +905,16 @@ _chart_pie:
 	sub.l	d1,d0
 	move.l	d0,-(sp)
 	jsr	_draw_text
-	add.l	#12,sp
+	add.l	#36,sp
 .l79:
 	move.l	d6,-(sp)
 	jsr	_sine_s1092
-	add.l	#4,sp
 	move.l	d0,-172(a6)
 	move.l	d6,d0
-	add.l	#90,d0
+	moveq	#90,d1
+	add.l	d1,d0
 	move.l	d0,-(sp)
 	jsr	_sine_s1092
-	add.l	#4,sp
 	move.l	d0,-176(a6)
 	move.l	d5,d0
 	move.l	#2,d1
@@ -976,13 +961,14 @@ _chart_pie:
 	add.l	d1,d0
 	move.l	d0,-(sp)
 	jsr	_draw_line
-	add.l	#16,sp
+	add.l	#24,sp
 .l49:
 	add.l	#1,d3
 .l76:
 	cmp.l	24(a6),d3
 	bge	.l80
-	cmp.l	#8,d4
+	moveq	#8,d0
+	cmp.l	d0,d4
 	bgt	.l75
 .l80:
 .l48:
@@ -991,8 +977,8 @@ _chart_pie:
 	move.l	-52(a6),-(sp)
 	move.l	-48(a6),-(sp)
 	jsr	_draw_ring
-	add.l	#16,sp
 	move.l	#0,d3
+	add.l	#16,sp
 	bra	.l82
 .l81:
 	move.l	-24(a6),d0
@@ -1058,8 +1044,7 @@ _chart_pie:
 	add.l	#2,d0
 	move.l	d0,-(sp)
 	jsr	_chart_swatch
-	add.l	#24,sp
-	move.l	#100,-(sp)
+	pea	100.w
 	move.l	-76(a6),-(sp)
 	move.l	d3,d0
 	lsl.l	#4,d0
@@ -1069,10 +1054,9 @@ _chart_pie:
 	move.l	(a0),d0
 	move.l	d0,-(sp)
 	jsr	_part_s1092
-	add.l	#12,sp
 	move.l	d0,-(sp)
 	pea	-164(a6)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	d3,d0
 	lsl.l	#4,d0
 	lea	(a2),a0
@@ -1086,15 +1070,14 @@ _chart_pie:
 	move.l	#S1092_4,-(sp)
 	pea	-140(a6)
 	jsr	_sprintf
-	add.l	#16,sp
-	move.l	#1,-(sp)
+	pea	1.w
 	move.l	-188(a6),-(sp)
 	pea	-140(a6)
 	move.l	d7,-(sp)
 	move.l	-180(a6),-(sp)
 	jsr	_text_s1092
-	add.l	#20,sp
-	move.l	#0,-(sp)
+	add.l	#72,sp
+	clr.l	-(sp)
 	pea	-140(a6)
 	jsr	_draw_text_width
 	add.l	#4,sp
@@ -1123,7 +1106,6 @@ _chart_pie:
 	add.l	d1,d0
 	move.l	d0,-(sp)
 	jsr	_text_s1092
-	add.l	#20,sp
 	move.l	d3,-(sp)
 	move.l	-12(a6),-(sp)
 	move.l	-188(a6),-(sp)
@@ -1131,7 +1113,7 @@ _chart_pie:
 	move.l	-180(a6),-(sp)
 	move.l	a3,-(sp)
 	jsr	_hit_s1092
-	add.l	#24,sp
+	add.l	#44,sp
 .l51:
 	add.l	#1,d3
 .l82:
@@ -1158,14 +1140,13 @@ _chart_bars:
 	move.l	d0,-4(a6)
 	move.l	#S1092_2,-(sp)
 	jsr	_draw_text_width
-	add.l	#4,sp
 	move.l	d0,-8(a6)
-	move.l	#0,-12(a6)
-	move.l	#0,-16(a6)
+	clr.l	-12(a6)
+	clr.l	-16(a6)
 	move.l	#1,d4
 	move.l	28(a6),_write__s1092
 	move.l	a3,d0
-	tst.l	d0
+	add.l	#4,sp
 	beq	.l89
 	move.w	#0,(a3)
 .l89:
@@ -1179,9 +1160,9 @@ _chart_bars:
 	move.l	(a0),d0
 	move.l	d0,-(sp)
 	jsr	_draw_text_width
-	add.l	#4,sp
 	move.l	d0,d5
 	cmp.l	-12(a6),d5
+	add.l	#4,sp
 	ble	.l92
 	move.l	d5,d0
 	bra	.l93
@@ -1190,7 +1171,7 @@ _chart_bars:
 .l93:
 	move.l	d0,-12(a6)
 	pea	-68(a6)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	d3,d0
 	lsl.l	#4,d0
 	lea	(a2),a0
@@ -1199,12 +1180,11 @@ _chart_bars:
 	move.l	(a0),d0
 	move.l	d0,-(sp)
 	jsr	_words_s1092
-	add.l	#12,sp
 	move.l	d0,-(sp)
 	jsr	_draw_text_width
-	add.l	#4,sp
 	move.l	d0,d5
 	cmp.l	-16(a6),d5
+	add.l	#16,sp
 	ble	.l94
 	move.l	d5,d0
 	bra	.l95
@@ -1287,8 +1267,9 @@ _chart_bars:
 	move.l	d0,-32(a6)
 	tst.l	24(a6)
 	beq	.l103
-	cmp.l	#10,-32(a6)
-	bge	.l102
+	moveq	#10,d0
+	cmp.l	-32(a6),d0
+	ble	.l102
 .l103:
 	bra	.l88
 .l102:
@@ -1341,7 +1322,6 @@ _chart_bars:
 	move.l	(a0),d0
 	move.l	d0,-(sp)
 	jsr	_part_s1092
-	add.l	#12,sp
 	move.l	d0,-76(a6)
 	move.l	d3,d0
 	lsl.l	#4,d0
@@ -1349,7 +1329,7 @@ _chart_bars:
 	add.l	d0,a0
 	lea	8(a0),a0
 	move.l	(a0),d0
-	tst.l	d0
+	add.l	#12,sp
 	ble	.l110
 	move.l	d3,d0
 	lsl.l	#4,d0
@@ -1377,10 +1357,9 @@ _chart_bars:
 	ble	.l112
 	bra	.l86
 .l112:
-	move.l	#1,-(sp)
+	pea	1.w
 	jsr	_draw_color
-	add.l	#4,sp
-	move.l	#1,-(sp)
+	pea	1.w
 	move.l	-12(a6),-(sp)
 	move.l	d3,d0
 	lsl.l	#4,d0
@@ -1400,8 +1379,8 @@ _chart_bars:
 	jsr	__divsi
 	move.l	d0,-(sp)
 	jsr	_text_s1092
-	add.l	#20,sp
 	tst.l	-76(a6)
+	add.l	#24,sp
 	ble	.l113
 	move.l	d3,d0
 	lsl.l	#4,d0
@@ -1436,7 +1415,6 @@ _chart_bars:
 	add.l	d0,a0
 	lea	8(a0),a0
 	move.l	(a0),d0
-	tst.l	d0
 	ble	.l114
 	move.l	-32(a6),-(sp)
 	move.l	d4,-(sp)
@@ -1448,12 +1426,12 @@ _chart_bars:
 	move.l	(a0),d0
 	move.l	d0,-(sp)
 	jsr	_part_s1092
-	add.l	#12,sp
 	move.l	-28(a6),d1
 	add.l	d1,d0
 	move.l	d0,d5
 	jsr	_few_s1092
 	tst.l	d0
+	add.l	#12,sp
 	beq	.l115
 	move.l	#1,d0
 	bra	.l116
@@ -1462,13 +1440,12 @@ _chart_bars:
 .l116:
 	move.l	d0,-(sp)
 	jsr	_draw_color
-	add.l	#4,sp
 	move.l	d6,-(sp)
-	move.l	#2,-(sp)
+	pea	2.w
 	move.l	d7,-(sp)
 	move.l	d5,-(sp)
 	jsr	_draw_box
-	add.l	#16,sp
+	add.l	#20,sp
 .l114:
 	tst.l	-80(a6)
 	beq	.l117
@@ -1482,8 +1459,8 @@ _chart_bars:
 .l118:
 	move.l	d0,-(sp)
 	jsr	_draw_color
-	add.l	#4,sp
 	tst.l	-80(a6)
+	add.l	#4,sp
 	beq	.l119
 	move.l	#1,d0
 	bra	.l120
@@ -1492,9 +1469,8 @@ _chart_bars:
 .l120:
 	move.l	d0,-(sp)
 	jsr	_draw_style
-	add.l	#4,sp
 	pea	-68(a6)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	d3,d0
 	lsl.l	#4,d0
 	lea	(a2),a0
@@ -1503,8 +1479,7 @@ _chart_bars:
 	move.l	(a0),d0
 	move.l	d0,-(sp)
 	jsr	_words_s1092
-	add.l	#12,sp
-	move.l	#1,-(sp)
+	pea	1.w
 	move.l	-16(a6),d0
 	add.l	-8(a6),d0
 	move.l	d0,-(sp)
@@ -1520,27 +1495,24 @@ _chart_bars:
 	add.l	-32(a6),d0
 	move.l	d0,-(sp)
 	jsr	_text_s1092
-	add.l	#20,sp
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	jsr	_draw_style
-	add.l	#4,sp
 	move.l	d3,-(sp)
 	move.l	d6,-(sp)
 	move.l	12(a6),-(sp)
 	move.l	d7,-(sp)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	a3,-(sp)
 	jsr	_hit_s1092
-	add.l	#24,sp
+	add.l	#64,sp
 .l87:
 	add.l	#1,d3
 .l109:
 	cmp.l	24(a6),d3
 	blt	.l108
 .l86:
-	move.l	#1,-(sp)
+	pea	1.w
 	jsr	_draw_color
-	add.l	#4,sp
 	move.l	d3,d0
 	move.l	d6,d1
 	jsr	__mulsi
@@ -1549,12 +1521,12 @@ _chart_bars:
 	move.l	-28(a6),d0
 	add.l	#-1,d0
 	move.l	d0,-(sp)
-	move.l	#2,-(sp)
+	pea	2.w
 	move.l	-28(a6),d0
 	add.l	#-1,d0
 	move.l	d0,-(sp)
 	jsr	_draw_line
-	add.l	#16,sp
+	add.l	#20,sp
 .l88:
 	movem.l	(sp)+,d3-d7/a2-a3
 	unlk	a6
@@ -1572,7 +1544,8 @@ _step_for_s1092:
 	move.l	d4,d0
 	move.l	#3,d1
 	jsr	__modsi
-	cmp.l	#1,d0
+	moveq	#1,d1
+	cmp.l	d1,d0
 	bne	.l126
 	move.l	d3,d0
 	move.l	#2,d1
@@ -1615,20 +1588,21 @@ _chart_columns:
 	move.l	d0,-4(a6)
 	move.l	#S1092_2,-(sp)
 	jsr	_draw_text_width
-	add.l	#4,sp
 	move.l	d0,-8(a6)
-	move.l	#0,-44(a6)
-	move.l	#0,-64(a6)
-	move.l	#0,-68(a6)
-	move.l	#0,-72(a6)
+	clr.l	-44(a6)
+	clr.l	-64(a6)
+	clr.l	-68(a6)
+	clr.l	-72(a6)
 	move.l	48(a6),_write__s1092
 	tst.l	8(a6)
+	add.l	#4,sp
 	beq	.l148
 	move.l	8(a6),a0
 	move.w	#0,(a0)
 .l148:
-	cmp.l	#1,28(a6)
-	bge	.l149
+	moveq	#1,d0
+	cmp.l	28(a6),d0
+	ble	.l149
 	bra	.l147
 .l149:
 	move.l	#0,d6
@@ -1640,11 +1614,9 @@ _chart_columns:
 .l152:
 	move.l	d6,-(sp)
 	move.l	d3,-(sp)
-	move.l	a3,d0
-	move.l	d0,a0
-	jsr	(a0)
-	add.l	#8,sp
+	jsr	(a3)
 	add.l	d0,d4
+	add.l	#8,sp
 .l132:
 	add.l	#1,d3
 .l153:
@@ -1660,7 +1632,6 @@ _chart_columns:
 .l155:
 	move.l	d0,-72(a6)
 	move.l	a4,d0
-	tst.l	d0
 	beq	.l156
 	move.l	d6,d0
 	lsl.l	#2,d0
@@ -1685,8 +1656,9 @@ _chart_columns:
 	cmp.l	28(a6),d6
 	blt	.l150
 .l129:
-	cmp.l	#1,-72(a6)
-	bge	.l158
+	moveq	#1,d0
+	cmp.l	-72(a6),d0
+	ble	.l158
 	move.l	#1,d0
 	bra	.l159
 .l158:
@@ -1700,8 +1672,9 @@ _chart_columns:
 	move.l	(sp)+,d1
 	jsr	__divsi
 	move.l	d0,-52(a6)
-	cmp.l	#1,-52(a6)
-	bge	.l160
+	moveq	#1,d0
+	cmp.l	-52(a6),d0
+	ble	.l160
 	move.l	#1,d0
 	bra	.l161
 .l160:
@@ -1709,7 +1682,6 @@ _chart_columns:
 .l161:
 	move.l	d0,-52(a6)
 	move.l	a4,d0
-	tst.l	d0
 	beq	.l162
 	move.l	#1,d0
 	bra	.l163
@@ -1778,7 +1750,6 @@ _chart_columns:
 	move.l	d0,-(sp)
 	move.l	-72(a6),-(sp)
 	jsr	_step_for_s1092
-	add.l	#8,sp
 	move.l	d0,-80(a6)
 	move.l	-72(a6),d0
 	add.l	-80(a6),d0
@@ -1789,19 +1760,19 @@ _chart_columns:
 	jsr	__mulsi
 	move.l	d0,-72(a6)
 	move.l	#0,d4
+	add.l	#8,sp
 	bra	.l168
 .l167:
 	pea	-108(a6)
-	move.l	#1,-(sp)
+	pea	1.w
 	move.l	d4,-(sp)
 	jsr	_words_s1092
-	add.l	#12,sp
 	move.l	d0,-(sp)
 	jsr	_draw_text_width
-	add.l	#4,sp
 	move.l	d0,-48(a6)
 	move.l	-48(a6),d0
 	cmp.l	-44(a6),d0
+	add.l	#16,sp
 	ble	.l169
 	move.l	-48(a6),d0
 	bra	.l170
@@ -1836,7 +1807,6 @@ _chart_columns:
 	move.l	-72(a6),-(sp)
 	move.l	d4,-(sp)
 	jsr	_part_s1092
-	add.l	#12,sp
 	move.l	d0,-(sp)
 	move.l	-16(a6),d0
 	add.l	-24(a6),d0
@@ -1845,6 +1815,7 @@ _chart_columns:
 	move.l	d0,-48(a6)
 	jsr	_few_s1092
 	tst.l	d0
+	add.l	#12,sp
 	beq	.l173
 	move.l	#1,d0
 	bra	.l174
@@ -1853,9 +1824,9 @@ _chart_columns:
 .l174:
 	move.l	d0,-(sp)
 	jsr	_draw_color
-	add.l	#4,sp
 	jsr	_few_s1092
 	tst.l	d0
+	add.l	#4,sp
 	beq	.l175
 	move.l	#2,d0
 	bra	.l176
@@ -1864,7 +1835,6 @@ _chart_columns:
 .l176:
 	move.l	d0,-(sp)
 	jsr	_draw_dash
-	add.l	#4,sp
 	move.l	-48(a6),-(sp)
 	move.l	-12(a6),d0
 	add.l	-20(a6),d0
@@ -1873,17 +1843,14 @@ _chart_columns:
 	move.l	-48(a6),-(sp)
 	move.l	-12(a6),-(sp)
 	jsr	_draw_line
-	add.l	#16,sp
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	jsr	_draw_dash
-	add.l	#4,sp
-	move.l	#1,-(sp)
+	pea	1.w
 	jsr	_draw_color
-	add.l	#4,sp
-	move.l	#1,-(sp)
+	pea	1.w
 	move.l	-44(a6),-(sp)
 	pea	-108(a6)
-	move.l	#1,-(sp)
+	pea	1.w
 	move.l	d4,-(sp)
 	jsr	_words_s1092
 	add.l	#12,sp
@@ -1896,9 +1863,9 @@ _chart_columns:
 	move.l	(sp)+,d1
 	sub.l	d1,d0
 	move.l	d0,-(sp)
-	move.l	#3,-(sp)
+	pea	3.w
 	jsr	_text_s1092
-	add.l	#20,sp
+	add.l	#48,sp
 .l136:
 	move.l	-80(a6),d0
 	add.l	d0,d4
@@ -1915,8 +1882,9 @@ _chart_columns:
 	move.l	#3,d1
 	jsr	__divsi
 	move.l	d0,-40(a6)
-	cmp.l	#1,-40(a6)
-	bge	.l177
+	moveq	#1,d0
+	cmp.l	-40(a6),d0
+	ble	.l177
 	move.l	#1,d0
 	bra	.l178
 .l177:
@@ -1938,21 +1906,18 @@ _chart_columns:
 .l180:
 .l178:
 	move.l	d0,-40(a6)
-	move.l	#0,-48(a6)
+	clr.l	-48(a6)
 	move.l	#0,d6
 	bra	.l182
 .l181:
 	pea	-108(a6)
 	move.l	d6,-(sp)
-	move.l	a5,d0
-	move.l	d0,a0
-	jsr	(a0)
-	add.l	#8,sp
+	jsr	(a5)
 	move.l	d0,-(sp)
 	jsr	_draw_text_width
-	add.l	#4,sp
 	move.l	d0,d3
 	cmp.l	-48(a6),d3
+	add.l	#12,sp
 	ble	.l183
 	move.l	d3,d0
 	bra	.l184
@@ -1964,7 +1929,6 @@ _chart_columns:
 	add.l	#1,d6
 .l182:
 	move.l	a5,d0
-	tst.l	d0
 	beq	.l185
 	cmp.l	28(a6),d6
 	blt	.l181
@@ -1983,8 +1947,9 @@ _chart_columns:
 	move.l	28(a6),d0
 .l187:
 	move.l	d0,-60(a6)
-	cmp.l	#1,-60(a6)
-	bge	.l188
+	moveq	#1,d0
+	cmp.l	-60(a6),d0
+	ble	.l188
 	move.l	#1,d0
 	bra	.l189
 .l188:
@@ -2010,18 +1975,16 @@ _chart_columns:
 	move.l	-16(a6),d0
 	add.l	-24(a6),d0
 	move.l	d0,d7
-	move.l	#0,-120(a6)
+	clr.l	-120(a6)
 	move.l	#0,d3
 	bra	.l193
 .l192:
 	move.l	d6,-(sp)
 	move.l	d3,-(sp)
-	move.l	a3,d0
-	move.l	d0,a0
-	jsr	(a0)
-	add.l	#8,sp
+	jsr	(a3)
 	move.l	d0,d4
 	tst.l	d4
+	add.l	#8,sp
 	ble	.l194
 	move.l	d4,d0
 	add.l	d0,-120(a6)
@@ -2029,7 +1992,6 @@ _chart_columns:
 	move.l	-72(a6),-(sp)
 	move.l	-120(a6),-(sp)
 	jsr	_part_s1092
-	add.l	#12,sp
 	move.l	d0,-(sp)
 	move.l	-16(a6),d0
 	add.l	-24(a6),d0
@@ -2037,6 +1999,7 @@ _chart_columns:
 	sub.l	d1,d0
 	move.l	d0,d5
 	cmp.l	d7,d5
+	add.l	#12,sp
 	bge	.l195
 	move.l	d3,d0
 	lsl.l	#4,d0
@@ -2073,7 +2036,6 @@ _chart_columns:
 	blt	.l192
 .l141:
 	move.l	a5,d0
-	tst.l	d0
 	beq	.l196
 	move.l	d6,d0
 	move.l	-60(a6),d1
@@ -2082,10 +2044,7 @@ _chart_columns:
 	bne	.l196
 	pea	-108(a6)
 	move.l	d6,-(sp)
-	move.l	a5,d0
-	move.l	d0,a0
-	jsr	(a0)
-	add.l	#8,sp
+	jsr	(a5)
 	pea	-108(a6)
 	move.l	-16(a6),d0
 	add.l	-24(a6),d0
@@ -2112,7 +2071,7 @@ _chart_columns:
 	sub.l	d1,d0
 	move.l	d0,-(sp)
 	jsr	_draw_text
-	add.l	#12,sp
+	add.l	#20,sp
 .l196:
 	move.l	d6,-(sp)
 	move.l	-24(a6),d0
@@ -2135,9 +2094,8 @@ _chart_columns:
 	cmp.l	28(a6),d6
 	blt	.l190
 .l139:
-	move.l	#1,-(sp)
+	pea	1.w
 	jsr	_draw_color
-	add.l	#4,sp
 	move.l	-16(a6),d0
 	add.l	-24(a6),d0
 	move.l	d0,-(sp)
@@ -2145,7 +2103,6 @@ _chart_columns:
 	move.l	-16(a6),-(sp)
 	move.l	-12(a6),-(sp)
 	jsr	_draw_line
-	add.l	#16,sp
 	move.l	-16(a6),d0
 	add.l	-24(a6),d0
 	move.l	d0,-(sp)
@@ -2158,8 +2115,8 @@ _chart_columns:
 	move.l	d0,-(sp)
 	move.l	-12(a6),-(sp)
 	jsr	_draw_line
-	add.l	#16,sp
 	move.l	#0,d6
+	add.l	#36,sp
 	bra	.l198
 .l197:
 	move.l	-36(a6),d0
@@ -2183,7 +2140,6 @@ _chart_columns:
 	move.l	(a0),d0
 	move.l	d0,-(sp)
 	jsr	_part_s1092
-	add.l	#12,sp
 	move.l	d0,-(sp)
 	move.l	-16(a6),d0
 	add.l	-24(a6),d0
@@ -2192,6 +2148,7 @@ _chart_columns:
 	move.l	d0,-132(a6)
 	jsr	_few_s1092
 	tst.l	d0
+	add.l	#12,sp
 	beq	.l199
 	move.l	#1,d0
 	bra	.l200
@@ -2200,11 +2157,10 @@ _chart_columns:
 .l200:
 	move.l	d0,-(sp)
 	jsr	_draw_color
-	add.l	#4,sp
-	move.l	#3,-(sp)
+	pea	3.w
 	jsr	_draw_width
-	add.l	#4,sp
 	tst.l	d6
+	add.l	#8,sp
 	beq	.l201
 	move.l	-132(a6),-(sp)
 	move.l	-128(a6),-(sp)
@@ -2213,11 +2169,10 @@ _chart_columns:
 	jsr	_draw_line
 	add.l	#16,sp
 .l201:
-	move.l	#1,-(sp)
+	pea	1.w
 	jsr	_draw_width
-	add.l	#4,sp
-	move.l	#5,-(sp)
-	move.l	#5,-(sp)
+	pea	5.w
+	pea	5.w
 	move.l	-132(a6),d0
 	add.l	#-2,d0
 	move.l	d0,-(sp)
@@ -2225,14 +2180,13 @@ _chart_columns:
 	add.l	#-2,d0
 	move.l	d0,-(sp)
 	jsr	_draw_box
-	add.l	#16,sp
 	move.l	-128(a6),-64(a6)
 	move.l	-132(a6),-68(a6)
+	add.l	#20,sp
 .l144:
 	add.l	#1,d6
 .l198:
 	move.l	a4,d0
-	tst.l	d0
 	beq	.l202
 	cmp.l	28(a6),d6
 	blt	.l197
@@ -2281,7 +2235,6 @@ _chart_columns:
 	bra	.l145
 .l205:
 	move.l	a4,d0
-	tst.l	d0
 	beq	.l206
 	move.l	-56(a6),d0
 	move.l	-52(a6),d1
@@ -2341,8 +2294,7 @@ _chart_columns:
 .l210:
 	move.l	d0,-(sp)
 	jsr	_draw_color
-	add.l	#4,sp
-	move.l	#3,-(sp)
+	pea	3.w
 	move.l	-8(a6),d0
 	lsl.l	#1,d0
 	move.l	d0,-(sp)
@@ -2355,12 +2307,11 @@ _chart_columns:
 	move.l	d0,-(sp)
 	move.l	-140(a6),-(sp)
 	jsr	_draw_box
-	add.l	#16,sp
+	add.l	#20,sp
 .l208:
-	move.l	#1,-(sp)
+	pea	1.w
 	jsr	_draw_color
-	add.l	#4,sp
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	-8(a6),d0
 	lsl.l	#2,d0
 	move.l	d0,-(sp)
@@ -2392,12 +2343,11 @@ _chart_columns:
 	add.l	d1,d0
 	move.l	d0,-(sp)
 	jsr	_text_s1092
-	add.l	#20,sp
+	add.l	#24,sp
 .l146:
 	add.l	#1,d3
 .l204:
 	move.l	a4,d0
-	tst.l	d0
 	beq	.l213
 	move.l	#1,d0
 	bra	.l214

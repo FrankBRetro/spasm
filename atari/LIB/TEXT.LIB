@@ -37,12 +37,14 @@ _text_free:
 	tst.l	(a2)
 	beq	.l8
 	move.l	(a2),d0
-	add.l	#-12,d0
+	moveq	#-12,d1
+	add.l	d1,d0
 	move.l	d0,-(sp)
 	jsr	_free
 	add.l	#4,sp
 .l8:
-	move.l	#0,(a2)
+	moveq	#0,d0
+	move.l	d0,(a2)
 .l7:
 	movem.l	(sp)+,a2
 	unlk	a6
@@ -68,7 +70,8 @@ _room_s403:
 	move.l	d3,d0
 	move.l	#2,d1
 	jsr	__divsi
-	add.l	#16,d0
+	moveq	#16,d1
+	add.l	d1,d0
 	bra	.l12
 .l11:
 	move.l	#0,d0
@@ -80,18 +83,19 @@ _room_s403:
 	add.l	d1,d0
 	move.l	d0,d4
 	move.l	d4,d0
-	add.l	#12,d0
+	moveq	#12,d1
+	add.l	d1,d0
 	move.l	d0,-(sp)
 	jsr	_malloc
-	add.l	#4,sp
 	move.l	d0,a3
 	move.l	a3,d0
-	tst.l	d0
+	add.l	#4,sp
 	bne	.l13
 	move.l	#0,d0
 	bra	.l9
 .l13:
-	move.l	#0,(a3)
+	moveq	#0,d0
+	move.l	d0,(a3)
 	move.l	d4,4(a3)
 	tst.l	(a2)
 	beq	.l14
@@ -118,11 +122,12 @@ _room_s403:
 .l17:
 	move.l	a2,-(sp)
 	jsr	_text_free
-	add.l	#4,sp
 	move.l	a3,d0
-	add.l	#12,d0
+	moveq	#12,d1
+	add.l	d1,d0
 	move.l	d0,(a2)
 	move.l	#1,d0
+	add.l	#4,sp
 .l9:
 	movem.l	(sp)+,d3-d4/a2-a3
 	unlk	a6
@@ -153,9 +158,9 @@ _text_insert:
 	move.l	8(a6),a2
 	move.l	a3,-(sp)
 	jsr	_text_length
-	add.l	#4,sp
 	move.l	d0,d4
 	tst.l	(a2)
+	add.l	#4,sp
 	beq	.l20
 	move.l	(a2),a0
 	lea	-4(a0),a0
@@ -197,10 +202,9 @@ _text_insert:
 	add.l	#1,d0
 	move.l	d0,-(sp)
 	jsr	_malloc
-	add.l	#4,sp
 	move.l	d0,a4
 	move.l	a4,d0
-	tst.l	d0
+	add.l	#4,sp
 	bne	.l27
 	move.l	#0,d0
 	bra	.l19
@@ -211,21 +215,21 @@ _text_insert:
 	move.l	a3,-(sp)
 	move.l	a4,-(sp)
 	jsr	_memcpy
-	add.l	#12,sp
 	move.l	a4,a3
+	add.l	#12,sp
 .l26:
 	move.l	d5,d0
 	add.l	d4,d0
 	move.l	d0,-(sp)
 	move.l	a2,-(sp)
 	jsr	_room_s403
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#8,sp
 	bne	.l28
 	move.l	a4,-(sp)
 	jsr	_free
-	add.l	#4,sp
 	move.l	#0,d0
+	add.l	#4,sp
 	bra	.l19
 .l28:
 	move.l	d5,d0
@@ -239,8 +243,8 @@ _text_insert:
 	add.l	d4,d0
 	move.l	d0,-(sp)
 	jsr	_memmove
-	add.l	#12,sp
 	tst.l	d4
+	add.l	#12,sp
 	beq	.l29
 	move.l	d4,-(sp)
 	move.l	a3,-(sp)
@@ -255,11 +259,10 @@ _text_insert:
 	move.l	d0,-(sp)
 	move.l	a2,-(sp)
 	jsr	_end_s403
-	add.l	#8,sp
 	move.l	a4,-(sp)
 	jsr	_free
-	add.l	#4,sp
 	move.l	#1,d0
+	add.l	#12,sp
 .l19:
 	movem.l	(sp)+,d3-d5/a2-a4
 	unlk	a6
@@ -283,7 +286,6 @@ _text_add_part:
 	move.l	d0,d5
 	move.l	#0,d3
 	move.l	a2,d0
-	tst.l	d0
 	beq	.l35
 	bra	.l37
 .l36:
@@ -298,7 +300,6 @@ _text_add_part:
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	tst.l	d0
 	bne	.l36
 .l38:
 .l30:
@@ -325,8 +326,8 @@ _text_add_part:
 	move.l	d0,-(sp)
 	move.l	a3,-(sp)
 	jsr	_room_s403
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#8,sp
 	bne	.l41
 	move.l	#0,d0
 	bra	.l32
@@ -352,8 +353,8 @@ _text_add_part:
 	move.l	d0,-(sp)
 	move.l	a3,-(sp)
 	jsr	_end_s403
-	add.l	#8,sp
 	move.l	#1,d0
+	add.l	#8,sp
 .l32:
 	movem.l	(sp)+,d3-d6/a2-a3
 	unlk	a6
@@ -379,9 +380,9 @@ _text_part:
 	move.l	8(a6),a2
 	move.l	a3,-(sp)
 	jsr	_text_length
-	add.l	#4,sp
 	move.l	d0,d5
 	tst.l	d4
+	add.l	#4,sp
 	bge	.l46
 	move.l	#0,d4
 .l46:
@@ -426,8 +427,8 @@ _text_part:
 	move.l	d3,-(sp)
 	move.l	a2,-(sp)
 	jsr	_room_s403
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#8,sp
 	bne	.l52
 	move.l	#0,d0
 	bra	.l45
@@ -451,8 +452,8 @@ _text_part:
 	move.l	d3,-(sp)
 	move.l	a2,-(sp)
 	jsr	_end_s403
-	add.l	#8,sp
 	move.l	#1,d0
+	add.l	#8,sp
 .l45:
 	movem.l	(sp)+,d3-d6/a2-a3
 	unlk	a6
@@ -461,7 +462,7 @@ _text_part:
 _text_set:
 	link	a6,#0
 	move.l	#2147483647,-(sp)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	12(a6),-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_text_part
@@ -521,13 +522,12 @@ _text_delete:
 	add.l	d3,d0
 	move.l	d0,-(sp)
 	jsr	_memmove
-	add.l	#12,sp
 	move.l	d5,d0
 	sub.l	d4,d0
 	move.l	d0,-(sp)
 	move.l	a2,-(sp)
 	jsr	_end_s403
-	add.l	#8,sp
+	add.l	#20,sp
 .l56:
 	movem.l	(sp)+,d3-d5/a2
 	unlk	a6
@@ -544,21 +544,20 @@ _form_s403:
 	move.l	20(a6),-4(a6)
 	move.l	20(a6),-(sp)
 	move.l	16(a6),-(sp)
-	move.l	#200,-(sp)
+	pea	200.w
 	pea	-204(a6)
 	jsr	_vsnprintf
-	add.l	#16,sp
 	move.l	d0,d3
 	cmp.l	#200,d3
+	add.l	#16,sp
 	blo	.l64
 	move.l	d3,d0
 	add.l	#1,d0
 	move.l	d0,-(sp)
 	jsr	_malloc
-	add.l	#4,sp
 	move.l	d0,a2
 	move.l	a2,d0
-	tst.l	d0
+	add.l	#4,sp
 	beq	.l65
 	move.l	-4(a6),-(sp)
 	move.l	16(a6),-(sp)
@@ -571,15 +570,14 @@ _form_s403:
 .l65:
 .l64:
 	move.l	a2,d0
-	tst.l	d0
 	beq	.l66
 	move.l	d4,d0
 	add.l	d3,d0
 	move.l	d0,-(sp)
 	move.l	a3,-(sp)
 	jsr	_room_s403
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#8,sp
 	beq	.l66
 	moveq	#1,d0
 	bra	.l67
@@ -594,13 +592,12 @@ _form_s403:
 	add.l	d4,d0
 	move.l	d0,-(sp)
 	jsr	_memcpy
-	add.l	#12,sp
 	move.l	d4,d0
 	add.l	d3,d0
 	move.l	d0,-(sp)
 	move.l	a3,-(sp)
 	jsr	_end_s403
-	add.l	#8,sp
+	add.l	#20,sp
 .l68:
 	lea	-204(a6),a0
 	move.l	a0,d0
@@ -626,12 +623,12 @@ _text_format:
 	move.l	d0,-4(a6)
 	move.l	-4(a6),-(sp)
 	move.l	12(a6),-(sp)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_form_s403
-	add.l	#16,sp
 	move.l	d0,-8(a6)
 	move.l	-8(a6),d0
+	add.l	#16,sp
 .l70:
 	unlk	a6
 	rts
@@ -658,9 +655,9 @@ _text_add_format:
 	move.l	d0,-(sp)
 	move.l	a2,-(sp)
 	jsr	_form_s403
-	add.l	#16,sp
 	move.l	d0,-8(a6)
 	move.l	-8(a6),d0
+	add.l	#16,sp
 .l71:
 	movem.l	(sp)+,a2
 	unlk	a6
@@ -677,24 +674,22 @@ _text_piece:
 	move.l	8(a6),a3
 	move.l	a2,-(sp)
 	jsr	_text_c
-	add.l	#4,sp
 	move.l	d0,a2
+	add.l	#4,sp
 	bra	.l78
 .l77:
-	move.l	d3,d0
-	move.l	d0,-(sp)
+	move.l	d3,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strchr
-	add.l	#8,sp
 	move.l	d0,a2
 	move.l	a2,d0
-	tst.l	d0
+	add.l	#8,sp
 	bne	.l79
 	move.l	#S403_1,-(sp)
 	move.l	a3,-(sp)
 	jsr	_text_set
-	add.l	#8,sp
 	move.l	#0,d0
+	add.l	#8,sp
 	bra	.l76
 .l79:
 	add.l	#1,a2
@@ -705,14 +700,12 @@ _text_piece:
 	tst.l	d0
 	bgt	.l77
 .l74:
-	move.l	d3,d0
-	move.l	d0,-(sp)
+	move.l	d3,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strchr
-	add.l	#8,sp
 	move.l	d0,a4
 	move.l	a4,d0
-	tst.l	d0
+	add.l	#8,sp
 	beq	.l80
 	move.l	a4,d0
 	sub.l	a2,d0
@@ -721,7 +714,7 @@ _text_piece:
 	move.l	#2147483647,d0
 .l81:
 	move.l	d0,-(sp)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	a2,-(sp)
 	move.l	a3,-(sp)
 	jsr	_text_part
@@ -738,18 +731,16 @@ _text_replace:
 	move.l	12(a6),a5
 	move.l	a5,-(sp)
 	jsr	_text_length
-	add.l	#4,sp
 	move.l	d0,d4
 	move.l	d6,-(sp)
 	jsr	_text_length
-	add.l	#4,sp
 	move.l	d0,d3
 	move.l	#0,d5
 	tst.l	d4
+	add.l	#8,sp
 	beq	.l88
 	move.l	8(a6),a0
 	move.l	(a0),d0
-	tst.l	d0
 	bne	.l87
 .l88:
 	move.l	#0,d0
@@ -768,9 +759,9 @@ _text_replace:
 	move.l	a5,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strstr
-	add.l	#8,sp
 	move.l	d0,a2
 	tst.l	d0
+	add.l	#8,sp
 	bne	.l89
 .l82:
 	tst.l	d5
@@ -792,13 +783,14 @@ _text_replace:
 	add.l	d1,d0
 	move.l	d0,-16(a6)
 	move.l	-16(a6),d0
-	add.l	#12,d0
+	moveq	#12,d1
+	add.l	d1,d0
 	add.l	#1,d0
 	move.l	d0,-(sp)
 	jsr	_malloc
-	add.l	#4,sp
 	move.l	d0,d7
 	tst.l	d7
+	add.l	#4,sp
 	bne	.l92
 	move.l	#-1,d0
 	bra	.l86
@@ -817,7 +809,8 @@ _text_replace:
 	move.l	-16(a6),d0
 	move.l	d0,(a0)
 	move.l	d7,d0
-	add.l	#12,d0
+	moveq	#12,d1
+	add.l	d1,d0
 	move.l	d0,a3
 	move.l	8(a6),a0
 	move.l	(a0),d0
@@ -830,11 +823,11 @@ _text_replace:
 	move.l	a2,-(sp)
 	move.l	a3,-(sp)
 	jsr	_memcpy
-	add.l	#12,sp
 	move.l	a4,d0
 	sub.l	a2,d0
 	add.l	d0,a3
 	tst.l	d3
+	add.l	#12,sp
 	beq	.l95
 	move.l	d3,-(sp)
 	move.l	d6,-(sp)
@@ -852,23 +845,23 @@ _text_replace:
 	move.l	a5,-(sp)
 	move.l	a2,-(sp)
 	jsr	_strstr
-	add.l	#8,sp
 	move.l	d0,a4
 	tst.l	d0
+	add.l	#8,sp
 	bne	.l93
 .l84:
 	move.l	a2,-(sp)
 	move.l	a3,-(sp)
 	jsr	_strcpy
-	add.l	#8,sp
 	move.l	8(a6),-(sp)
 	jsr	_text_free
-	add.l	#4,sp
 	move.l	d7,d0
-	add.l	#12,d0
+	moveq	#12,d1
+	add.l	d1,d0
 	move.l	8(a6),a0
 	move.l	d0,(a0)
 	move.l	d5,d0
+	add.l	#12,sp
 .l86:
 	movem.l	(sp)+,d3-d7/a2-a5
 	unlk	a6
@@ -879,7 +872,6 @@ _text_upper:
 	movem.l	a2,-(sp)
 	move.l	8(a6),a0
 	move.l	(a0),d0
-	tst.l	d0
 	beq	.l99
 	move.l	8(a6),a0
 	move.l	(a0),d0
@@ -892,10 +884,8 @@ _text_upper:
 	and.l	#$ff,d0
 	move.l	d0,-(sp)
 	jsr	_toupper
-	add.l	#4,sp
-	ext.w	d0
-	ext.l	d0
 	move.b	d0,(a2)
+	add.l	#4,sp
 .l97:
 	add.l	#1,a2
 .l101:
@@ -913,7 +903,6 @@ _text_lower:
 	movem.l	a2,-(sp)
 	move.l	8(a6),a0
 	move.l	(a0),d0
-	tst.l	d0
 	beq	.l105
 	move.l	8(a6),a0
 	move.l	(a0),d0
@@ -926,10 +915,8 @@ _text_lower:
 	and.l	#$ff,d0
 	move.l	d0,-(sp)
 	jsr	_tolower
-	add.l	#4,sp
-	ext.w	d0
-	ext.l	d0
 	move.b	d0,(a2)
+	add.l	#4,sp
 .l103:
 	add.l	#1,a2
 .l107:
@@ -975,8 +962,8 @@ _text_trim:
 	add.l	d0,a0
 	moveq	#0,d0
 	move.b	(a0),d0
-	and.l	#8,d0
-	tst.l	d0
+	moveq	#8,d1
+	and.l	d1,d0
 	bne	.l114
 .l116:
 .l108:
@@ -999,8 +986,8 @@ _text_trim:
 	add.l	d0,a0
 	moveq	#0,d0
 	move.b	(a0),d0
-	and.l	#8,d0
-	tst.l	d0
+	moveq	#8,d1
+	and.l	d1,d0
 	bne	.l117
 .l119:
 .l110:
@@ -1024,9 +1011,9 @@ _text_find:
 	move.l	8(a6),a2
 	move.l	a2,-(sp)
 	jsr	_text_length
-	add.l	#4,sp
 	move.l	d0,-8(a6)
 	tst.l	d3
+	add.l	#4,sp
 	bge	.l121
 	move.l	#0,d3
 .l121:
@@ -1034,8 +1021,8 @@ _text_find:
 	bgt	.l123
 	move.l	12(a6),-(sp)
 	jsr	_text_length
-	add.l	#4,sp
 	tst.l	d0
+	add.l	#4,sp
 	bne	.l122
 .l123:
 	move.l	#-1,d0
@@ -1046,10 +1033,9 @@ _text_find:
 	add.l	d3,d0
 	move.l	d0,-(sp)
 	jsr	_strstr
-	add.l	#8,sp
 	move.l	d0,a3
 	move.l	a3,d0
-	tst.l	d0
+	add.l	#8,sp
 	beq	.l124
 	move.l	a3,d0
 	sub.l	a2,d0
@@ -1081,7 +1067,6 @@ _begins_s403:
 	and.l	#$ff,d0
 	move.l	d0,-(sp)
 	jsr	_toupper
-	add.l	#4,sp
 	move.l	d0,-(sp)
 	move.b	(a3),d0
 	ext.w	d0
@@ -1091,6 +1076,7 @@ _begins_s403:
 	jsr	_toupper
 	add.l	#4,sp
 	cmp.l	(sp)+,d0
+	add.l	#4,sp
 	beq	.l129
 .l131:
 .l126:
@@ -1109,24 +1095,23 @@ _text_same:
 	link	a6,#0
 	move.l	12(a6),-(sp)
 	jsr	_text_length
-	add.l	#4,sp
 	move.l	d0,-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_text_length
 	add.l	#4,sp
 	cmp.l	(sp)+,d0
+	add.l	#4,sp
 	bne	.l135
 	move.l	12(a6),-(sp)
 	jsr	_text_c
-	add.l	#4,sp
 	move.l	d0,-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_text_c
 	add.l	#4,sp
 	move.l	d0,-(sp)
 	jsr	_begins_s403
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#12,sp
 	beq	.l135
 	moveq	#1,d0
 	bra	.l136
@@ -1140,14 +1125,13 @@ _text_starts:
 	link	a6,#0
 	move.l	12(a6),-(sp)
 	jsr	_text_c
-	add.l	#4,sp
 	move.l	d0,-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_text_c
 	add.l	#4,sp
 	move.l	d0,-(sp)
 	jsr	_begins_s403
-	add.l	#8,sp
+	add.l	#12,sp
 .l137:
 	unlk	a6
 	rts
@@ -1157,17 +1141,15 @@ _text_ends:
 	movem.l	d3-d4,-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_text_length
-	add.l	#4,sp
 	move.l	d0,d4
 	move.l	12(a6),-(sp)
 	jsr	_text_length
-	add.l	#4,sp
 	move.l	d0,d3
 	cmp.l	d4,d3
+	add.l	#8,sp
 	bgt	.l139
 	move.l	12(a6),-(sp)
 	jsr	_text_c
-	add.l	#4,sp
 	move.l	d0,-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_text_c
@@ -1176,8 +1158,8 @@ _text_ends:
 	sub.l	d3,d0
 	move.l	d0,-(sp)
 	jsr	_begins_s403
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#12,sp
 	beq	.l139
 	moveq	#1,d0
 	bra	.l140

@@ -3,6 +3,7 @@
  * address is not taken live in d3-d7 and a2-a5, most used first. Arguments are pushed as longs, last one first;
  * the caller removes them; results come back in d0. The same rules as gcc's for the Atari, so its asm routines fit. */
 #include "cc.h"
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -16,6 +17,42 @@ static bool isst(Type *t) { return t->k == TY_STRUCT || t->k == TY_ARRAY; }
 
 static void gen(Node *n, bool need);
 static void jump(Node *n, int lab, bool sense);
+
+/* ---- what every instruction goes through ----
+ * The arguments of a call are not taken off the stack at once: 'pend' bytes of them wait there while nothing else is on it (depth 0), so
+ * that several calls share one ADD, and the end of a function with a frame needs none at all (UNLK). Before a branch or a label they go,
+ * and inside an expression that has something on the stack a call cleans up by itself.
+ * A TST of d0 is left out if the instruction before it has set the flags. */
+static int depth; static int32_t pend; static bool flags_d0;
+static void unstack(void) { if (pend) out("\tadd.l\t#%ld,sp\n", (long)pend); pend = 0; }
+static bool op_is(const char *l, const char *names) {        /* names: " bra beq " */
+    char t[16]; int n = 1; t[0] = ' '; while (*l && *l != '\t' && *l != '\n' && *l != '.' && n < 14) t[n++] = *l++; t[n++] = ' '; t[n] = 0; return strstr(names, t) != NULL;
+}
+static void gout(const char *fmt, ...) {
+    char b[700]; va_list ap; va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
+    for (char *l = b, *e; *l; l = e) {
+        e = strchr(l, '\n'); if (e) e++; else e = l + strlen(l);
+        char keep = *e; *e = 0; char *o = l; size_t n = strlen(l);
+        if (*l == '.') { if (!depth) unstack(); flags_d0 = false; o = strchr(l, '\t'); }
+        if (o && *o == '\t') {
+            o++;
+            if (flags_d0 && !strcmp(o, "tst.l\td0\n")) { *e = keep; continue; }
+            if (!depth && pend && (op_is(o, " bra beq bne blt ble bgt bge blo bls bhi bhs bcc bcs bpl bmi dbra jmp rts unlk ") || (o[0] == 'f' && o[1] == 'b'))) unstack();
+            int z = !strncmp(o, "movem", 5) ? 8 : o[0] == 'f' && strstr(o, ".d\t") ? 8 : o[0] == 'f' && strstr(o, ".x\t") ? 12 : 4;           /* what goes there and comes back, in bytes */
+            if (op_is(o, " pea ") || strstr(o, "-(sp)")) depth += z;
+            if (strstr(o, "(sp)+")) depth -= z;
+            if (n > 4 && !strcmp(l + n - 4, ",sp\n")) { const char *q = strchr(o, '#'); depth -= q ? atoi(q + 1) : atoi(strchr(o, '\t') + 1); }
+            flags_d0 = (n > 4 && !strcmp(l + n - 4, ",d0\n") && (!strncmp(o, "moveq", 5) || !strncmp(o, "move.l", 6) || !strncmp(o, "and.l", 5) || !strncmp(o, "or.l", 4) || !strncmp(o, "eor.l", 5))) || !strcmp(o, "ext.l\td0\n") || !strcmp(o, "extb.l\td0\n") || !strcmp(o, "not.l\td0\n");
+        }
+        out("%s", l); *e = keep;
+    }
+}
+#define out gout
+/* d-register r = r op a constant, or compared with it: 4 bytes in place of 6 if MOVEQ can have it. x is another register that is free */
+static void withconst(const char *op, int32_t v, const char *r, const char *x) {
+    bool quick = (!strcmp(op, "add") || !strcmp(op, "sub")) && v >= -8 && v <= 8;
+    if (v >= -128 && v <= 127 && !quick) out("\tmoveq\t#%ld,%s\n\t%s.l\t%s,%s\n", (long)v, x, op, x, r); else out("\t%s.l\t#%ld,%s\n", op, (long)v, r);
+}
 
 /* casts between 32-bit types change nothing */
 static Node *strip(Node *n) { while (n->k == N_CAST && !isfl(n->t) && !isfl(n->a->t) && n->t->size == 4 && n->a->t->size == 4 && !isst(n->a->t) && n->a->t->k != TY_FUNC && n->t->k != TY_VOID) n = n->a; return n; }
@@ -120,6 +157,7 @@ static void addr(Node *n) {                     /* the address of an lvalue or s
     else { gen(n, true); out("\tmove.l\td0,a0\n"); }
 }
 
+static const char *dirop(int op) { return op == N_ADD ? "add" : op == N_SUB ? "sub" : op == N_AND ? "and" : op == N_OR ? "or" : op == N_XOR ? "eor" : NULL; }
 static int log2of(int32_t v) { for (int i = 0; i < 31; i++) if (v == (int32_t)1 << i) return i; return -1; }
 static void shift(const char *op, int n) { while (n > 0) { int k = n > 8 ? 8 : n; if (n >= 16 && *op == 'l' && op[2] == 'l') { out("\tswap\td0\n\tclr.w\td0\n"); n -= 16; continue; } out("\t%s.l\t#%d,d0\n", op, k); n -= k; } }
 static bool in16(Node *n) {                     /* is the value sure to fit a signed word? */
@@ -167,7 +205,7 @@ static bool arith_const(int op, bool uns, int32_t v) {      /* shorter ways with
         }
         return false;
     case N_DIV: if (uns && k >= 0) { arith_const(N_SHR, true, k); return true; } return false;
-    case N_MOD: if (uns && k >= 0) { out("\tand.l\t#%ld,d0\n", (long)(v - 1)); return true; } return false;
+    case N_MOD: if (uns && k >= 0) { withconst("and", v - 1, "d0", "d1"); return true; } return false;
     }
     return false;
 }
@@ -177,6 +215,7 @@ static void binop(Node *n) {
         gen(n->a, true);
         if (n->k == N_MUL && in16(n->a) && in16(r) && log2of(r->v) < 0) { out("\tmuls.w\t#%ld,d0\n", (long)r->v); return; }
         if (arith_const(n->k, n->op, r->v)) return;
+        if (n->k == N_ADD || n->k == N_SUB || n->k == N_AND || n->k == N_OR || n->k == N_XOR) { withconst(dirop(n->k), r->v, "d0", "d1"); return; }
         snprintf(b, sizeof b, "#%ld", (long)r->v); arith(n->k, n->op, b); return;
     }
     bool w = n->k == N_MUL && in16(n->a) && in16(n->b);
@@ -201,8 +240,16 @@ static void copy(int32_t size) {                /* from a1 to a0 */
 static void gen64(Node *n, bool need);
 static void push64(void);
 static bool genf(Node *n, bool need);
+static bool narrow(Node *n, int size, char *b) { /* the last bytes of a whole number in memory */
+    int32_t off = n->t->size - size;
+    if (n->k == N_DEREF) return place(n->a, off, b);
+    if (n->k != N_VAR || n->s->reg) return false;
+    if (n->s->k == S_LOCAL || n->s->k == S_PARAM) snprintf(b, OPL, "%ld(a6)", (long)(n->s->v + off)); else snprintf(b, OPL, off ? "%s%+ld" : "%s", n->s->lab, (long)off);
+    return true;
+}
+static bool whole(Type *t) { return !isst(t) && !isfl(t) && t->k != TY_LL && t->k != TY_VOID && t->k != TY_FUNC; }
 static void call(Node *n) {
-    char b[OPL]; int32_t bytes = 0;
+    char b[OPL]; int32_t bytes = 0; const int d0 = depth;
     for (Node *a = n->b; a; a = a->next) {
         Node *v = strip(a->a);
         if (v->t->k == TY_STRUCT) {
@@ -210,15 +257,23 @@ static void call(Node *n) {
         }
         if (infp(v->t)) { gen(v, true); out("\tfmove.%c\tfp0,-(sp)\n", v->t->size == 8 ? 'd' : 's'); bytes += v->t->size; continue; }
         if (is8(v->t)) { gen(v, true); push64(); bytes += 8; continue; }
-        if (operand(v, b)) out("\tmove.l\t%s,-(sp)\n", b);
+        Node *c = v; if (c->k == N_CAST && c->t->size == 4 && whole(c->t) && whole(c->a->t)) c = c->a;
+        if (v->k == N_NUM && !v->v) out("\tclr.l\t-(sp)\n");
+        else if (v->k == N_NUM && v->v >= -32768 && v->v <= 32767) out("\tpea\t%ld.w\n", (long)v->v);
+        else if (operand(v, b)) out("\tmove.l\t%s,-(sp)\n", b);
+        else if (c->k == N_VAR && c->s->reg && c->s->reg < 14 && c->t->size < 4 && whole(c->t)) out("\tmove.l\t%s,-(sp)\n", rn[c->s->reg]);        /* registers hold whole longs */
+        else if (c->t->k == TY_SHORT && !c->t->uns && memop(c, b)) out("\tmove.w\t%s,a0\n\tmove.l\ta0,-(sp)\n", b);           /* a0 gets a whole long, too */
         else if ((v->k == N_ADDR || (v->k == N_ADD && v->t->k == TY_PTR)) && place(v, 0, b)) out("\tpea\t%s\n", b);
         else { gen(v, true); push(); }
         bytes += 4;
     }
     if (n->s) { out("\tpea\t%ld(a6)\n", (long)n->s->v); bytes += 4; }
     if (n->a->k == N_VAR && n->a->s->k == S_FUNC) out("\tjsr\t%s\n", n->a->s->lab);
+    else if (strip(n->a)->t->k == TY_PTR && operand(n->a, b) && b[0] != '#') { if (b[0] == 'a') out("\tjsr\t(%s)\n", b); else out("\tmove.l\t%s,a0\n\tjsr\t(a0)\n", b); }
     else { gen(n->a, true); out("\tmove.l\td0,a0\n\tjsr\t(a0)\n"); }
-    if (bytes) out("\tadd.l\t#%ld,sp\n", (long)bytes);
+    depth = d0;
+    if (d0) { if (bytes) { out("\tadd.l\t#%ld,sp\n", (long)bytes); depth = d0; } }
+    else { pend += bytes; if (pend > 64) unstack(); }
     if (n->s) out("\tlea\t%ld(a6),a0\n\tmove.l\ta0,d0\n", (long)n->s->v);
 }
 
@@ -371,7 +426,17 @@ static void gen_assign(Node *n, bool need) {
     }
     if (memop(l, d) || autoinc(l, d)) {
         Node *q = strip(r);
-        if (!need && q->k == N_NUM) { out("\tmove.%c\t#%ld,%s\n", szc(t), (long)q->v, d); return; }
+        if (!need && q->k == N_NUM) {           /* no CLR to what a pointer or a number says: it reads first on a 68000, and that may be hardware */
+            if (!q->v && l->k == N_VAR) out("\tclr.%c\t%s\n", szc(t), d);
+            else if (t->size == 4 && q->v >= -128 && q->v <= 127) out("\tmoveq\t#%ld,d0\n\tmove.l\td0,%s\n", (long)q->v, d);
+            else out("\tmove.%c\t#%ld,%s\n", szc(t), (long)q->v, d);
+            return; }
+        if (!need && t->size < 4 && whole(t)) { /* only the low part is stored: nothing has to be cut off or extended before */
+            Node *w = r; while (w->k == N_CAST && whole(w->t) && whole(w->a->t) && w->t->size >= t->size && w->a->t->size >= t->size) w = w->a;
+            if (whole(w->t) && w->t->size > t->size && narrow(w, t->size, s)) { out("\tmove.%c\t%s,%s\n", szc(t), s, d); return; }
+            if (w->k == N_VAR && w->s->reg && w->s->reg < (t->size == 1 ? 10 : 14)) { out("\tmove.%c\t%s,%s\n", szc(t), rn[w->s->reg], d); return; }
+            if (w != r) { r = w; q = strip(r); }
+        }
         if (!need && ((q->t->size == t->size && (memop(q, s) || autoinc(q, s))) || (t->size == 4 && operand(q, s)))) { out("\tmove.%c\t%s,%s\n", szc(t), s, d); return; }
         gen(r, true); store(t, d); return;
     }
@@ -381,7 +446,6 @@ static void gen_assign(Node *n, bool need) {
 }
 /* a constant as an instruction of this size takes it */
 static long fit(int32_t v, char sz) { return sz == 'b' ? (int8_t)v : sz == 'w' ? (int16_t)v : v; }
-static const char *dirop(int op) { return op == N_ADD ? "add" : op == N_SUB ? "sub" : op == N_AND ? "and" : op == N_OR ? "or" : op == N_XOR ? "eor" : NULL; }
 static void gen_opassign(Node *n, bool need) {
     char d[OPL]; Type *t = n->t; Node *l = n->a; const char *op = dirop(n->op); Sym *rv = l->k == N_VAR && l->s->reg ? l->s : NULL;
     if (t->k == TY_LL || n->b->t->k == TY_LL) { opassign64(n, need); return; }
@@ -461,6 +525,12 @@ static void compare(Node *n, int lab, bool sense) {
         if (fit && (memop(m, b) || (autoinc(m, b)))) { if (v) out("\tcmp.%c\t#%ld,%s\n", szc(t), (long)v, b); else out("\ttst.%c\t%s\n", szc(t), b); out("\tb%s\t.l%d\n", (t->uns ? cu : cs)[k], lab); return; }
     }
     if (r->k == N_NUM && !r->v) { if (operand(a, b) && b[0] != 'a' && b[0] != '#') out("\ttst.l\t%s\n", b); else { gen(a, true); out("\ttst.l\td0\n"); } }
+    else if (r->k == N_NUM && r->v >= -128 && r->v <= 127) {
+        char c[OPL]; static const int turn[] = { 0, 1, 4, 5, 2, 3 };
+        if (!operand(a, c) || c[0] == '#') { gen(a, true); withconst("cmp", r->v, "d0", "d1"); }
+        else { out("\tmoveq\t#%ld,d0\n", (long)r->v); if ((c[0] == 'd' || c[0] == 'a') && !c[2]) out("\tcmp.l\td0,%s\n", c); else { out("\tcmp.l\t%s,d0\n", c); k = turn[k]; } }
+    }
+    else if (r->k == N_NUM && !uns && in16(r) && in16(a) && a->k != N_VAR) { gen(a, true); out("\tcmp.w\t#%ld,d0\n", (long)r->v); }
     else if (operand(r, b)) { char c[OPL]; if (operand(a, c) && (c[0] == 'd' || (c[0] == 'a' && c[1] != '6') || b[0] == '#') && c[0] != '#') out("\tcmp.l\t%s,%s\n", b, c); else { gen(a, true); out("\tcmp.l\t%s,d0\n", b); } }
     else if (simple(r)) { gen(a, true); loadsimple(r, "d1"); out("\tcmp.l\td1,d0\n"); }
     else { gen(r, true); push(); gen(a, true); out("\tcmp.l\t(sp)+,d0\n"); }
@@ -495,7 +565,7 @@ static void gswitch(Node *n) {
         int t = new_label(); if (lo) out("\tsub.l\t#%ld,d0\n", (long)lo);
         out("\tcmp.l\t#%ld,d0\n\tbhi\t.l%d\n\tadd.w\td0,d0\n\tmove.w\t.l%d(pc,d0.w),d0\n\tjmp\t.l%d(pc,d0.w)\n.l%d:\n", (long)(hi - lo), def, t, t, t);
         for (int32_t v = lo;; v++) { int l = def; for (Node *c = n->d; c; c = c->d) if (c->v == v) l = c->lab; out("\tdc.w\t.l%d-.l%d\n", l, t); if (v == hi) break; }
-    } else { for (Node *c = n->d; c; c = c->d) out("\tcmp.l\t#%ld,d0\n\tbeq\t.l%d\n", (long)c->v, c->lab); out("\tbra\t.l%d\n", def); }
+    } else { for (Node *c = n->d; c; c = c->d) { if (c->v) withconst("cmp", c->v, "d0", "d1"); else out("\ttst.l\td0\n"); out("\tbeq\t.l%d\n", c->lab); } out("\tbra\t.l%d\n", def); }
 }
 static void line(Node *n) { if (O_debug && n->line) out("\tdbgline\t\"%s\",%d\n", n->file, n->line); }
 static void stmt(Node *n) {
@@ -525,7 +595,7 @@ static void stmt(Node *n) {
         }
         out("\tbra\t.l%d\n", retlab); return;
     case N_ASM:
-        if (n->str) { line(n); out("%s%s\n", *n->str == ' ' || *n->str == '\t' || strchr(n->str, ':') ? "" : "\t", n->str); return; }
+        if (n->str) { line(n); unstack(); flags_d0 = false; (out)("%s%s\n", *n->str == ' ' || *n->str == '\t' || strchr(n->str, ':') ? "" : "\t", n->str); return; }
         l = new_label(); out("\tlea\t%ld(a6),a0\n\tmove.w\t#%ld,d1\n.l%d:\tclr.w\t(a0)+\n\tdbra\td1,.l%d\n", (long)n->s->v, (long)((n->s->t->size + 1) / 2 - 1), l, l); return;
     }
 }
@@ -557,15 +627,16 @@ void gen_func(Sym *f, Node *body, Sym *locals, int32_t frame, Node *at, Node *en
     if (hd > 2) strcpy(list, hd == 3 ? "d3" : "d3-"); if (hd > 3) strcat(list, rn[hd]);
     if (ha > 9) { if (*list) strcat(list, "/"); strcat(list, "a2"); if (ha > 10) { strcat(list, "-"); strcat(list, rn[ha]); } }
     if (hf > 13) { strcpy(flist, "fp2"); if (hf > 14) { strcat(flist, "-"); strcat(flist, rn[hf]); } }
-    out("%s:\n", f->lab); line(at);
+    (out)("%s:\n", f->lab); line(at);
     if (link) out("\tlink\ta6,#%ld\n", (long)-frame);
     if (*list) out("\tmovem.l\t%s,-(sp)\n", list);
     if (*flist) out("\tfmovem.x\t%s,-(sp)\n", flist);
     for (Sym *s = locals; s; s = s->link) if (s->k == S_PARAM && s->reg) { char b[32]; snprintf(b, sizeof b, "%ld(a6)", (long)s->v); if (s->reg >= 14) out("\tfmove.d\t%s,%s\n", b, rn[s->reg]); else if (s->reg >= 10) out("\tmove.l\t%s,%s\n", b, rn[s->reg]); else load(s->t, b, rn[s->reg]); }
-    stmt(body);
+    depth = 0; pend = 0; flags_d0 = false; stmt(body);
     char e[40]; int k = snprintf(e, sizeof e, "\tbra\t.l%d\n", retlab);         /* a last return just falls through */
     if (ch->n >= (size_t)k && !memcmp(ch->text + ch->n - k, e, (size_t)k)) ch->n -= (size_t)k;
-    out(".l%d:\n", retlab); line(end);
+    if (link && !*list && !*flist) pend = 0;    /* UNLK does it */
+    unstack(); (out)(".l%d:\n", retlab); line(end);
     if (*flist) out("\tfmovem.x\t(sp)+,%s\n", flist);
     if (*list) out("\tmovem.l\t(sp)+,%s\n", list);
     if (link) out("\tunlk\ta6\n");

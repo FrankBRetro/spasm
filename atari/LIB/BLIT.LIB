@@ -19,21 +19,22 @@ _look_s859:
 .l2:
 .l5:
 	move.l	a2,d0
-	tst.l	d0
 	beq	.l7
 	tst.l	(a2)
 	bne	.l4
 .l7:
 .l1:
 	move.l	$42e,__blit_top
-	cmp.l	#30,d3
+	moveq	#30,d0
+	cmp.l	d0,d3
 	bne	.l8
 	moveq	#1,d0
 	bra	.l9
 .l8:	moveq	#0,d0
 .l9:
 	move.l	d0,__blit_cache
-	cmp.l	#40,d3
+	moveq	#40,d0
+	cmp.l	d0,d3
 	bge	.l10
 	moveq	#1,d0
 	bra	.l11
@@ -51,14 +52,16 @@ _blit_can:
 	bge	.l13
 	move.l	#_look_s859,-(sp)
 	jsr	_Supexec
-	add.l	#4,sp
 	tst.l	_can_s859
-	beq	.l14
-	move.l	#-1,-(sp)
-	jsr	_Blitmode
 	add.l	#4,sp
-	and.l	#3,d0
-	cmp.l	#3,d0
+	beq	.l14
+	pea	-1.w
+	jsr	_Blitmode
+	moveq	#3,d1
+	and.l	d1,d0
+	moveq	#3,d1
+	cmp.l	d1,d0
+	add.l	#4,sp
 	bne	.l14
 	moveq	#1,d0
 	bra	.l15
@@ -105,20 +108,18 @@ _add_s859:
 	add.l	d1,d0
 	move.l	d0,(a2)
 	move.l	24(a6),4(a2)
-	move.l	32(a6),d0
-	ext.l	d0
-	move.w	d0,8(a2)
+	move.w	34(a6),8(a2)
 	move.l	16(a6),d0
-	and.l	#15,d0
-	ext.l	d0
+	moveq	#15,d1
+	and.l	d1,d0
 	move.w	d0,10(a2)
-	cmp.l	#16,28(a6)
-	ble	.l20
+	moveq	#16,d0
+	cmp.l	28(a6),d0
+	bge	.l20
 	moveq	#1,d0
 	bra	.l21
 .l20:	moveq	#0,d0
 .l21:
-	ext.l	d0
 	move.w	d0,12(a2)
 	move.w	#0,14(a2)
 .l19:
@@ -140,9 +141,9 @@ _blit_sprite:
 	add.l	d1,d0
 	move.l	d0,-(sp)
 	jsr	_add_s859
-	add.l	#28,sp
 	move.l	12(a6),d0
 	add.l	#1,d0
+	add.l	#28,sp
 .l22:
 	unlk	a6
 	rts
@@ -151,7 +152,7 @@ _blit_wipe:
 	link	a6,#0
 	move.l	32(a6),-(sp)
 	move.l	28(a6),-(sp)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	move.l	24(a6),-(sp)
 	move.l	20(a6),-(sp)
 	move.l	16(a6),-(sp)
@@ -161,9 +162,9 @@ _blit_wipe:
 	add.l	d1,d0
 	move.l	d0,-(sp)
 	jsr	_add_s859
-	add.l	#28,sp
 	move.l	12(a6),d0
 	add.l	#1,d0
+	add.l	#28,sp
 .l23:
 	unlk	a6
 	rts

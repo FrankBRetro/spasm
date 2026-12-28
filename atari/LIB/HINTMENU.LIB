@@ -6,11 +6,11 @@ __hints_kept:
 	move.l	8(a6),d3
 	tst.l	d3
 	bge	.l4
-	move.l	#1,-(sp)
+	pea	1.w
 	move.l	#S204_1,-(sp)
 	jsr	_setting_number
-	add.l	#8,sp
 	move.l	d0,d3
+	add.l	#8,sp
 	bra	.l5
 .l4:
 	move.l	d3,-(sp)
@@ -53,11 +53,9 @@ _hints_menu:
 .l11:
 	move.l	d0,-(sp)
 	jsr	_hints_show
-	add.l	#4,sp
 	jsr	_hints_shown
 	move.l	d0,-(sp)
 	jsr	__hints_kept
-	add.l	#4,sp
 .l9:
 	unlk	a6
 	rts

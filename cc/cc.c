@@ -89,6 +89,29 @@ static void scan(const char *t, size_t n) {
 }
 static void mark(Chunk *c) { if (c->live) return; c->live = true; scan(c->text, c->n); }
 
+/* A call is 4 bytes if the routine is no more than 32K away, and 6 bytes and slower if it is. In a big program the routines are put near those that
+ * they call and that call them: each one goes to the middle of its neighbours, again and again. */
+typedef struct { Chunk *c; long len, at, want; } Place;
+static int by_want(const void *a, const void *b) { const Place *p = a, *q = b; return p->want < q->want ? -1 : p->want > q->want ? 1 : p->c->no - q->c->no; }
+static void neighbours(void) {
+    int n = 0, m = 0, most = 0, i, turn; long all = 0; Place *v; struct { int a, b; } *e = NULL; long *sum; int *cnt, *where; Chunk *c, **t;
+    for (c = chunks; c; c = c->next) if (c->live && !c->sect) n++;
+    v = malloc((n + 1) * sizeof *v); sum = malloc((n + 1) * sizeof *sum); cnt = malloc((n + 1) * sizeof *cnt); where = malloc((n + 1) * sizeof *where); if (!v || !sum || !cnt || !where) return;
+    for (i = 0, c = chunks; c; c = c->next) if (c->live && !c->sect) { long k = 0; for (size_t j = 0; j < c->n; j++) k += c->text[j] == '\n'; v[i].c = c; v[i].len = k * 7 / 2; all += v[i].len; c->no = i++; }        /* an instruction is about that long */
+    if (all < 40000) return;
+    for (i = 0; i < n; i++) for (const char *p = v[i].c->text, *z = p + v[i].c->n; (p = memchr(p, 'j', z - p)) != NULL && p + 5 < z; p++) if (!memcmp(p, "jsr\t_", 5)) {
+        const char *q = p + 4; int k = 0; while (q + k < z && q[k] != '\n') k++; Chunk *o = find(q, k); if (!o || !o->live || o->sect || o == v[i].c) continue;
+        if (m == most) { void *w = realloc(e, (most = most * 2 + 2000) * sizeof *e); if (!w) return; e = w; } e[m].a = i; e[m++].b = o->no; }
+    for (turn = 0; turn < 30; turn++) {
+        long at = 0; for (i = 0; i < n; i++) { v[i].at = at + v[i].len / 2; at += v[i].len; where[v[i].c->no] = i; sum[i] = v[i].at; cnt[i] = 1; }
+        for (i = 0; i < m; i++) { int a = where[e[i].a], b = where[e[i].b]; if (cnt[a] < 4000) sum[a] += v[b].at, cnt[a]++; if (cnt[b] < 4000) sum[b] += v[a].at, cnt[b]++; }
+        for (i = 0; i < n; i++) v[i].want = sum[i] / cnt[i];
+        qsort(v, n, sizeof *v, by_want);
+    }
+    Chunk *rest = NULL, **r = &rest; for (c = chunks; c; c = c->next) if (!(c->live && !c->sect)) { *r = c; r = &c->next; }
+    *r = NULL; for (t = &chunks, i = 0; i < n; i++) { *t = v[i].c; t = &v[i].c->next; } *t = rest; free(v); free(sum); free(cnt); free(where); free(e);
+}
+
 static char *slurp(const char *name, size_t *n) {
     FILE *f = open_file(name); if (!f) return NULL;
     size_t cap = 8192, k; char *b = malloc(cap + 1); *n = 0; while (b && (k = fread(b + *n, 1, cap - *n, f)) > 0) { *n += k; if (*n == cap) b = realloc(b, (cap *= 2) + 1); }
@@ -203,6 +226,7 @@ int main(int argc, char **argv) {
         Chunk *ar = find("_app_run", 8); fprintf(f, "0\n\teven\n_dbg_gemvar:\tdc.l\t%s\n\tsection\ttext\n", ar && ar->live ? "_app_vdi" : "0");
     }
     if (!startup) for (int i = 0; i < nin; i++) if (has_ext(in[i], ".s")) fprintf(f, "\tsection\ttext\n\tinclude\t\"%s\"\n", in[i]);     /* a program of its own starts with its first file */
+    if (!dbg && !O_debug) neighbours();
     static const char *const sn[] = { "\tsection\ttext\n", "\tsection\tdata\n", "\tsection\tbss\n" };
     for (int i = 0; i < nasm; i++) if (!strncmp(asmmod[i], ";start", 6)) { if (dbg) fputs(NOSRC, f); fputs(asmmod[i], f); }
     bool wl = false;

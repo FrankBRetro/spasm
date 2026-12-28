@@ -5,7 +5,6 @@ _b_val:
 	movem.l	a2,-(sp)
 	move.l	8(a6),a2
 	move.l	a2,d0
-	tst.l	d0
 	bne	.l4
 	move.l	#0,d0
 	move.l	#0,d1
@@ -28,10 +27,10 @@ _b_val:
 .l8:
 	move.l	a2,-(sp)
 	jsr	_b_vali
-	add.l	#4,sp
 	move.l	d0,-(sp)
 	jsr	__fp_l2d
 	addq.l	#4,sp
+	add.l	#4,sp
 	bra	.l3
 .l7:
 	move.l	a2,-(sp)
@@ -88,13 +87,13 @@ _b_pow:
 	movem.l	16(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	_floor
-	add.l	#8,sp
 	movem.l	d0-d1,-(sp)
 	movem.l	16(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
+	add.l	#8,sp
 	bne	.l14
 	movem.l	16(a6),d0-d1
 	movem.l	d0-d1,-(sp)
@@ -107,8 +106,8 @@ _b_pow:
 	bra	.l16
 .l15:
 	move.l	d3,d0
-	and.l	#1,d0
-	tst.l	d0
+	moveq	#1,d1
+	and.l	d1,d0
 	beq	.l17
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
@@ -170,13 +169,13 @@ _b_pow:
 	movem.l	16(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	_floor
-	add.l	#8,sp
 	movem.l	d0-d1,-(sp)
 	movem.l	16(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_cmpl
 	lea	16(sp),sp
 	tst.l	d0
+	add.l	#8,sp
 	beq	.l19
 	move.l	#S1092_2,-(sp)
 	jsr	_b_error
@@ -280,12 +279,12 @@ _b_frac:
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	_trunc
-	add.l	#8,sp
 	movem.l	d0-d1,-(sp)
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_sub
 	lea	16(sp),sp
+	add.l	#8,sp
 .l26:
 	unlk	a6
 	rts
@@ -391,10 +390,10 @@ _b_cint:
 	movem.l	8(a6),d0-d1
 	movem.l	d0-d1,-(sp)
 	jsr	_round
-	add.l	#8,sp
 	movem.l	d0-d1,-(sp)
 	jsr	__fp_d2l
 	addq.l	#8,sp
+	add.l	#8,sp
 .l38:
 	unlk	a6
 	rts

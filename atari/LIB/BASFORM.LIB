@@ -5,32 +5,29 @@ _b_form_say:
 	move.l	#S830_1,-(sp)
 	pea	-330(a6)
 	jsr	_strcpy
-	add.l	#8,sp
-	move.l	#260,-(sp)
+	pea	260.w
 	move.l	8(a6),-(sp)
 	pea	-326(a6)
 	jsr	__alert_fold
-	add.l	#12,sp
 	move.l	#S830_2,-(sp)
 	pea	-330(a6)
 	jsr	_strcat
-	add.l	#8,sp
-	move.l	#0,-(sp)
-	move.l	#257,-(sp)
+	clr.l	-(sp)
+	pea	257.w
 	jsr	_graf_mouse
-	add.l	#8,sp
 	jsr	__draw_active
 	tst.l	d0
+	add.l	#36,sp
 	beq	.l2
 	jsr	__draw_end
 	pea	-330(a6)
-	move.l	#1,-(sp)
+	pea	1.w
 	jsr	_form_alert
 	add.l	#8,sp
 	bra	.l3
 .l2:
 	pea	-330(a6)
-	move.l	#1,-(sp)
+	pea	1.w
 	jsr	_app_alert
 	add.l	#8,sp
 .l3:
@@ -49,7 +46,8 @@ _b_alert:
 	move.l	8(a6),d3
 	tst.l	d3
 	blt	.l7
-	cmp.l	#3,d3
+	moveq	#3,d0
+	cmp.l	d0,d3
 	ble	.l5
 .l7:
 	move.l	#1,d0
@@ -61,8 +59,7 @@ _b_alert:
 	move.l	#S830_3,-(sp)
 	pea	-400(a6)
 	jsr	_sprintf
-	add.l	#12,sp
-	move.l	#260,-(sp)
+	pea	260.w
 	tst.l	12(a6)
 	beq	.l8
 	move.l	12(a6),d0
@@ -73,8 +70,8 @@ _b_alert:
 	move.l	d0,-(sp)
 	pea	-396(a6)
 	jsr	__alert_fold
-	add.l	#12,sp
 	tst.b	-396(a6)
+	add.l	#24,sp
 	bne	.l10
 	move.l	#S830_4,-(sp)
 	pea	-396(a6)
@@ -84,8 +81,7 @@ _b_alert:
 	move.l	#S830_5,-(sp)
 	pea	-400(a6)
 	jsr	_strcat
-	add.l	#8,sp
-	move.l	#60,-(sp)
+	pea	60.w
 	move.l	20(a6),-(sp)
 	jsr	_b_length
 	add.l	#4,sp
@@ -99,14 +95,13 @@ _b_alert:
 	move.l	d0,-(sp)
 	pea	-400(a6)
 	jsr	_strncat
-	add.l	#12,sp
 	move.l	#S830_7,-(sp)
 	pea	-400(a6)
 	jsr	_strcat
-	add.l	#8,sp
 	pea	-400(a6)
-	cmp.l	#1,16(a6)
-	bge	.l13
+	moveq	#1,d0
+	cmp.l	16(a6),d0
+	ble	.l13
 	move.l	#1,d0
 	bra	.l14
 .l13:
@@ -114,7 +109,7 @@ _b_alert:
 .l14:
 	move.l	d0,-(sp)
 	jsr	_app_alert
-	add.l	#8,sp
+	add.l	#36,sp
 .l4:
 	movem.l	(sp)+,d3
 	unlk	a6
@@ -136,9 +131,8 @@ _b_fileselect:
 	move.l	16(a6),a4
 	move.l	12(a6),a2
 	move.l	a2,d0
-	tst.l	d0
 	beq	.l16
-	move.l	#92,-(sp)
+	pea	92.w
 	move.l	a2,-(sp)
 	jsr	_strrchr
 	add.l	#8,sp
@@ -148,26 +142,22 @@ _b_fileselect:
 .l17:
 	move.l	d0,a3
 	move.l	a2,d0
-	tst.l	d0
 	beq	.l18
 	move.l	a3,d0
-	tst.l	d0
 	bne	.l18
-	move.l	#58,-(sp)
+	pea	58.w
 	move.l	a2,-(sp)
 	jsr	_strrchr
-	add.l	#8,sp
 	move.l	d0,a3
+	add.l	#8,sp
 .l18:
 	move.l	a3,d0
-	tst.l	d0
 	beq	.l19
 	move.l	a3,d0
 	add.l	#1,d0
 	bra	.l20
 .l19:
 	move.l	a2,d0
-	tst.l	d0
 	beq	.l21
 	move.l	a2,d0
 	bra	.l22
@@ -176,7 +166,7 @@ _b_fileselect:
 .l22:
 .l20:
 	move.l	d0,a3
-	move.l	#19,-(sp)
+	pea	19.w
 	tst.b	(a3)
 	beq	.l23
 	move.l	a3,d0
@@ -187,17 +177,17 @@ _b_fileselect:
 	move.l	d0,-(sp)
 	pea	-160(a6)
 	jsr	_strncpy
-	add.l	#12,sp
 	move.b	#0,-141(a6)
 	move.l	a2,d0
-	tst.l	d0
+	add.l	#12,sp
 	beq	.l25
 	cmp.l	a2,a3
 	bls	.l25
 	move.l	a3,d0
 	sub.l	a2,d0
 	move.l	d0,d3
-	cmp.l	#120,d3
+	moveq	#120,d0
+	cmp.l	d0,d3
 	ble	.l26
 	move.l	#120,d3
 .l26:
@@ -205,33 +195,32 @@ _b_fileselect:
 	move.l	a2,-(sp)
 	pea	-140(a6)
 	jsr	_memcpy
-	add.l	#12,sp
 	move.l	d3,d0
 	lea	-140(a6),a0
 	add.l	d0,a0
 	move.b	#0,(a0)
+	add.l	#12,sp
 	bra	.l27
 .l25:
 	jsr	_Dgetdrv
-	add.l	#65,d0
-	ext.w	d0
-	ext.l	d0
+	moveq	#65,d1
+	add.l	d1,d0
 	move.b	d0,-140(a6)
 	move.b	#58,-139(a6)
-	move.l	#0,-(sp)
+	clr.l	-(sp)
 	pea	-138(a6)
 	jsr	_Dgetpath
-	add.l	#8,sp
 	pea	-140(a6)
 	jsr	_strlen
-	add.l	#4,sp
 	add.l	#-1,d0
 	lea	-140(a6),a0
 	add.l	d0,a0
 	move.b	(a0),d0
 	ext.w	d0
 	ext.l	d0
-	cmp.l	#92,d0
+	moveq	#92,d1
+	cmp.l	d1,d0
+	add.l	#12,sp
 	beq	.l28
 	move.l	#S830_10,-(sp)
 	pea	-140(a6)
@@ -240,18 +229,18 @@ _b_fileselect:
 .l28:
 .l27:
 	move.l	a4,d0
-	tst.l	d0
 	beq	.l29
 	move.l	a4,-(sp)
 	jsr	_strlen
-	add.l	#4,sp
 	move.l	d0,-(sp)
 	pea	-140(a6)
 	jsr	_strlen
 	add.l	#4,sp
 	move.l	(sp)+,d1
 	add.l	d1,d0
-	cmp.l	#126,d0
+	moveq	#126,d1
+	cmp.l	d1,d0
+	add.l	#4,sp
 	bhi	.l29
 	move.l	a4,-(sp)
 	pea	-140(a6)
@@ -269,16 +258,15 @@ _b_fileselect:
 	move.l	d0,-(sp)
 	pea	-140(a6)
 	jsr	_file_pick
-	add.l	#12,sp
 	tst.l	d0
+	add.l	#12,sp
 	beq	.l30
 	pea	-140(a6)
 	jsr	_b_new
-	add.l	#4,sp
 	move.l	d0,-(sp)
 	move.l	20(a6),-(sp)
 	jsr	_b_set
-	add.l	#8,sp
+	add.l	#12,sp
 	bra	.l33
 .l30:
 	move.l	20(a6),-(sp)
@@ -303,7 +291,6 @@ _b_c:
 	movem.l	a2,-(sp)
 	move.l	8(a6),a2
 	move.l	a2,d0
-	tst.l	d0
 	bne	.l35
 	move.l	#S830_12,-(sp)
 	jsr	_b_error
@@ -314,7 +301,6 @@ _b_c:
 	move.l	_b_form,a0
 	lea	110(a0),a0
 	move.l	(a0),d0
-	tst.l	d0
 	beq	.l36
 	tst.l	38(a2)
 	beq	.l36
@@ -324,7 +310,6 @@ _b_c:
 	move.l	38(a2),a0
 	lea	110(a0),a0
 	move.l	(a0),d0
-	tst.l	d0
 	bne	.l36
 	move.l	_b_form,a0
 	move.l	(a0),d0
@@ -333,8 +318,8 @@ _b_c:
 	move.l	(a0),d0
 	move.l	d0,-(sp)
 	jsr	_strcmp
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#8,sp
 	bne	.l36
 	move.l	38(a2),a0
 	lea	16(a0),a0
@@ -376,7 +361,6 @@ _b_f:
 	move.l	_b_form,a0
 	lea	110(a0),a0
 	move.l	(a0),d0
-	tst.l	d0
 	beq	.l38
 	cmp.w	#2,8(a2)
 	bne	.l38
@@ -385,8 +369,8 @@ _b_f:
 	move.l	d0,-(sp)
 	move.l	(a2),-(sp)
 	jsr	_strcmp
-	add.l	#8,sp
 	tst.l	d0
+	add.l	#8,sp
 	bne	.l38
 	move.l	_b_form,d0
 	bra	.l39
@@ -400,14 +384,13 @@ _b_f:
 00_b_ctl_line
 _b_ctl_line:
 	link	a6,#-200
-	move.l	#200,-(sp)
+	pea	200.w
 	pea	-200(a6)
 	move.l	8(a6),-(sp)
 	jsr	_ctl_line
-	add.l	#12,sp
 	move.l	d0,-(sp)
 	jsr	_b_new
-	add.l	#4,sp
+	add.l	#16,sp
 .l40:
 	unlk	a6
 	rts
@@ -424,7 +407,6 @@ _b_ctl_text:
 	move.l	d0,-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_ctl_set_text
-	add.l	#8,sp
 .l41:
 	unlk	a6
 	rts
@@ -436,7 +418,6 @@ _b_ctl_on:
 	move.w	(a0),d0
 	ext.l	d0
 	and.l	12(a6),d0
-	tst.l	d0
 	beq	.l45
 	move.l	#0,d0
 	bra	.l46
@@ -459,7 +440,6 @@ _b_title:
 	move.l	d0,-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_form_title
-	add.l	#8,sp
 .l47:
 	unlk	a6
 	rts
@@ -580,12 +560,11 @@ _b_text:
 00_b_plot
 _b_plot:
 	link	a6,#0
-	move.l	#1,-(sp)
-	move.l	#1,-(sp)
+	pea	1.w
+	pea	1.w
 	move.l	12(a6),-(sp)
 	move.l	8(a6),-(sp)
 	jsr	_draw_box
-	add.l	#16,sp
 .l60:
 	unlk	a6
 	rts
@@ -597,12 +576,12 @@ _b_area:
 	pea	-12(a6)
 	pea	-16(a6)
 	jsr	_draw_area
-	add.l	#16,sp
 	move.l	8(a6),d0
 	lsl.l	#2,d0
 	lea	-16(a6),a0
 	add.l	d0,a0
 	move.l	(a0),d0
+	add.l	#16,sp
 .l61:
 	unlk	a6
 	rts
@@ -647,7 +626,8 @@ _b_win:
 	ext.l	d0
 	bra	.l71
 .l70:
-	cmp.l	#1,d3
+	moveq	#1,d0
+	cmp.l	d0,d3
 	bne	.l72
 	move.l	_b_form,a0
 	lea	164(a0),a0
@@ -655,7 +635,8 @@ _b_win:
 	ext.l	d0
 	bra	.l73
 .l72:
-	cmp.l	#2,d3
+	moveq	#2,d0
+	cmp.l	d0,d3
 	bne	.l74
 	move.l	_b_form,a0
 	lea	172(a0),a0
@@ -712,7 +693,6 @@ _b_key:
 	move.l	d0,d3
 	move.l	d3,d0
 	and.l	#255,d0
-	tst.l	d0
 	beq	.l83
 	move.l	d3,d0
 	and.l	#255,d0
@@ -743,8 +723,8 @@ _b_dragging:
 	beq	.l88
 	move.l	_b_form,-(sp)
 	jsr	_form_drag
-	add.l	#4,sp
 	tst.l	d0
+	add.l	#4,sp
 	beq	.l88
 	move.l	#-1,d0
 	bra	.l89
@@ -790,7 +770,6 @@ _b_say_:
 .l97:
 	move.l	d0,-(sp)
 	jsr	_app_say
-	add.l	#4,sp
 .l95:
 	unlk	a6
 	rts
@@ -806,8 +785,8 @@ _b_yes:
 .l100:
 	move.l	d0,-(sp)
 	jsr	_app_yes
-	add.l	#4,sp
 	neg.l	d0
+	add.l	#4,sp
 .l98:
 	unlk	a6
 	rts
@@ -817,13 +796,13 @@ _b_asktext:
 	move.b	#0,-42(a6)
 	tst.l	12(a6)
 	beq	.l102
-	move.l	#40,-(sp)
+	pea	40.w
 	move.l	12(a6),-(sp)
 	pea	-42(a6)
 	jsr	_strncat
 	add.l	#12,sp
 .l102:
-	move.l	#42,-(sp)
+	pea	42.w
 	pea	-42(a6)
 	tst.l	8(a6)
 	beq	.l105
@@ -834,8 +813,8 @@ _b_asktext:
 .l106:
 	move.l	d0,-(sp)
 	jsr	_app_ask
-	add.l	#12,sp
 	tst.l	d0
+	add.l	#12,sp
 	beq	.l103
 	pea	-42(a6)
 	jsr	_b_new

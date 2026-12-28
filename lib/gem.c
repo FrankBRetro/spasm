@@ -32,7 +32,12 @@ int menu_text(OBJECT *t, int i, const char *s) { I[0] = i; A(0, t); A(1, s); ret
 int menu_register(int id, const char *n) { I[0] = id; A(0, n); return aes(35, 1, 1, 1); }
 int objc_draw(OBJECT *t, int s, int d, const GRECT *c) { I[0] = s; I[1] = d; rin(2, c); A(0, t); return aes(42, 6, 1, 1); }
 int objc_find(OBJECT *t, int s, int d, int x, int y) { I[0] = s; I[1] = d; I[2] = x; I[3] = y; A(0, t); return aes(43, 4, 1, 1); }
-int objc_offset(OBJECT *t, int o, short *x, short *y) { I[0] = o; A(0, t); aes(44, 1, 3, 1); out4(x, y, 0, 0); return O[0]; }
+/* added up here: a call of the AES takes milliseconds on an ST */
+int objc_offset(OBJECT *t, int o, short *x, short *y) {
+    int sx = 0, sy = 0, up;
+    for (;;) { sx += t[o].ob_x; sy += t[o].ob_y; if (o <= 0) break; for (up = t[o].ob_next; up > 0 && t[up].ob_tail != o; up = t[o].ob_next) o = up; if (up < 0) break; o = up; }          /* the last child's "next" is its parent */
+    *x = sx; *y = sy; return 1;
+}
 int objc_edit(OBJECT *t, int o, int ch, short *idx, int k) { I[0] = o; I[1] = ch; I[2] = *idx; I[3] = k; A(0, t); aes(46, 4, 2, 1); *idx = O[1]; return O[0]; }
 int objc_change(OBJECT *t, int o, const GRECT *c, int st, int re) { I[0] = o; I[1] = 0; rin(2, c); I[6] = st; I[7] = re; A(0, t); return aes(47, 8, 1, 1); }
 int form_do(OBJECT *t, int e) { I[0] = e; A(0, t); return aes(50, 1, 1, 1); }
@@ -42,7 +47,8 @@ int form_center(OBJECT *t, GRECT *r) { A(0, t); aes(54, 0, 5, 1); out4(&r->x, &r
 int form_keybd(OBJECT *t, int o, int nx, int key, short *no, short *nk) { I[0] = o; I[1] = key; I[2] = nx; A(0, t); aes(55, 3, 3, 1); out4(no, nk, 0, 0); return O[0]; }
 int form_button(OBJECT *t, int o, int cl, short *no) { I[0] = o; I[1] = cl; A(0, t); aes(56, 2, 2, 1); out4(no, 0, 0, 0); return O[0]; }
 int graf_handle(short *a, short *b, short *c, short *d) { aes(77, 0, 5, 0); out4(a, b, c, d); return O[0]; }
-int graf_mouse(int f, const void *d) { I[0] = f; A(0, d); return aes(78, 1, 1, 1); }
+static short own_vdi; static int vdi1(int op, int h, int v);          /* out of the way and back again: the VDI does that ten times as fast, and counts with the AES */
+int graf_mouse(int f, const void *d) { if ((f == 256 || f == 257) && own_vdi) { vdi1(379 - f, own_vdi, 1); return 1; } I[0] = f; A(0, d); return aes(78, 1, 1, 1); }
 int graf_mkstate(short *x, short *y, short *b, short *k) { aes(79, 0, 5, 0); out4(x, y, b, k); return O[0]; }
 int graf_rubberbox(int x, int y, int mw, int mh, short *w, short *h) { I[0] = x; I[1] = y; I[2] = mw; I[3] = mh; aes(70, 4, 3, 0); out4(w, h, 0, 0); return O[0]; }
 int graf_dragbox(int w, int h, int x, int y, const GRECT *b, short *ex, short *ey) { I[0] = w; I[1] = h; I[2] = x; I[3] = y; rin(4, b); aes(71, 8, 3, 0); out4(ex, ey, 0, 0); return O[0]; }
@@ -73,8 +79,8 @@ void (*_vdi_tap)(short *control, short *intin, short *ptsin);              /* me
 static void vdi(int op, int sub, int np, int ni, int h) { control[0] = op; control[1] = np; control[3] = ni; control[5] = sub; control[6] = h; if (h == 0x7ff0 && _vdi_tap) { _vdi_tap(control, _intin, _ptsin); if (!control[6]) return; } gemtrap(vdipb, 0x73); }
 void _vdi_play(int h, int op, int sub, int np, const short *p, int ni, const short *n) { memcpy(_ptsin, p, np * 4); memcpy(_intin, n, ni * 2); vdi(op, sub, np, ni, h); }
 static int vdi1(int op, int h, int v) { I[0] = v; vdi(op, 0, 0, 1, h); return O[0]; }
-int v_opnvwk(short *in, short *wo) { int i; short h = graf_handle(0, 0, 0, 0); for (i = 0; i < 11; i++) I[i] = in[i]; vdi(100, 0, 0, 11, h); h = control[6]; for (i = 0; i < 45; i++) wo[i] = O[i]; for (i = 0; i < 12; i++) wo[45+i] = _ptsout[i]; return h; }
-void v_clsvwk(int h) { vdi(101, 0, 0, 0, h); }
+int v_opnvwk(short *in, short *wo) { int i; short h = graf_handle(0, 0, 0, 0); for (i = 0; i < 11; i++) I[i] = in[i]; vdi(100, 0, 0, 11, h); h = control[6]; if (!own_vdi) own_vdi = h; for (i = 0; i < 45; i++) wo[i] = O[i]; for (i = 0; i < 12; i++) wo[45+i] = _ptsout[i]; return h; }
+void v_clsvwk(int h) { if (h == own_vdi) own_vdi = 0; vdi(101, 0, 0, 0, h); }
 static void rpts(const GRECT *r) { _ptsin[0] = r->x; _ptsin[1] = r->y; _ptsin[2] = r->x + r->w - 1; _ptsin[3] = r->y + r->h - 1; }
 void vs_clip(int h, int on, const GRECT *r) { I[0] = on; if (r) rpts(r); vdi(129, 0, 2, 1, h); }
 void v_gtextn(int h, int x, int y, const char *s, int n) { short *p = I; int i; if (n > 128) n = 128; for (i = 0; i < n && *s; i++) *p++ = (unsigned char)*s++; if (!i) return; _ptsin[0] = x; _ptsin[1] = y; vdi(8, 0, 1, i, h); }
