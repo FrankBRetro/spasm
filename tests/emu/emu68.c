@@ -7,6 +7,9 @@
 #include <math.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <errno.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
 #include <signal.h>
 #include <sys/ioctl.h>
 #include <sys/wait.h>
@@ -205,8 +208,37 @@ static uint32_t aud_ctl(uint32_t p, int cmd) {
     case 0x4144: if (!aud.s) return (uint32_t)-32; aud.midi = true; v = rd(aud.s + 36, 4); if (aud.in && !aud.sent && v > 30000) { uint32_t b = rd(p + 12, 4); static const uint8_t m[] = { 0x90, 64, 100, 0x90, 67, 100, 0x80, 64, 0 }; aud.sent = true; wr(p, 3, 4); wr(p + 4, v - 100, 4); wr(p + 8, 9, 4); for (uint32_t k = 0; k < 9; k++) wr(b + k, m[k], 1); return 1; } aud_go(300); return 0;
     case 0x4145: return 0; } return (uint32_t)-32;
 }
+/* sockets, as SpriNTtoMac has them (FreeMiNT's calls), with EMU_NET=1. EMU_NET=8080:8443:993=9930 sends what is for port 80, 443 or 993 of any computer to those of
+ * this one. Each name but none.* is 127.0.0.1 */
+static int net_[40]; static uint8_t dns_[600]; static int dnsn_;
+static int net_port(int port) { const char *e = getenv("EMU_NET"); int n = 0; for (; e && *e; n++) { int a = atoi(e), from = n == 0 ? 80 : n == 1 ? 443 : 0; const char *q = strpbrk(e, ":="); if (q && *q == '=') { from = a; a = atoi(q + 1); q = strchr(q, ':'); } if (from == port && a > 1) return a; e = q ? q + 1 : NULL; } return port; }
+static bool net_calls(int f, uint32_t *r) {
+    int h = (int)stk(2, 2), i; if (!getenv("EMU_NET")) return false;
+    if (f == 0x160) { for (h = 6; h < 32 && fh[h]; h++) ; if (h == 32) { *r = (uint32_t)-35; return true; } fh[h] = fopen("/dev/null", "r+b"); net_[h] = socket(AF_INET, stk(6, 4) == 2 ? SOCK_DGRAM : SOCK_STREAM, 0); fcntl(net_[h], F_SETFD, FD_CLOEXEC); fcntl(net_[h], F_SETFL, O_NONBLOCK); *r = (uint32_t)h; return true; }
+    if (f == 0x11d) {
+        uint32_t ra = stk(4, 4), wa = stk(8, 4), rm = ra ? rd(ra, 4) : 0, wm = wa ? rd(wa, 4) : 0, rg = 0, wg = 0; struct pollfd p[64]; int at[64], n = 0, k = 0; bool other = false;
+        for (i = 0; i < 32; i++) if ((rm | wm) >> i & 1) { if (net_[i] > 0) { p[n].fd = net_[i]; p[n].events = (short)((rm >> i & 1 ? POLLIN : 0) | (wm >> i & 1 ? POLLOUT : 0)); at[n++] = i; } else other = true; }
+        if (!n || other) return false;
+        poll(p, (nfds_t)n, nth ? 1 : 20); for (i = 0; i < n; i++) if (p[i].revents) { if (rm >> at[i] & 1 && p[i].revents & (POLLIN | POLLHUP | POLLERR)) rg |= 1u << at[i], k++; if (wm >> at[i] & 1 && p[i].revents & (POLLOUT | POLLERR)) wg |= 1u << at[i], k++; }
+        if (ra) wr(ra, rg, 4); if (wa) wr(wa, wg, 4); if (!k) steps += 20000; *r = (uint32_t)k; return true;
+    }
+    if (h < 6 || h >= 40 || net_[h] <= 0) return false;
+    switch (f) {
+    case 0x104: *r = 0; return true;
+    case 0x3e: close(net_[h]); net_[h] = 0; return false;
+    case 0x3f: { ssize_t k = read(net_[h], mem + stk(8, 4), stk(4, 4)); *r = k < 0 ? (errno == EAGAIN ? (uint32_t)-326 : (uint32_t)-316) : (uint32_t)k; return true; }
+    case 0x40: { ssize_t k = send(net_[h], mem + stk(8, 4), stk(4, 4), MSG_NOSIGNAL); *r = k < 0 ? (errno == EAGAIN ? (uint32_t)-326 : (uint32_t)-316) : (uint32_t)k; return true; }
+    case 0x163: { struct sockaddr_in a; memset(&a, 0, sizeof a); uint32_t p = stk(4, 4); a.sin_family = AF_INET; memcpy(&a.sin_addr, mem + p + 4, 4); i = (int)rd(p + 2, 2); int j = net_port(i); if (i != j) a.sin_addr.s_addr = htonl(0x7f000001); a.sin_port = htons((uint16_t)j); i = connect(net_[h], (struct sockaddr *)&a, sizeof a); *r = i ? (errno == EINPROGRESS ? (uint32_t)-325 : (uint32_t)-321) : 0; return true; }
+    case 0x169: { uint32_t b = stk(4, 4), n = stk(8, 4), to = stk(16, 4); if (rd(to + 2, 2) != 53 || n > 500) { *r = (uint32_t)-309; return true; } memcpy(dns_, mem + b, n); dnsn_ = (int)n; dns_[2] = 0x81; dns_[3] = 0x80; if (!memcmp(dns_ + 12, "\4none", 5)) dns_[3] = 0x83; else { static const uint8_t a[] = { 0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 127, 0, 0, 1 }; dns_[7] = 1; memcpy(dns_ + n, a, 16); dnsn_ += 16; }
+        struct sockaddr_in me; socklen_t l = sizeof me; memset(&me, 0, sizeof me); me.sin_family = AF_INET; me.sin_addr.s_addr = htonl(0x7f000001); bind(net_[h], (struct sockaddr *)&me, sizeof me); getsockname(net_[h], (struct sockaddr *)&me, &l); sendto(net_[h], dns_, (size_t)dnsn_, 0, (struct sockaddr *)&me, l); *r = n; return true; }
+    case 0x168: { ssize_t k = recv(net_[h], mem + stk(4, 4), stk(8, 4), 0); *r = k < 0 ? (uint32_t)-326 : (uint32_t)k; return true; }
+    case 0x16b: { if (stk(4, 4) != 0xffff || stk(8, 4) != 4) { *r = (uint32_t)-304; return true; } /* SO_ERROR is 4 in FreeMiNT */ int e = 0; socklen_t l = sizeof e; getsockopt(net_[h], SOL_SOCKET, SO_ERROR, &e, &l); wr(stk(12, 4), (uint32_t)e, 4); *r = 0; return true; }
+    }
+    return false;
+}
 static void gemdos(void) {
     if ((int)stk(0, 2) >= 0xff && threads((int)stk(0, 2))) return;
+    { uint32_t q; if (net_calls((int)stk(0, 2), &q)) { R[0] = q; return; } }
     int f = (int)stk(0, 2); uint32_t r = 0; int h; FILE *p;
     switch (f) {
     case 0: endproc(); running = false; break; case 0x4c: retcode = (int)(int16_t)stk(2, 2); endproc(); running = false; break;
@@ -247,7 +279,7 @@ static void gemdos(void) {
     case 0x11c: case 0x13a: { int want = f == 0x11c ? -1 : (int)(int16_t)stk(2, 2); for (h = 0; h < 64; h++) if (kids[h].real > 0) { int st = 0; if (waitpid(kids[h].real, &st, WNOHANG) > 0) { kids[h].code = WEXITSTATUS(st); kids[h].real = 0; } } r = !mint ? (uint32_t)-32 : 0; if (mint) for (h = 0; h < 64; h++) if (kids[h].pid && !kids[h].seen && !kids[h].real && (want <= 0 || want == kids[h].pid)) { bool busy = false; for (int i = 6; i < 40; i++) if (piped[i] == kids[h].pid && fh[i]) { long at = ftell(fh[i]); fseek(fh[i], 0, SEEK_END); busy = ftell(fh[i]) > at; fseek(fh[i], at, SEEK_SET); } if (busy) continue; kids[h].seen = true; r = (uint32_t)kids[h].pid << 16 | (uint32_t)(kids[h].code & 255); break; } break; }         /* as MiNT 1.0 does */
     case 0x105: { r = !mint ? (uint32_t)-32 : (uint32_t)-37; h = (int)stk(2, 2); if (h >= 6 && h < 40 && tty_[h] > 0) { r = (uint32_t)tty_waits(h); break; } if (h >= 6 && h < 40 && fh[h]) { long at = ftell(fh[h]), n; fseek(fh[h], 0, SEEK_END); n = ftell(fh[h]) - at; fseek(fh[h], at, SEEK_SET); if (getenv("EMU_PIPE") && n > atoi(getenv("EMU_PIPE"))) n = atoi(getenv("EMU_PIPE")); r = (uint32_t)n; } break; }
     case 0x10e: r = mint ? 0 : (uint32_t)-32; break;
-    case 0x11d: r = mint ? 0 : (uint32_t)-32; if (mint && stk(4, 4)) { uint32_t a = stk(4, 4), m = rd(a, 4), got = 0; for (int k = 0; k < 20 && !got; k++) for (h = 6; h < 32; h++) if (m >> h & 1 && tty_[h] > 0 && tty_waits(h) > 0) { got |= 1u << h; r++; } wr(a, got, 4); break; } if (mint && fs_.on) fs_time(((int)stk(2, 2) + 4) / 5); break; case 0x112: if (mint) { r = fs_.term; fs_.term = stk(4, 4); } else r = (uint32_t)-32; break;
+    case 0x11d: r = mint ? 0 : (uint32_t)-32; if (mint && stk(4, 4)) { uint32_t a = stk(4, 4), m = rd(a, 4), got = 0; for (int k = 0; k < 20 && !got; k++) for (h = 6; h < 32; h++) if (m >> h & 1 && tty_[h] > 0 && tty_waits(h) > 0) { got |= 1u << h; r++; } wr(a, got, 4); break; } if (mint && fs_.on) fs_time(((int)stk(2, 2) + 4) / 5); break; case 0x112: if (mint && stk(2, 2) != 15) r = 0; else if (mint) { r = fs_.term; fs_.term = stk(4, 4); } else r = (uint32_t)-32; break;
     case 0xff: r = mint ? 0 : (uint32_t)-32; break;
     case 0x1fe: { FILE *f = fopen("SPRLIST", "rb"); r = (uint32_t)-32; if (f && stk(2, 2) == 1) { uint32_t a = stk(4, 4), most = stk(8, 2), i; int c; for (i = 0; i < 44 * most && (c = getc(f)) >= 0; i++) wr(a + i, (uint32_t)c, 1); r = i / 44; } if (f) fclose(f); break; }     /* SpriNT's spr_list(1, ...): the answer is in a file */
     case 0x127: { static int nice_[256]; int *n = &nice_[stk(2, 2) & 255]; *n += (int)(int16_t)stk(4, 2); if (stk(2, 2) >= 100 && stk(2, 2) < 116) th[stk(2, 2) - 100].nice = *n; if (stk(4, 2)) printf("PRENICE %d %d\n", (int)(int16_t)stk(2, 2), (int)(int16_t)stk(4, 2)); r = (uint32_t)(-*n & 0xffff); break; }          /* it returns the priority: the nice value the other way round */
@@ -287,7 +319,7 @@ static bool snd_xbios(int f) {
     switch (f) { case 128: R[0] = 1; return true; case 129: case 130: case 132: case 133: case 134: case 140: R[0] = 0; return true; case 131: a = stk(4, 4); b = stk(8, 4); R[0] = 0; return true; case 139: scale = (int)stk(8, 2); R[0] = 0; return true;
     case 136: if (stk(2, 2)) { char t[40]; sprintf(t, "%d Falcon", 98340 / (scale + 1)); snd_begin(a, b, t); } else snd_end(); R[0] = 0; return true; case 141: snd_go(); wr(stk(2, 4), snd.at, 4); R[0] = 0; return true; } return false;
 }
-static void xbios(void) { int f = (int)stk(0, 2); if (fs_.on && fs_xbios(f)) return; if (snd_kind == 2 && f >= 128 && f <= 141 && snd_xbios(f)) return; R[0] = f == 17 ? 0x1234567 + (uint32_t)steps : f == 4 ? 2 : 0; if (f == 38) { if (!getenv("EMU_THREADS")) wr(0x4ba, rd(0x4ba, 4) + 5, 4); subr(stk(2, 4)); }          /* time goes by, for whoever reads the 200 Hz counter */  }
+static void xbios(void) { int f = (int)stk(0, 2); if (fs_.on && fs_xbios(f)) return; if (snd_kind == 2 && f >= 128 && f <= 141 && snd_xbios(f)) return; R[0] = f == 17 ? 0x1234567 + (uint32_t)steps : f == 4 ? 2 : 0; if (f == 38) { if (!getenv("EMU_THREADS") || !nth) wr(0x4ba, rd(0x4ba, 4) + 5, 4); subr(stk(2, 4)); }          /* time goes by, for whoever reads the 200 Hz counter */  }
 static void bios(void) { int f = (int)stk(0, 2); R[0] = 0; if (f == 3) putchar((int)stk(4, 2) & 255); if (f == 5) { uint32_t v = stk(2, 2) & 0x3fff, n = stk(4, 4); R[0] = rd(v * 4, 4); if (n != 0xffffffffu) wr(v * 4 < 8 ? 8 : v * 4, n, 4); } }
 void trap_hook(int n) {
     uint32_t v = rd((32u + (uint32_t)n) * 4, 4); if (v) { exception(32 + n); return; }

@@ -29,11 +29,12 @@ static void sliders(FORM *f) {
     wind_set(f->win, WF_HSLSIZE, d->w > r.w ? part(r.w, d->w) + 1 : 1000, 0, 0, 0); wind_set(f->win, WF_HSLIDE, part(d->left, most(d->w, r.w)), 0, 0, 0);
 }
 static void paint(FORM *f, int x, int y, int w, int h) { GRECT r; if (w <= 0 || h <= 0) return; r.x = x; r.y = y; r.w = w; r.h = h; _form_paint(f, &r); }
+void (*doc_moves)(FORM *f, int over);
 static int scroll(FORM *f, long left, long top) {       /* 1: it moved */
     struct DOC *d = f->doc; GRECT r, q; long dx, dy;
     if (!f->win) { d->left = left; d->top = top; return 0; } view(f, &r);
     if (left > most(d->w, r.w)) left = most(d->w, r.w); if (left < 0) left = 0; if (top > most(d->h, r.h)) top = most(d->h, r.h); if (top < 0) top = 0;
-    dx = d->left - left; dy = d->top - top; if (!dx && !dy) return 0; d->left = left; d->top = top; sliders(f); if (f->iconified) return 1;
+    dx = d->left - left; dy = d->top - top; if (!dx && !dy) return 0; if (doc_moves) doc_moves(f, 0); d->left = left; d->top = top; sliders(f); if (f->iconified) { if (doc_moves) doc_moves(f, 1); return 1; }
     /* what stays in sight is moved if the whole window can be seen, and only the rest is drawn */
     wind_update(BEG_UPDATE); wind_rect(f->win, WF_FIRSTXYWH, &q); view(f, &r); { GRECT k; wind_rect(0, WF_WORKXYWH, &k); rc_intersect(&k, &q); }
     if (form_top() == f && !(_draw_patterned && (dx | dy) & 15) && q.x <= r.x && q.y <= r.y && q.x + q.w >= r.x + r.w && q.y + q.h >= r.y + r.h && dx < r.w && -dx < r.w && dy < r.h && -dy < r.h) {
@@ -41,6 +42,7 @@ static int scroll(FORM *f, long left, long top) {       /* 1: it moved */
         graf_mouse(M_OFF, NULL); vs_clip(app_vdi, 0, &r); vro_scroll(app_vdi, &q, dx, dy); graf_mouse(M_ON, NULL);
         paint(f, r.x, dy > 0 ? r.y : r.y + r.h - ay, r.w, ay); paint(f, dx > 0 ? r.x : r.x + r.w - ax, dy > 0 ? r.y + ay : r.y, ax, r.h - ay);
     } else paint(f, r.x, r.y, r.w, r.h);
+    if (doc_moves) doc_moves(f, 1);
     wind_update(END_UPDATE); return 1;
 }
 static void fit(FORM *f) { GRECT r; if (!f->win) return; if (f->tree) { wind_rect(f->win, WF_WORKXYWH, &r); f->tree->ob_x = r.x; f->tree->ob_y = r.y; _form_layout(f, r.w - f->w * app_cw / 8, 0); f->tree->ob_width = r.w; } scroll(f, f->doc->left, f->doc->top); sliders(f); }

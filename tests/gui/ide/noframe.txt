@@ -1,0 +1,30 @@
+menu File|New project
+type SEC
+key Return
+fsel C:\P\SEC.PRJ
+expect Canvas
+clicktext Edit
+drag 320 110 480 126
+clicktext Canvas
+drag 320 150 480 220
+key F10
+shot s0.ppm
+click 606 292
+click 606 292
+click 606 292
+click 606 292
+click 606 292
+click 606 292
+click 606 292
+click 606 292
+click 606 292
+click 606 292
+click 606 292
+click 606 292
+shot s1.ppm
+clicktext No frame
+expect no
+clicktext No frame 2
+expect yes
+menu File|Save all
+key ^Q

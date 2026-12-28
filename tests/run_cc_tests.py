@@ -47,6 +47,8 @@ class Expressions(Base):
     def test_pointers(self): self.body('int a[5]={10,20,30,40,50},*p=a+1,*q=&a[4]; int **pp=&p; printf("%d %d %d %d %d ",*p,p[2],(int)(q-p),*(a+3),**pp); p+=2; --q; printf("%d %d %d",p==q,p<=q,2[a]);', '20 40 3 40 20 1 1 30')
     def test_2d(self): self.body('int a[3][4],i,j,t=0; for(i=0;i<3;i++) for(j=0;j<4;j++) a[i][j]=i*10+j; for(i=0;i<3;i++) t+=a[i][3]; printf("%d %d %d",t,a[2][1],(int)sizeof a);', '39 21 48')
     def test_sizeof(self): self.ints([('sizeof(int)', 4), ('sizeof(short)', 2), ('sizeof(char*)', 4), ('sizeof(struct s)', 8), ('sizeof "abcd"', 5), ('sizeof x', 12)], 'int x[3]; ', 'struct s { char a; short b; char c; short d; };')
+    def test_value_from_another_file(self):     # whichever comes first, the one with the value counts
+        for x, y in ('int v=5; int *p=&v;', 'int v; int *p;'), ('int v; int *p;', 'int v=5; int *p=&v;'): self.run_c('#include <stdio.h>\n%s int f(void); int main(void) { printf("%%d %%d %%d",v,*p,f()); return 0; }' % x, '5 5 5', extra={'u.c': '%s int f(void) { return v; }' % y})
     def test_function_pointers(self): self.body('int (*f)(int,int)=add; int (*t[2])(int,int)={add,mul}; printf("%d %d %d %d",f(2,3),(*f)(4,5),t[1](6,7),apply(mul,8,9));', '5 9 42 72', 'int add(int a,int b){return a+b;} int mul(int a,int b){return a*b;} int apply(int (*f)(int,int),int a,int b){return f(a,b);}')
     def test_comma_and_chars(self): self.ints([("'A'", 65), (r"'\n'", 10), (r"'\x41'", 65), (r"'\0'", 0), (r"'\377'", -1), ("'\\''", 39)])
 

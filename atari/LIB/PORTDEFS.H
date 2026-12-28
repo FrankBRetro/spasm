@@ -88,7 +88,7 @@ enum { MU_KEYBOARD = 1 };
 /* files: the time is in seconds since 1970, as in MiNT */
 #ifndef _TIME_T
 #define _TIME_T
-typedef long time_t;
+typedef long time_t; time_t time(time_t *t);
 typedef long clock_t;
 #endif
 struct tm { int tm_sec, tm_min, tm_hour, tm_mday, tm_mon, tm_year, tm_wday, tm_yday, tm_isdst; };

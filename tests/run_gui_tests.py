@@ -273,6 +273,11 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
         for lang in 'Kind of program', 'BASIC':
             f = self.ide('actions.txt', choice=lang, code='key Help\ntype form_show\nexpect &frm_back\nshot t9.ppm\nkey Return\nexpect form_show(f);\nkey Undo' if lang[0] == 'K' else 'key Help\nclicktext Close'); t = f('ACT.C' if lang[0] == 'K' else 'ACT.BAS')
             for x in ('form_show(&frm_main);', '    if (app_yes("Really?"))\n    {\n        \n    }', '#include <draw.h>', '    draw_line(10, 10, 100, 60);') if lang[0] == 'K' else ('  main.show', '  IF YES("Really?")\n    \n  ENDIF', '  LINE 10,10,100,60'): self.assertIn(x, t)
+    def test_no_frame(self): self.assertRegex(self.ide('noframe.txt')('MAIN.FRM'), r'canvas .* small')
+    def test_secret(self):                      # a field for a password: stars on the screen, the text for the program
+        d = tempfile.mkdtemp(dir=WORK); write(d, 'S.PRJ', 'project "S"\ntype c\nforms 1\nfile "S.C"\nfile "MAIN.FRM"\n')
+        write(d, 'MAIN.FRM', 'form main "S" window 300 100\nedit word 8 8 200 16 "" max=20 secret\nlabel out 8 40 200 16 ""\nbutton go 8 64 80 24 "Go" click=go\n'); write(d, 'S.C', '#include "FORMS.H"\nvoid go(FORM *f, CONTROL *c)\n{\n    ctl_set_text(&main_out, ctl_text(&main_word));\n}\n'); project(d, 'S.PRJ', 'X.PRG')
+        self.script(d, 'type abxd\nkey Left\nkey Backspace\ntype c\nexpect ****\nabsent abcd\nclicktext Go\nexpect abcd\nkey Esc\ntype Zz\nclicktext Go\nexpect Zz\nabsent abcd\nclose\n')
     def test_inspector(self):
         f = self.ide('inspect.txt'); m = f('MAIN.FRM'); self.assertIn('sizable resize=main_resize frame=title,close,full,size,icon,right', m); self.assertRegex(m, r'files right .* hidden across=share glass=yes'); self.assertIn('glass', f('INS.PRJ')); self.assertIn('void main_resize(', f('INS.C'))
     def test_tutorial(self):                    # docs/TUTORIAL.md, step by step

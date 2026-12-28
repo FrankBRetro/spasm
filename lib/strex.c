@@ -61,7 +61,7 @@ static long set(char *a) {
 }
 static void state(CONTROL *c, char *b, int n) {
     char *s; switch (c->type) { case CT_CHECK: case CT_RADIO: case CT_SPIN: case CT_SLIDER: case CT_PROGRESS: sprintf(b, "%ld", c->value); return; case CT_LIST: case CT_TABS: case CT_COMBO: ctl_line(c, b, n); if (*b == 7 || *b == ' ') memmove(b, b + 1, strlen(b)); return; }
-    s = c->type == CT_CANVAS ? "" : ctl_text(c); strncpy(b, s, n - 1); b[n-1] = 0;
+    s = c->type == CT_CANVAS ? "" : c->flags & CF_SECRET ? c->text : ctl_text(c); strncpy(b, s, n - 1); b[n-1] = 0;
 }
 static int keys(const char *s, int *ks) {       /* "^S", "Shift-Up", "Return": the key's code, 0 unknown */
     static const struct { const char *n; int k; } t[] = { {"Return",0x1c0d},{"Esc",0x011b},{"Tab",0x0f09},{"Undo",0x6100},{"Help",0x6200},{"Backspace",0x0e08},{"Delete",0x537f},{"Up",0x4800},{"Down",0x5000},{"Left",0x4b00},{"Right",0x4d00},{"Home",0x4700},{"Space",0x3920} };

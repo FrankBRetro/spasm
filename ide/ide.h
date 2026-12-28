@@ -37,6 +37,7 @@
 #define CF_CLOSE P_CLOSE
 #define CF_BAR P_BAR
 #define CF_SMALL P_SMALL
+#define CF_SECRET P_SECRET
 #define MK_TITLE P_TITLE
 #define MK_ITEM P_ITEM
 #define MK_LINE P_LINE
@@ -71,6 +72,7 @@
 #undef CF_CLOSE
 #undef CF_BAR
 #undef CF_SMALL
+#undef CF_SECRET
 #undef MK_TITLE
 #undef MK_ITEM
 #undef MK_LINE

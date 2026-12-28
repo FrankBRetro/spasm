@@ -41,7 +41,7 @@ static bool in_lib; static const char *srcs[64];
 static Chunk *find(const char *s, int n);
 Chunk *new_chunk(const char *lab, int sect, bool root) {
     if (lab && !in_lib && !sect && g_fileno < 64) { Chunk *o = find(lab, (int)strlen(lab)); if (o && !o->lib && !o->sect && o->file != g_fileno) { bool p = parsing; parsing = false; tk.file = srcs[g_fileno]; die("%s is in \"%s\" too: a routine can only be written once", lab[0] == '_' ? lab + 1 : lab, srcs[o->file]); parsing = p; } }
-    Chunk *c = calloc(1, sizeof *c); if (!c) exit(1); c->lab = lab; c->sect = sect; c->root = root; c->file = g_fileno; c->lib = in_lib; *tail = c; tail = &c->next; if (lab) { unsigned h = hs(lab, (int)strlen(lab)); c->hnext = hash[h]; hash[h] = c; } return ch = c; }
+    Chunk *c = calloc(1, sizeof *c); if (!c) exit(1); c->lab = lab; c->sect = sect; c->root = root; c->file = g_fileno; c->lib = in_lib; *tail = c; tail = &c->next; if (lab && sect == 2 && !in_lib) { Chunk *o = find(lab, (int)strlen(lab)); if (o && !o->lib && o->sect == 1) return ch = c; } /* another file gives it a value: that one counts */ if (lab) { unsigned h = hs(lab, (int)strlen(lab)); c->hnext = hash[h]; hash[h] = c; } return ch = c; }
 void out(const char *fmt, ...) {
     va_list ap; char b[700]; va_start(ap, fmt); int n = vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
     if (ch->n + (size_t)n + 1 > ch->cap) { ch->cap = (ch->n + (size_t)n + 1) * 2 + 64; ch->text = realloc(ch->text, ch->cap); if (!ch->text) { fputs("fatal error: out of memory\n", stderr); exit(1); } }

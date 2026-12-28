@@ -50,7 +50,7 @@ void win_menu_next(FORM *f, CONTROL *c) { FORM *t = form_top(), *n; (void)f; (vo
 /* a form whose contents are settings: "FORM.OBJECT" for each. Kept unless it is cancelled */
 static void contents(FORM *f, int open) {
     int i; for (i = 0; i < f->n; i++) {
-        CONTROL *c = &f->ctl[i]; char n[70]; const char *t; int text = c->type == CT_EDIT || (c->type == CT_COMBO && c->max); if (!text && c->type != CT_CHECK && c->type != CT_RADIO && c->type != CT_LIST && c->type != CT_COMBO && c->type != CT_SPIN && c->type != CT_SLIDER) continue; sprintf(n, "%.31s.%.31s", f->name, c->name);
+        CONTROL *c = &f->ctl[i]; char n[70]; const char *t; int text = c->type == CT_EDIT || (c->type == CT_COMBO && c->max); if (!text && c->type != CT_CHECK && c->type != CT_RADIO && c->type != CT_LIST && c->type != CT_COMBO && c->type != CT_SPIN && c->type != CT_SLIDER) continue; if (text && c->flags & CF_SECRET) continue; sprintf(n, "%.31s.%.31s", f->name, c->name);
         if (!open) { if (text) set_setting_text(n, ctl_text(c)); else set_setting_number(n, ctl_value(c)); continue; }
         t = setting_text(n, NULL); if (!t) continue; if (text) ctl_set_edit(c, t); else if (c->type != CT_RADIO || atol(t)) ctl_set(c, atol(t));
     }

@@ -240,6 +240,8 @@ belongs to it. If you move the box, everything in it goes along, and `ctl_hide` 
 - **Hidden**, **Disabled**: how it starts. The program can change both.
 - **Anchors**: click the sides that it keeps to, see [below](#layout).
 - **See-through** (in the Inspector): whether SpriNTtoMac shows what is below its background, see [See-through windows](#see-through-windows-on-sprinttomac).
+- **For a password** (in the Inspector; `secret` in the `.FRM`): a text field that shows stars. `ctl_text(c)` gives what was typed. Scripts only see the stars, and it is never kept with a form's settings.
+- **No frame** (in the Inspector; `small` in the `.FRM`): a canvas without a frame. Its Draw routine has to draw all of it, the background too. At the top of a document it leaves no gap below.
 - **Hint** (in the Inspector): a few words that are shown when the mouse rests on it, see [Hints](#hints).
 - **Tag**: a number of your own. Several objects can share one routine, and the tag tells them apart.
 
@@ -917,6 +919,7 @@ the question whether changes are to be saved. Your routines, named in the form's
 | `doc_changed(f)` | there is something to save |
 | `doc_redraw(f, x, y, w, h)`, `form_redraw(f)` | draws a part again, or everything |
 | `doc_show(f, x, y, w, h)` | scrolls until this can be seen, such as a cursor |
+| `doc_moves` | a routine `(FORM *f, int over)` of yours: called before a document scrolls (`over` 0) and after it, for what lies on top of it |
 | `doc_new(NULL)`, `doc_open(NULL, path)`, `doc_save(f)`, `doc_close(f)` | for your own code; the menu has them already |
 | `doc_top()`, `doc_next(f)` | the document in front; all of them, one after the other |
 

@@ -207,7 +207,7 @@ void design_props(Win *w) {
     sprintf(t, "%s properties", tools[ty+1]); form_title(&frm_prop, t);
     for (;;) { r = ok_props(&frm_prop); if (!r) return; if (bad_name(&prop_name, 1) || bad_number(&prop_x, "X", 1, 0) || bad_number(&prop_y, "Y", 1, 0) || bad_number(&prop_w, "Width", 1, 0) || bad_number(&prop_h, "Height", 1, 0) || bad_number(&prop_max, "Max.", 0, 0) || bad_number(&prop_page, "Page", 0, 0) || bad_number(&prop_tag, "Tag", 0, 1) || bad_name(&prop_click, 0) || bad_name(&prop_change, 0) || bad_name(&prop_draw, 0)) continue; if (named(&d->f, ctl_text(&prop_name), d->sel)) { app_alert(1, "[1][Another object of this form|has that name.][OK]"); continue; } break; }
     n = *c; strcpy(n.name, ctl_text(&prop_name)); if (strlen(c->text) <= 78) strcpy(n.text, ctl_text(&prop_text)); if (ty == P_LIST || ty == P_COMBO || PAGED(ty) || ty >= P_IMAGE) bars(n.text, '|', '\n'); n.x = num(&prop_x, 0); n.y = num(&prop_y, 0); n.w = num(&prop_w, 8); n.h = num(&prop_h, 8); n.max = num(&prop_max, 0); n.page = num(&prop_page, 0); n.tag = atol(ctl_text(&prop_tag)); n.layout = anchor; if (ty == P_IMAGE) forget(); strcpy(n.click, ctl_text(&prop_click)); strcpy(n.change, ctl_text(&prop_change)); strcpy(n.draw, ctl_text(&prop_draw));
-    n.flags = (ctl_value(&prop_def) ? P_DEFAULT : 0) | (ctl_value(&prop_can) ? P_CANCEL : 0) | (ctl_value(&prop_clo) ? P_CLOSE : 0) | (ctl_value(&prop_dis) ? P_DISABLED : 0) | (ctl_value(&prop_hid) ? P_HIDDEN : 0) | (ctl_value(&prop_chk) ? P_CHECKED : 0) | (ctl_value(&prop_bar) ? P_BAR : 0) | (ctl_value(&prop_small) ? P_SMALL : 0);
+    n.flags = (ctl_value(&prop_def) ? P_DEFAULT : 0) | (ctl_value(&prop_can) ? P_CANCEL : 0) | (ctl_value(&prop_clo) ? P_CLOSE : 0) | (ctl_value(&prop_dis) ? P_DISABLED : 0) | (ctl_value(&prop_hid) ? P_HIDDEN : 0) | (ctl_value(&prop_chk) ? P_CHECKED : 0) | (ctl_value(&prop_bar) ? P_BAR : 0) | (ctl_value(&prop_small) ? P_SMALL : 0) | (c->flags & P_SECRET);
     inside(&d->f, &n); before(w); if (n.flags & P_DEFAULT) for (ty = 0; ty < d->f.n; ty++) d->f.c[ty].flags &= ~P_DEFAULT; *c = n; win_redraw(w); if (r == &prop_events - frm_prop.ctl + 1) design_events(w);
 }
 /* ---- events ---- */
@@ -294,8 +294,8 @@ void design_tree(Win *w) {
 }
 
 /* ---- for the Inspector ---- */
-enum { PR_NAME, PR_TEXT, PR_HINT, PR_GLASS, PR_X, PR_Y, PR_W, PR_H, PR_ACROSS, PR_DOWN, PR_TAG, PR_PAGE, PR_MAX, PR_DEFAULT, PR_CANCEL, PR_CLOSE, PR_DISABLED, PR_HIDDEN, PR_CHECKED, PR_BAR, PR_SMALL, PR_N };
-static const char *const pr_name[] = { "Name", "Text", "Hint", "See-through", "X", "Y", "Width", "Height", "Across", "Down", "Tag", "Page", "Max. letters", "Default", "Cancel", "Closes form", "Disabled", "Hidden", "Checked", "Window's bar", "Small pictures" };
+enum { PR_NAME, PR_TEXT, PR_HINT, PR_GLASS, PR_X, PR_Y, PR_W, PR_H, PR_ACROSS, PR_DOWN, PR_TAG, PR_PAGE, PR_MAX, PR_DEFAULT, PR_CANCEL, PR_CLOSE, PR_DISABLED, PR_HIDDEN, PR_CHECKED, PR_BAR, PR_SMALL, PR_BARE, PR_SECRET, PR_N };
+static const char *const pr_name[] = { "Name", "Text", "Hint", "See-through", "X", "Y", "Width", "Height", "Across", "Down", "Tag", "Page", "Max. letters", "Default", "Cancel", "Closes form", "Disabled", "Hidden", "Checked", "Window's bar", "Small pictures", "No frame", "For a password" };
 enum { FR_NAME, FR_TITLE, FR_W, FR_H, FR_KIND, FR_TITLEBAR, FR_CLOSER, FR_FULL, FR_SIZE, FR_ICON, FR_RIGHT, FR_BOTTOM, FR_MODAL, FR_TOOL, FR_PLACE, FR_KEEP, FR_FILL, FR_PALETTE, FR_FILES, FR_GLASS, FR_N };
 static const char *const fr_name[] = { "Name", "Title", "Width", "Height", "Kind", "Title bar", "Close box", "Full box", "Can be sized", "Icon box", "Scrolls down", "Scrolls across", "Modal", "Tool window", "Keeps place", "Keeps contents", "Fill", "Palette", "Files", "See-through" };
 static const char *const kinds[] = { "window", "dialog", "document", "background" }, *const across_[] = { "left", "centre", "right", "stretch", "share" }, *const glass_[] = { "as usual", "yes", "no", "85 %", "70 %", "55 %", "40 %" }, *const down_[] = { "top", "middle", "bottom", "stretch", "share" };
@@ -319,7 +319,7 @@ int design_get(Win *w, int page, int i, char *v, const char **name) {
     case PR_ACROSS: strcpy(v, across_[c->layout & 16 ? 4 : c->layout & 3]); return IP_CHOICE; case PR_DOWN: strcpy(v, down_[c->layout & 32 ? 4 : c->layout >> 2 & 3]); return IP_CHOICE; case PR_TAG: sprintf(v, "%ld", c->tag); return IP_NUMBER;
     case PR_PAGE: sprintf(v, "%d", c->page); return holder(f, c) >= 0 ? IP_NUMBER : 0; case PR_MAX: sprintf(v, "%d", c->max); if (ty == P_TOOLBAR) *name = "Columns"; return ty == P_EDIT || ty == P_COMBO || ty == P_TOOLBAR ? IP_NUMBER : 0;
     case PR_DEFAULT: yes(v, c->flags & P_DEFAULT); return ty == P_BUTTON ? IP_YES : 0; case PR_CANCEL: yes(v, c->flags & P_CANCEL); return ty == P_BUTTON ? IP_YES : 0; case PR_CLOSE: yes(v, c->flags & P_CLOSE); return ty == P_BUTTON ? IP_YES : 0;
-    case PR_DISABLED: return yes(v, c->flags & P_DISABLED); case PR_HIDDEN: return yes(v, c->flags & P_HIDDEN); case PR_BAR: yes(v, c->flags & P_BAR); return ty == P_TABLE || ty == P_FILES || ty == P_GRID ? IP_YES : 0; case PR_SMALL: yes(v, c->flags & P_SMALL); return ty == P_TOOLBAR ? IP_YES : 0; default: yes(v, c->flags & P_CHECKED); return ty == P_CHECK || ty == P_RADIO ? IP_YES : 0;
+    case PR_DISABLED: return yes(v, c->flags & P_DISABLED); case PR_HIDDEN: return yes(v, c->flags & P_HIDDEN); case PR_BAR: yes(v, c->flags & P_BAR); return ty == P_TABLE || ty == P_FILES || ty == P_GRID ? IP_YES : 0; case PR_SMALL: yes(v, c->flags & P_SMALL); return ty == P_TOOLBAR ? IP_YES : 0; case PR_BARE: yes(v, c->flags & P_SMALL); return ty == P_CANVAS ? IP_YES : 0; case PR_SECRET: yes(v, c->flags & P_SECRET); return ty == P_EDIT ? IP_YES : 0; default: yes(v, c->flags & P_CHECKED); return ty == P_CHECK || ty == P_RADIO ? IP_YES : 0;
     }
 }
 void design_choices(Win *w, int i, char *b) { const char *const *l = ((Design *)w->d)->sel < 0 ? i == FR_GLASS ? glass_ : kinds : i == PR_GLASS ? glass_ : i == PR_ACROSS ? across_ : down_; int k, n = l == kinds ? 4 : l == glass_ ? 7 : 5; *b = 0; for (k = 0; k < n; k++) { if (k) strcat(b, "\n"); strcat(b, l[k]); } }
@@ -344,7 +344,7 @@ void design_set(Win *w, int page, int i, const char *s) {
     case PR_HINT: sprintf(c->hint, "%.90s", s); if (*s && !(prj_has(&prj) & OP_HINTS)) { prj_want(&prj, OP_HINTS, 1); prj_dirty = 1; } break;
     case PR_X: shift(d, d->sel, n, c->y); break; case PR_Y: shift(d, d->sel, c->x, n); break; case PR_W: c->w = n < 8 ? 8 : n; inside(f, c); break; case PR_H: c->h = n < 8 ? 8 : n; inside(f, c); break;
     case PR_ACROSS: z = which(across_, 5, s); c->layout = (c->layout & 44) | (z == 4 ? 16 : z); break; case PR_DOWN: z = which(down_, 5, s); c->layout = (c->layout & 19) | (z == 4 ? 32 : z << 2); break; case PR_TAG: c->tag = atol(s); break; case PR_PAGE: c->page = n; break; case PR_MAX: c->max = n; break;
-    default: { static const short bit[] = { P_DEFAULT, P_CANCEL, P_CLOSE, P_DISABLED, P_HIDDEN, P_CHECKED, P_BAR, P_SMALL }; int b = bit[i - PR_DEFAULT]; if (b == P_DEFAULT && on) for (z = 0; z < f->n; z++) f->c[z].flags &= ~P_DEFAULT; c->flags = on ? c->flags | b : c->flags & ~b; }
+    default: { static const short bit[] = { P_DEFAULT, P_CANCEL, P_CLOSE, P_DISABLED, P_HIDDEN, P_CHECKED, P_BAR, P_SMALL, P_SMALL, P_SECRET }; int b = bit[i - PR_DEFAULT]; if (b == P_DEFAULT && on) for (z = 0; z < f->n; z++) f->c[z].flags &= ~P_DEFAULT; c->flags = on ? c->flags | b : c->flags & ~b; }
     }
     win_title(w); win_sliders(w); win_redraw(w);
 }

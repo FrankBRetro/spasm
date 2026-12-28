@@ -11,9 +11,9 @@
 #include <string.h>
 #include <ctype.h>
 
-#define MAXW 640
-#define MAXH 400
-static int W = MAXW, H = MAXH;               /* EMU_LOW=1: 320 x 200, with letters of 8 x 8; EMU_MED=1: 640 x 200 */
+#define MAXW 1280
+#define MAXH 960
+static int W = 640, H = 400;                 /* EMU_LOW=1: 320 x 200, with letters of 8 x 8; EMU_MED=1: 640 x 200; EMU_SCREEN=1024x768 */
 static int BAR = 19;
 /* the AES's font: EMU_FONT=8x8, 10x20 or prop (10 x 20, proportional, by a GDOS) */
 static int fw = 8, fh = 16; static bool prop;
@@ -383,6 +383,25 @@ static void vdi(void) {
         for (int y = 0; y <= pt(3); y++) for (int x = 0; x <= pt(2); x++) { bool on = rd(m + 2u * (unsigned)(y * ww + (x >> 4)), 2) >> (15 - (x & 15)) & 1; if (on || i0 == 1) px(pt(4) + x, pt(5) + y, on ? gi(1) : gi(2), 1); } break; }
     case 110: if (getenv("EMU_LOOSE") && (!rd(rd(cb + 14, 4), 4) || rd(rd(cb + 14, 4), 4) == rd(rd(cb + 18, 4), 4) || rd(rd(cb + 14, 4) + 10, 2) != 1)) break; { uint32_t a = rd(cb + 14, 4), b = rd(cb + 18, 4), m = rd(a, 4), n = rd(b, 4); uint32_t words = rd(a + 8, 2) * rd(a + 6, 2), k_ = rd(a + 12, 2); if (!m || !n || m == n || rd(a + 10, 2) != 1) stop("vr_trnfm: only from the standard form, and to another place"); for (uint32_t k = 0; k < k_; k++) for (uint32_t i = 0; i < words; i++) wr(n + 2 * (i * k_ + k), rd(m + 2 * (k * words + i), 2), 2); break; }
     case 109: {                                 /* screen to screen */
+        if (fine_on && getenv("EMU_DEPTH") && atoi(getenv("EMU_DEPTH")) == 32 && i0 == 3 && !rd(rd(cb + 14, 4), 4) != !rd(rd(cb + 18, 4), 4))         /* with all colours, both ways */
+        {
+            bool out = rd(rd(cb + 14, 4), 4) != 0;
+            uint32_t mf = rd(cb + (out ? 14 : 18), 4), m = rd(mf, 4), wide = rd(mf + 8, 2) * 16;
+            int mx_ = pt(out ? 0 : 4), my_ = pt(out ? 1 : 5), sx = pt(out ? 4 : 0), sy = pt(out ? 5 : 1), w = pt(2) - pt(0) + 1, h = pt(3) - pt(1) + 1;
+            if (rd(mf + 12, 2) != 32 || mx_ < 0 || my_ < 0 || mx_ + w > (int)wide || my_ + h > (int)rd(mf + 6, 2)) stop("vro_cpyfm: this leaves the picture in memory");
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+            {
+                uint32_t a = m + ((uint32_t)(my_ + y) * wide + (uint32_t)(mx_ + x)) * 4, c;
+                int X_ = sx + x, Y_ = sy + y;
+                if (X_ < 0 || Y_ < 0 || X_ >= W || Y_ >= H) continue;
+                if (!out) { double p[3]; if (is_fine[Y_][X_]) for (int k = 0; k < 3; k++) p[k] = (hi[2*Y_][2*X_][k] + hi[2*Y_][2*X_+1][k] + hi[2*Y_+1][2*X_][k] + hi[2*Y_+1][2*X_+1][k]) / 4; else pen_rgb(scr[Y_][X_], p); wr(a, (uint32_t)p[0] << 16 | (uint32_t)p[1] << 8 | (uint32_t)p[2], 4); continue; }
+                if (X_ < clip.x || Y_ < clip.y || X_ >= clip.x + clip.w || Y_ >= clip.y + clip.h) continue;
+                c = rd(a, 4); is_fine[Y_][X_] = true;
+                for (int k = 0; k < 4; k++) { uint8_t *q = hi[2*Y_ + (k >> 1)][2*X_ + (k & 1)]; q[0] = (uint8_t)(c >> 16); q[1] = (uint8_t)(c >> 8); q[2] = (uint8_t)c; }
+            }
+            if (out) { Rc b = { sx, sy, w, h }; int k = 0; for (int i = 0; i < ntxt; i++) { Rc u = txt[i].r; if (!(cut(clip, &u) && cut(b, &u) && u.h > 3)) txt[k++] = txt[i]; } ntxt = k; }
+            break;
+        }
         if (getenv("EMU_LOOSE") && !(i0 == 3 && rd(rd(cb + 14, 4), 4) && !rd(rd(cb + 18, 4), 4) && rd(rd(cb + 14, 4) + 12, 2) == (mono ? 1 : getenv("EMU_COLOURS") ? 8 : 4)) && (i0 != 3 || rd(rd(cb + 14, 4), 4) || rd(rd(cb + 18, 4), 4) || pt(5) < BAR || pt(1) < BAR || pt(0) < 0 || pt(4) < 0 || pt(2) >= W || pt(6) >= W || pt(3) >= H || pt(7) >= H)) break;          /* a benchmark: whatever it copies */
         static uint8_t t[MAXH][MAXW]; { uint32_t a = rd(cb + 14, 4), m = rd(a, 4); if (m && getenv("EMU_DEPTH")) { int dp = atoi(getenv("EMU_DEPTH")), wd = (int)rd(a + 8, 2); if (i0 != 3 || (int)rd(a + 12, 2) != dp || pt(2) >= wd * 16 || pt(3) >= (int)rd(a + 6, 2)) stop("vro_cpyfm: the picture has not the planes of the screen"); static uint32_t last = ~0u; static int lastp; for (int y = 0; y <= pt(3) - pt(1); y++) for (int x = 0; x <= pt(2) - pt(0); x++) { uint32_t v = rd(m + (uint32_t)((y + pt(1)) * wd * 16 + x + pt(0)) * (dp / 8), dp / 8); if (v != last) { int c[3]; if (dp == 32) { c[0] = v >> 16 & 255; c[1] = v >> 8 & 255; c[2] = v & 255; } else { c[0] = v >> 8 & 248; c[1] = v >> 3 & 248; c[2] = v << 3 & 248; } long bd = 1L << 40; last = v; for (int i = 0; i < 256; i++) { long d = 0; for (int q = 0; q < 3; q++) { int g = i < 16 ? pal[i][q] : pens[i][q] * 255 / 1000; d += (long)(g - c[q]) * (g - c[q]); } if (d < bd) { bd = d; lastp = i; } } } px(pt(4) + x, pt(5) + y, lastp, 1); } break; } if (m) {          /* or a picture in memory, in the form that vr_trnfm makes here: the words of the planes beside each other */
             static const uint8_t pen[16] = { 0, 2, 3, 6, 4, 7, 5, 8, 9, 10, 11, 14, 12, 15, 13, 1 }; int ww = (int)rd(a + 8, 2), np_ = (int)rd(a + 12, 2), deep = mono ? 1 : getenv("EMU_COLOURS") ? 8 : 4; if (i0 != 3 || np_ != deep || rd(a + 10, 2) || pt(0) < 0 || pt(1) < 0 || pt(2) >= ww * 16 || pt(3) >= (int)rd(a + 6, 2)) stop("vro_cpyfm: a picture of this screen's form is expected, in mode 3");
@@ -410,5 +429,5 @@ void gem_trap(void) {
     uint32_t p = R[1]; int w = (int)(R[0] & 0xffff); if (w == 0xfffe) { if (prop) R[0] = 0; return; } cb = rd(p, 4);
     if (w == 200) { ii = rd(p + 8, 4); io = rd(p + 12, 4); ai = rd(p + 16, 4); ao = rd(p + 20, 4); (void)ao; aes(); } else if (w == 0x73) { ii = rd(p + 4, 4); pi = rd(p + 8, 4); io = rd(p + 12, 4); po = rd(p + 16, 4); vdi(); } else fault(34, " unknown trap #2 function");
 }
-void gem_init(const char *s) { if (s) { sc = fopen(s, "r"); if (!sc) { fprintf(stderr, "can't open script %s\n", s); exit(1); } } mono = getenv("EMU_MONO") != NULL; fine_on = getenv("EMU_SHAPES") != NULL; multi_ = getenv("EMU_MULTI") != NULL; { const char *f = getenv("EMU_FONT"); if (f) { prop = *f == 'p'; if (prop) fw = 10, fh = 20; else sscanf(f, "%dx%d", &fw, &fh); } if (getenv("EMU_LOW")) W = 320, H = 200, fw = fh = 8, clip = (Rc){ 0, 0, W, H }; if (getenv("EMU_MED")) H = 200, fw = fh = 8, clip = (Rc){ 0, 0, W, H }; BAR = fh + 3; } box((Rc){ 0, 0, W, H }, mono ? 1 : 3, 4, 1); }
+void gem_init(const char *s) { if (s) { sc = fopen(s, "r"); if (!sc) { fprintf(stderr, "can't open script %s\n", s); exit(1); } } mono = getenv("EMU_MONO") != NULL; fine_on = getenv("EMU_SHAPES") != NULL; multi_ = getenv("EMU_MULTI") != NULL; { const char *f = getenv("EMU_FONT"); if (f) { prop = *f == 'p'; if (prop) fw = 10, fh = 20; else sscanf(f, "%dx%d", &fw, &fh); } if (getenv("EMU_LOW")) W = 320, H = 200, fw = fh = 8, clip = (Rc){ 0, 0, W, H }; if (getenv("EMU_MED")) H = 200, fw = fh = 8, clip = (Rc){ 0, 0, W, H }; { const char *z = getenv("EMU_SCREEN"); if (z) { if (sscanf(z, "%dx%d", &W, &H) < 2 || W > MAXW || H > MAXH) stop("EMU_SCREEN: up to 1280x960"); clip = (Rc){ 0, 0, W, H }; } } BAR = fh + 3; } box((Rc){ 0, 0, W, H }, mono ? 1 : 3, 4, 1); }
 void gem_done(void) { for (int i = 0; i < 2 && !rx_wait && sc && held; i++) rexx(); if (sc && peek()) stop("the program ended before the script"); }

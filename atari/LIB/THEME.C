@@ -507,6 +507,10 @@ static void one(FORM *f, CONTROL *c, const GRECT *clip)
             button(r.x + r.w - 2 * app_cw, r.y + r.h - app_ch, 2 * app_cw, app_ch, 0);
             break;
         case CT_CANVAS:
+            if (c->flags & CF_SMALL && c->draw)         /* it has no frame, and draws all of itself */
+            {
+                break;
+            }
             fill(r.x, r.y, r.w, r.h, app_paper);
             frame(r.x, r.y, r.w, r.h, 1, 1);
             break;

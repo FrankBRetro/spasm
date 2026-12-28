@@ -115,6 +115,8 @@ static Node *binary(int k, Node *a, Node *b) {
             b = scale(b, a->t->base->size);
             if (b->k == N_NUM && a->k == N_ADD && a->b->k == N_NUM) { a->b = num(a->b->v + b->v, &t_int); return a; }
             if (b->k == N_NUM && !b->v) return a;
+            if (b->k == N_NUM && a->k == N_CAST && a->a->k == N_NUM && a->a->t->k != TY_LL) a = num(a->a->v, a->t);
+            if (b->k == N_NUM && a->k == N_NUM) return num(a->v + b->v, a->t);
             return node(N_ADD, a->t, a, b);
         }
         if (k == N_SUB && ap && !bp) { b = scale(b, a->t->base->size); if (b->k == N_NUM) return node(N_ADD, a->t, a, num(-b->v, &t_int)); return node(N_SUB, a->t, a, b); }
@@ -212,7 +214,9 @@ static Node *member(Node *n, bool arrow) {
     if (n->t->open) die("the structure is not defined yet");
     for (Member *m = n->t->mem; m; m = m->next) if (m->name == tk.s) {
         next();
-        Node *a = n->k == N_CALL ? node(N_CAST, ptr(n->t), n, NULL) : addr_of(n); a = node(N_CAST, ptr(m->t), a, NULL);
+        Node *a = n->k == N_CALL ? node(N_CAST, ptr(n->t), n, NULL) : addr_of(n); if (a->k == N_CAST && a->a->k == N_NUM && a->a->t->k != TY_LL) a = a->a;
+        if (a->k == N_NUM) return node(N_DEREF, m->t, num(a->v + m->off, ptr(m->t)), NULL);      /* offsetof */
+        a = node(N_CAST, ptr(m->t), a, NULL);
         if (m->off) { if (a->a->k == N_ADD && a->a->b->k == N_NUM) a = node(N_ADD, a->t, a->a->a, num(a->a->b->v + m->off, &t_int)); else a = node(N_ADD, a->t, a, num(m->off, &t_int)); }
         return node(N_DEREF, m->t, a, NULL);
     }

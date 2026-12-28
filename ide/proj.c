@@ -4,8 +4,8 @@
 #include <string.h>
 const char *const ct_name[CT_KINDS] = { "button", "check", "radio", "label", "edit", "box", "list", "canvas", "combo", "spin", "slider", "progress", "tabs", "image", "icon", "table", "files", "toolbar", "date", "grid", "pages" };
 static const char *const across_name[] = { "left", "centre", "right", "stretch" }, *const down_name[] = { "top", "middle", "bottom", "stretch" };
-static const struct { const char *s; int f; } flagn[] = { { "default", CF_DEFAULT }, { "cancel", CF_CANCEL }, { "disabled", CF_DISABLED }, { "hidden", CF_HIDDEN }, { "checked", CF_CHECKED }, { "close", CF_CLOSE }, { "bar", CF_BAR }, { "small", CF_SMALL } };
-#define NFLAG 8
+static const struct { const char *s; int f; } flagn[] = { { "default", CF_DEFAULT }, { "cancel", CF_CANCEL }, { "disabled", CF_DISABLED }, { "hidden", CF_HIDDEN }, { "checked", CF_CHECKED }, { "close", CF_CLOSE }, { "bar", CF_BAR }, { "small", CF_SMALL }, { "secret", CF_SECRET } };
+#define NFLAG 9
 static const char *const cpu_name[CPU_KINDS] = { "68000", "68030", "68030+68882", "68040" }, *const cpu_opt[CPU_KINDS] = { "", " -m68030", " -m68030 -m68882", " -m68040" };
 static const char *const kind_name[PK_KINDS] = { "form", "document", "documents", "accessory", "gem", "background" }, *const form_name[] = { "window", "dialog", "document", "background" };
 int glass_of(const char *s) { int n = atoi(s); return !strcmp(s, "yes") ? 1 : !strcmp(s, "no") ? 2 : n >= 10 && n < 100 ? n : 0; }

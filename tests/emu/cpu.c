@@ -268,6 +268,19 @@ void step(void) {
         if (m == 7 && r > 1) ill();
         a = m ? ea(m, r, z) : 0; v = (m ? rd(a, z) : mk(R[r], z)) ^ mk(R[x], z); nz(v, z); if (m) wr(a, v, z); else setd(r, v, z); break;
     case 14:
+        if (!z && op & 0x800 && cpu_model) {    /* bit fields: in a register, or in memory */
+            int k = op >> 8 & 7; uint32_t e = f16(), o = e & 0x800 ? R[e >> 6 & 7] : e >> 6 & 31, w = ((e & 0x20 ? R[e & 7] : e) - 1 & 31) + 1, d, msk = w == 32 ? 0xffffffffu : (1u << w) - 1; uint64_t b; int n, sh;
+            if (m == 1 || m == 3 || m == 4 || (m == 7 && r > 3)) ill();
+            if (!m) { o &= 31; b = (uint64_t)R[r] << o; d = (uint32_t)(((uint32_t)b | (uint32_t)(o ? R[r] >> (32 - o) : 0)) >> (32 - w)); sh = 0; n = 0; a = 0; }
+            else { a = ea(m, r, 1) + (uint32_t)((int32_t)o >> 3); o &= 7; n = (int)(o + w + 7) / 8; b = 0; for (int i = 0; i < n; i++) b = b << 8 | rd(a + (uint32_t)i, 1); sh = n * 8 - (int)(o + w); d = (uint32_t)(b >> sh) & msk; }
+            uint32_t nw = d; fN = d >> (w - 1) & 1; fZ = !d; fV = fC = false;
+            if (k == 1) { R[e >> 12 & 7] = d; break; } if (k == 3) { R[e >> 12 & 7] = fN && w < 32 ? d | ~msk : d; break; } if (!k) break;
+            if (k == 5) { uint32_t i = 0; while (i < w && !(d >> (w - 1 - i) & 1)) i++; R[e >> 12 & 7] = (e & 0x800 ? R[e >> 6 & 7] : e >> 6 & 31) + i; break; }
+            if (k == 2) nw = ~d & msk; else if (k == 4) nw = 0; else if (k == 6) nw = msk; else { nw = R[e >> 12 & 7] & msk; fN = nw >> (w - 1) & 1; fZ = !nw; }
+            if (!m) { uint32_t mk_ = msk << (32 - w), v2 = nw << (32 - w); if (o) { mk_ = mk_ >> o | mk_ << (32 - o); v2 = v2 >> o | v2 << (32 - o); } R[r] = (R[r] & ~mk_) | v2; }
+            else { b = (b & ~((uint64_t)msk << sh)) | (uint64_t)nw << sh; for (int i = n - 1; i >= 0; i--, b >>= 8) wr(a + (uint32_t)i, (uint32_t)b & 255, 1); }
+            break;
+        }
         if (!z) { if (op & 0x800 || m < 2 || (m == 7 && r > 1)) ill(); a = ea(m, r, 2); v = shf(op >> 9 & 3, op & 0x100, rd(a, 2), 1, 2); wr(a, v, 2); break; }
         setd(r, shf(op >> 3 & 3, op & 0x100, R[r], op & 0x20 ? (int)(R[x] & 63) : x ? x : 8, z), z); break;
     case 10: exception(10); return;

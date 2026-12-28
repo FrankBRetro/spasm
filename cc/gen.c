@@ -5,6 +5,7 @@
 #include "cc.h"
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int nlab; int new_label(void) { return ++nlab; }
@@ -288,6 +289,50 @@ static void op64(int k, bool uns) {             /* d0:d1 = d0:d1 op the pair on 
 }
 static void widen(Type *t) { if (t->k == TY_LL) return; out("\tmove.l\td0,d1\n"); if (t->uns || t->k == TY_PTR) out("\tmoveq\t#0,d0\n"); else out(g_cpu ? "\tsmi\td0\n\textb.l\td0\n" : "\tsmi\td0\n\text.w\td0\n\text.l\td0\n"); }     /* MOVE has set the flags */
 static void store64(Type *t, const char *to) { if (is8(t)) out("\tmovem.l\td0-d1,%s\n", to); else out("\tmove.%c\td1,%s\n", szc(t), to); }
+/* the 68020 and later: a number of 32 bits that was made longer needs no routine, and shifts by a constant do not either */
+static Node *was32(Node *n, bool *uns) {
+    if (n->k != N_CAST || n->t->k != TY_LL) return NULL;
+    Type *t = n->a->t; if (t->k == TY_LL || isfl(t) || isst(t) || t->k == TY_VOID) return NULL;
+    *uns = t->uns || t->k == TY_PTR; return n->a;
+}
+static bool next32(const char *b, char *to) {   /* the operand 4 bytes on */
+    char *e; long v = strtol(b, &e, 10); if (e != b && e[0] == '(' && e[1] == 'a') { snprintf(to, OPL, "%ld%s", v + 4, e); return true; }
+    if (b[0] == '(' && b[1] == 'a' && b[3] == ')' && !b[4]) { snprintf(to, OPL, "4%s", b); return true; }
+    return false;
+}
+static void lshift(const char *op, int n, const char *r) { for (; n > 0; n -= 8) out("\t%s.l\t#%d,%s\n", op, n > 8 ? 8 : n, r); }
+static bool quick64(Node *n) {
+    char b[OPL], b2[OPL]; bool ua, ub; Node *x, *y; if (!g_cpu) return false;
+    if (n->k == N_MUL && (x = was32(n->a, &ua)) && (y = was32(n->b, &ub)) && ua == ub) {
+        if (simple(x) && !simple(y)) { Node *z = x; x = y; y = z; }
+        if (y->t->size == 4 && operand(y, b) && b[0] != 'a') { gen(x, true); out("\tmove.l\td0,d1\n\tmul%c.l\t%s,d0:d1\n", ua ? 'u' : 's', b); return true; }
+        if (simple(y)) { gen(x, true); loadsimple(y, "d1"); } else { gen(y, true); push(); gen(x, true); out("\tmove.l\t(sp)+,d1\n"); }
+        out("\tmul%c.l\td0,d0:d1\n", ua ? 'u' : 's'); return true;
+    }
+    if (n->k == N_ADD || n->k == N_SUB) {
+        const char *op = n->k == N_ADD ? "add" : "sub"; x = n->a;
+        y = was32(n->b, &ub); if (!(y && ub) && n->k == N_ADD) { y = was32(n->a, &ub); x = n->b; }
+        if (y && ub) {
+            if (y->t->size == 4 && operand(y, b)) { gen(x, true); out("\tmoveq\t#0,d2\n\t%s.l\t%s,d1\n\t%sx.l\td2,d0\n", op, b, op); return true; }
+            gen(y, true); push(); gen(x, true); out("\tmoveq\t#0,d2\n\t%s.l\t(sp)+,d1\n\t%sx.l\td2,d0\n", op, op); return true;
+        }
+        x = n->a; y = n->b; if (n->k == N_ADD && x->k == N_VAR && y->k != N_VAR) { x = n->b; y = n->a; }
+        if (y->k == N_VAR && memop(y, b) && next32(b, b2)) { gen(x, true); out("\t%s.l\t%s,d1\n\tmove.l\t%s,d2\n\t%sx.l\td2,d0\n", op, b2, b, op); return true; }
+        return false;
+    }
+    if (n->k == N_AND && n->b->k == N_NUM && !n->b->hi) { gen(n->a, true); out("\tmoveq\t#0,d0\n\tand.l\t#%ld,d1\n", (long)n->b->v); return true; }
+    if ((n->k == N_SHR || n->k == N_SHL) && n->b->k == N_NUM && n->b->v > 0 && n->b->v < 64) {
+        int k = n->b->v; const char *sh = n->op ? "lsr" : "asr"; gen(n->a, true);
+        if (n->k == N_SHR) {
+            if (k >= 32) { out("\tmove.l\td0,d1\n"); if (n->op) out("\tmoveq\t#0,d0\n"); else out("\tsmi\td0\n\textb.l\td0\n"); lshift(sh, k - 32, "d1"); return true; }
+            if (k <= 8) out("\tlsr.l\t#%d,d1\n\tbfins\td0,d1{0:%d}\n\t%s.l\t#%d,d0\n", k, k, sh, k); else out("\tmoveq\t#%d,d2\n\tlsr.l\td2,d1\n\tbfins\td0,d1{0:%d}\n\t%s.l\td2,d0\n", k, k, sh);
+            return true;
+        }
+        if (k >= 32) { out("\tmove.l\td1,d0\n\tmoveq\t#0,d1\n"); lshift("lsl", k - 32, "d0"); return true; }
+        lshift("lsl", k, "d0"); out("\tbfextu\td1{0:%d},d2\n\tor.l\td2,d0\n", k); lshift("lsl", k, "d1"); return true;
+    }
+    return false;
+}
 static void gen64(Node *n, bool need) {
     char b[OPL];
     switch (n->k) {
@@ -304,6 +349,7 @@ static void gen64(Node *n, bool need) {
         out("\t%sq.l\t#1,4(a0)\n\tbcc\t.l%d\n\t%sq.l\t#1,(a0)\n.l%d:\n", op, l, op, l); if (need && n->k == N_PREINC) out("\tmovem.l\t(a0),d0-d1\n"); return; }
     case N_CALL: call(n); return;
     }
+    if (quick64(n)) return;
     gen(n->b, true); push64(); gen(n->a, true); op64(n->k, n->op != 0);
 }
 static void opassign64(Node *n, bool need) {    /* one side at least is long long: a op= b */

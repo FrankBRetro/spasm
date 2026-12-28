@@ -11,7 +11,7 @@ struct FORM; struct CONTROL;
 typedef void (*HANDLER)(struct FORM *f, struct CONTROL *c);
 enum { CT_BUTTON, CT_CHECK, CT_RADIO, CT_LABEL, CT_EDIT, CT_BOX, CT_LIST, CT_CANVAS, CT_COMBO, CT_SPIN, CT_SLIDER, CT_PROGRESS, CT_TABS, CT_IMAGE, CT_ICON, CT_TABLE, CT_FILES, CT_TOOLBAR, CT_DATE, CT_GRID, CT_PAGES };
 enum { AT_LEFT, AT_CENTRE, AT_RIGHT, WIDER, AT_TOP = 0, AT_MIDDLE = 4, AT_BOTTOM = 8, HIGHER = 12, SHARE_ACROSS = 16, SHARE_DOWN = 32 };       /* layout: one of the first four and one of the others, added. It holds for what the object lies in: a box, tabs, pages, or the form. Share: it takes its part of the new room, beside others that do so too */
-enum { CF_DEFAULT = 1, CF_CANCEL = 2, CF_DISABLED = 4, CF_HIDDEN = 8, CF_CHECKED = 16, CF_CLOSE = 32, CF_PICKED = 64, CF_BAR = 128, CF_SMALL = 256 };       /* picked: an icon; bar: a table or file list that uses the window's own scroll bar and has none itself; small: a tool bar with small pictures */
+enum { CF_DEFAULT = 1, CF_CANCEL = 2, CF_DISABLED = 4, CF_HIDDEN = 8, CF_CHECKED = 16, CF_CLOSE = 32, CF_PICKED = 64, CF_BAR = 128, CF_SMALL = 256, CF_SECRET = 512 };       /* picked: an icon; bar: a table or file list that uses the window's own scroll bar and has none itself; small: a tool bar with small pictures; small: a canvas without a frame, also right below a document's title; secret: a field for a password, that shows stars. ctl_text gives what was typed, but scripts do not get it */
 typedef struct CONTROL {
     short type, x, y, w, h, flags, max;         /* pixels for 8 x 16 characters; scaled to the screen's */
     char *text; HANDLER click, change, draw; const char *name;
