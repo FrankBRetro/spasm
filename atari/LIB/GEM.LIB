@@ -1,4 +1,4 @@
-spcc1 13667
+spcc1 13783
 00_aes_info
 _aes_info:
 	link	a6,#0
@@ -2457,6 +2457,9 @@ _addrin_s949:	ds.b	16
 20_control_s949
 	even
 _control_s949:	ds.b	24
+20__gem_busy
+	even
+__gem_busy:	ds.b	4
 20_acontrol_s949
 	even
 _acontrol_s949:	ds.b	10

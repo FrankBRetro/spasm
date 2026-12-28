@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define THREAD_PARALLEL 2                       /* SpriNTtoMac: the threads of this program may run on several processors at the same time. Other systems do not look at it */
+
 enum { CREW = 15 };                             /* as many threads at most help the one that calls work_all */
 enum { MESSAGE = 0x7057, SHOW = 1, READY = 2, CALL = 3, STACK = 16384, PATIENCE = 5000, BETWEEN = 20 };       /* thousandths of a second; ticks of 5 ms */
 

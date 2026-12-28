@@ -6,7 +6,8 @@
  *   - it moves fifty times a second however long the drawing takes, so it is as fast on a Falcon as on an ST
  *   - it asks blit_run for its sprites: with the blitter where there is one, without getting in the way of others who use it
  *   - it makes a pause when the user has looked at something else (full_was_away)
- *   - it ends when full_wait says 0, and full_close leaves everything as it was
+ *   - it ends when full_wait says 0 (Esc does that, too), F9 puts it to sleep behind the desktop, F10 lets it go on there
+ *   - full_close leaves everything as it was
  * Copyright (c) 2026 Francis C Bullen. MIT licence. */
 #include <full.h>
 #include <blit.h>
@@ -421,7 +422,8 @@ long play(int sound_wanted)
         star[i].y = (TOP + rand() % (HEIGHT - TOP)) * 16;
         star[i].speed = 4 + rand() % 14;
     }
-    while ((steps = full_wait()) != 0 && !full_hit(KEY_ESC) && !full_hit(KEY_UNDO))
+    full_name = "Meteors";
+    while ((steps = full_wait()) != 0 && !full_hit(KEY_UNDO))
     {
         if (full_was_away() || full_hit(KEY_P))
         {

@@ -11,11 +11,17 @@ extern long _xbios_call(const short *words, int n);
 
 enum { WORKSPACE = 0x57, WORKSPACE_FULL = 6, WORKSPACE_MODE = 0x4000 };         /* shel_write: only SpriNT has these */
 enum { SIZE = 32000, AWAY = 100, STEP = 4 };    /* ticks: 200 are a second, so 4 are one step */
-static int is_open, sprint, naps, away, quit, page, old_rez, old_code, falcon, vdi;
+static int is_open, sprint, naps, away, quit, page, old_rez, old_code, falcon, vdi, screen_mode, wish;
+static short key_end = KEY_ESC, key_sleep = KEY_F9, key_behind = KEY_F10;
+volatile int full_where;
+void (*full_threads)(int on);
+const char *full_name = "A program";
 static short old_colours[16], colours[16], rgb[16][3];
 static void *memory, *old_log, *old_phys, *old_signal;
 static char *pages;
 static long next, vdo;
+static const char *seen;                        /* the page that is shown */
+static int coloured;
 
 static long look(void)
 {
@@ -138,27 +144,13 @@ static void lock(int on)                        /* other programs do not draw me
     form_dial(FMD_FINISH, &r);                  /* all windows are drawn again */
 }
 
-int full_open(int mode)
+/* takes the screen and the keyboard. 0: that cannot be done, and nothing has changed */
+static int take(void)
 {
     int i;
-    if (is_open)
-    {
-        return 1;
-    }
     Supexec(look);
-    memory = Mxalloc(3L * SIZE + 512, 0);       /* where the video chip can see it */
-    if ((long)memory == -32)
-    {
-        memory = Malloc(3L * SIZE + 512);
-    }
-    if ((long)memory <= 0)
-    {
-        return 0;
-    }
-    pages = (char *)(((long)memory + 255) & ~255L);
-    memset(pages, 0, 3L * SIZE);
     falcon = 0;
-    if (sprint && !sprint_screen(mode))         /* before anything is touched */
+    if (sprint && !sprint_screen(screen_mode))  /* before anything is touched */
     {
         sprint = 0;                             /* an AES or a SpriNT that has no workspaces for this: as on other systems */
     }
@@ -173,25 +165,58 @@ int full_open(int mode)
     {
         old_colours[i] = (short)Setcolor(i, -1);
     }
-    if (!sprint && !own_screen(mode))
+    if (!sprint && !own_screen(screen_mode))
     {
         lock(0);
-        Mfree(memory);
         return 0;
     }
-    page = 1;
-    Setscreen((void *)-1L, pages, -1);
+    Setscreen((void *)-1L, (void *)seen, -1);
+    if (coloured)
+    {
+        Setpalette(colours);
+    }
     naps = nap(100) != -32;                     /* the key or button that started it goes up, and the system still sees that */
-    quit = away = 0;
     old_signal = (void *)Psignal(15, end_please);
     Bconout(4, 0x12);                           /* no mouse... */
     Bconout(4, 0x14);                           /* ...but joysticks */
+    memset((void *)_full_down, 0, 128);
+    _full_sticks[0] = _full_sticks[1] = 0;
     full_forget();
     _full_oldterm = (void *)Setexc(0x102, (void *)-1L);
     _full_old = (void *)Setexc(0x46, (void *)-1L);
     Setexc(0x102, _full_term);
     Setexc(0x46, _full_irq);
     next = Supexec(counter);
+    full_where = FULL_SHOWN;
+    return 1;
+}
+
+int full_open(int mode)
+{
+    if (is_open)
+    {
+        return 1;
+    }
+    memory = Mxalloc(3L * SIZE + 512, 0);       /* where the video chip can see it */
+    if ((long)memory == -32)
+    {
+        memory = Malloc(3L * SIZE + 512);
+    }
+    if ((long)memory <= 0)
+    {
+        return 0;
+    }
+    pages = (char *)(((long)memory + 255) & ~255L);
+    memset(pages, 0, 3L * SIZE);
+    seen = pages;
+    page = 1;
+    screen_mode = mode;
+    coloured = quit = away = wish = 0;
+    if (!take())
+    {
+        Mfree(memory);
+        return 0;
+    }
     is_open = 1;
     return 1;
 }
@@ -214,14 +239,9 @@ static int held(void)
     return r;
 }
 
-void full_close(void)
+static void give(void)                          /* the screen and the keyboard are the system's again */
 {
-    long end;
-    if (!is_open)
-    {
-        return;
-    }
-    end = Supexec(counter) + 100;               /* until no key is held, or half a second: the system did not see it go down */
+    long end = Supexec(counter) + 100;          /* until no key is held, or half a second: the system did not see it go down */
     while (held() && Supexec(counter) < end)
     {
         pause_();
@@ -263,6 +283,250 @@ void full_close(void)
         Vsync();
         lock(0);
     }
+}
+
+/* ---- on the desktop meanwhile: a small window with two buttons ---- */
+
+extern void (*_gem_busy)(short *message);       /* gem.c: form.c looks after the program's own windows, as far as they have to be drawn and moved */
+enum { TEXT = 1, BACK, END };
+static OBJECT small[4];
+static int window;
+static void make_small(void)
+{
+    static const char *const label[2] = { "Go back", "End" };
+    short w, h, d, e;
+    GRECT desk, r;
+    int i;
+    graf_handle(&w, &h, &d, &e);
+    memset(small, 0, sizeof small);
+    for (i = 0; i < 4; i++)
+    {
+        small[i].ob_next = i == 3 ? 0 : i + 1;
+        small[i].ob_head = small[i].ob_tail = -1;
+        small[i].ob_type = i > TEXT ? 26 : i ? 28 : 20;         /* G_BUTTON, G_STRING, G_BOX */
+        small[i].ob_height = h;
+    }
+    small[0].ob_next = -1;
+    small[0].ob_head = TEXT;
+    small[0].ob_tail = END;
+    small[0].ob_spec = 0x1100;                  /* white, without a frame */
+    small[0].ob_width = 27 * w;
+    small[0].ob_height = 4 * h + h / 2;
+    small[TEXT].ob_spec = (long)(full_where == FULL_ASLEEP ? "It sleeps." : "It runs on.");
+    small[TEXT].ob_x = 2 * w;
+    small[TEXT].ob_y = h / 2;
+    small[TEXT].ob_width = 23 * w;
+    for (i = BACK; i <= END; i++)
+    {
+        small[i].ob_spec = (long)label[i - BACK];
+        small[i].ob_flags = 1 | (i == END ? 0x20 : 0);          /* SELECTABLE, LASTOB */
+        small[i].ob_x = i == BACK ? 2 * w : 14 * w;
+        small[i].ob_y = 2 * h + h / 2;
+        small[i].ob_width = 11 * w;
+        small[i].ob_height = h + h / 4;
+    }
+    wind_rect(0, WF_WORKXYWH, &desk);
+    r.x = r.y = 0;
+    r.w = small[0].ob_width;
+    r.h = small[0].ob_height;
+    r.w += 2;                                   /* about: how thick the frame is, the open window tells */
+    r.h += h + 5;
+    r.x = desk.x + desk.w - r.w - 2 * w;
+    r.y = desk.y + h;
+    window = wind_create(NAME | CLOSER | MOVER, &r);
+    if (window > 0)
+    {
+        wind_str(window, WF_NAME, full_name);
+        wind_open(window, &r);
+        wind_rect(window, WF_WORKXYWH, &desk);
+        r.w += small[0].ob_width - desk.w;
+        r.h += small[0].ob_height - desk.h;
+        wind_set(window, WF_CURRXYWH, r.x, r.y, r.w, r.h);
+    }
+}
+static void drop_small(void)
+{
+    if (window > 0)
+    {
+        wind_close(window);
+        wind_delete(window);
+    }
+    window = 0;
+}
+static void draw_small(const GRECT *part)
+{
+    GRECT r;
+    wind_update(BEG_UPDATE);
+    graf_mouse(M_OFF, NULL);
+    wind_rect(window, WF_WORKXYWH, &r);
+    small[0].ob_x = r.x;
+    small[0].ob_y = r.y;
+    wind_rect(window, WF_FIRSTXYWH, &r);
+    while (r.w && r.h)
+    {
+        if (rc_intersect(part, &r))
+        {
+            objc_draw(small, 0, 8, &r);
+        }
+        wind_rect(window, WF_NEXTXYWH, &r);
+    }
+    graf_mouse(M_ON, NULL);
+    wind_update(END_UPDATE);
+}
+/* the desktop's events for so many ms. BACK: the user wants to come back; END: it is to end; 0: neither */
+static int aside(int ms)
+{
+    short m[8], x, y, b, k, key, n;
+    int e = evnt_multi(MU_MESAG | MU_BUTTON | MU_TIMER, 1, 1, 1, 0, NULL, 0, NULL, m, ms, &x, &y, &b, &k, &key, &n);
+    if (e & MU_MESAG)
+    {
+        if (m[0] == AP_TERM)
+        {
+            if (_gem_busy)
+            {
+                _gem_busy(m);                   /* not only what is shown in full, but the whole program */
+            }
+            return END;
+        }
+        if (m[0] < WM_REDRAW || m[0] >= AC_OPEN || m[3] != window)
+        {
+            if (_gem_busy)
+            {
+                _gem_busy(m);
+            }
+        }
+        else if (m[0] == WM_REDRAW)
+        {
+            draw_small((GRECT *)&m[4]);
+        }
+        else if (m[0] == WM_CLOSED)
+        {
+            return END;
+        }
+        else if (m[0] == WM_TOPPED)
+        {
+            wind_set(window, WF_TOP, window, 0, 0, 0);
+        }
+        else if (m[0] == WM_MOVED)
+        {
+            wind_set(window, WF_CURRXYWH, m[4], m[5], m[6], m[7]);
+        }
+    }
+    if (e & MU_BUTTON && wind_find(x, y) == window)
+    {
+        int o = objc_find(small, 0, 8, x, y);
+        if (o >= BACK)
+        {
+            objc_change(small, o, (GRECT *)&small[0].ob_x, 1, 1);
+            evnt_button(1, 1, 0, &x, &y, &b, &k);
+            objc_change(small, o, (GRECT *)&small[0].ob_x, 0, 1);
+            return o;
+        }
+    }
+    return 0;
+}
+static void threads(int on)
+{
+    if (full_threads)
+    {
+        full_threads(on);
+    }
+}
+static void come_back(void)
+{
+    int was = full_where;
+    if (was != FULL_ASLEEP)
+    {
+        threads(0);
+    }
+    drop_small();
+    if (take())
+    {
+        away = 1;
+    }
+    else                                        /* the monitor is another one now */
+    {
+        make_small();
+    }
+    if (full_where != FULL_ASLEEP)
+    {
+        threads(1);
+    }
+}
+static void leave(int how)
+{
+    int r;
+    threads(0);
+    give();
+    full_where = how;
+    make_small();
+    if (how != FULL_ASLEEP)
+    {
+        threads(1);
+    }
+    if (window <= 0)                            /* no window is left: then it cannot stay here */
+    {
+        come_back();
+        return;
+    }
+    while (how == FULL_ASLEEP && full_where == how && !quit)
+    {
+        r = aside(200);
+        quit |= r == END;
+        if (r == BACK)
+        {
+            come_back();
+        }
+    }
+}
+static void behind(int ms)                      /* it runs on, and looks at the desktop's events now and then */
+{
+    int r = aside(ms);
+    quit |= r == END;
+    if (r == BACK)
+    {
+        come_back();
+    }
+}
+void full_keys(int end, int sleep, int b)
+{
+    key_end = end;
+    key_sleep = sleep;
+    key_behind = b;
+}
+void full_leave(int how)
+{
+    wish = how;
+}
+static void look_at_keys(void)
+{
+    int how = wish;
+    if (full_where != FULL_SHOWN)
+    {
+        wish = 0;
+        return;
+    }
+    quit |= key_end && full_hit(key_end);
+    how = key_sleep && full_hit(key_sleep) ? FULL_ASLEEP : key_behind && full_hit(key_behind) ? FULL_BEHIND : how;
+    wish = 0;
+    if (how && !quit)
+    {
+        leave(how);
+    }
+}
+
+void full_close(void)
+{
+    if (!is_open)
+    {
+        return;
+    }
+    if (full_where == FULL_SHOWN)
+    {
+        give();
+    }
+    drop_small();
+    full_where = FULL_SHOWN;
     Mfree(memory);
     is_open = 0;
 }
@@ -279,22 +543,38 @@ int full_page_number(void)
 
 void full_show(void)
 {
-    Setscreen((void *)-1L, full_page(), -1);
+    seen = (const char *)full_page();
+    if (full_where == FULL_SHOWN)
+    {
+        Setscreen((void *)-1L, (void *)seen, -1);
+    }
     page = page == 2 ? 0 : page + 1;
 }
 
 void full_colours(const short *c)
 {
     memcpy(colours, c, sizeof colours);         /* the system reads them later, at the next picture */
-    Setpalette(colours);
+    coloured = 1;
+    if (full_where == FULL_SHOWN)
+    {
+        Setpalette(colours);
+    }
 }
 
 int full_wait(void)
 {
-    long now = Supexec(counter);
+    long now;
     int steps = 1;
+    look_at_keys();
+    now = Supexec(counter);
+    if (full_where && now >= next + STEP)       /* no time to wait: but somebody has to answer the desktop */
+    {
+        behind(0);
+    }
     if (now - next > AWAY)                      /* another workspace was shown, or a debugger: do not catch up */
     {
+        look_at_keys();                         /* a slow program is late, too: these keys always count */
+        now = Supexec(counter);
         away = 1;
         next = now;
         full_forget();
@@ -304,7 +584,15 @@ int full_wait(void)
     next += STEP;
     while (now < next && !quit)
     {
-        pause_();
+        if (full_where)
+        {
+            behind(5);
+        }
+        else
+        {
+            pause_();
+            look_at_keys();
+        }
         now = Supexec(counter);
     }
     while (now - next >= STEP && steps < 5)
@@ -365,4 +653,38 @@ int full_stick(void)
 int full_stick0(void)
 {
     return _full_sticks[0];
+}
+
+/* ---- text ---- */
+
+static const char known[] = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ%+-:.";
+static const unsigned char letter[][7] =        /* 5 dots wide */
+{
+    { 0, 0, 0, 0, 0, 0, 0 },
+    { 14, 17, 19, 21, 25, 17, 14 }, { 4, 12, 4, 4, 4, 4, 14 }, { 14, 17, 1, 6, 8, 16, 31 }, { 31, 2, 4, 2, 1, 17, 14 }, { 2, 6, 10, 18, 31, 2, 2 },
+    { 31, 16, 30, 1, 1, 17, 14 }, { 6, 8, 16, 30, 17, 17, 14 }, { 31, 1, 2, 4, 8, 8, 8 }, { 14, 17, 17, 14, 17, 17, 14 }, { 14, 17, 17, 15, 1, 2, 12 },
+    { 14, 17, 17, 31, 17, 17, 17 }, { 30, 17, 17, 30, 17, 17, 30 }, { 14, 17, 16, 16, 16, 17, 14 }, { 30, 17, 17, 17, 17, 17, 30 }, { 31, 16, 16, 30, 16, 16, 31 },
+    { 31, 16, 16, 30, 16, 16, 16 }, { 14, 17, 16, 23, 17, 17, 15 }, { 17, 17, 17, 31, 17, 17, 17 }, { 14, 4, 4, 4, 4, 4, 14 }, { 7, 2, 2, 2, 2, 18, 12 },
+    { 17, 18, 20, 24, 20, 18, 17 }, { 16, 16, 16, 16, 16, 16, 31 }, { 17, 27, 21, 21, 17, 17, 17 }, { 17, 17, 25, 21, 19, 17, 17 }, { 14, 17, 17, 17, 17, 17, 14 },
+    { 30, 17, 17, 30, 16, 16, 16 }, { 14, 17, 17, 17, 21, 18, 13 }, { 30, 17, 17, 30, 20, 18, 17 }, { 15, 16, 16, 14, 1, 1, 30 }, { 31, 4, 4, 4, 4, 4, 4 },
+    { 17, 17, 17, 17, 17, 17, 14 }, { 17, 17, 17, 17, 17, 10, 4 }, { 17, 17, 17, 21, 21, 27, 17 }, { 17, 17, 10, 4, 10, 17, 17 }, { 17, 17, 10, 4, 4, 4, 4 },
+    { 31, 1, 2, 4, 8, 16, 31 }, { 24, 25, 2, 4, 8, 19, 3 }, { 0, 4, 4, 31, 4, 4, 0 }, { 0, 0, 0, 31, 0, 0, 0 }, { 0, 4, 0, 0, 0, 4, 0 }, { 0, 0, 0, 0, 0, 4, 4 }
+};
+void full_text(short *to, int column, int y, const char *s, int front, int back)
+{
+    for (; *s; s++, column++)
+    {
+        const char *k = strchr(known, *s);
+        const unsigned char *g = letter[k ? k - known : 0];
+        unsigned char *d = (unsigned char *)to + y * 160L + (column >> 1) * 8 + (column & 1);
+        int i, n;
+        for (i = 0; i < 8; i++, d += 160)
+        {
+            int bits = i < 7 ? g[i] << 2 : 0;
+            for (n = 0; n < 4; n++)
+            {
+                d[n * 2] = (unsigned char)((front >> n & 1 ? bits : 0) | (back >> n & 1 ? ~bits : 0));
+            }
+        }
+    }
 }

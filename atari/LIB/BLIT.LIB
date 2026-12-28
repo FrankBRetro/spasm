@@ -1,4 +1,4 @@
-spcc1 1870
+spcc1 2105
 10_can_s859
 	even
 _can_s859:
@@ -168,25 +168,70 @@ _blit_wipe:
 .l23:
 	unlk	a6
 	rts
+00_blit_back
+_blit_back:
+	link	a6,#0
+	movem.l	d3,-(sp)
+	move.l	12(a6),d3
+	move.l	36(a6),-(sp)
+	move.l	32(a6),-(sp)
+	move.l	24(a6),d0
+	asr.l	#4,d0
+	lsl.l	#2,d0
+	lsl.l	#1,d0
+	move.l	d0,-(sp)
+	move.l	28(a6),d0
+	move.l	d0,d1
+	lsl.l	#2,d0
+	add.l	d1,d0
+	lsl.l	#4,d0
+	lsl.l	#1,d0
+	move.l	20(a6),d1
+	add.l	d1,d0
+	move.l	(sp)+,d1
+	add.l	d1,d0
+	move.l	d0,-(sp)
+	move.l	28(a6),-(sp)
+	move.l	24(a6),-(sp)
+	move.l	16(a6),-(sp)
+	move.l	d3,d0
+	lsl.l	#4,d0
+	move.l	8(a6),d1
+	add.l	d1,d0
+	move.l	d0,-(sp)
+	jsr	_add_s859
+	move.l	d3,d0
+	lsl.l	#4,d0
+	move.l	8(a6),a0
+	add.l	d0,a0
+	lea	12(a0),a0
+	or.w	#2,(a0)
+	move.l	d3,d0
+	add.l	#1,d0
+	add.l	#28,sp
+.l24:
+	movem.l	(sp)+,d3
+	unlk	a6
+	rts
 00_blit_run
 _blit_run:
 	link	a6,#0
 	tst.l	12(a6)
-	bgt	.l25
-	bra	.l24
-.l25:
+	bgt	.l26
+	bra	.l25
+.l26:
 	move.l	8(a6),__blit_list
 	move.l	12(a6),__blit_count
 	jsr	_blit_can
 	tst.l	d0
-	beq	.l26
+	beq	.l27
 	move.l	#__blit_super,-(sp)
 	jsr	_Supexec
 	add.l	#4,sp
-	bra	.l27
-.l26:
-	jsr	__blit_plain
+	bra	.l28
 .l27:
-.l24:
+	jsr	__blit_plain
+.l28:
+.l25:
 	unlk	a6
 	rts

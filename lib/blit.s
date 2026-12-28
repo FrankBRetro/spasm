@@ -92,6 +92,22 @@ wipe	macro
 	nop
 	endm
 
+; the same from another page that has the background
+back	macro
+	move.l	#$00020000+(160-\1*8-6),b_srcx(a5)
+	move.l	#$00020000+(160-\1*8-6),b_dstx(a5)
+	move.w	#(\1+1)*4,b_xcnt(a5)
+	moveq	#-1,d5
+	move.l	d5,b_mask(a5)
+	move.w	d5,b_mask+4(a5)
+	move.w	#$0203,b_hop(a5)
+	move.l	d0,(a2)
+	move.l	(a0),(a3)
+	move.w	8(a0),(a5)
+	move.w	#$c000,(a4)
+	nop
+	endm
+
 __blit_super:
 	movem.l	d2-d7/a2-a5,-(sp)
 	lea	YCOUNT.w,a5
@@ -108,11 +124,19 @@ __blit_super:
 	cmp.l	__blit_top,d0			; in fast RAM the blitter does not see it
 	bcc	.far
 	move.w	#$2400,sr
-	tst.w	12(a0)
-	bne	.wide
+	move.w	12(a0),d1
+	subq.w	#1,d1
+	beq	.wide
+	bpl	.back
 	sprite	1
 	bra	.free
 .wide:	sprite	2
+	bra	.free
+.back:	subq.w	#1,d1
+	bne.s	.back2
+	back	1
+	bra	.free
+.back2:	back	2
 	bra	.free
 .wipe:	move.w	#$2400,sr
 	tst.w	12(a0)
@@ -164,8 +188,9 @@ one:	movem.l	d6-d7/a0/a2,-(sp)
 	move.l	(a0),a2
 	cmp.w	#0,a1
 	beq	.wipe
-	tst.w	d0
-	bne	.wide
+	subq.w	#1,d0
+	beq	.wide
+	bpl	.back
 .line:	moveq	#0,d1
 	move.w	(a1)+,d1
 	swap	d1
@@ -214,6 +239,26 @@ one:	movem.l	d6-d7/a0/a2,-(sp)
 	endr
 	lea	152(a2),a2
 	dbra	d7,.wide
+	bra	.out
+.back:	subq.w	#1,d0
+	bne.s	.back2
+.b1:	move.l	(a1)+,(a2)+
+	move.l	(a1)+,(a2)+
+	move.l	(a1)+,(a2)+
+	move.l	(a1)+,(a2)+
+	lea	144(a1),a1
+	lea	144(a2),a2
+	dbra	d7,.b1
+	bra	.out
+.back2:	move.l	(a1)+,(a2)+
+	move.l	(a1)+,(a2)+
+	move.l	(a1)+,(a2)+
+	move.l	(a1)+,(a2)+
+	move.l	(a1)+,(a2)+
+	move.l	(a1)+,(a2)+
+	lea	136(a1),a1
+	lea	136(a2),a2
+	dbra	d7,.back2
 	bra	.out
 .wipe:	moveq	#0,d1
 	tst.w	d0

@@ -174,6 +174,10 @@ bad += (_fp_add(a, b) != _fp_add_c(a, b)) + (_fp_sub(a, b) != _fp_sub_c(a, b)) +
         self.run_c('#include <stdio.h>\n#include <math.h>\nstatic const unsigned long long t[] = {%s}; int main(void) { int i; union { unsigned long long u; double d; } v; for (i = 0; i < %d; i++) { v.u = t[i]; v.d = sqrt(v.d); printf("%%08lx%%08lx ", (unsigned long)(v.u >> 32), (unsigned long)v.u); } return 0; }' % (','.join('0x%xULL' % x for x in b), len(b)), ''.join(struct.pack('>d', math.sqrt(x)).hex() + ' ' for x in n))
 
     def test_both_ways(self): self.run_c('#include <stdio.h>\nint half(int n); int twice(int n){ return n*2; }\nint main(void){ printf("%d",half(40)); return 0; }', '25', extra={'x.s': '; d0 = twice(n/4) + 5\n\tsection\ttext\n_half:\tmove.l\t4(sp),d0\n\tlsr.l\t#2,d0\n\tmove.l\td0,-(sp)\n\tjsr\t_twice\n\taddq.l\t#4,sp\n\taddq.l\t#5,d0\n\trts\n'})
+    def test_own_routine(self):                 # the library has it, too, in assembler and in C: the program's own counts, and the library's others work
+        own = {'x.s': '\tsection\ttext\n\txdef\t_Tgetdate,_labs\n_Tgetdate:\tmove.l\t#77,d0\n\trts\n_labs:\tmove.l\t#88,d0\n\trts\n'}
+        self.run_c('#include <stdio.h>\n#include <stdlib.h>\n#include <tos.h>\nint main(void){ printf("%d %ld %d %d",(int)Tgetdate(),labs(-5L),abs(-5),Sversion() != 0); return 0; }', '77 88 5 1', extra=own)
+        self.run_c('#include <stdio.h>\nlong Tgetdate(void){ return 66; } long Tgettime(void); int main(void){ Tgettime(); printf("%d",(int)Tgetdate()); return 0; }', '66')
     def test_shared_data(self): self.run_c('extern short tab[]; extern int count; int main(void){ int i,t=0; for(i=0;i<count;i++) t+=tab[i]; return t; }', '', rc=60, extra={'x.s': '\tsection\tdata\n_tab:\tdc.w\t10,20,30\n_count:\tdc.l\t3\n'})
     def test_inline(self): self.run_c('int g; int main(void){ asm("\\tmove.l\\t#41,_g\\n\\taddq.l\\t#1,_g"); return g; }', '', rc=42)
     def test_registers_kept(self):

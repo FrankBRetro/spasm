@@ -171,12 +171,15 @@ void ctl_hint(CONTROL *c, const char *text);|Gives an object another hint while 
 @Full screen, for games|FULL.H
 int full_open(int mode);|Gives a GEM program the whole screen: a workspace of its own under SpriNT, elsewhere the others wait.|mode=FULL_LOW (320 x 200, 16 colours), FULL_MEDIUM or FULL_HIGH|=0 if this monitor cannot, or without memory
 void full_close(void);|Gives the screen back. The desktop is drawn again.
-int full_wait(void);|Waits, asleep, for the next fiftieth of a second. Move so many steps.|=1 to 5 steps, or 0: end the program
+void full_keys(int end, int sleep, int behind);|Which keys leave the screen. full_wait looks at them itself: Esc ends, F9 goes to the desktop and sleeps, F10 goes there and runs on.|end=its place, or 0 for none: KEY_ESC|sleep=KEY_F9|behind=KEY_F10
+void full_leave(int how);|Goes to the desktop as if such a key had been pressed, with the next full_wait. A small window there leads back, or ends it.|how=FULL_ASLEEP or FULL_BEHIND
+int full_wait(void);|Waits, asleep, for the next fiftieth of a second. Move so many steps.|=1 to 5 steps, or 0: it is to end (the key, or the system wants it)
 int full_was_away(void);|Has the user looked at something else meanwhile? Make a pause then.|=1, once
 short *full_page(void);|Where to draw the next picture: nobody sees it yet.|=32000 bytes in the ST's form
 int full_page_number(void);|Which of the three pages that is. Each still has what was drawn three pictures ago.|=0 to 2
 void full_show(void);|Shows the page.
 void full_colours(const short *rgb);|Sets all 16 colours.|rgb=16 numbers from 0x000 to 0x777, or to 0xfff on an STE
+void full_text(short *page, int column, int y, const char *s, int front, int back);|Writes capital letters and digits into a page of 320 x 200.|page=full_page()|s=the text, 40 letters for a whole line|column=0 to 39|y=a line, 0 to 192|front=colour of the letters, 0 to 15|back=and behind them
 int full_down(int key);|Is this key held?|key=its place: KEY_ESC, KEY_SPACE, KEY_LEFT...|=1 if it is
 int full_hit(int key);|Was this key pressed since you last asked?|key=its place|=1 if it was
 int full_any(void);|Was any key or fire button pressed?|=1 if so
@@ -193,6 +196,7 @@ int full_stick0(void);|The joystick in the mouse's port.|=the same
 +lines=how high
 int blit_sprite(BLIT *list, int n, short *page, int x, int y, const short *picture, int width, int lines);|Adds a sprite to a list. x + width must stay within 320.|picture=for each line the mask and four planes: 5 words, or 10|=n + 1
 int blit_wipe(BLIT *list, int n, short *page, int x, int y, int width, int lines);|Adds the wiping of a place where a sprite was.|=n + 1
+int blit_back(BLIT *list, int n, short *page, const short *background, int x, int y, int width, int lines);|Puts a piece of the background back where a sprite was: from another page that has nothing else.|background=that page, 32000 bytes|=n + 1
 void blit_run(const BLIT *list, int n);|Does the whole list, with the blitter if there is one.
 int blit_can(void);|Is the blitter used?|=1 if so
 void blit_use(int on);|Switches to the processor, or back.|on=0 the processor, 1 the blitter if there is one

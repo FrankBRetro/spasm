@@ -19,6 +19,7 @@
 #define SPRTHRD_H
 
 #define THREAD_DETACHED 1
+#define THREAD_PARALLEL 2           /* several of them may run at the same time, on several processors: x++ is not one step any more */
 #define THR_FOREVER     (-1L)
 #define THR_EINVFN      (-32L)
 #define THR_ERANGE      (-64L)

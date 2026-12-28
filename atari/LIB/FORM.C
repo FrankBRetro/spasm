@@ -777,7 +777,25 @@ static void accessory(void) {
     }
 }
 void _app_leave(void) { if (_desk_form) desk_hook(DESK_CLOSE, _desk_form, NULL, NULL); { EACH(f) if (f->win) { wind_close(f->win); wind_delete(f->win); f->win = 0; } } if (menu_tree) menu_bar(menu_tree, 0); if (app_vdi) leave_station(); appl_exit(); }
+/* a program that has the whole screen, but is behind the desktop at the moment (full.c): its windows are drawn and moved, but nothing in them can be used */
+extern void (*_gem_busy)(short *message);
+static void busy_message(short *m)
+{
+    if (m[0] == WM_REDRAW || m[0] == WM_TOPPED || m[0] == WM_MOVED || m[0] == WM_BOTTOMED || m[0] == WM_ONTOP || m[0] == WM_UNTOPPED)
+    {
+        _form_message(m);
+    }
+    else if (m[0] == MN_SELECTED)
+    {
+        menu_tnormal(menu_tree, m[3], 1);
+    }
+    else if (m[0] == AP_TERM)
+    {
+        app_quit();
+    }
+}
 int app_run(void) {
+    _gem_busy = busy_message;
     short cw, ch;
     apid = appl_init(); if (apid < 0) return 1;
     graf_handle(&cw, &ch, &bw, &bh); app_cw = cw; app_ch = ch; wind_rect(0, WF_WORKXYWH, &desk); { EACH(f) prepare(f); }

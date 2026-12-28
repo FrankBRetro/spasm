@@ -69,6 +69,24 @@ int str_const(const char *s, int n) {
 /* ---- leaving out what nobody uses ---- */
 static Chunk *find(const char *s, int n) { for (Chunk *c = hash[hs(s, n)]; c; c = c->hnext) if (c->lab[1] == s[1] && !strncmp(c->lab, s, (size_t)n) && !c->lab[n]) return c; return NULL; }
 static char **undef; static int nundef, maxundef;
+/* The program's own assembly files may have a routine that the library has, too: then theirs counts, as with any linker */
+typedef struct Own { struct Own *next; const char *name; int n; } Own;
+static Own *owns[256];
+static bool own(const char *s, int n) { for (Own *o = owns[hs(s, n) & 255]; o; o = o->next) if (o->n == n && !memcmp(o->name, s, (size_t)n)) return true; return false; }
+static int label_at(const char *t, const char *z) { int n = 0; if (t < z && *t == '_') while (t + n < z && (t[n] == '_' || t[n] == '$' || isalnum((unsigned char)t[n]))) n++; return n && t + n < z && t[n] == ':' ? n : 0; }
+static void own_labels(const char *t, size_t len) {
+    const char *z = t + len;
+    while (t < z) { int n = label_at(t, z); if (n && !own(t, n)) { Own *o = malloc(sizeof *o); char *c = malloc((size_t)n); if (!o || !c) { fprintf(stderr, "fatal error: out of memory\n"); exit(1); } memcpy(c, t, (size_t)n); o->name = c; o->n = n; o->next = owns[hs(t, n) & 255]; owns[hs(t, n) & 255] = o; } while (t < z && *t++ != '\n') ; }
+}
+/* an assembly file of the library: a label that the program has gets another name */
+static void put_asm(const char *t, FILE *f) {
+    const char *z = t + strlen(t);
+    while (t < z) {
+        const char *e = memchr(t, '\n', (size_t)(z - t)); int n = label_at(t, z); e = e ? e + 1 : z;
+        if (n) { Chunk *c = find(t, n); if (own(t, n) || (c && c->live && !c->lib)) fputs("__lib", f); }
+        fwrite(t, 1, (size_t)(e - t), f); t = e;
+    }
+}
 static void mark(Chunk *c);
 static void scan(const char *t, size_t n) {
     for (size_t i = 0; i < n; ) {
@@ -79,7 +97,8 @@ static void scan(const char *t, size_t n) {
             size_t j = i; while (j < n && (t[j] == '_' || t[j] == '$' || t[j] == '.' || isalnum((unsigned char)t[j]))) { if (t[j] == '.' && j > i) break; j++; }
             if (c == '_' || (c == 'S' && isdigit((unsigned char)t[i+1]))) {
                 Chunk *k = find(t + i, (int)(j - i));
-                if (k) mark(k);
+                if ((!k || k->lib) && own(t + i, (int)(j - i))) ;
+                else if (k) mark(k);
                 else { char *s = malloc(j - i + 1); memcpy(s, t + i, j - i); s[j-i] = 0; int q = 0; while (q < nundef && strcmp(undef[q], s)) q++; if (q == nundef) { if (nundef == maxundef) { undef = realloc(undef, (maxundef = maxundef * 2 + 200) * sizeof *undef); if (!undef) { fprintf(stderr, "fatal error: out of memory\n"); exit(1); } } undef[nundef++] = s; } else free(s); }
             }
             i = j; continue;
@@ -193,8 +212,9 @@ int main(int argc, char **argv) {
     { int n = 0; for (int i = 0; i < nin; i++) n += has_ext(in[i], ".bas"); if (n > 1) { fprintf(stderr, "error: a program can have only one BASIC file (and as many C and assembler files as you like)\n"); return 1; } if (O_forms && n == 1 && nin == 2) O_forms = 2; }
     for (int i = 0; i < nin; i++) if (!has_ext(in[i], ".s")) compile(in[i], false);
     /* what main needs, what the assembly files mention, then library modules until nothing is missing */
+    for (int i = 0; i < nin; i++) if (has_ext(in[i], ".s")) { size_t n; char *b = slurp(in[i], &n); if (!b) { fprintf(stderr, "fatal error: can't open <%s>\n", in[i]); return 1; } own_labels(b, n); free(b); }
     for (Chunk *c = chunks; c; c = c->next) if (c->root || !startup) mark(c);
-    for (int i = 0; i < nin; i++) if (has_ext(in[i], ".s")) { size_t n; char *b = slurp(in[i], &n); if (!b) { fprintf(stderr, "fatal error: can't open <%s>\n", in[i]); return 1; } scan(b, n); free(b); }
+    for (int i = 0; i < nin; i++) if (has_ext(in[i], ".s")) { size_t n; char *b = slurp(in[i], &n); if (b) scan(b, n); free(b); }
     if (dbg && g_fpu) g_usesfp = true;          /* the debugger shows fp0-fp7 */
     if (g_usesfp) scan("__fp_format", 11);       /* printf needs it only then */
     const bool prints_fp = g_usesfp;            /* library modules compiled below (all of them, with an FPU) may calculate too: that doesn't count */
@@ -228,10 +248,10 @@ int main(int argc, char **argv) {
     if (!startup) for (int i = 0; i < nin; i++) if (has_ext(in[i], ".s")) fprintf(f, "\tsection\ttext\n\tinclude\t\"%s\"\n", in[i]);     /* a program of its own starts with its first file */
     if (!dbg && !O_debug) neighbours();
     static const char *const sn[] = { "\tsection\ttext\n", "\tsection\tdata\n", "\tsection\tbss\n" };
-    for (int i = 0; i < nasm; i++) if (!strncmp(asmmod[i], ";start", 6)) { if (dbg) fputs(NOSRC, f); fputs(asmmod[i], f); }
+    for (int i = 0; i < nasm; i++) if (!strncmp(asmmod[i], ";start", 6)) { if (dbg) fputs(NOSRC, f); put_asm(asmmod[i], f); }
     bool wl = false;
     for (int s = 0; s < 3; s++) { bool h = false; for (Chunk *c = chunks; c; c = c->next) if (c->live && c->sect == s) { if (!h) { fputs(sn[s], f); h = true; } if (dbg && !s && c->lib != wl) { wl = c->lib; if (wl) fputs(NOSRC, f); } fwrite(c->text, 1, c->n, f); } }
-    for (int i = 0; i < nasm; i++) if (strncmp(asmmod[i], ";start", 6)) { if (dbg) fputs("\tsection\ttext\n" NOSRC, f); fputs(asmmod[i], f); }
+    for (int i = 0; i < nasm; i++) if (strncmp(asmmod[i], ";start", 6)) { if (dbg) fputs("\tsection\ttext\n" NOSRC, f); put_asm(asmmod[i], f); }
     if (startup) for (int i = 0; i < nin; i++) if (has_ext(in[i], ".s")) fprintf(f, "\tsection\ttext\n\tinclude\t\"%s\"\n", in[i]);
     if (dbg) fprintf(f, "\tsection\ttext\n__text1:\n");
     if (f != stdout && fclose(f)) { fprintf(stderr, "fatal error: can't write <%s>\n", o); return 1; }

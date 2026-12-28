@@ -362,6 +362,45 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
                     self.assertRegex(out, r'FULL end: 70\d pictures, rez 1, keyboard free, screen back, colours back'); self.assertEqual(('WORKSPACE 4000' in out, 'WORKSPACE 0' in out), ('EMU_SPRINT' in env, env.get('EMU_SPRINT') == '1'))
                     with open(os.path.join(d, 'a.ppm'), 'rb') as a, open(os.path.join(d, 'd.ppm'), 'rb') as b: self.assertNotEqual(a.read(), b.read())
         out = self.script(d, 'key Return\nexpect colour monitor\nkey Return\nkey ^Q\n', EMU_FULL='full', EMU_FULL_REZ='2', EMU_MULTI='1'); self.assertIn('0 pictures, rez 2, keyboard free, screen back, colours back', out)
+    def test_full_leave(self):                  # F9 and F10 in a full screen: back to the desktop, asleep or not, and into the game again; the small window ends it, too
+        d = self.built('../../examples/meteors', 'METEORS.PRJ')
+        for env in {}, {'EMU_MINT': '1'}, {'EMU_MINT': '1', 'EMU_SPRINT': '1'}:
+            with self.subTest(env):
+                write(d, 'full', '20 key 43\n30 key C3\n60 key 44\n70 key C4\nidle key 39 B9\n')
+                out = self.script(d, 'expect Best so far\nkey Return\nexpect It sleeps.\nidle 20\nshot a.ppm\nclicktext Go back\nexpect It runs on.\nidle 20\nexpect It runs on.\nshot b.ppm\nclicktext End\nidle\nabsent It runs\nexpect Best so far\nkey ^Q\n', EMU_FULL='full', EMU_MULTI='1', **env)
+                self.assertRegex(out, r'FULL end: \d+ pictures, rez 1, keyboard free, screen back, colours back'); self.assertEqual(out.count('WORKSPACE 0'), 2 if 'EMU_SPRINT' in env else 0)
+    def test_balloons(self):                    # examples/balloons: sprites over a background, with the blitter and with the processor; sleeping, and going on unseen
+        d = self.built('../../examples/balloons', 'BALLOONS.PRJ'); shots = {}
+        for env in {}, {'EMU_BLIT': '1'}, {'EMU_BLIT': '1', 'EMU_MINT': '1', 'EMU_SPRINT': '1', 'EMU_CPU': '68030'}:
+            with self.subTest(env):
+                write(d, 'full', '40 shot a.ppm\n50 key 0D 8D\n60 key 30 B0\n90 shot b.ppm\n100 key 43 C3\n130 key 44 C4\n')
+                out = self.script(d, 'expect ' + ('The blitter' if 'EMU_BLIT' in env else 'No blitter') + '\nkey Return\nexpect It sleeps.\nidle 20\nclicktext Go back\nexpect It runs on.\nidle 60\nclicktext End\nidle\nexpect Sprites\nkey ^Q\n', EMU_FULL='full', EMU_MULTI='1', **env)
+                self.assertRegex(out, r'keyboard free, screen back, colours back'); self.assertEqual('BLITS' in out, 'EMU_BLIT' in env)
+                for n in 'ab':
+                    with open(os.path.join(d, n + '.ppm'), 'rb') as f: shots.setdefault(n, []).append(f.read()[-320 * 200 * 3:][:320 * 192 * 3])
+        for n in 'ab': self.assertEqual(len(set(shots[n])), 1, 'the pictures differ')
+        self.assertNotEqual(shots['a'][0], shots['b'][0])
+    def test_quartet(self):                     # examples/quartet: four threads, a quarter of the screen each; the priority decides how quickly it fills, and the keys to leave it. Without threads they take turns
+        d = self.built('../../examples/quartet', 'QUARTET.PRJ')
+        def full(name, part):                   # how much of a quarter is not black
+            with open(os.path.join(d, name), 'rb') as f: p = f.read()[-320 * 200 * 3:]
+            x0, y0 = part % 2 * 160, part // 2 * 96
+            return sum(any(p[(y * 320 + x) * 3:(y * 320 + x) * 3 + 3]) for y in range(y0, y0 + 88, 2) for x in range(x0, x0 + 160, 2)) / 3520
+        keys = 'T400 shot a.ppm\nT410 key 05 85\nT440 key 4E\nT480 key CE\n%sT%d shot b.ppm\n'
+        sprint = {'EMU_MINT': '1', 'EMU_SPRINT': '1', 'EMU_THREADS': '100', 'EMU_CPU': '68030'}
+        for env, clock in ({}, 8), ({'EMU_MINT': '1'}, 8), (sprint, 2), (sprint, 20):
+            with self.subTest((env, clock)):
+                write(d, 'full', 'clock %d\n' % clock + keys % ('', 1000) + 'T1010 key 43 C3\nT1100 key 44 C4\nT1300 shot c.ppm\n')
+                out = self.script(d, 'expect Four threads\nkey Return\nexpect It sleeps.\nidle 20\nclicktext Go back\nexpect It runs on.\nidle 20\nexpect It runs on.\nclicktext End\nidle 40\nexpect Four threads\nkey ^Q\n', EMU_FULL='full', EMU_MULTI='1', **env)
+                self.assertRegex(out, r'FULL end: \d+ pictures, rez 1, keyboard free, screen back, colours back'); self.assertNotIn('still run', out); self.assertEqual('PRENICE 104 -10' in out, 'EMU_THREADS' in env)
+                self.assertTrue(.02 < full('a.ppm', 0) < .98 and .02 < full('a.ppm', 3) < .98, (full('a.ppm', 0), full('a.ppm', 3)))
+        write(d, 'full', 'clock 20\nT200 shot a.ppm\nT210 key 43 C3\nT300 key 26 A6\nT600 key 01 81\n')          # a processor for each: the threads are there before the screen, and stay
+        out = self.script(d, 'expect has 4 processors\nclicktext A processor for\nkey Return\nexpect It sleeps.\nidle 20\nclicktext Go back\nexpect Four threads\nkey ^Q\n', EMU_FULL='full', EMU_MULTI='1', EMU_CPUS='4', **sprint); self.assertNotIn('still run', out); self.assertTrue(.02 < full('a.ppm', 0) <= 1); self.assertIn('colours back', out)
+        for clock, cpu, t in (1, '68000', 300), (8, '68030', 60), (60, '68030', 60):          # about the same speed on any computer; and with HIGH, NORMAL, NORMAL, LOWER it is 8 to 4 to 4 to 1
+            write(d, 'full', 'clock %d\nT%d key 05 85\nT%d key 4A CA\nT%d key 4A CA\nT%d shot a.ppm\nT%d shot b.ppm\nT%d key 02 82\nT%d key 4E CE\nT%d key 01 81\n' % (clock, t, t + 50, t + 100, t + 220, t + 222, t + 250, t + 300, t + 400))
+            out = self.script(d, 'key Return\nexpect Four threads\nkey ^Q\n', EMU_FULL='full', EMU_MULTI='1', **dict(sprint, EMU_CPU=cpu)); f = [round(full('a.ppm', k), 2) for k in range(4)]
+            with self.subTest((clock, f)): self.assertIn('PRENICE 101 -10', out); self.assertEqual(out.count('PRENICE 104 5'), 2); self.assertTrue(.3 < f[1] < 1); self.assertLess(abs(f[1] - f[2]), .12); self.assertLess(f[3], f[1] - .1)
+        out = self.script(d, 'key Return\nexpect colour monitor\nkey Return\nkey ^Q\n', EMU_FULL='full', EMU_FULL_REZ='2', EMU_MULTI='1'); self.assertIn('0 pictures, rez 2', out)
     def test_blitter(self):                     # blit.h: the blitter and the processor make the same picture
         d = self.built('blit', 'T.PRJ'); write(d, 'full', ''); write(d, 'script', '')
         for cpu in '68000', '68030':

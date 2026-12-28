@@ -1,0 +1,13 @@
+project "Balloons"
+version "1.0"
+type c
+forms 1
+multitask 1
+file "BALLOONS.C"
+file "FLY.C"
+file "SCENE.C"
+file "MAIN.FRM"
+menu "Show"
+ item "Start\t^S" click=start
+ line
+ item "Quit\t^Q" click=app_quit

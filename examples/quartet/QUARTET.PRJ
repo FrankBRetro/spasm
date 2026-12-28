@@ -1,0 +1,13 @@
+project "Quartet"
+version "1.0"
+type c
+forms 1
+multitask 1
+file "QUARTET.C"
+file "SHOW.C"
+file "EFFECTS.C"
+file "MAIN.FRM"
+menu "Show"
+ item "Start\t^S" click=start
+ line
+ item "Quit\t^Q" click=app_quit

@@ -64,6 +64,13 @@ int blit_wipe(BLIT *list, int n, short *page, int x, int y, int width, int lines
     return n + 1;
 }
 
+int blit_back(BLIT *list, int n, short *page, const short *background, int x, int y, int width, int lines)
+{
+    add(&list[n], page, x, y, background + y * 80 + (x >> 4 << 2), width, lines);
+    list[n].kind |= 2;
+    return n + 1;
+}
+
 void blit_run(const BLIT *list, int n)
 {
     if (n <= 0)

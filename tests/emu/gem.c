@@ -263,7 +263,7 @@ static void domenu(char *a) {
     int bar = of(t, 0, HD), act = of(t, bar, HD), scrn = of(t, 0, TL), bx = of(t, scrn, HD);
     for (int c = of(t, act, HD); c >= 0 && c != act; c = of(t, c, NX), bx = of(t, bx, NX)) if (strstr(gstr(spec(t, c)), ti)) { for (int i = of(t, bx, HD); i >= 0 && i != bx; i = of(t, i, NX)) if (strstr(gstr(spec(t, i)), b)) { if (of(t, i, ST) & 8) stop("menu item is disabled"); held = false; os(t, c, ST, of(t, c, ST) | 1); show(t, c); msg(10, c, i, 0, 0, 0); return; } stop("no such menu item"); } stop("no such menu");
 }
-bool gem_later;
+bool gem_later; extern bool fs_busy;        /* EMU_FULL with a clock: a program that has no time only looks, always */
 static int multi(void) {
     if (multi_ && locks > (gi(0) & 1 && gi(0) & 32 ? 2 : 0)) stop("the program waits and has the screen locked");       /* a menu or combo box may, for as long as it is down */
     int f = gi(0), ev = 0, key = 0, br = 0; long ms = (uint16_t)gi(14) | (long)gi(15) << 16; char *a; static int idle; static uint64_t s0;
@@ -271,7 +271,7 @@ static int multi(void) {
         if (nmq && f & 16) { uint32_t p = ga(0); for (int i = 0; i < 8; i++) wr(p + 2u * (unsigned)i, (uint16_t)mq[0].m[i], 2); memmove(mq, mq + 1, sizeof *mq * (size_t)--nmq); ev |= 16; break; }
         if (idle && f & 32) { idle--; ev |= 32; break; }
         if (rexx()) continue; if (rx_turn == 2) { rx_turn = 3; if (f & 32) { ev |= 32; break; } continue; } if (rx_wait) { if (f & 32) { ev |= 32; break; } stop("no answer"); }
-        if (f & 32 && !ms) { if (cmd("during", &a)) memmove(line, a, strlen(a) + 1); else { ev |= 32; break; } }          /* just looking: only "during COMMAND" is done then */
+        if (f & 32 && !ms && !fs_busy) { if (cmd("during", &a)) memmove(line, a, strlen(a) + 1); else { ev |= 32; break; } }          /* just looking: only "during COMMAND" is done then */
         if (common() || overs()) continue;
         if (cmd("disk", &a)) { floppy = atoi(a); held = false; continue; } if (cmd("menu", &a)) { domenu(a); continue; } if (cmd("close", &a)) { if (!nz_) stop("no window"); held = false; msg(22, z[0], 0, 0, 0, 0); continue; } if (cmd("message", &a)) { if (atoi(a) == 41) while (nz_) { int w_ = z[0]; rez(w_); win[w_].open = win[w_].used = false; redraw((Rc){ 0, 0, W, H }); }        /* AC_CLOSE: the AES has taken the windows away */
             int n_ = 0, q_[4] = { 0, 0, 0, 0 }; sscanf(a, "%d %d %d %d %d", &n_, q_, q_ + 1, q_ + 2, q_ + 3); msg(n_, nz_ ? z[0] : 0, q_[0], q_[1], q_[2], q_[3]); held = false; continue; }

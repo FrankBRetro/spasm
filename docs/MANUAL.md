@@ -182,6 +182,8 @@ The folder `examples` has whole projects to look into and to start from:
 | `desktop` | a background with icons, windows with folders, drag and drop |
 | `bricks` | a game with GEM alone: in a window or over the whole screen, at any resolution, without flicker |
 | `meteors` | a game with a screen of its own: sprites, joystick, sound, and back to its window |
+| `balloons` | sprites over a background, with the blitter or with the processor, and a second of painting |
+| `quartet` | four threads fill and empty a quarter of the screen each; how quickly is a matter of their priorities |
 | `basic` | two text programs in BASIC |
 
 ![The calculator (simulated)](images/calc.png) ![The clock (simulated)](images/clock.png)
@@ -1220,12 +1222,11 @@ There are two ways to have the whole screen, and an example for each.
 ```c
 if (!full_open(FULL_LOW)) return;               /* nothing has changed: say so in a window */
 full_colours(palette);
-while ((steps = full_wait()) != 0)              /* 0: the system wants the program to end */
+while ((steps = full_wait()) != 0)              /* 0: Esc, or the system wants the program to end */
 {
     while (steps--) move(full_stick());         /* always 50 a second */
     draw(full_page());                          /* nobody sees this page yet */
     full_show();
-    if (full_hit(KEY_ESC)) break;
 }
 full_close();
 ```
@@ -1235,13 +1236,46 @@ full_close();
 | under SpriNT | the program gets a workspace of its own. Others go on; Control-Alternate-1 shows them, Control-Alternate-Tab comes back |
 | under TOS, MultiTOS and others | windows and menus of other programs wait until `full_close`; then the desktop is drawn again |
 
+Three keys work in every program that uses `FULL.H`, without a line of its own:
+
+| | |
+|---|---|
+| Esc | ends it: `full_wait` returns 0 |
+| F9 | back to the desktop, and the program **sleeps**: `full_wait` returns when the user comes back |
+| F10 | back to the desktop, and the program **runs on** behind it: `full_wait` returns as usual, and what is drawn into the pages is shown later |
+
+On the desktop a small window says which of the two it is, with *Go back* and *End*. That is the same under TOS, MultiTOS and SpriNT, where one has the choice of Control-Alternate-1, too.
+The program's name in its title is `full_name`. A game that needs these keys itself calls `full_keys(KEY_ESC, 0, 0)`, or other keys, and `full_leave(FULL_ASLEEP)` does the same from a menu
+of its own. `full_where` says where the program is: `FULL_SHOWN`, `FULL_BEHIND` or `FULL_ASLEEP`.
+
 What makes a game a good neighbour, whichever way it goes:
 
+- **Open the screen first**, when the user has clicked, and compute tables and load files after that. On an 8 MHz ST a second of work is quickly there, and a click that does nothing looks like a crash.
 - **Wait asleep**, in `evnt_multi` or `full_wait`, never in a loop that looks at the clock or the monitor.
 - **Move by time, not by picture.** `full_wait` says how many fiftieths have gone by, so the game is as fast on an ST as on a Falcon.
 - **Do not catch up.** While the user looks at another program the clock goes on. `full_was_away` tells you: make a pause.
 - **Take no more than you need.** Meteors never enters supervisor mode, and only the keyboard is its own. `full_close` gives it back, and so does the end of the program, even with bombs.
 - **End when you are asked to**: `AP_TERM` in a window, 0 from `full_wait` in full screen.
+
+**Threads and a screen of one's own** (`examples/quartet`). Under SpriNT, threads made after `full_open` belong to that screen. They share its time by their nice values, and must not be there when it
+changes hands for F9 and F10. The library calls `full_threads(0)` before that and `full_threads(1)` after it, if the program has set it: end them and make them again there. Threads made before
+`full_open` go on whatever is shown, on other processors, too; those look at `full_where` and rest while it is `FULL_ASLEEP`.
+
+![Quartet: the tunnel has a high priority, the lava a low one (simulated)](images/quartet.png)
+
+In Quartet each thread fills its quarter with a picture and empties it again, and every cell is the same work: so one sees what a priority does. Keys 1 to 4 choose a quarter, + and - change its priority.
+It finds out first how quick the computer is, and gives a cell so much work that a quarter takes about two seconds on an ST as well as on a Mac. What it shows about them:
+
+| nice | a turn | |
+|---|---|---|
+| -10 | 40 ms | HIGH |
+| 0 | 20 ms | NORMAL |
+| 5 | 10 ms | LOW |
+| 10 | 5 ms | LOWER |
+| 20 | when nobody else wants to run | IDLE |
+
+A thread with a nice value below 0 that wakes up from a wait cuts the turn of whoever computes short. That is right for sound. The thread that waits for each fiftieth of a second in `full_wait`
+should stay at 0: with -6 it ended all turns after 20 ms at the latest, and the priorities of the others hardly made a difference.
 
 **Sprites and the blitter.** `BLIT.H` draws sprites 16 or 32 dots wide into such a page. The game makes a list, and one call does all of it, with the blitter if the machine has one and the user has it switched on, otherwise with the processor; the pictures are the same.
 
@@ -1251,6 +1285,12 @@ for (each old place) n = blit_wipe(list, n, page, x, y, 16, 16);
 for (each new one) n = blit_sprite(list, n, page, x, y, ship, 16, 16);
 blit_run(list, n);
 ```
+
+![Balloons (simulated)](images/balloons.png)
+
+Over a background (`examples/balloons`) it is `blit_back(list, n, page, background, x, y, 16, 16)` instead of `blit_wipe`: it fetches the piece from another page of 32000 bytes that has nothing else.
+That page has to be in ST memory (`Mxalloc(32000, 0)`), or the processor does it. Key B in the example changes between the two, and + and - change how many balloons there are.
+`full_text` writes capital letters and digits into a page, for a score or a line of help.
 
 A program should not touch the blitter's registers itself: the VDI and other programs use it, too, and nothing in the system keeps two of them apart. `blit_run` does.
 

@@ -15,6 +15,7 @@ typedef struct { short *to; const short *picture; short lines, shift, kind, unus
  * x from 0 to 319: what is too far to the right or left is not cut, so keep x + width within 320. y and lines must fit, too */
 int blit_sprite(BLIT *list, int n, short *page, int x, int y, const short *picture, int width, int lines);     /* returns n + 1 */
 int blit_wipe(BLIT *list, int n, short *page, int x, int y, int width, int lines);       /* colour 0 where such a sprite was: whole words, so a little more */
+int blit_back(BLIT *list, int n, short *page, const short *background, int x, int y, int width, int lines);       /* the same, but the piece comes out of another page, that has only the background */
 void blit_run(const BLIT *list, int n);
 int blit_can(void);                             /* 1: the blitter is used */
 void blit_use(int on);                          /* 0: the processor, to compare them; 1: the blitter if there is one */
