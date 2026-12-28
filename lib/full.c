@@ -377,7 +377,7 @@ static void draw_small(const GRECT *part)
 static int aside(int ms)
 {
     short m[8], x, y, b, k, key, n;
-    int e = evnt_multi(MU_MESAG | MU_BUTTON | MU_TIMER, 1, 1, 1, 0, NULL, 0, NULL, m, ms, &x, &y, &b, &k, &key, &n);
+    int e = evnt_multi(MU_MESAG | MU_BUTTON | MU_KEYBD | MU_TIMER, 1, 1, 1, 0, NULL, 0, NULL, m, ms, &x, &y, &b, &k, &key, &n);
     if (e & MU_MESAG)
     {
         if (m[0] == AP_TERM)
@@ -422,6 +422,11 @@ static int aside(int ms)
             objc_change(small, o, (GRECT *)&small[0].ob_x, 0, 1);
             return o;
         }
+    }
+    if (e & MU_KEYBD)
+    {
+        key &= 255;
+        return key == 13 ? BACK : key == 27 ? END : 0;
     }
     return 0;
 }

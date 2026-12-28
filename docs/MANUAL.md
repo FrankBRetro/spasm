@@ -1244,7 +1244,7 @@ Three keys work in every program that uses `FULL.H`, without a line of its own:
 | F9 | back to the desktop, and the program **sleeps**: `full_wait` returns when the user comes back |
 | F10 | back to the desktop, and the program **runs on** behind it: `full_wait` returns as usual, and what is drawn into the pages is shown later |
 
-On the desktop a small window says which of the two it is, with *Go back* and *End*. That is the same under TOS, MultiTOS and SpriNT, where one has the choice of Control-Alternate-1, too.
+On the desktop a small window says which of the two it is, with *Go back* and *End*. Return and Esc do the same while it is in front. That is the same under TOS, MultiTOS and SpriNT, where one has the choice of Control-Alternate-1, too.
 The program's name in its title is `full_name`. A game that needs these keys itself calls `full_keys(KEY_ESC, 0, 0)`, or other keys, and `full_leave(FULL_ASLEEP)` does the same from a menu
 of its own. `full_where` says where the program is: `FULL_SHOWN`, `FULL_BEHIND` or `FULL_ASLEEP`.
 
