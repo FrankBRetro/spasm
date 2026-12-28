@@ -360,8 +360,8 @@ static void place(CONTROL *c, const GRECT *r)
         high = r->h - 4;
         if (app_ch <= 8)                        /* ST medium: no line is wasted */
         {
-            high = r->h;
-            y = 0;
+            y = app_3d ? 1 : 0;                 /* ST low: a line is left free above and below; the picture covers the button's light and dark lines there */
+            high = r->h - 2 * y;
         }
         if (equal && b->n && (equal + 2) * b->n + 2 > r->w)
         {

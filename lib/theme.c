@@ -39,6 +39,7 @@ static const char as_system[] = "As SpriNTtoMac";
 static int follow;                              /* the theme is the one the user has chosen there for the title bars */
 static int theme, look, can, direct, ours, started;     /* can: there are enough pens; direct: no palette, so a pen is only good for what is drawn next; ours: the pens are changed */
 static short saved[10][3], had_3d;
+static short greys, tinted, grey[2][3];         /* 16 colours: there are no pens to spare, but the two greys 8 and 9 that windows are made of can have the theme's colours */
 static const struct LOOK_ *own;                  /* the theme is the look of another system */
 short _look_pen[10];
 static short shapes;                             /* SpriNTtoMac draws with all pixels of its display: fine.c */
@@ -158,9 +159,29 @@ static void pens(void)
     ours = n;
 }
 
+static void tint(int on)                        /* only pens 8 and 9: the rest is the user's */
+{
+    int i, k;
+    short c[3];
+    if (!on && !tinted)
+    {
+        return;
+    }
+    for (i = 0; i < 2; i++)
+    {
+        for (k = 0; k < 3; k++)
+        {
+            c[k] = on ? (short)(colours[theme][i ? DARK_ : FACE][k] * 1000L / 255) : grey[i][k];
+        }
+        vs_color(V, 8 + i, c);
+    }
+    tinted = (short)on;
+}
+
 static void give_back(void)
 {
     int i;
+    tint(0);
     for (i = 0; i < ours; i++)
     {
         vs_color(V, i < ROLES ? PEN + i : MORE + i - ROLES, saved[i]);
@@ -225,7 +246,15 @@ static void apply_colours(void)
     }
     app_pick = 1;
     app_pickink = 0;
-    if (theme && theme < THEMES && can)
+    if (theme && theme < THEMES && greys)
+    {
+        tint(1);
+        app_face = 8;
+        app_light = 0;
+        app_dark = app_desk = 9;
+        app_ink = 1;
+    }
+    else if (theme && theme < THEMES && can)
     {
         give_back();
         pens();
@@ -249,7 +278,7 @@ static void apply_colours(void)
             app_dark = 1;
         }
     }
-    l = look ? look : theme && theme < THEMES && can ? BEVEL : SYSTEM;
+    l = look ? look : theme && theme < THEMES && (can || greys) ? BEVEL : SYSTEM;
     app_3d = l == SYSTEM ? had_3d : l == FLAT ? 0 : app_colours >= 16;
     _theme_part = l == ROUND || l == FLAT ? knob : NULL;
 }
@@ -271,7 +300,7 @@ static void apply(void)
 /* are the forms drawn here, and not by the AES? */
 static int painting(void)
 {
-    return own || look || (theme && theme < THEMES && can) || (glass_hook && glass_hook(GL_ON, NULL));
+    return own || look || (theme && theme < THEMES && (can || greys)) || (glass_hook && glass_hook(GL_ON, NULL));
 }
 
 /* ---- drawing ---- */
@@ -721,6 +750,12 @@ long _theme_event(int what, void *p, const GRECT *clip)
                 can = app_colours >= 256 || x[4] >= 8;
                 direct = x[4] > 8;
             }
+            greys = app_colours == 16 && !can;
+            if (greys)
+            {
+                vq_color(V, 8, 1, grey[0]);
+                vq_color(V, 9, 1, grey[1]);
+            }
             shapes = looks_list && can && looks_list[0]->fine(NULL, 0, 0, 0, 0, 0, 0);
             for (i = 0; can && i < (looks_list ? 10 : ROLES); i++)
             {
@@ -765,6 +800,10 @@ long _theme_event(int what, void *p, const GRECT *clip)
             {
                 app_solid = i;
                 all_again();
+            }
+            else if (tinted && (m[0] == WM_TOPPED || m[0] == 31 || m[0] == 33))         /* another program may have other ones */
+            {
+                tint(1);
             }
             else if (ours && (m[0] == WM_TOPPED || m[0] == 31 || m[0] == 33))       /* ours again: the pens too. 31, 33: WM_ONTOP, WM_NEWTOP as systems have them */
             {
@@ -905,8 +944,8 @@ void theme_choose(FORM *f, CONTROL *c)
         ctl_enable(&ctl[SOLID_], can);
         ctl_enable(&ctl[BLUR_], can && app_solid < 100);
     }
-    ctl_set_text(&ctl[NOTE_], can ? "For all programs with themes." : "The colours need 256 of them.");
-    ctl_enable(&ctl[1], can || looks_list);
+    ctl_set_text(&ctl[NOTE_], can || greys ? "For all programs with themes." : "The colours need 16 of them.");
+    ctl_enable(&ctl[1], can || greys || looks_list);
     ctl_enable(&ctl[3], theme < THEMES);
     r = form_modal(&form);
     if (r && (t != (follow ? NOBODYS : theme) || l != look || g != app_solid_() || (glass_hook && (b != app_blur || y != app_as_system))))
