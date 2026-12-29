@@ -175,7 +175,7 @@ static int th_next(int but) {                   /* another one that can go on, o
         if (n != but && t->state == T_READY) return n; }
     return -1;
 }
-static void th_block(void) { int n; th[cur].hog = false; th_keep(); while ((n = th_next(-1)) < 0) { uint64_t first = 0; for (int i = 0; i < 16; i++) if ((th[i].state == T_WAIT || th[i].state == T_JOIN) && th[i].until && (!first || th[i].until < first)) first = th[i].until; if (!first && steps < fs_away) first = fs_away; if (!first) fault(0, " all threads wait for each other"); if (steps <= first) steps = first + 1; if (beam_at && steps >= beam_at && !fS) beam(); } th_take(n); }
+static void th_block(void) { int n; th[cur].hog = false; th_keep(); while ((n = th_next(-1)) < 0) { uint64_t first = steps < fs_away ? fs_away : 0;       /* the first thread stands still until then, whatever it waits for */ for (int i = first ? 1 : 0; i < 16; i++) if ((th[i].state == T_WAIT || th[i].state == T_JOIN) && th[i].until && (!first || th[i].until < first)) first = th[i].until; if (!first) fault(0, " all threads wait for each other"); if (steps <= first) steps = first + 1; if (beam_at && steps >= beam_at && !fS) beam(); } th_take(n); }
 static void th_wake(uint32_t at, uint32_t n) { for (int i = 0; i < 16 && n; i++) if (th[i].state == T_WAIT && th[i].at == at) { th[i].state = T_READY; th[i].r[0] = 0; n--; } }
 static bool threads(int f) {
     static const char *on; static bool asked; if (!asked) { asked = true; on = getenv("EMU_THREADS"); if (on) { th[0].state = T_READY; th_share = strtoull(on, NULL, 0) * 1000; } } if (!on) return false;
