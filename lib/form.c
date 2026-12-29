@@ -713,7 +713,7 @@ void _form_windows(int open) {
     static GRECT keep[24]; int n = 0; EACH(f) { if (!f->win || n == 24) continue; if (!open) { cursor(f, 0); wind_rect(f->win, WF_CURRXYWH, &keep[n++]); wind_close(f->win); wind_delete(f->win); } else { f->win = wind_create(parts(f), f->doc || f->sizable ? &desk : &keep[n]); if (f->win < 0) f->win = 0; else { wind_str(f->win, WF_NAME, f->title); wind_open(f->win, &keep[n]); place(f); cursor(f, 1); } n++; } }
 }
 short _click_x, _click_y;                       /* where the last click was: dragging starts there */
-short _click_b, _buttons[3] = { 2, 1, 1 };      /* which mouse button it was; what the AES is asked for. 0x101, 3, 0: the first click of either, at once, without waiting for a second one */
+short _mouse_b, _click_b, _buttons[3] = { 2, 1, 1 };      /* which mouse button it was; what the AES is asked for. 0x101, 3, 0: the first click of either, at once, without waiting for a second one */
 /* An event that app_waiting has found: the AES gives it only once, so it is kept here until event() takes it */
 static struct { short have, msg[8], x, y, b, ks, key, n; } found;
 static long asked_at;
@@ -746,7 +746,10 @@ static int event(int poll) {
     else e = evnt_multi(MU_MESAG | MU_BUTTON | MU_KEYBD | (hook_ms || poll || (seen = wants_over() || _hint_look) || (_desk_form && _desk_form->palette) ? MU_TIMER : 0), _buttons[0], _buttons[1], _buttons[2], 0, NULL, 0, NULL, m, poll ? 0 : seen && (!hook_ms || hook_ms > 100) ? 100 : hook_ms ? hook_ms : 1000, &x, &y, &b, &ks, &key, &n);
     asked_at = Supexec(ticks_now);
     if (e & MU_TIMER && !poll) { int go = !seen || hook_ms <= 100; if (!go) { waited += 100; if (waited >= hook_ms) { waited = 0; go = 1; } } if (go && hook_timer && hook_ms) hook_timer(); }
-    if (_hint_look && !poll && !quit) { if (e == MU_TIMER) look_hint(x, y); else if (e) _hint_look(NULL, 0, 0); }
+    _mouse_b = b;
+    if (_hint_look && !poll && !quit) {        /* once the mouse has rested for some seconds a hint has come and gone: nothing to look at until it moves */
+        static short at_x, at_y, rest; if (x != at_x || y != at_y || e != MU_TIMER) { at_x = x; at_y = y; rest = 0; }
+        if (e == MU_TIMER) { if (rest < 100) { rest++; look_hint(x, y); } } else if (e) _hint_look(NULL, 0, 0); }
     if (seen && !quit) { look_over(x, y); if (e & MU_TIMER && e == MU_TIMER) { if (_bury) _bury(); } }
     if (e & MU_MESAG && hook_first && hook_first(m)) e &= ~MU_MESAG;
     if (e & MU_MESAG && !(hook_message && m[0] != MN_SELECTED && !by_window(m[3]) && (!modal || m[0] == WM_REDRAW || m[0] == WM_MOVED || m[0] == AP_TERM) && hook_message(m))) _form_message(m);
