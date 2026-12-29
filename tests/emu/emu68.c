@@ -87,7 +87,7 @@ static int32_t load(const char *name, const char *cmd, uint32_t *bp) {     /* -3
     fclose(f); wr(base, base, 4); wr(base + 4, top, 4); wr(base + 8, base + 0x100, 4); wr(base + 12, t, 4); wr(base + 16, base + 0x100 + t, 4); wr(base + 20, d, 4); wr(base + 24, base + 0x100 + t + d, 4); wr(base + 28, b, 4); wr(base + 32, base + 0x80, 4); wr(base + 0x24, basepage, 4);
     size_t cl = strlen(cmd); if (cl > 126) cl = 126; bool av = false; for (uint32_t e = envp; e && rd(e, 1) && !av; e += (uint32_t)strlen(gstr(e)) + 1) av = !strncmp(gstr(e), "ARGV=", 5); mem[base + 0x80] = (uint8_t)cl; memcpy(mem + base + 0x81, cmd, cl); if (av) mem[base + 0x80] = 127; wr(base + 0x2c, envp ? envp : 0x700, 4); envp = 0; brk_ = top; *bp = base; return 0;
 }
-static uint64_t beam_at, fs_away; static void beam(void);
+static uint64_t beam_at, fs_away, masked; static void beam(void);   /* EMU_MASKED=us: so long a change of threads keeps all interrupts off */
 static int nth; static void th_turn(void);
 static int run(uint32_t bp) {
     uint32_t sv[16], spc = pc, su = usp_, ss = ssp_, sb = basepage; uint16_t sr = get_sr(); bool rr = running; memcpy(sv, R, sizeof sv);
@@ -150,7 +150,7 @@ enum { T_NONE, T_READY, T_WAIT, T_JOIN, T_ENDED };
 static struct Thread { int state; uint32_t r[16], pc, usp, at, value, to; uint16_t sr; double f[8]; uint64_t until; int who, nice; bool hog; } th[16];
 static int cur, in_turn; static uint64_t given, th_share;           /* in_turn: the last one that did not go first */
 static void th_keep(void) { struct Thread *t = &th[cur]; memcpy(t->r, R, sizeof t->r); memcpy(t->f, F, sizeof t->f); t->pc = pc; t->usp = usp_; t->sr = get_sr(); }
-static void th_take(int n) { cycles_more += 1500; if (steps / 5 / fs_ms > rd(0x4ba, 4)) wr(0x4ba, (uint32_t)(steps / 5 / fs_ms), 4);          /* a millisecond is a thousand instructions here */ struct Thread *t = &th[n]; uint32_t s = ssp_; set_sr(t->sr); memcpy(R, t->r, sizeof t->r); memcpy(F, t->f, sizeof t->f); pc = t->pc; usp_ = t->usp; ssp_ = s; cur = n; if (fs_t0 ? t->hog : !n || t->nice >= 0) in_turn = n; }
+static void th_take(int n) { static int us = -1; if (us < 0) us = getenv("EMU_MASKED") ? atoi(getenv("EMU_MASKED")) : 0; if (us) { masked = steps + (uint64_t)us; cycles_more += 8 * (uint32_t)us; } else cycles_more += 1500; if (steps / 5 / fs_ms > rd(0x4ba, 4)) wr(0x4ba, (uint32_t)(steps / 5 / fs_ms), 4);          /* a millisecond is a thousand instructions here */ struct Thread *t = &th[n]; uint32_t s = ssp_; set_sr(t->sr); memcpy(R, t->r, sizeof t->r); memcpy(F, t->f, sizeof t->f); pc = t->pc; usp_ = t->usp; ssp_ = s; cur = n; if (fs_t0 ? t->hog : !n || t->nice >= 0) in_turn = n; }
 /* With "clock" in EMU_FULL's script as SpriNT really does it: who has just waited comes first, the best nice value of them before the others; those that used all of
  * their turn go round, and what differs is how long a turn is: 20 ms, 40 with -10, 10 with 5, 5 with 10; with 20 only when nobody else wants */
 static int th_fair(int but)
@@ -351,10 +351,10 @@ static bool device(uint32_t a, uint32_t *v, int z, bool w)
         if (i < 24) { if (w) pcm.r[i] = (uint8_t)*v; else *v = pcm.r[i]; return true; }
         return true;
     }
-    if (z == 1 && (a == 0xfffa07 || a == 0xfffa13 || a == 0xfffa1b || a == 0xfffa21 || a == 0xfffa0f))
+    if (z == 1 && (a == 0xfffa07 || a == 0xfffa13 || a == 0xfffa1b || a == 0xfffa21 || a == 0xfffa0f || a == 0xfffa0b))
     {
         uint8_t *r = a == 0xfffa07 ? &m_iera : a == 0xfffa13 ? &m_imra : a == 0xfffa1b ? &tb_ctl : &tb_data;
-        if (a == 0xfffa0f) return true;
+        if (a == 0xfffa0f || a == 0xfffa0b) return true;
         if (!w) { *v = a == 0xfffa21 ? tb_main : *r; return true; }
         *r = (uint8_t)*v; if (a == 0xfffa21 && !tb_ctl) tb_main = tb_data; return true;
     }
@@ -371,7 +371,8 @@ static void beam(void)                          /* 313 lines, 50 times a second;
         if (y >= 0 && y < 200)
         {
             memcpy(line_pal[y], fs_.pal, sizeof fs_.pal);
-            if (tb_ctl == 8 && --tb_main == 0) { tb_main = tb_data; if (m_iera & m_imra & 1) interrupt(0x120, 6); }
+            static bool due; if (tb_ctl == 8 && --tb_main == 0) { tb_main = tb_data; due = m_iera & m_imra & 1; }
+            if (due && beam_at >= masked) { due = false; interrupt(0x120, 6); }
         }
         if (y == 200) { memcpy(seen_pal, line_pal, sizeof seen_pal); beamed = true; }
         if (++beam_line >= 313)
