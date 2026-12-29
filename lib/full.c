@@ -151,6 +151,19 @@ static void lock(int on)                        /* other programs do not draw me
     form_dial(FMD_FINISH, &r);                  /* all windows are drawn again */
 }
 
+static void ports(void)                         /* joysticks, and a mouse or none */
+{
+    if (!mouse)
+    {
+        Bconout(4, 0x12);
+    }
+    Bconout(4, 0x14);                           /* this switches the mouse off... */
+    if (mouse)
+    {
+        Bconout(4, 0x08);                       /* ...so it comes on after that */
+    }
+}
+
 /* takes the screen and the keyboard. 0: that cannot be done, and nothing has changed */
 static int take(void)
 {
@@ -184,8 +197,7 @@ static int take(void)
     }
     naps = nap(100) != -32;                     /* the key or button that started it goes up, and the system still sees that */
     old_signal = (void *)Psignal(15, end_please);
-    Bconout(4, mouse ? 0x08 : 0x12);            /* a mouse, or none... */
-    Bconout(4, 0x14);                           /* ...but joysticks */
+    ports();
     _full_buttons = _full_presses = 0;
     memset((void *)_full_down, 0, 128);
     _full_sticks[0] = _full_sticks[1] = 0;
@@ -741,8 +753,7 @@ void full_mouse(int on)
         _full_limit[1] = screen_mode == FULL_HIGH ? 399 : 199;
         full_mouse_x = (_full_limit[0] + 1) / 2;
         full_mouse_y = (_full_limit[1] + 1) / 2;
-        Bconout(4, on ? 0x08 : 0x12);
-        Bconout(4, 0x14);
+        ports();
     }
 }
 int full_button(int which)

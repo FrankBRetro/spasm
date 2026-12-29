@@ -388,7 +388,10 @@ static void beam(void)                          /* 313 lines, 50 times a second;
 /* another workspace is shown for $EMU_AWAY ms: the program stands still, and the DMA sound is switched off at both changes */
 void fs_leave(void) { const char *c = getenv("EMU_AWAY"); pcm_off(); fs_away = steps + (uint64_t)(c ? atoi(c) : 3000) * fs_ms; }
 static void fs_shot(const char *f) { FILE *o = fopen(f, "wb"); int w = fs_.rez ? 640 : 320, h = fs_.rez == 2 ? 400 : 200, np = 4 >> fs_.rez; fprintf(o, "P6 %d %d 255\n", w, h); for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int c = 0; uint32_t a = fs_.phys + (uint32_t)(y * (w * np / 8) + (x >> 4) * 2 * np); for (int k = 0; k < np; k++) c |= (int)(rd(a + 2u * (unsigned)k, 2) >> (15 - (x & 15)) & 1) << k; for (int k = 8; k >= 0; k -= 4) { int v = (beamed && fs_.rez == 0 ? seen_pal[y][c] : fs_.pal[c]) >> k; fputc(beam_at ? ((v & 7) << 1 | (v >> 3 & 1)) * 17 : (v & 7) * 255 / 7, o); } } fclose(o); }
-static void fs_key(void) { uint32_t v = rd(0x118, 4); if (v == 0x5a8) { fs_.nin = 0; return; } uint16_t sr = get_sr(); uint32_t back = pc, sp; set_sr(0x2600); sp = R[15]; if (cpu_model >= 10) { R[15] -= 2; wr(R[15], 0x118, 2); } R[15] -= 4; wr(R[15], 0xfffffe, 4); R[15] -= 2; wr(R[15], 0x2600, 2); pc = v; while (pc != 0xfffffe) step(); if (R[15] != sp) fault(0, " the keyboard's interrupt left something on the stack"); set_sr(sr); pc = back; }
+/* the keyboard's processor: $08 switches the mouse on; $12 switches it off, and so does $14, "tell about the joysticks" */
+static bool ikbd_mouse = true;
+static void ikbd(int c) { if (c == 8) ikbd_mouse = true; if (c == 0x12 || c == 0x14) ikbd_mouse = false; }
+static void fs_key(void) { if (!ikbd_mouse) { int i, k = 0; for (i = 0; i < fs_.nin;) { int b = fs_.in[i], l = b >= 0xf8 && b <= 0xfb ? 3 : b >= 0xfe ? 2 : 1; if (l != 3) while (l-- && i < fs_.nin) fs_.in[k++] = fs_.in[i++]; else i += 3; } fs_.nin = k; if (!k) return; } uint32_t v = rd(0x118, 4); if (v == 0x5a8) { fs_.nin = 0; return; } uint16_t sr = get_sr(); uint32_t back = pc, sp; set_sr(0x2600); sp = R[15]; if (cpu_model >= 10) { R[15] -= 2; wr(R[15], 0x118, 2); } R[15] -= 4; wr(R[15], 0xfffffe, 4); R[15] -= 2; wr(R[15], 0x2600, 2); pc = v; while (pc != 0xfffffe) step(); if (R[15] != sp) fault(0, " the keyboard's interrupt left something on the stack"); set_sr(sr); pc = back; }
 static void fs_line(const char *w, char *q);
 static void fs_clock(void)
 {
@@ -417,7 +420,7 @@ static bool snd_xbios(int f) {
     case 136: if (stk(2, 2)) { char t[40]; sprintf(t, "%d Falcon", 98340 / (scale + 1)); snd_begin(a, b, t); } else snd_end(); R[0] = 0; return true; case 141: snd_go(); wr(stk(2, 4), snd.at, 4); R[0] = 0; return true; } return false;
 }
 static void xbios(void) { if (fs_t0) fs_clock(); int f = (int)stk(0, 2); if (fs_.on && fs_xbios(f)) return; if (snd_kind == 2 && f >= 128 && f <= 141 && snd_xbios(f)) return; R[0] = f == 17 ? getenv("EMU_NOW") ? (uint32_t)(time(NULL) * 7919 + getpid()) * 2654435761u >> 8 : 0x1234567 + (uint32_t)steps : f == 4 ? 2 : 0; if (f == 38) { if (!getenv("EMU_THREADS") || !nth) wr(0x4ba, rd(0x4ba, 4) + 5, 4); subr(stk(2, 4)); }          /* time goes by, for whoever reads the 200 Hz counter */  }
-static void bios(void) { int f = (int)stk(0, 2); R[0] = 0; if (f == 3) putchar((int)stk(4, 2) & 255); if (f == 5) { uint32_t v = stk(2, 2) & 0x3fff, n = stk(4, 4); R[0] = rd(v * 4, 4); if (n != 0xffffffffu) wr(v * 4 < 8 ? 8 : v * 4, n, 4); } }
+static void bios(void) { int f = (int)stk(0, 2); R[0] = 0; if (f == 3) { if (stk(2, 2) == 4) ikbd((int)stk(4, 2) & 255); else putchar((int)stk(4, 2) & 255); } if (f == 5) { uint32_t v = stk(2, 2) & 0x3fff, n = stk(4, 4); R[0] = rd(v * 4, 4); if (n != 0xffffffffu) wr(v * 4 < 8 ? 8 : v * 4, n, 4); } }
 void trap_hook(int n) {
     uint32_t v = rd((32u + (uint32_t)n) * 4, 4); if (v) { exception(32 + n); return; }
     if (n == 1) gemdos(); else if (n == 14) xbios(); else if (n == 13) bios(); else if (n == 2) { if (!th_gem()) gem_trap(); if (gem_later) { gem_later = false; int k = th_next(0); pc -= 2; th_keep(); th_take(k); } } else fault(32 + n, " trap without a handler");
