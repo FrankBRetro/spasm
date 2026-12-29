@@ -36,6 +36,9 @@ void full_colours(const short *rgb);          /* 16 of them: 0x000 to 0x777, or 
  * rgb[1] for step lines, rgb[2]... and so on, n colours in all (up to 100). Timer B does that while the screen is shown. The table is copied; n = 0 ends it.
  * 0: not possible. Low resolution, and lines from 1 to 199 */
 int full_raster(int colour, const short *rgb, int n, int first, int step);
+/* a routine of yours in each vertical blank while the screen is shown, for what has to be smooth however busy the program is: a mouse pointer. It runs in supervisor
+ * mode in the middle of whatever the program does: short, no calls of the system, no blitter, and a flag of yours that says when it may not draw. NULL ends it. 0: not possible */
+int full_blank(void (*what)(void));
 /* the time */
 int full_wait(void);                         /* until the next fiftieth of a second. How many have gone by: 1 to 5; 0: end the program, please */
 int full_was_away(void);                     /* 1, once: something else was shown meanwhile, or the machine stood still. Make a pause */

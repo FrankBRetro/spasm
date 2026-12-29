@@ -150,7 +150,7 @@ enum { T_NONE, T_READY, T_WAIT, T_JOIN, T_ENDED };
 static struct Thread { int state; uint32_t r[16], pc, usp, at, value, to; uint16_t sr; double f[8]; uint64_t until; int who, nice; bool hog; } th[16];
 static int cur, in_turn; static uint64_t given, th_share;           /* in_turn: the last one that did not go first */
 static void th_keep(void) { struct Thread *t = &th[cur]; memcpy(t->r, R, sizeof t->r); memcpy(t->f, F, sizeof t->f); t->pc = pc; t->usp = usp_; t->sr = get_sr(); }
-static void th_take(int n) { if (steps / 5 / fs_ms > rd(0x4ba, 4)) wr(0x4ba, (uint32_t)(steps / 5 / fs_ms), 4);          /* a millisecond is a thousand instructions here */ struct Thread *t = &th[n]; uint32_t s = ssp_; set_sr(t->sr); memcpy(R, t->r, sizeof t->r); memcpy(F, t->f, sizeof t->f); pc = t->pc; usp_ = t->usp; ssp_ = s; cur = n; if (fs_t0 ? t->hog : !n || t->nice >= 0) in_turn = n; }
+static void th_take(int n) { cycles_more += 1500; if (steps / 5 / fs_ms > rd(0x4ba, 4)) wr(0x4ba, (uint32_t)(steps / 5 / fs_ms), 4);          /* a millisecond is a thousand instructions here */ struct Thread *t = &th[n]; uint32_t s = ssp_; set_sr(t->sr); memcpy(R, t->r, sizeof t->r); memcpy(F, t->f, sizeof t->f); pc = t->pc; usp_ = t->usp; ssp_ = s; cur = n; if (fs_t0 ? t->hog : !n || t->nice >= 0) in_turn = n; }
 /* With "clock" in EMU_FULL's script as SpriNT really does it: who has just waited comes first, the best nice value of them before the others; those that used all of
  * their turn go round, and what differs is how long a turn is: 20 ms, 40 with -10, 10 with 5, 5 with 10; with 20 only when nobody else wants */
 static int th_fair(int but)
@@ -317,7 +317,7 @@ static void subr(uint32_t a);
 /* EMU_BLIT=1: the blitter, as the STE's works; all at once */
 static uint64_t blits; static uint32_t B(int o, int z) { uint32_t v = 0; while (z--) v = v << 8 | blt[o++]; return v; }
 static void blit_go(void) {
-    int sx = (int16_t)B(0x20, 2), sy = (int16_t)B(0x22, 2), dx = (int16_t)B(0x2e, 2), dy = (int16_t)B(0x30, 2), xc = (int)B(0x36, 2), yc = (int)B(0x38, 2), hop = blt[0x3a] & 3, op = blt[0x3b] & 15, skew = blt[0x3d] & 15; uint32_t src = B(0x24, 4) & 0xfffffe, dst = B(0x32, 4) & 0xfffffe, buf = 0; if (!xc) xc = 65536; if (!yc) { blt[0x3c] &= 0x7f; return; }       /* it has finished: that is how a program that shares the bus knows */ if (hop & 1) fault(0, " EMU_BLIT: halftone is not simulated"); if (blt[0x3d] & 0xc0) fault(0, " EMU_BLIT: FXSR and NFSR are not simulated"); if ((get_sr() & 0x700) < 0x400) fault(0, " the blitter is used where another program could come in between"); blits++;
+    int sx = (int16_t)B(0x20, 2), sy = (int16_t)B(0x22, 2), dx = (int16_t)B(0x2e, 2), dy = (int16_t)B(0x30, 2), xc = (int)B(0x36, 2), yc = (int)B(0x38, 2), hop = blt[0x3a] & 3, op = blt[0x3b] & 15, skew = blt[0x3d] & 15; uint32_t src = B(0x24, 4) & 0xfffffe, dst = B(0x32, 4) & 0xfffffe, buf = 0; if (!xc) xc = 65536; if (!yc) { blt[0x3c] &= 0x7f; return; }       /* it has finished: that is how a program that shares the bus knows */ if (hop & 1) fault(0, " EMU_BLIT: halftone is not simulated"); if (blt[0x3d] & 0xc0) fault(0, " EMU_BLIT: FXSR and NFSR are not simulated"); if ((get_sr() & 0x700) < 0x400) fault(0, " the blitter is used where another program could come in between"); blits++; cycles_more += (uint32_t)(xc * yc) * 16;
     bool need = hop && op != 0 && op != 5 && op != 10 && op != 15;
     for (int y = 0; y < yc; y++) for (int x = 0; x < xc; x++) { bool l = x == xc - 1; uint32_t s = 0xffff, d = rd(dst, 2), m = B(x == 0 ? 0x28 : l ? 0x2c : 0x2a, 2), r = 0; if (need) { buf = buf << 16 | rd(src, 2); s = buf >> skew & 0xffff; src += (uint32_t)(l ? sy : sx); } for (int b = 0; b < 16; b++) { int i = (int)(s >> b & 1) << 1 | (int)(d >> b & 1); r |= (uint32_t)(op >> (3 - i) & 1) << b; } wr(dst, (r & m) | (d & ~m), 2); dst += (uint32_t)(l ? dy : dx); }
     blt[0x24] = 0; for (int i = 0; i < 3; i++) { blt[0x25 + i] = (uint8_t)(src >> (16 - 8 * i)); blt[0x33 + i] = (uint8_t)(dst >> (16 - 8 * i)); } blt[0x38] = blt[0x39] = 0; blt[0x3c] &= 0x7f;
@@ -360,7 +360,7 @@ static bool device(uint32_t a, uint32_t *v, int z, bool w)
     }
     return false;
 }
-static void interrupt(uint32_t vec, int level) { uint16_t sr = get_sr(); if ((sr >> 8 & 7) >= level) return; uint32_t v = rd(vec, 4), back = pc, sp; if (!v) return; set_sr((uint16_t)(0x2000 | level << 8)); sp = R[15]; if (cpu_model >= 10) { R[15] -= 2; wr(R[15], vec, 2); } R[15] -= 4; wr(R[15], 0xfffffe, 4); R[15] -= 2; wr(R[15], 0x2700, 2); pc = v; while (pc != 0xfffffe) step(); if (R[15] != sp) fault(0, " an interrupt left something on the stack"); set_sr(sr); pc = back; }
+static void interrupt(uint32_t vec, int level) { cycles_more += 44; uint16_t sr = get_sr(); if ((sr >> 8 & 7) >= level) return; uint32_t v = rd(vec, 4), back = pc, sp; if (!v) return; set_sr((uint16_t)(0x2000 | level << 8)); sp = R[15]; if (cpu_model >= 10) { R[15] -= 2; wr(R[15], vec, 2); } R[15] -= 4; wr(R[15], 0xfffffe, 4); R[15] -= 2; wr(R[15], 0x2700, 2); pc = v; while (pc != 0xfffffe) step(); if (R[15] != sp) fault(0, " an interrupt left something on the stack"); set_sr(sr); pc = back; }
 static void beam(void)                          /* 313 lines, 50 times a second; the picture begins at the 64th */
 {
     static bool busy; if (busy) return; busy = true;
@@ -377,7 +377,7 @@ static void beam(void)                          /* 313 lines, 50 times a second;
         if (++beam_line >= 313)
         {
             uint32_t q = rd(0x456, 4); uint16_t sr = get_sr(); uint32_t save[16], back = pc; bool x = fX, n = fN, zz = fZ, vv = fV, c = fC; memcpy(save, R, sizeof save);
-            beam_line = 0;
+            beam_line = 0; if (!fs_away) fs_clock(); { const char *k = getenv("EMU_CYCLES"); if (k) cycles_more += atoi(k) > 1 ? (uint32_t)atoi(k) : 4000; }          /* the system's own 200 Hz */
             for (int i = 0; i < 8; i++) { uint32_t f = rd(q + 4u * (unsigned)i, 4); if (!f) continue; set_sr(0x2400); subr(f); }
             set_sr(sr); memcpy(R, save, sizeof save); pc = back; fX = x; fN = n; fZ = zz; fV = vv; fC = c;
         }
@@ -436,6 +436,7 @@ int main(int argc, char **argv) {
     wr(0x5a0, 0x600, 4); wr(0x600, 0x5f435055, 4); wr(0x604, (uint32_t)cpu_model, 4); wr(0x608, 0x5f465055, 4); wr(0x60c, !has_fpu ? 0 : cpu_model == 40 ? 0x80000 : 0x60000, 4); { const char *c = getenv("EMU_SOUND"); snd_kind = c ? atoi(c) : 0; if (snd_kind) { wr(0x610, 0x5f534e44, 4); wr(0x614, snd_kind >= 2 ? 0x27 : 3, 4); if (dma_there()) { wr(0x618, 0x5f4d4348, 4); wr(0x61c, 0x10000, 4); wr(0x620, 0, 4); } else wr(0x618, 0, 4); if (snd_kind == 1 && !dma_there()) { io_rd = snd_rd; io_wr = snd_wr; } } else wr(0x610, 0, 4); } mem[0x4f2] = 0; gem_init(script); mint = getenv("EMU_MINT") != NULL; if (mint) { uint32_t j = 0x600; while (rd(j, 4)) j += 8; wr(j, 0x4d694e54, 4); wr(j + 4, 0x10c, 4); wr(j + 8, 0, 4); } lfn = getenv("EMU_LONG") != NULL;
     const char *prog = argv[i++]; char cmd[200] = ""; for (; i < argc; i++) { if (strlen(cmd) + strlen(argv[i]) > 124) break; if (*cmd) strcat(cmd, " "); strcat(cmd, argv[i]); }
     fs_init(); nat_init();
+    cycles_on = getenv("EMU_CYCLES") != NULL;
     if (getenv("EMU_PROF")) prof = calloc(0x200000, 4);
     int32_t rc = pexec(0, prog, cmd, 0); fflush(stdout); if (nth) printf("THREADS %d still run\n", nth); fs_done(); gem_done(); if (rc < 0) { fprintf(stderr, "can't run %s: error %d\n", prog, rc); return 97; } if (prof) { FILE *f = fopen(getenv("EMU_PROF"), "w"); for (uint32_t k = 0; k < 0x200000; k++) if (prof[k]) fprintf(f, "%x %u\n", k * 2, prof[k]); fclose(f); }
     if (getenv("EMU_AES")) { extern long aes_n[256]; long all = 0; for (int i = 0; i < 256; i++) { all += aes_n[i]; if (aes_n[i]) fprintf(stderr, "%d:%ld ", i, aes_n[i]); } fprintf(stderr, "= %ld AES calls\n", all); }

@@ -21,6 +21,7 @@ extern volatile unsigned char _full_buttons, _full_presses, _full_from, _full_st
 extern short _full_rgb[101];
 extern volatile short *_full_reg;
 extern long _full_hook(void), _full_unhook(void);
+extern void (*volatile _full_blank)(void);
 static int mouse;
 const char *full_name = "A program";
 static short old_colours[16], colours[16], rgb[16][3];
@@ -206,7 +207,7 @@ static int take(void)
     _full_old = (void *)Setexc(0x46, (void *)-1L);
     Setexc(0x102, _full_term);
     Setexc(0x46, _full_irq);
-    if (_full_count)
+    if (_full_count || _full_blank)
     {
         Supexec(_full_hook);
     }
@@ -790,7 +791,10 @@ int full_raster(int colour, const short *rgb, int n, int first, int step)
     _full_count = 0;
     if (n < 2)
     {
-        Supexec(_full_unhook);
+        if (!_full_blank)
+        {
+            Supexec(_full_unhook);
+        }
         return n == 0;
     }
     if (!is_open || full_where || screen_mode != FULL_LOW || n > 100 || first < 1 || step < 1 || first + (n - 2) * step > 199)
@@ -812,6 +816,15 @@ int full_raster(int colour, const short *rgb, int n, int first, int step)
     }
     _full_count = first + (n - 1) * step > 199 ? n - 1 : n;     /* and the first one again under it, if there is something under it */
     return 1;
+}
+int full_blank(void (*what)(void))
+{
+    _full_blank = what;
+    if (!what && !_full_count)
+    {
+        Supexec(_full_unhook);
+    }
+    return !what || is_open && (full_where || Supexec(_full_hook));
 }
 int full_next(void)
 {

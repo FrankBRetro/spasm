@@ -74,6 +74,6 @@ portform.c: _portform_own _portform_fsel _portform_evnt_multi
 rxsport.c: _rxs_open _rxs_close _rxs_name _rxs_available _rxs_set_result _rxs_defer _rxs_reply _rxs_message _rxs_message_later _rxs_pending _rxs_idle
 setjmp.s: _setjmp _longjmp
 full.s: __full_nap __full_irq __full_term __full_down __full_hits __full_sticks __full_old __full_oldterm _full_mouse_x _full_mouse_y __full_limit __full_where __full_buttons __full_presses __full_hook __full_unhook __full_count __full_rgb __full_reg __full_from __full_step __full_blit
-full.c: _full_open _full_close _full_page _full_page_number _full_show _full_colours _full_wait _full_was_away _full_down _full_hit _full_key _full_key_with _full_any _full_forget _full_stick _full_stick0 _full_keys _full_leave _full_where _full_threads _full_name _full_text _full_lazy _full_mouse _full_button _full_press _full_raster _full_next
+full.c: _full_open _full_close _full_page _full_page_number _full_show _full_colours _full_wait _full_was_away _full_down _full_hit _full_key _full_key_with _full_any _full_forget _full_stick _full_stick0 _full_keys _full_leave _full_where _full_threads _full_name _full_text _full_lazy _full_mouse _full_button _full_press _full_raster _full_blank _full_next
 blit.s: __blit_list __blit_count __blit_top __blit_cache __blit_super __blit_plain
 blit.c: _blit_sprite _blit_wipe _blit_run _blit_can _blit_use _blit_back

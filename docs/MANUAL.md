@@ -1263,6 +1263,7 @@ What makes a game a good neighbour, whichever way it goes:
 **A tool in full screen.** What a program with buttons of its own needs, as FTracker does:
 
 - `full_mouse(1)` after `full_open`: `full_mouse_x`, `full_mouse_y`, `full_button` and `full_press(MOUSE_LEFT, &x, &y)`. The pointer is the program's to draw.
+- `full_blank(routine)` calls a routine of yours in each vertical blank, 50 times a second, even while the program is busy or another thread computes. FTracker moves its pointer there. It interrupts the program anywhere, so set a flag while you draw, and let the routine do nothing then. No system calls and no blitter in it.
 - `full_key()` gives the keys one after the other, and `full_key_with` says what was held when each went down.
 - It need not draw everything again: draw one page, call `full_show` once, and go on drawing into that same page, only what has changed.
 - `full_raster(2, table, 20, 100, 3)` gives colour 2 twenty other shades from line 100 on, one for each 3 lines. Timer B counts the lines, and the handler holds a running blit for that moment. The first colour of the table is seen above and below; where a machine shows no such changes it is the only one, so choose one that looks right.

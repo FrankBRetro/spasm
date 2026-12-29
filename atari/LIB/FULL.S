@@ -120,7 +120,7 @@ __full_term:
 ; The timer counts lines (its event mode), so nothing is computed about where the beam is. In each blank __full_vbl begins again: it is in the
 ; system's list of such routines, so a workspace that is not shown has none of it. The new count is written while the timer runs, and is used
 ; from its next beginning on.
-	xdef	__full_vbl,__full_unhook,__full_slot,__full_rgb,__full_reg,__full_from,__full_step,__full_count,__full_blit
+	xdef	__full_blank,__full_vbl,__full_unhook,__full_slot,__full_rgb,__full_reg,__full_from,__full_step,__full_count,__full_blit
 __full_vbl:
 	move.l	a0,-(sp)
 	move.l	d0,-(sp)
@@ -136,7 +136,13 @@ __full_vbl:
 	move.b	__full_from,$fffffa21.w
 	move.b	#8,$fffffa1b.w
 	move.b	__full_step,$fffffa21.w
-.none:	move.l	(sp)+,d0
+.none:	move.l	__full_blank,d0		; the program's own
+	beq.s	.no
+	move.l	d0,a0
+	movem.l	d1-d7/a1-a6,-(sp)
+	jsr	(a0)
+	movem.l	(sp)+,d1-d7/a1-a6
+.no:	move.l	(sp)+,d0
 	move.l	(sp)+,a0
 	rts
 __full_line:
@@ -211,6 +217,7 @@ _full_mouse_y:	ds.w	1
 __full_limit:	ds.w	2		; the last place of each: they are here after the two above
 __full_where:	ds.w	2
 __full_slot:	ds.l	1
+__full_blank:	ds.l	1
 __full_reg:	ds.l	1
 next:		ds.l	1
 oldline:	ds.l	1
