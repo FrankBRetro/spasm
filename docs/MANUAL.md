@@ -1260,6 +1260,15 @@ What makes a game a good neighbour, whichever way it goes:
 - **Take no more than you need.** Meteors never enters supervisor mode, and only the keyboard is its own. `full_close` gives it back, and so does the end of the program, even with bombs.
 - **End when you are asked to**: `AP_TERM` in a window, 0 from `full_wait` in full screen.
 
+**A tool in full screen.** What a program with buttons of its own needs, as FTracker does:
+
+- `full_mouse(1)` after `full_open`: `full_mouse_x`, `full_mouse_y`, `full_button` and `full_press(MOUSE_LEFT, &x, &y)`. The pointer is the program's to draw.
+- `full_key()` gives the keys one after the other, and `full_key_with` says what was held when each went down.
+- It need not draw everything again: draw one page, call `full_show` once, and go on drawing into that same page, only what has changed.
+- `full_raster(2, table, 20, 100, 3)` gives colour 2 twenty other shades from line 100 on, one for each 3 lines. Timer B counts the lines, and the handler holds a running blit for that moment. The first colour of the table is seen above and below; where a machine shows no such changes it is the only one, so choose one that looks right.
+- `full_next()` shows the next workspace under SpriNT, for a gadget as the Amiga's screens have.
+- `full_lazy = 1`: with F10 `full_wait` waits for the user without waking up, and only the program's threads go on. A thread for sound that is made before `full_open` belongs to no workspace. SpriNT switches the DMA sound off when another workspace is shown: if bit 0 of $FFFF8901 is 0, begin again.
+
 **Threads and a screen of one's own** (`examples/quartet`). Under SpriNT, threads made after `full_open` belong to that screen. They share its time by their nice values, and must not be there when it
 changes hands for F9 and F10. The library calls `full_threads(0)` before that and `full_threads(1)` after it, if the program has set it: end them and make them again there. Threads made before
 `full_open` go on whatever is shown, on other processors, too; those look at `full_where` and rest while it is `FULL_ASLEEP`.

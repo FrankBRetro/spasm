@@ -369,6 +369,46 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
                 write(d, 'full', '20 key 43\n30 key C3\n60 key 44\n70 key C4\nidle key 39 B9\n')
                 out = self.script(d, 'expect Best so far\nkey Return\nexpect It sleeps.\nidle 20\nshot a.ppm\nclicktext Go back\nexpect It runs on.\nidle 20\nexpect It runs on.\nshot b.ppm\nclicktext End\nidle\nabsent It runs\nexpect Best so far\nkey ^Q\n', EMU_FULL='full', EMU_MULTI='1', **env)
                 self.assertRegex(out, r'FULL end: \d+ pictures, rez 1, keyboard free, screen back, colours back'); self.assertEqual(out.count('WORKSPACE 0'), 2 if 'EMU_SPRINT' in env else 0)
+    def test_full_tool(self):                   # the mouse, keys with what was held, a colour by Timer B, and the next workspace
+        d = tempfile.mkdtemp(dir=self.tmp) if hasattr(self, 'tmp') else tempfile.mkdtemp()
+        write(d, 't.c', '''#include <full.h>
+#include <gem.h>
+#include <tos.h>
+#include <stdio.h>
+short pal[16] = { 0, 0x37f, 0x700, 0x777 };
+int main(void)
+{
+    short v[20], *p, x, y;
+    int i, k, n = 0, keys = 0, with = 0, r;
+    char s[120];
+    appl_init();
+    if (!full_open(FULL_LOW)) return 1;
+    full_colours(pal);
+    full_mouse(1);
+    p = full_page();
+    for (i = 0; i < 200; i++) p[i * 80 + 41] = 0x0ff0;
+    full_show();
+    for (i = 0; i < 20; i++) v[i] = i < 8 ? 0x070 | i << 8 : 0x700 | (15 - i) << 4;
+    r = full_raster(2, v, 20, 60, 3);
+    while (full_wait())
+    {
+        while ((k = full_key()) != 0) { keys = keys * 100 + k; with = with * 10 + full_key_with; }
+        if (full_press(MOUSE_LEFT, &x, &y) && ++n == 2) full_next();
+    }
+    full_close();
+    sprintf(s, "raster %d, %d clicks, the last at %d %d, now %d %d, keys %d with %d\\r\\n", r, n, x, y, full_mouse_x, full_mouse_y, keys, with);
+    Cconws(s);
+    appl_exit();
+    return 0;
+}
+''')
+        lib = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'lib')
+        for c in ([SPCC, '-quiet', '-L' + lib, '-o', 't.s', 't.c'], [SPASM, '-quiet', '-Ftos', '-o', 'T.PRG', 't.s']): r = run(c, d); self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1'))
+        write(d, 'script', '\n'); write(d, 'full', 'clock 1\nT50 key F8 10 F0\nT60 key FA 00 00\nT62 key F8 00 00\nT70 shot a.ppm\nT80 key FA 00 00 F8 05 05\nT900 key 2A 1E 9E AA\nT910 key 1D 10 90 9D\nT950 key 01 81\n')
+        r = run([EMU, '-max', '200', '-gem', 'script', 'T.PRG'], d, EMU_FULL='full', EMU_MULTI='1', EMU_MINT='1', EMU_SPRINT='1', EMU_THREADS='100', EMU_AWAY='1000'); out = r.stdout.decode('latin-1')
+        self.assertEqual(r.returncode, 0, out); self.assertIn('WORKSPACE back', out); self.assertIn('raster 1, 2 clicks, the last at 176 84', out); self.assertRegex(out, r'keys 30421629 with 1122')
+        with open(os.path.join(d, 'a.ppm'), 'rb') as f: p = f.read()[-192000:]
+        line = [tuple(p[(y * 320 + 166) * 3:][:3]) for y in range(200)]; self.assertEqual(line[0], line[59]); self.assertEqual(line[0], line[199]); self.assertEqual(len(set(line[58:120])), 19)
     def test_balloons(self):                    # examples/balloons: sprites over a background, with the blitter and with the processor; sleeping, and going on unseen
         d = self.built('../../examples/balloons', 'BALLOONS.PRJ'); shots = {}
         for env in {}, {'EMU_BLIT': '1'}, {'EMU_BLIT': '1', 'EMU_MINT': '1', 'EMU_SPRINT': '1', 'EMU_CPU': '68030'}:

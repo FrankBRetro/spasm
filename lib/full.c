@@ -15,6 +15,13 @@ static int is_open, sprint, naps, away, quit, page, old_rez, old_code, falcon, v
 static short key_end = KEY_ESC, key_sleep = KEY_F9, key_behind = KEY_F10;
 volatile int full_where;
 void (*full_threads)(int on);
+int full_lazy;
+extern volatile short _full_limit[2], _full_where[2], _full_count;
+extern volatile unsigned char _full_buttons, _full_presses, _full_from, _full_step, _full_blit;
+extern short _full_rgb[101];
+extern volatile short *_full_reg;
+extern long _full_hook(void), _full_unhook(void);
+static int mouse;
 const char *full_name = "A program";
 static short old_colours[16], colours[16], rgb[16][3];
 static void *memory, *old_log, *old_phys, *old_signal;
@@ -177,8 +184,9 @@ static int take(void)
     }
     naps = nap(100) != -32;                     /* the key or button that started it goes up, and the system still sees that */
     old_signal = (void *)Psignal(15, end_please);
-    Bconout(4, 0x12);                           /* no mouse... */
+    Bconout(4, mouse ? 0x08 : 0x12);            /* a mouse, or none... */
     Bconout(4, 0x14);                           /* ...but joysticks */
+    _full_buttons = _full_presses = 0;
     memset((void *)_full_down, 0, 128);
     _full_sticks[0] = _full_sticks[1] = 0;
     full_forget();
@@ -186,6 +194,10 @@ static int take(void)
     _full_old = (void *)Setexc(0x46, (void *)-1L);
     Setexc(0x102, _full_term);
     Setexc(0x46, _full_irq);
+    if (_full_count)
+    {
+        Supexec(_full_hook);
+    }
     next = Supexec(counter);
     full_where = FULL_SHOWN;
     return 1;
@@ -211,7 +223,7 @@ int full_open(int mode)
     seen = pages;
     page = 1;
     screen_mode = mode;
-    coloured = quit = away = wish = 0;
+    coloured = quit = away = wish = mouse = _full_count = 0;
     if (!take())
     {
         Mfree(memory);
@@ -246,6 +258,7 @@ static void give(void)                          /* the screen and the keyboard a
     {
         pause_();
     }
+    Supexec(_full_unhook);
     Setexc(0x46, _full_old);
     Setexc(0x102, _full_oldterm);
     _full_old = NULL;
@@ -373,11 +386,11 @@ static void draw_small(const GRECT *part)
     graf_mouse(M_ON, NULL);
     wind_update(END_UPDATE);
 }
-/* the desktop's events for so many ms. BACK: the user wants to come back; END: it is to end; 0: neither */
+/* the desktop's events for so many ms, or without an end if that is -1. BACK: the user wants to come back; END: it is to end; 0: neither */
 static int aside(int ms)
 {
     short m[8], x, y, b, k, key, n;
-    int e = evnt_multi(MU_MESAG | MU_BUTTON | MU_KEYBD | MU_TIMER, 1, 1, 1, 0, NULL, 0, NULL, m, ms, &x, &y, &b, &k, &key, &n);
+    int e = evnt_multi(MU_MESAG | MU_BUTTON | MU_KEYBD | (ms < 0 ? 0 : MU_TIMER), 1, 1, 1, 0, NULL, 0, NULL, m, ms, &x, &y, &b, &k, &key, &n);
     if (e & MU_MESAG)
     {
         if (m[0] == AP_TERM)
@@ -474,9 +487,9 @@ static void leave(int how)
         come_back();
         return;
     }
-    while (how == FULL_ASLEEP && full_where == how && !quit)
+    while ((how == FULL_ASLEEP || full_lazy) && full_where == how && !quit)
     {
-        r = aside(200);
+        r = aside(-1);
         quit |= r == END;
         if (r == BACK)
         {
@@ -627,6 +640,29 @@ int full_hit(int key)
     return r;
 }
 
+int full_key_with;
+int full_key(void)
+{
+    const volatile long *p = (const volatile long *)_full_hits;
+    int i, k;
+    for (i = 0; i < 128; i += 4)                /* four at once: most of the time there is none */
+    {
+        if (*p++)
+        {
+            for (k = i; k < i + 4; k++)
+            {
+                if (k && _full_hits[k])
+                {
+                    full_key_with = _full_hits[k] >> 1;
+                    _full_hits[k] = 0;
+                    return k;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
 void full_forget(void)
 {
     memset((void *)_full_hits, 0, 128);
@@ -692,4 +728,93 @@ void full_text(short *to, int column, int y, const char *s, int front, int back)
             }
         }
     }
+}
+
+/* ---- the mouse, a colour that changes from line to line, and the next workspace ---- */
+
+void full_mouse(int on)
+{
+    if (is_open)
+    {
+        mouse = on;
+        _full_limit[0] = screen_mode ? 639 : 319;
+        _full_limit[1] = screen_mode == FULL_HIGH ? 399 : 199;
+        full_mouse_x = (_full_limit[0] + 1) / 2;
+        full_mouse_y = (_full_limit[1] + 1) / 2;
+        Bconout(4, on ? 0x08 : 0x12);
+        Bconout(4, 0x14);
+    }
+}
+int full_button(int which)
+{
+    return (_full_buttons & which) != 0;
+}
+int full_press(int which, short *x, short *y)
+{
+    if (!(_full_presses & which))
+    {
+        return 0;
+    }
+    _full_presses &= ~which;
+    *x = _full_where[0];
+    *y = _full_where[1];
+    return 1;
+}
+static long has_blitter(void)
+{
+    const long *p = *(const long **)0x5a0;
+    while (p && *p)
+    {
+        if (*p == 0x5f4d4348)                   /* _MCH: the STE and the Falcon have one, the TT has none */
+        {
+            return p[1] >> 16 == 1 || p[1] >> 16 == 3;
+        }
+        p += 2;
+    }
+    return 0;
+}
+int full_raster(int colour, const short *rgb, int n, int first, int step)
+{
+    int i;
+    _full_count = 0;
+    if (n < 2)
+    {
+        Supexec(_full_unhook);
+        return n == 0;
+    }
+    if (!is_open || full_where || screen_mode != FULL_LOW || n > 100 || first < 1 || step < 1 || first + (n - 2) * step > 199)
+    {
+        return 0;
+    }
+    for (i = 0; i < n; i++)                     /* the STE's lowest bit is its highest one */
+    {
+        _full_rgb[i] = rgb[i];
+    }
+    _full_rgb[n] = rgb[0];
+    _full_reg = (volatile short *)0xffff8240L + colour;
+    _full_from = first;
+    _full_step = step;
+    _full_blit = (Blitmode(-1) & 2) && Supexec(has_blitter);
+    if (!Supexec(_full_hook))
+    {
+        return 0;
+    }
+    _full_count = first + (n - 1) * step > 199 ? n - 1 : n;     /* and the first one again under it, if there is something under it */
+    return 1;
+}
+int full_next(void)
+{
+    enum { SHOW = 1 };
+    short n, own, shown;
+    int i, r = 0, w = -1;
+    if (!is_open || full_where || !sprint || !appl_getinfo(0x5753, &n, &own, &shown, NULL) || n < 2)
+    {
+        return 0;
+    }
+    for (i = 1; i < 20 && !r; i++)              /* their numbers may have gaps */
+    {
+        w = (own - 1 + i) % 20 + 1;
+        r = w != own && shel_write(WORKSPACE, SHOW, w, "", "") > 0;
+    }
+    return r;
 }

@@ -18,44 +18,85 @@ __full_nap:
 	dc.b	"XBRASPID"
 __full_old:	dc.l	0
 __full_irq:
-	movem.l	d0/a0,-(sp)
+	movem.l	d0-d1/a0,-(sp)
 .again:	btst	#7,$fffffc00.w
 	beq	.midi
 	moveq	#0,d0
 	move.b	$fffffc02.w,d0
 	tst.b	left
-	beq.s	.first
+	beq	.first
 	subq.b	#1,left			; the rest of a packet
 	tst.b	stick
-	bmi.s	.midi
+	bmi.s	.moved
 	lea	__full_sticks,a0
 	tst.b	stick
 	beq.s	.port0
 	addq.l	#1,a0
 .port0:	move.b	d0,(a0)
-	bra.s	.midi
+	bra	.midi
+; the mouse: first x, then y. It stays on the screen
+.moved:	tst.b	mouse
+	beq	.midi
+	ext.w	d0
+	lea	_full_mouse_x,a0
+	tst.b	left
+	bne.s	.x
+	addq.l	#2,a0
+	sf	mouse
+.x:	add.w	(a0),d0
+	bpl.s	.low
+	moveq	#0,d0
+.low:	cmp.w	4(a0),d0
+	ble.s	.high
+	move.w	4(a0),d0
+.high:	move.w	d0,(a0)
+	bra	.midi
 .first:	cmp.w	#$f6,d0
-	bcc.s	.packet
+	bcc	.packet
 	lea	__full_down,a0
 	bclr	#7,d0
 	seq	(a0,d0.w)
-	bne.s	.midi
-	lea	__full_hits,a0
-	st	(a0,d0.w)
-	bra.s	.midi
+	bne	.midi
+	moveq	#1,d1				; and what was held with it: 2 Shift, 4 Control, 8 Alternate
+	tst.b	42(a0)
+	bne.s	.shift
+	tst.b	54(a0)
+	beq.s	.plain
+.shift:	addq.w	#2,d1
+.plain:	tst.b	29(a0)
+	beq.s	.noctrl
+	addq.w	#4,d1
+.noctrl:
+	tst.b	56(a0)
+	beq.s	.noalt
+	addq.w	#8,d1
+.noalt:	lea	__full_hits,a0
+	move.b	d1,(a0,d0.w)
+	bra	.midi
 .packet:
 	lea	lengths(pc),a0
 	sub.w	#$f6,d0
 	move.b	(a0,d0.w),left
 	subq.w	#8,d0			; $fe and $ff: the joysticks. Others have a bit 7 here
 	move.b	d0,stick
+	addq.w	#6,d0			; $f8 to $fb: the mouse, with its buttons
+	cmp.w	#3,d0
+	bhi	.midi
+	st	mouse
+	move.b	__full_buttons,d1
+	move.b	d0,__full_buttons
+	not.b	d1
+	and.b	d0,d1			; those that were up before
+	beq	.midi
+	or.b	d1,__full_presses
+	move.l	_full_mouse_x,__full_where	; both: where it was then
 .midi:	btst	#7,$fffffc04.w
 	beq.s	.more
 	move.b	$fffffc06.w,d0		; or it would ask for ever
 .more:	btst	#4,$fffffa01.w
 	beq	.again
 	move.b	#$bf,$fffffa11.w
-	movem.l	(sp)+,d0/a0
+	movem.l	(sp)+,d0-d1/a0
 	rte
 lengths:
 	dc.b	7,5,2,2,2,2,6,2,1,1	; what follows $f6 to $ff
@@ -69,12 +110,120 @@ __full_term:
 	beq.s	.done
 	move.l	d0,$118.w
 	clr.l	__full_old
-.done:	move.l	__full_oldterm,d0
+.done:	bsr	__full_unhook
+	move.l	__full_oldterm,d0
 	beq.s	.end
 	move.l	d0,-(sp)
 .end:	rts
 
+; ---- a colour that changes on the way down the screen ----
+; The timer counts lines (its event mode), so nothing is computed about where the beam is. In each blank __full_vbl begins again: it is in the
+; system's list of such routines, so a workspace that is not shown has none of it. The new count is written while the timer runs, and is used
+; from its next beginning on.
+	xdef	__full_vbl,__full_unhook,__full_slot,__full_rgb,__full_reg,__full_from,__full_step,__full_count,__full_blit
+__full_vbl:
+	move.l	a0,-(sp)
+	move.l	d0,-(sp)
+	clr.b	$fffffa1b.w
+	move.w	__full_count,d0
+	beq.s	.none
+	move.w	d0,count
+	lea	__full_rgb,a0
+	move.w	(a0)+,d0
+	move.l	a0,next
+	move.l	__full_reg,a0
+	move.w	d0,(a0)
+	move.b	__full_from,$fffffa21.w
+	move.b	#8,$fffffa1b.w
+	move.b	__full_step,$fffffa21.w
+.none:	move.l	(sp)+,d0
+	move.l	(sp)+,a0
+	rts
+__full_line:
+	move.l	a0,-(sp)
+	move.l	a1,-(sp)
+	move.l	d0,-(sp)
+	tst.b	__full_blit		; somebody else's blit holds us up: it has to wait
+	beq.s	.free
+	move.b	$ffff8a3c.w,d0
+	bclr	#7,$ffff8a3c.w
+.free:	move.l	next,a0
+	move.l	__full_reg,a1
+	move.w	(a0)+,(a1)
+	move.l	a0,next
+	subq.w	#1,count
+	bne.s	.more
+	clr.b	$fffffa1b.w
+.more:	tst.b	__full_blit
+	beq.s	.out
+	tst.b	d0
+	bpl.s	.out
+	move.b	d0,$ffff8a3c.w
+.out:	move.b	#$fe,$fffffa0f.w
+	move.l	(sp)+,d0
+	move.l	(sp)+,a1
+	move.l	(sp)+,a0
+	rte
+	xdef	__full_hook
+__full_hook:				; in supervisor mode. d0: 0, there is no place in the list
+	tst.l	__full_slot
+	bne.s	.yes
+	move.l	$456.w,a0
+	move.w	$454.w,d0
+	bra.s	.next
+.look:	tst.l	(a0)+
+	beq.s	.this
+.next:	dbra	d0,.look
+	moveq	#0,d0
+	rts
+.this:	subq.l	#4,a0
+	move.w	sr,-(sp)
+	or.w	#$700,sr
+	clr.b	$fffffa1b.w
+	move.l	$120.w,oldline
+	move.l	#__full_line,$120.w
+	bset	#0,$fffffa07.w
+	bset	#0,$fffffa13.w
+	move.l	a0,__full_slot
+	move.l	#__full_vbl,(a0)
+	move.w	(sp)+,sr
+.yes:	moveq	#1,d0
+	rts
+__full_unhook:
+	move.l	__full_slot,d0
+	beq.s	.no
+	move.l	d0,a0
+	move.w	sr,-(sp)
+	or.w	#$700,sr
+	clr.b	$fffffa1b.w
+	bclr	#0,$fffffa07.w
+	bclr	#0,$fffffa13.w
+	clr.l	(a0)
+	move.l	oldline,$120.w
+	clr.l	__full_slot
+	move.w	(sp)+,sr
+.no:	rts
+
 	section	bss
+	xdef	_full_mouse_x,_full_mouse_y,__full_limit,__full_buttons,__full_presses,__full_where
+_full_mouse_x:	ds.w	1
+_full_mouse_y:	ds.w	1
+__full_limit:	ds.w	2		; the last place of each: they are here after the two above
+__full_where:	ds.w	2
+__full_slot:	ds.l	1
+__full_reg:	ds.l	1
+next:		ds.l	1
+oldline:	ds.l	1
+__full_count:	ds.w	1		; how many changes, without the first colour
+count:		ds.w	1
+__full_rgb:	ds.w	101
+__full_from:	ds.b	1
+__full_step:	ds.b	1
+__full_blit:	ds.b	1
+__full_buttons:	ds.b	1
+__full_presses:	ds.b	1
+mouse:		ds.b	1
+	even
 __full_down:	ds.b	128
 __full_hits:	ds.b	128
 __full_sticks:	ds.b	2
