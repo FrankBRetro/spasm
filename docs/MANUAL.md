@@ -1302,6 +1302,8 @@ blit_run(list, n);
 
 Over a background (`examples/balloons`) it is `blit_back(list, n, page, background, x, y, 16, 16)` instead of `blit_wipe`: it fetches the piece from another page of 32000 bytes that has nothing else.
 That page has to be in ST memory (`Mxalloc(32000, 0)`), or the processor does it. Key B in the example changes between the two, and + and - change how many balloons there are.
+`blit_fill(list, n, page, x, y, width, lines, colour)` is a rectangle of any width up to the page's, for bars and graphs; the colour is 0 to 15, as the bits are in the screen's memory (not a pen of the VDI).
+Without `FULL.H` the page can be 160 bytes a line of ST memory of your own, that `vro_cpyfm` then copies into a window on a screen of 16 colours.
 `full_text` writes capital letters and digits into a page, for a score or a line of help.
 
 A program should not touch the blitter's registers itself: the VDI and other programs use it, too, and nothing in the system keeps two of them apart. `blit_run` does.

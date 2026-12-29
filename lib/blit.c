@@ -49,7 +49,7 @@ static void add(BLIT *b, short *page, int x, int y, const short *picture, int wi
     b->lines = lines;
     b->shift = x & 15;
     b->kind = width > 16;
-    b->unused = 0;
+    b->width = 0;
 }
 
 int blit_sprite(BLIT *list, int n, short *page, int x, int y, const short *picture, int width, int lines)
@@ -68,6 +68,14 @@ int blit_back(BLIT *list, int n, short *page, const short *background, int x, in
 {
     add(&list[n], page, x, y, background + y * 80 + (x >> 4 << 2), width, lines);
     list[n].kind |= 2;
+    return n + 1;
+}
+
+int blit_fill(BLIT *list, int n, short *page, int x, int y, int width, int lines, int colour)
+{
+    add(&list[n], page, x, y, NULL, 0, width > 0 ? lines : 0);
+    list[n].kind = 4 | colour << 4;
+    list[n].width = width;
     return n + 1;
 }
 

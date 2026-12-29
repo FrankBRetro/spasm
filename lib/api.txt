@@ -203,6 +203,7 @@ int full_stick0(void);|The joystick in the mouse's port.|=the same
 int blit_sprite(BLIT *list, int n, short *page, int x, int y, const short *picture, int width, int lines);|Adds a sprite to a list. x + width must stay within 320.|picture=for each line the mask and four planes: 5 words, or 10|=n + 1
 int blit_wipe(BLIT *list, int n, short *page, int x, int y, int width, int lines);|Adds the wiping of a place where a sprite was.|=n + 1
 int blit_back(BLIT *list, int n, short *page, const short *background, int x, int y, int width, int lines);|Puts a piece of the background back where a sprite was: from another page that has nothing else.|background=that page, 32000 bytes|=n + 1
+int blit_fill(BLIT *list, int n, short *page, int x, int y, int width, int lines, int colour);|Adds a rectangle in one colour.|width=1 to 320 dots|colour=0 to 15, as the bits are in the screen's memory|=n + 1
 void blit_run(const BLIT *list, int n);|Does the whole list, with the blitter if there is one.
 int blit_can(void);|Is the blitter used?|=1 if so
 void blit_use(int on);|Switches to the processor, or back.|on=0 the processor, 1 the blitter if there is one
