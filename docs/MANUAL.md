@@ -537,12 +537,15 @@ A form is a window, a dialog, a document or a [background](#backgrounds-icons-an
 - **Modal**: while it is open, the program's other windows can be moved and scrolled, but nothing in them answers. Without it, it is a window beside the others.
 - **Window**: which parts it has. The designer draws them around the form.
   - *Title bar*, *Close box*, *Full box*, *Icon box*.
-  - *Can be sized*: the user can change its size, but never make it smaller than you drew it.
+  - *Can be sized*: the user can change its size, but never make it smaller than you drew it. On a screen that is
+    too small for the form (ST low), what goes with the edges (*Across*, *Down*) gets smaller, as long as all of it still has room.
   - *Scrolls down*, *Scrolls across*: scroll bars. Then the window can also be smaller than the form, and a form that is bigger than the screen
     can be used. The cursor keys scroll if there is no text field, and the Tab key brings the next field into view.
 - **Tool**: a small window with tools beside the others. It answers to the first click without coming to the front, if the system
   can do that, as MultiTOS can.
 - **Open**, **Close**, **Key**, **Done**: routines for the whole form. *Done* is called after it has closed.
+  What *Open* changes, and what your program changes right after `form_show`, is drawn once, with the rest of the window. Only if that
+  takes longer than three seconds is it drawn meanwhile.
 
 *Project > Events* has more for windows and documents. They come however it happened: by the mouse, by the system or by your program.
 

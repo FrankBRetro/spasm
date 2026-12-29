@@ -106,6 +106,7 @@ static void more_room(CONTROL *c, int *dx, int *dw, int *dy, int *dh) {
 /* where an object is, in pixels, in a window that is bigger than the form was drawn */
 static void spot(CONTROL *c, int *x, int *y, int *w, int *h) {
     int dx = 0, dw = 0, dy = 0, dh = 0; if (c->form->ex || c->form->ey) more_room(c, &dx, &dw, &dy, &dh); *x = sx(c->x) + dx; *y = sy(c->y) + dy; *w = sx(c->w) + dw; *h = sy(c->h) + dh;
+    if ((c->type == CT_COMBO || c->type == CT_SPIN) && *h < app_ch + 2 && c->h >= 16) { *y -= (app_ch + 2 - *h) / 2; *h = app_ch + 2; }          /* with 8 lines for 16 its frame would lie on the letters */
 }
 static void slot(FORM *f, TEDINFO *e, int k) { if (k > 78) k = 78; if (k < e->te_txtlen - 1) k = e->te_txtlen - 1; e->te_ptmplt = f->tmpl + 80 - k; e->te_tmplen = k + 1; }        /* the line under a text to edit */
 static void put_there(CONTROL *c) {             /* the tree is as spot says */
@@ -117,8 +118,22 @@ static void put_there(CONTROL *c) {             /* the tree is as spot says */
     case CT_COMBO: if (c->max) { o[1].ob_width = w - 2 * app_cw - 2; o[1].ob_height = h; slot(f, (TEDINFO *)o[1].ob_spec, w / app_cw - 3); } break;
     }
 }
+/* On a screen that is smaller than the form (ST low), a form that can be sized gets smaller than it was drawn: what goes with the
+ * edges gives way. By how much at most, as a negative number; 0: not at all */
+static int squeeze(FORM *f, int down) {
+    int i, k, most = down ? sy(f->h) + 3 * app_ch + 10 > desk.h : sx(f->w) + 2 * app_cw + 6 > desk.w; if (!f->sizable || f->doc || !most) return 0; most = down ? -sy(f->h) : -sx(f->w);
+    for (i = 0; i < f->n; i++) {
+        CONTROL *c = &f->ctl[i], *d; int l = c->layout, how = down ? (l & 12) >> 2 : l & 3, at = down ? sy(c->y) : sx(c->x), size = down ? sy(c->h) : sx(c->w), room = 0; if (away(c)) continue;
+        if (around_it(c) || how == AT_CENTRE || l & (down ? SHARE_DOWN : SHARE_ACROSS)) return 0;
+        if (how == 0) room = at + size - (down ? sy(f->h) : sx(f->w));
+        else if (how == WIDER) { room = down ? 4 * app_ch : c->type == CT_LABEL || c->type == CT_EDIT ? 8 * app_cw : 20 * app_cw; if (down && c->type == CT_DATE) room = 14 * app_ch; room -= size; }
+        else { room = -at; for (k = 0; k < f->n; k++) { d = &f->ctl[k]; if (d == c || away(d) || (down ? (d->layout & 12) : (d->layout & 3))) continue; if (down ? c->x < d->x + d->w && d->x < c->x + c->w && d->y < c->y : c->y < d->y + d->h && d->y < c->y + c->h && d->x < c->x) { int q = (down ? sy(d->y + d->h) : sx(d->x + d->w)) - at; if (q > room) room = q; } } }
+        if (room > most) most = room; if (most >= 0) return 0;
+    }
+    return most;
+}
 void _form_layout(FORM *f, int ex, int ey) {
-    int i; if (!f->tree) return; f->ex = ex > 0 ? ex : 0; f->ey = ey > 0 ? ey : 0; f->tree->ob_width = sx(f->w) + f->ex; if (!f->doc) f->tree->ob_height = sy(f->h) + f->ey; for (i = 0; i < f->n; i++) put_there(&f->ctl[i]);
+    int i, lx, ly; if (!f->tree) return; lx = ex < 0 ? squeeze(f, 0) : 0; ly = ey < 0 ? squeeze(f, 1) : 0; f->ex = ex > lx ? ex : lx; f->ey = ey > ly ? ey : ly; f->tree->ob_width = sx(f->w) + f->ex; if (!f->doc) f->tree->ob_height = sy(f->h) + f->ey; for (i = 0; i < f->n; i++) put_there(&f->ctl[i]);
 }
 static int state_of(CONTROL *c) { int s = c->flags & CF_DISABLED ? OS_DISABLED : 0; if (c->value && c->type == CT_RADIO) s |= OS_SELECTED; return s; }
 static int build(FORM *f) {
@@ -299,9 +314,21 @@ static void cursor(FORM *f, int on) {           /* the edit field's cursor: only
 }
 int _form_away(CONTROL *c) { return away(c); }
 static int by_cursor(FORM *f, const GRECT *area) { GRECT e; short x, y; if (!f->tree) return 1; objc_offset(f->tree, f->edit, &x, &y); e.x = x - 8; e.y = y - 8; e.w = f->tree[f->edit].ob_width + 16; e.h = f->tree[f->edit].ob_height + 16; return rc_intersect(area, &e); }
+/* A window that has just been opened is empty until its WM_REDRAW comes. What a program changes before that (its open
+ * handler, the rest of its start) is not painted: it would be seen in pieces, and painted again right after. Only a program
+ * that works for more than three seconds without looking at its events gets its window painted meanwhile. */
+#define HUSHED 6
+static long hush_ticks(void) { return *(volatile long *)0x4ba; }
+static struct { FORM *f; long since; } hush[HUSHED];
+static int hush_off(FORM *f);
+static void hush_on(FORM *f) { int i; GRECT r, w; hush_off(f); for (i = 0; i < HUSHED && hush[i].f; i++) ; if (i == HUSHED) return; hush[i].f = f; hush[i].since = Supexec(hush_ticks);
+    if (f->tree->ob_height) { wind_update(BEG_UPDATE); graf_mouse(M_OFF, NULL); wind_rect(f->win, WF_WORKXYWH, &w); wind_rect(f->win, WF_FIRSTXYWH, &r); while (r.w && r.h) { if (rc_intersect(&desk, &r) && rc_intersect(&w, &r)) { vs_clip(app_vdi, 1, &r); vswr_mode(app_vdi, 1); vsf_interior(app_vdi, theme_hook != NULL); vsf_color(app_vdi, app_face); vr_recfl(app_vdi, &r); vs_clip(app_vdi, 0, &r); } wind_rect(f->win, WF_NEXTXYWH, &r); } vsf_color(app_vdi, 1); graf_mouse(M_ON, NULL); wind_update(END_UPDATE); }
+}
+static int hush_off(FORM *f) { int i; for (i = 0; i < HUSHED; i++) if (hush[i].f == f) { hush[i].f = NULL; return 1; } return 0; }
+static int hushed(FORM *f) { int i; for (i = 0; i < HUSHED; i++) if (hush[i].f == f) { if (Supexec(hush_ticks) - hush[i].since < 600) return 1; hush[i].f = NULL; form_redraw(f); return 1; } return 0; }
 void _form_paint(FORM *f, const GRECT *area) {
     GRECT r, w, o; int i, on = cursor_on && f->edit && by_cursor(f, area) && is_top(f);
-    if (!f->win || !f->tree) return;
+    if (!f->win || !f->tree || hushed(f)) return;
     wind_update(BEG_UPDATE); graf_mouse(M_OFF, NULL); if (on) cursor(f, 0);
     wind_rect(f->win, WF_WORKXYWH, &w); wind_rect(f->win, WF_FIRSTXYWH, &r);
     while (r.w && r.h) {
@@ -404,6 +431,8 @@ void form_scroll(FORM *f, int x, int y) { if (!f->win || f->iconified || !SCROLL
 static void into_view(FORM *f, CONTROL *c) { GRECT r, q; int x = f->scroll_x, y = f->scroll_y; if (!f->win || !SCROLLS(f) || f->iconified) return; wind_rect(f->win, WF_WORKXYWH, &r); ctl_rect(c, &q); q.x -= 8; q.y -= 8; q.w += 16; q.h += 16; if (q.x + q.w > r.x + r.w) x += q.x + q.w - r.x - r.w; if (q.x < r.x) x -= r.x - q.x; if (q.y + q.h > r.y + r.h) y += q.y + q.h - r.y - r.h; if (q.y < r.y) y -= r.y - q.y; form_scroll(f, x, y); }
 /* after the window has got another size */
 static void sized(FORM *f) { GRECT r; if ((!f->sizable && !SCROLLS(f)) || f->doc) return; wind_rect(f->win, WF_WORKXYWH, &r); _form_layout(f, r.w - sx(f->w), r.h - sy(f->h)); if (SCROLLS(f)) scroll_to(f, f->scroll_x, f->scroll_y); }
+/* what the window's edges take of the screen */
+static void wind_calc_room(int kind, short *across, short *down) { GRECT r = { 0, 0, 100, 100 }, o; wind_calc(WC_BORDER, kind, &r, &o); *across = o.w - 100; *down = o.h - 100; }
 int form_show(FORM *f) {
     GRECT r, o; int kind = parts(f);
     if (f->win) { wind_set(f->win, WF_TOP, f->win, 0, 0, 0); return 1; }
@@ -412,11 +441,11 @@ int form_show(FORM *f) {
     if (f->block && !f->modal) return form_modal(f);
     if (!build(f)) return 0;
     if (!f->doc && !SCROLLS(f) && !barred(f) && (!(f->parts & WP_SET) || f->parts & WP_TITLE)) {         /* bigger than the screen, as many are in ST low: it can be scrolled */
-        int right = f->tree->ob_height + app_ch + 6 > desk.h, below = f->tree->ob_width + 4 > desk.w; if (right || below) f->parts = WP_SET | WP_TITLE | (f->modal ? 0 : WP_CLOSE) | (f->sizable ? WP_FULL | WP_SIZE : 0) | (right ? WP_RIGHT : 0) | (below ? WP_BOTTOM : 0); kind = parts(f);
+        int right = f->tree->ob_height + app_ch + 6 > desk.h, below = f->tree->ob_width + 4 > desk.w; { short side = 0, bars = 0, m; wind_calc_room(kind, &side, &bars); m = below && f->tree->ob_width + squeeze(f, 0) + side <= desk.w; if (m) below = 0; if (right && f->tree->ob_height + squeeze(f, 1) + bars <= desk.h) right = 0; } if (right || below) f->parts = WP_SET | WP_TITLE | (f->modal ? 0 : WP_CLOSE) | (f->sizable ? WP_FULL | WP_SIZE : 0) | (right ? WP_RIGHT : 0) | (below ? WP_BOTTOM : 0); kind = parts(f);
     }
     r.w = f->tree->ob_width; r.h = f->doc ? sy(f->h) : f->tree->ob_height; { int k = f->kind == FK_DIALOG ? 0 : nforms; r.x = desk.x + (desk.w - r.w) / 2 + k * 2 * app_cw; r.y = desk.y + (desk.h - r.h) / 2 + k * app_ch; }
     wind_calc(WC_BORDER, kind, &r, &o); if (o.y < desk.y) o.y = desk.y; if (o.x < desk.x) o.x = desk.x; if (f->doc || SCROLLS(f)) { if (o.x + o.w > desk.x + desk.w) o.x = desk.x; if (o.w > desk.w) o.w = desk.w; if (o.y + o.h > desk.y + desk.h) o.y = desk.y; if (o.h > desk.h) o.h = desk.h; }
-    else { if (o.x + o.w > desk.x + desk.w) o.x = o.w < desk.w ? desk.x + desk.w - o.w : desk.x; if (o.y + o.h > desk.y + desk.h) o.y = o.h < desk.h ? desk.y + desk.h - o.h : desk.y; }        /* all of it on the screen */
+    else { if (f->sizable) { if (o.w > desk.w) o.w = desk.w; if (o.h > desk.h) o.h = desk.h; } if (o.x + o.w > desk.x + desk.w) o.x = o.w < desk.w ? desk.x + desk.w - o.w : desk.x; if (o.y + o.h > desk.y + desk.h) o.y = o.h < desk.h ? desk.y + desk.h - o.h : desk.y; }        /* all of it on the screen */
     if (f->kind != FK_DIALOG) nforms = (nforms + 1) % 5;
     if (f->was == 2) { o.x = f->left; o.y = f->top; if (f->wide > 0 && (f->doc || f->sizable)) { o.w = f->wide; o.h = f->high; } if (o.x < desk.x) o.x = desk.x; if (o.y < desk.y) o.y = desk.y; if (o.x > desk.x + desk.w - 16) o.x = desk.x + desk.w - 16; if (o.y > desk.y + desk.h - 16) o.y = desk.y + desk.h - 16; }        /* form_place has been told */
     if (f->remember && place_hook) place_hook(f, &o, 1);
@@ -424,12 +453,12 @@ int form_show(FORM *f) {
     f->win = wind_create(kind, f->doc || f->sizable || SCROLLS(f) ? &desk : &o); if (f->win < 0) { f->win = 0; app_alert(1, "[3][There are no more windows.|Please close one that you|do not need.][OK]"); return 0; }
     if (theme_hook) theme_hook(TH_WINDOW, f, NULL); if (glass_hook) glass_hook(GL_WINDOW, f); wind_str(f->win, WF_NAME, f->title); f->iconified = 0; f->result = 0; f->wide = f->high = f->in_front = f->was = f->scroll_x = f->scroll_y = 0; { EACH(g) if (g->win && g != f && g->tree) cursor(g, 0); }
     if (!f->edit) pages(f); if (f->edit) f->idx = strlen(((TEDINFO *)f->tree[f->edit].ob_spec)->te_ptext);
-    f->fulled = 0; if (f->tool) wind_set(f->win, WF_BEVENT, 1, 0, 0, 0); wind_open(f->win, &o); sized(f); place(f); if (f->doc) doc_hook(DOC_OPENED, f, NULL); if (f->open) f->open(f, NULL); cursor(f, 1); return 1;
+    f->fulled = 0; if (f->tool) wind_set(f->win, WF_BEVENT, 1, 0, 0, 0); wind_open(f->win, &o); hush_on(f); sized(f); place(f); if (f->doc) doc_hook(DOC_OPENED, f, NULL); if (f->open) f->open(f, NULL); cursor(f, 1); return 1;
 }
 void form_close(FORM *f) {
     int w = f->win; if (f->kind == FK_DESKTOP && f == _desk_form) { desk_hook(DESK_CLOSE, f, NULL, NULL); return; } if (!w) return;
     if (is_top(f)) cursor(f, 0); if (f->remember && place_hook) { GRECT r; place_hook(f, &r, 0); }
-    f->win = 0; wind_close(w); wind_delete(w); if (modal == f) modal = NULL; if (f->kind == FK_DIALOG) f->edit = 0;          /* opened again, a dialog starts in its first field */
+    hush_off(f); f->win = 0; wind_close(w); wind_delete(w); if (modal == f) modal = NULL; if (f->kind == FK_DIALOG) f->edit = 0;          /* opened again, a dialog starts in its first field */
     if (!f->modal && f->done && !quit) f->done(f, NULL); if (f->copy) f->copy = 2;
 }
 static void ask_close(FORM *f) { if (f->doc) { doc_hook(DOC_CLOSE, f, NULL); return; } f->result = 0; if (f->close) { f->tag = 0; f->close(f, NULL); if (f->tag == -1) return; } form_close(f); }      /* a close handler can refuse with f->tag = -1 */
@@ -621,7 +650,7 @@ void _form_message(short *m) {
     if (m[0] == AP_TERM) { app_quit(); if (!quit) { short t[8]; memset(t, 0, sizeof t); t[0] = 51; shel_write(10, 0, 0, (char *)t, NULL); } return; }       /* AP_TFAIL: a document has to be saved */
     if (m[0] == MN_SELECTED) { int o = menu_owner[m[4]]; menu_tnormal(menu_tree, m[3], 1); if (!modal) { if (o == -1) about_(); else if (o > 0) menu_click(&app_menu[o-1]); } return; }
     if (!f) return;
-    if (m[0] == WM_REDRAW) { _form_paint(f, &r); return; }
+    if (m[0] == WM_REDRAW) { hush_off(f); _form_paint(f, &r); return; }
     /* while a dialog waits, the others can still be moved, looked at and scrolled, but not closed or changed */
     if (modal && f != modal && !(m[0] == WM_TOPPED || m[0] == WM_ONTOP || m[0] == WM_NEWTOP || m[0] == WM_UNTOPPED || m[0] == WM_BOTTOMED || m[0] == WM_MOVED || m[0] == WM_ARROWED || m[0] == WM_VSLID || m[0] == WM_HSLID)) { modal_front(); return; }
     if (f->doc && doc_hook(DOC_MESSAGE, f, m)) return;

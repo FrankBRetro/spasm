@@ -215,17 +215,24 @@ static IMAGE *half_high(const IMAGE *im)
 static int aside(const IMAGE *im)
 {
     int y, x, k, left = im->w, right = 0;
-    for (k = 0; k < im->n; k++)
+    for (x = 0; x < im->words; x++)
     {
-        for (y = 0; y < im->h; y++)
+        unsigned short all = 0;
+        int at = x * 16;
+        for (k = 0; k < im->n; k++)
         {
-            for (x = 0; x < im->w; x++)
+            const unsigned short *p = (const unsigned short *)im->bits[k] + x;
+            for (y = 0; y < im->h; y++, p += im->words)
             {
-                if (im->bits[k][y * im->words + (x >> 4)] & (0x8000 >> (x & 15)))
-                {
-                    left = x < left ? x : left;
-                    right = x > right ? x : right;
-                }
+                all |= *p;
+            }
+        }
+        for (; all; all <<= 1, at++)
+        {
+            if (all & 0x8000)
+            {
+                left = at < left ? at : left;
+                right = at > right ? at : right;
             }
         }
     }

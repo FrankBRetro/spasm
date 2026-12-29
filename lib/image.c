@@ -39,10 +39,31 @@ static int vdi_order(const unsigned char *b, int bytes, int planes, int w, int h
     if (pal[0][0] + pal[0][1] + pal[0][2] > 2600 && planes == 4) { if (pal[1][0] + pal[1][1] + pal[1][2] < 200) near[1] = near[1] * 3 / 4; if (pal[15][0] + pal[15][1] + pal[15][2] < 200) near[0] = near[0] * 3 / 4; }          /* flat drawings: colour 1 is black for the VDI, 15 for the ST */
     return near[1] < near[0];
 }
+static long ticks(void) { return *(volatile long *)0x4ba; }
 static int nearest(const short *c, short (*have)[3], int n) { int i, best = 0; long d, min = 0x7fffffff; for (i = 0; i < n; i++) { long r = (c[0] - have[i][0]) >> 2, g = (c[1] - have[i][1]) >> 2, b = (c[2] - have[i][2]) >> 2; d = r * r * 3 + g * g * 5 + b * b * 2; if (d < min) { min = d; best = i; } } return best; }
 
+/* the pen of each value. The pictures of a toolbar have the same palette, one after another: it is looked up once. The screen's
+ * colours are asked for again after a second */
+static void pens_of(short (*pal)[3], const char *order, int n, short *to) {
+    static short have[16][3], last[16][3], was[16]; static int had, colours, fixed; static const char *kind; static long at; long now = Supexec(ticks); int i, most = app_colours < 16 && !_image_fixed ? app_colours : 16;
+    if (!had || now - at > 200 || colours != app_colours || fixed != _image_fixed) { had = 0; at = now; colours = app_colours; fixed = _image_fixed; for (i = 0; i < 16 && (_image_fixed || i < app_colours); i++) { have[i][0] = usual[i][0]; have[i][1] = usual[i][1]; have[i][2] = usual[i][2]; if (!_image_fixed) vq_color(app_vdi, i, 1, have[i]); } }
+    if (n <= 16 && had == n && kind == order && !memcmp(last, pal, n * sizeof *last)) { memcpy(to, was, n * sizeof *to); return; }
+    for (i = 0; i < n; i++) to[i] = nearest(pal[order ? order[i] : i], have, most);
+    if (n <= 16) { had = n; kind = order; memcpy(last, pal, n * sizeof *last); memcpy(was, to, n * sizeof *to); } else had = 17;
+}
+/* 8 dots at a time, and of those all of one colour at once */
+static void spread(IMAGE *im, const unsigned char *l, int bytes, int planes, const short *to) {
+    char at[16]; int i, k, x, y; for (i = 0; i < 1 << planes; i++) for (k = 0; k < im->n; k++) if (im->pen[k] == to[i]) at[i] = k;
+    for (y = 0; y < im->h; y++, l += (long)bytes * planes) for (x = 0; x < bytes; x++) {
+        const unsigned char *q = l + x; unsigned char c[4]; int left = 255, bit = 128; for (k = 0; k < planes; k++, q += bytes) c[k] = *q; if (!to[0]) { for (left = k = 0; k < planes; k++) left |= c[k]; }
+        while (left) { int m = left, v = 0; while (!(left & bit)) bit >>= 1; for (k = 0; k < planes; k++) if (c[k] & bit) { v |= 1 << k; m &= c[k]; } else m &= ~c[k]; if (to[v]) ((unsigned char *)im->bits[at[v]])[2L * im->words * y + x] |= m; left &= ~m; }
+    }
+}
+/* a colour that no dot has would only cost time whenever the picture is drawn */
+static void without_empty(IMAGE *im) { int k, n = 0; long i, all = (long)im->words * im->h; for (k = 0; k < im->n; k++) { for (i = 0; i < all && !im->bits[k][i]; i++) ; if (i == all) free(im->bits[k]); else { im->bits[n] = im->bits[k]; im->pen[n++] = im->pen[k]; } } for (k = n; k < im->n; k++) im->bits[k] = NULL; im->n = n; }
+
 IMAGE *image_make(const void *file, long size) {
-    const unsigned char *p = file, *end = p + size; int head, planes, pat, w, h, bytes, n, i, k, x, y, two = app_colours <= 2 && !_image_fixed; unsigned char *b, *l; IMAGE *im; static short pal[256][3], have[16][3]; short to[256]; long all;
+    const unsigned char *p = file, *end = p + size; int head, planes, pat, w, h, bytes, n, i, k, x, y, two = app_colours <= 2 && !_image_fixed; unsigned char *b, *l; IMAGE *im; static short pal[256][3]; short to[256]; long all;
     if (size < 18 || (head = word(p + 2)) < 8 || head * 2 >= size) return NULL; planes = word(p + 4); pat = word(p + 6); w = word(p + 12); h = word(p + 14);
     if ((planes > 4 && planes != 8) || planes < 1 || pat < 1 || pat > 8 || w < 1 || h < 1 || w > 4000 || h > 4000) return NULL; bytes = (w + 7) / 8; n = 1 << planes;
     b = unpack(p + head * 2, end, planes, pat, bytes, h); if (!b) return NULL; im = calloc(1, sizeof(IMAGE)); if (!im) { free(b); return NULL; } im->w = w; im->h = h; im->words = (w + 15) / 16; all = 2L * im->words * h;
@@ -52,19 +73,19 @@ IMAGE *image_make(const void *file, long size) {
         const char *order = planes == 4 ? order16 : planes == 2 ? order4 : NULL;
         if (head >= 11 + 3 * n && !memcmp(p + 16, "XIMG", 4)) { for (i = 0; i < n; i++) for (k = 0; k < 3; k++) pal[i][k] = word(p + 22 + i * 6 + k * 2); if (order && !vdi_order(b, bytes, planes, w, h, pal, order)) order = NULL; }
         else for (i = 0; i < n; i++) for (k = 0; k < 3; k++) pal[i][k] = i < 16 ? usual[i][k] : 1000 - (i * 4 > 1000 ? 1000 : i * 4);
-        if (!two) for (i = 0; i < 16 && (_image_fixed || i < app_colours); i++) { have[i][0] = usual[i][0]; have[i][1] = usual[i][1]; have[i][2] = usual[i][2]; if (!_image_fixed) vq_color(app_vdi, i, 1, have[i]); }
-        for (i = 0; i < n; i++) { const short *c = pal[order ? order[i] : i]; to[i] = two ? 16 - (int)((c[0] * 3L + c[1] * 5L + c[2] * 2L) * 17 / 10001) : nearest(c, have, app_colours < 16 && !_image_fixed ? app_colours : 16); }
+        if (!two) pens_of(pal, order, n, to); else for (i = 0; i < n; i++) { const short *c = pal[order ? order[i] : i]; to[i] = 16 - (int)((c[0] * 3L + c[1] * 5L + c[2] * 2L) * 17 / 10001); }
     }
     for (i = 0; i < n; i++) if (to[i]) {        /* white is what is left */
         int pen = two ? 1 : to[i], j; unsigned char *o; for (j = 0; j < im->n && im->pen[j] != pen; j++) ; if (j == im->n) { if (j == 16) continue; im->bits[j] = calloc(1, all); if (!im->bits[j]) { free(b); image_free(im); return NULL; } im->pen[j] = pen; im->n++; }
-        if (planes == 8) continue; o = (unsigned char *)im->bits[j]; l = b;
+        if (planes == 8 || !two) continue; o = (unsigned char *)im->bits[j]; l = b;
         for (y = 0; y < h; y++, l += (long)bytes * planes, o += im->words * 2) {
             int d = 255; if (two && to[i] < 16) { for (d = k = 0; k < 4; k++) if (dots[y&3][k] < to[i]) d |= 0x88 >> k; }
             for (x = 0; x < bytes; x++) { int m = d; const unsigned char *q = l + x; for (k = 0; k < planes && m; k++, q += bytes) m &= i >> k & 1 ? *q : ~*q; o[x] |= m; }
         }
     }
+    if (planes < 8 && !two) spread(im, b, bytes, planes, to);
     if (planes == 8) { char at[256]; for (i = 0; i < 256; i++) for (k = 0; k < im->n; k++) if (im->pen[k] == (two ? 1 : to[i])) at[i] = k; l = b; for (y = 0; y < h; y++, l += (long)bytes * 8) for (x = 0; x < w; x++) { i = value(l, bytes, 8, x); if (to[i] && (!two || dots[y&3][x&3] < to[i])) ((unsigned char *)im->bits[at[i]])[2L * im->words * y + (x >> 3)] |= 128 >> (x & 7); } }
-    free(b); if (w & 15) { int last = -1 << (16 - (w & 15)); for (k = 0; k < im->n; k++) for (y = 0; y < h; y++) im->bits[k][(long)im->words * y + im->words - 1] &= last; } return im;
+    free(b); if (w & 15) { int last = -1 << (16 - (w & 15)); for (k = 0; k < im->n; k++) for (y = 0; y < h; y++) im->bits[k][(long)im->words * y + im->words - 1] &= last; } without_empty(im); return im;
 }
 IMAGE *image_load(const char *path) {
     long f = Fopen(path, 0), n; char *b; IMAGE *im = NULL; if (f < 0) return NULL; n = Fseek(0, f, 2); Fseek(0, f, 0); b = n > 0 ? malloc(n) : NULL; if (b) { if (Fread(f, n, b) == n) im = image_make(b, n); free(b); } Fclose(f); return im;
@@ -136,6 +157,31 @@ static IMAGE *smaller(const IMAGE *s, int across)
             image_free(d);
             return NULL;
         }
+    }
+    if (!across)                                /* 16 dots at a time: black if there is any, or else the first colour of the two */
+    {
+        for (y = 0; y < d->h; y++)
+        {
+            for (x = 0; x < d->words; x++)
+            {
+                unsigned short left = 0xffff;
+                int black;
+                for (black = 1; black >= 0; black--)
+                {
+                    for (k = 0; k < s->n; k++)
+                    {
+                        if ((s->pen[k] == 1) == black)
+                        {
+                            const unsigned short *a = (const unsigned short *)s->bits[k] + 2L * y * s->words + x;
+                            unsigned short it = (a[0] | a[s->words]) & left;
+                            ((unsigned short *)d->bits[k])[(long)y * d->words + x] = it;
+                            left &= ~it;
+                        }
+                    }
+                }
+            }
+        }
+        return d;
     }
     for (y = 0; y < d->h; y++)
     {
