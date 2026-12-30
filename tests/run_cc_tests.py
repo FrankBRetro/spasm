@@ -139,6 +139,40 @@ class Data(Base):
     def test_strings(self): self.body(r'char *p="a\tb\"c" "def"; printf("%s %d",p,(int)strlen(p));', 'a\tb"cdef 8')
     def test_tentative(self): self.run_c('int x; int x=5; extern int x; int f(void); int main(void){ return f()+x; } int f(void){ return 2; }', '', rc=7)
 
+    def test_c99_more(self):                    # bit-fields, designated initialisers, hexadecimal fractions, arrays without a length at the end: as the host's compiler has it
+        src = r'''#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+enum E { E0, E1, E2, E3 };
+struct B { unsigned a : 3, b : 9; int c : 5; signed char d; unsigned e : 1, : 4, f : 20; enum E g : 2; unsigned : 0; unsigned short h : 7; int z; };
+struct P { int x, y; const char *n; struct { short s; char t[4]; } in; };
+struct F { int n; short v[]; };
+struct B g1 = { 5, 300, -7, -3, 1, 0xabcde, E3, 99, 77 };
+struct P g2 = { .n = "name", .x = 3, .in = { .t = "ab", .s = -2 } };
+int g3[10] = { 1, [2] = 20, 30, [7] = 70 }, g4[] = { [4] = 1, 2 };
+struct P g5[3] = { { 1, 2 }, [2] = { .y = 9 } };
+#if UINT64_MAX == 0xffffffffffffffff && 0x100000000 > 1
+int wide = 1;
+#endif
+#if INT32_MAX == 2147483647 && (1 << 31) > 0
+int wide2 = 1;
+#endif
+static void show(const struct B *b) { printf("%d %d %d %d %d %d %d %d %d\n", (int)b->a, (int)b->b, b->c, b->d, (int)b->e, (int)b->f, (int)b->g, b->h, b->z); }
+int main(void)
+{
+    struct B b, lb = { .g = E1, .a = 6, .c = -2, .d = 4 }; struct P l = { .in = { 5 }, .y = 2 }, m[2] = { [1] = { .n = "m" } }; struct F *f = malloc(sizeof *f + 6); int i, k = 3, q[6] = { [3] = 1, k, [1] = k * 2 }; const struct B *cb = &g1;
+    memset(&b, 0, sizeof b); show(&g1); show(&lb);
+    b.a = 9; b.b = 0x3ff; b.c = 15; b.c++; b.e = 3; b.f = 1 << 19; b.f += 5; b.g = E2; b.h = 127; b.h++; b.z = -1; show(&b);
+    b.c = -1; b.c >>= 1; b.b ^= 0x55; b.a |= 4; b.b--; --b.a; k = b.a++; k += b.c * 10; b.f = b.f / 3; show(&b); printf("%d %d %d\n", k, (b.a = 15), (b.c = 31));
+    b = *cb; show(&b); printf("%d %d %d\n", b.g == E3, cb->c < 0, b.a - 6 < 0);
+    printf("%d %d %s %d %s\n", g2.x, g2.y, g2.n, g2.in.s, g2.in.t); for (i = 0; i < 10; i++) printf("%d ", g3[i]); printf("%d %d %d %d %d\n", (int)(sizeof g4 / sizeof *g4), g4[5], g5[0].y, g5[1].x, g5[2].y);
+    printf("%d %d %d %s %d %d\n", l.in.s, l.y, l.x, m[1].n, m[0].x, m[0].n == NULL); for (i = 0; i < 6; i++) printf("%d ", q[i]);
+    f->n = 3; for (i = 0; i < 3; i++) f->v[i] = i * i; printf("%d %d %d %d\n", (int)sizeof *f, f->v[2], wide, wide2); printf("%g %g %g\n", 0x1.8p3, 0x.8p0, 0xAp-2f); free(f); return 0;
+}
+'''
+        write('h.c', src); h = sh(HOSTCC, '-w', '-O0', '-fwrapv', '-o', 'h', 'h.c'); self.assertEqual(h.returncode, 0, h.stderr); self.run_c(src, sh('./h').stdout)
+
 class Preprocessor(Base):
     def test_macros(self): self.ints([('SQ(3+1)', 16), ('MAX(2,7)', 7), ('ADD(1,ADD(2,3))', 6), ('CAT(1,2)', 12), ('N', 3), ('EMPTY 4', 4), ('ALL(ADD, 2)', 7), ('ALL(MAX, 3)', 7)], '', '#define SQ(x) ((x)*(x))\n#define MAX(a,b) ((a)>(b)?(a):(b))\n#define ADD(a,b) ((a)+(b))\n#define CAT(a,b) a##b\n#define M 3\n#define N M\n#define EMPTY\n#define ALL(X, n) X(n, 1) + X(4, 0)')
     def test_strings(self): self.body('puts(S(a + "b")); puts(X(V)); P("%d %d\\n",1,2);', 'a + "b"\n42\n1 2\n', '#define S(x) #x\n#define X(x) S(x)\n#define V 42\n#define P(...) printf(__VA_ARGS__)')

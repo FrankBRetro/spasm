@@ -5,7 +5,7 @@
 #include <ctype.h>
 
 static Type t_void = { TY_VOID, 1, 1 }, t_char = { TY_CHAR, 1, 1 }, t_uchar = { TY_CHAR, 1, 1, true }, t_short = { TY_SHORT, 2, 2 }, t_ushort = { TY_SHORT, 2, 2, true },
-    t_int = { TY_INT, 4, 2 }, t_uint = { TY_INT, 4, 2, true }, t_ll = { TY_LL, 8, 2 }, t_ull = { TY_LL, 8, 2, true }, t_bool = { TY_CHAR, 1, 1, true }, t_float = { TY_FLOAT, 4, 2 }, t_double = { TY_DOUBLE, 8, 2 };
+    t_int = { TY_INT, 4, 2 }, t_enum = { TY_INT, 4, 2 }, t_uint = { TY_INT, 4, 2, true }, t_ll = { TY_LL, 8, 2 }, t_ull = { TY_LL, 8, 2, true }, t_bool = { TY_CHAR, 1, 1, true }, t_float = { TY_FLOAT, 4, 2 }, t_double = { TY_DOUBLE, 8, 2 };
 
 typedef struct Tag { const char *name; Type *t; struct Tag *next; } Tag;
 typedef struct Scope { Sym *syms; Tag *tags; struct Scope *up; } Scope;
@@ -70,7 +70,9 @@ static Node *addr_of(Node *n) {
 }
 static Node *deref(Node *n) { if (n->t->base->k == TY_VOID) die("a void pointer can't be followed"); return node(N_DEREF, n->t->base, n, NULL); }
 /* arrays and functions become addresses, small integers become int */
+static Node *bits_read(Node *n);
 static Node *decay(Node *n) {
+    if (n->k == N_BITS) return bits_read(n);
     if (n->t->k == TY_ARRAY) { Node *a = n->k == N_STR ? n : addr_of(n); Type *p = ptr(n->t->base); if (a->k == N_STR) { a->t = p; return a; } return node(N_CAST, p, a, NULL); }
     if (n->t->k == TY_FUNC) return addr_of(n);
     return n;
@@ -188,6 +190,21 @@ static Node *change(Node *a, int k, Node *b, bool post) {
     else r = node(N_ASSIGN, a->t, l, castto(binary(k, l, b), a->t));
     return pre ? node(N_COMMA, a->t, pre, r) : r;
 }
+/* bit fields: read and written with masks */
+static Node *bits_read(Node *n) {
+    int w = n->hi, up = n->v; Node *x = castto(n->a, &t_uint);
+    if (n->t->uns) return castto(binary(N_AND, binary(N_SHR, x, num(up, &t_int)), num(w == 32 ? -1 : (int32_t)(((uint32_t)1 << w) - 1), &t_uint)), w < 32 ? &t_int : &t_uint);
+    return binary(N_SHR, castto(binary(N_SHL, x, num(32 - up - w, &t_int)), &t_int), num(32 - w, &t_int));
+}
+static bool still(Node *n) { return n->k == N_VAR || n->k == N_NUM || n->k == N_ADDR || ((n->k == N_CAST || n->k == N_DEREF) && still(n->a)) || (n->k == N_ADD && still(n->a) && still(n->b)); }        /* the same each time */
+static Node *bits_set(Node *n, Node *v) {
+    int w = n->hi, up = n->v; uint32_t m = w == 32 ? 0xffffffff : ((uint32_t)1 << w) - 1; Node *pre = NULL, *l = still(n->a) ? n->a : through(n->a, &pre), *r;
+    if (n->t->isbool) v = castto(v, n->t);
+    v = binary(N_SHL, binary(N_AND, castto(v, &t_uint), num((int32_t)m, &t_uint)), num(up, &t_int));
+    r = node(N_ASSIGN, l->t, l, castto(binary(N_OR, binary(N_AND, castto(l, &t_uint), num((int32_t)~(m << up), &t_uint)), v), l->t));      /* the new value is worked out before the old one is read: it may change its neighbours */
+    if (pre) r = node(N_COMMA, l->t, pre, r);
+    Node *f = node(N_BITS, n->t, l, NULL); f->v = up; f->hi = w; f = bits_read(f); return node(N_COMMA, f->t, r, f);
+}
 static Node *call(Node *f) {
     Type *ft = f->t->k == TY_PTR ? f->t->base : f->t; Node *args = NULL; int n = 0;
     if (ft->k != TY_FUNC) die("this is not a function");
@@ -214,6 +231,7 @@ static Node *member(Node *n, bool arrow) {
     if (n->t->open) die("the structure is not defined yet");
     for (Member *m = n->t->mem; m; m = m->next) if (m->name == tk.s) {
         next();
+        if (m->bits) { Member u = *m; u.t = m->unit; u.bits = 0; Node *x = n->k == N_CALL ? node(N_CAST, ptr(n->t), n, NULL) : addr_of(n); x = node(N_CAST, ptr(u.t), x, NULL); if (m->off) x = node(N_ADD, x->t, x, num(m->off, &t_int)); x = node(N_BITS, m->t, node(N_DEREF, u.t, x, NULL), NULL); x->v = m->shift; x->hi = m->bits; return x; }
         Node *a = n->k == N_CALL ? node(N_CAST, ptr(n->t), n, NULL) : addr_of(n); if (a->k == N_CAST && a->a->k == N_NUM && a->a->t->k != TY_LL) a = a->a;
         if (a->k == N_NUM) return node(N_DEREF, m->t, num(a->v + m->off, ptr(m->t)), NULL);      /* offsetof */
         a = node(N_CAST, ptr(m->t), a, NULL);
@@ -249,6 +267,7 @@ static Node *postfix_of(Node *n) {              /* what follows a value */
         else if (accept('(')) n = call(n);
         else if (accept('.')) n = member(n, false);
         else if (accept(P_ARROW)) n = member(n, true);
+        else if (n->k == N_BITS && (is(P_INC) || is(P_DEC))) { int k = is(P_INC) ? N_ADD : N_SUB; next(); n = binary(k == N_ADD ? N_SUB : N_ADD, bits_set(n, binary(k, n, num(1, &t_int))), num(1, &t_int)); }
         else if (is(P_INC) || is(P_DEC)) {
             if (!lvalue(n) || !isscalar(n->t)) die("this can't be changed");
             if (isfl(n->t)) { n = change(n, is(P_INC) ? N_ADD : N_SUB, num(1, &t_int), true); next(); continue; }
@@ -270,7 +289,7 @@ static Node *unary(void) {
     if (accept('*')) { Node *n = decay(cast()); if (n->t->k != TY_PTR) die("a pointer is needed after *"); return n->t->base->k == TY_FUNC ? n : deref(n); }
     if (accept('&')) { Node *n = cast(); return addr_of(n); }
     if (is(P_INC) || is(P_DEC)) {
-        int s = is(P_INC) ? 1 : -1; next(); Node *n = unary(); if (!lvalue(n) || !isscalar(n->t)) die("this can't be changed");
+        int s = is(P_INC) ? 1 : -1; next(); Node *n = unary(); if (n->k == N_BITS) return bits_set(n, binary(N_ADD, n, num(s, &t_int))); if (!lvalue(n) || !isscalar(n->t)) die("this can't be changed");
         if (isfl(n->t)) return change(n, s > 0 ? N_ADD : N_SUB, num(1, &t_int), false);
         Node *r = node(N_PREINC, n->t, n, NULL); r->v = s * (n->t->k == TY_PTR ? n->t->base->size : 1); return r;
     }
@@ -341,6 +360,8 @@ static Node *ternary(void) {
 static Node *assign(void) {
     static const int ops[] = { N_ADD, N_SUB, N_MUL, N_DIV, N_MOD, N_AND, N_OR, N_XOR, N_SHL, N_SHR };
     Node *a = ternary();
+    if (a->k == N_BITS && is('=')) { next(); Node *v = decay(assign()); if (!isscalar(v->t)) die("a number is needed here"); return bits_set(a, castto(v, v->t->k == TY_LL || isfl(v->t) ? &t_int : v->t)); }
+    if (a->k == N_BITS && tk.k == T_PUNCT && tk.p >= P_ADDA && tk.p <= P_SHRA) { int k = ops[tk.p - P_ADDA]; next(); return bits_set(a, castto(binary(k, a, assign()), &t_int)); }
     if (is('=')) {
         if (!lvalue(a) || a->t->k == TY_ARRAY || a->t->k == TY_FUNC) die("this can't be assigned to");
         next(); return node(N_ASSIGN, a->t, a, convert(assign(), a->t, "assignment"));
@@ -374,7 +395,7 @@ static Type *struct_spec(bool un) {
     }
     if (!accept('{')) { if (!tag) die("structure name or { expected"); return t; }
     if (!t->open) die("structure %s is already defined", tag ? tag : "");
-    Member **e = &t->mem; int32_t off = 0, max = 0;
+    Member **e = &t->mem; int32_t off = 0, max = 0; int used = 0; Type *unit = NULL; int32_t uoff = 0;      /* unit: the number that takes bit fields now, and how many it has */
     while (!accept('}')) {
         Type *b = declspec(NULL);
         if (is(';') && b->k == TY_STRUCT) {                         /* nameless inner struct or union: its members are ours */
@@ -382,11 +403,22 @@ static Type *struct_spec(bool un) {
             for (Member *m = b->mem; m; m = m->next) { Member *c = cmalloc(sizeof *c); *c = *m; c->off += un ? 0 : (int)off; c->next = NULL; *e = c; e = &c->next; }
             if (b->size > max) max = b->size;
             if (!un) off += b->size;
+            unit = NULL;
         } else do {
-            const char *n = NULL; Type *mt = declarator(b, &n); if (!n) die("member name expected");
-            if (is(':')) die("bit fields are not supported");
+            const char *n = NULL; Type *mt = is(':') ? b : declarator(b, &n);
+            if (accept(':')) {
+                int w = const_int(); if (!isint(mt) || mt->k == TY_LL || w < 0 || w > mt->size * 8 || (n && !w)) die("illegal bit field");
+                if (!w) { unit = NULL; continue; }
+                if (un || !unit || used + w > unit->size * 8) {
+                    unit = mt->size == 1 ? &t_uchar : mt->size == 2 ? &t_ushort : &t_uint; used = 0; if (!un && mt->size > 1) off = (off + 1) & ~1; uoff = un ? 0 : off; if (!un) off += unit->size; if (unit->size > max) max = unit->size;
+                }
+                if (n) { Member *m = cmalloc(sizeof *m); memset(m, 0, sizeof *m); m->name = n; m->t = mt == &t_enum ? &t_uint : mt; m->off = (int)uoff; m->bits = w; m->shift = used; m->unit = unit; *e = m; e = &m->next; }
+                used += w; continue;
+            }
+            unit = NULL; if (!n) die("member name expected");
+            if (mt->k == TY_ARRAY && mt->open && !un && is(';')) { mt = newt(TY_ARRAY, 0, mt->base); mt->align = mt->base->align; }            /* as many as there is memory for */
             if (mt->open || mt->k == TY_FUNC || mt->k == TY_VOID) die("member %s has no size", n);
-            Member *m = cmalloc(sizeof *m); m->name = n; m->t = mt; m->next = NULL;
+            Member *m = cmalloc(sizeof *m); memset(m, 0, sizeof *m); m->name = n; m->t = mt;
             if (!un && mt->align > 1) off = (off + 1) & ~1;
             m->off = un ? 0 : (int)off; if (!un) off += mt->size; if (mt->size > max) max = mt->size;
             *e = m; e = &m->next;
@@ -402,7 +434,7 @@ static Type *enum_spec(void) {
         while (!is('}')) { if (tk.k != T_ID) die("name expected"); const char *n = tk.s; next(); if (accept('=')) v = const_int(); addsym(n, S_ENUMC, &t_int)->v = v++; if (!accept(',')) break; }
         expect('}');
     }
-    return &t_int;
+    return &t_enum;
 }
 static Type *declspec(int *sc) {                /* sc: 0 none, or K_STATIC, K_EXTERN, K_TYPEDEF */
     Type *t = NULL; bool u = false, s = false, i = false; int size = 0; bool any = false;
@@ -493,22 +525,49 @@ static bool const_addr(Node *n, const char **lab, int32_t *off, int *str) {
     return false;
 }
 static void init_value(Type *t);
+/* .name = and [number] = in a list */
+static Member *named(Type *t, Member *m) {
+    if (!accept('.')) return m;
+    if (tk.k != T_ID) die("member name expected");
+    for (m = t->mem; m && m->name != tk.s; m = m->next) ;
+    if (!m) die("there is no member %s", tk.s);
+    next(); expect('='); return m;
+}
 static bool str_init(Type *t) { return t->k == TY_ARRAY && t->base->k == TY_CHAR && tk.k == T_STR; }
 static void init_list(Type *t, bool brace) {    /* the inside of { }, or as many values as the type takes */
     int32_t n = 0;
     if (t->k == TY_ARRAY) {
         int32_t max = t->open ? 0x7fffffff : t->size / t->base->size;
-        while (n < max && !is('}')) { init_value(t->base); n++; if (brace || n < max) { if (!accept(',')) break; } }
+        while (n < max && !is('}')) { if (brace && accept('[')) { int32_t k = const_int(); expect(']'); expect('='); if (k < n || k >= max) die("the elements have to be in order"); zeros((k - n) * t->base->size); n = k; } init_value(t->base); n++; if (brace || n < max) { if (!accept(',')) break; } }
         if (t->open) { t->size = n * t->base->size; t->open = false; } else zeros((max - n) * t->base->size);
     } else {
-        int32_t at = 0; bool first = true;
-        for (Member *m = t->mem; m && !is('}'); m = m->next) {
+        /* the text of each member is kept apart until all are there: with names they come in any order */
+        int32_t at = 0; bool first = true, mixed = false; struct { Member *m; size_t from, to; bool bits; uint32_t v; } p[100]; int k = 0; size_t base = ch->n;
+        for (Member *m = t->mem; (m || (brace && is(','))) && !is('}'); m = m ? m->next : NULL) {
             if (!first && !accept(',')) break;
             if (is('}')) break;
-            zeros(m->off - at); init_value(m->t); at = m->off + m->t->size; first = false;
+            if (brace) m = named(t, m); if (!m) die("too many initial values"); if (k == 100) die("too many members with an initial value");
+            if (m->bits) {
+                bool br = accept('{'); int32_t v = const_int(); int i = 0; if (br) expect('}');
+                if (m->t->isbool) v = v != 0;
+                while (i < k && !(p[i].bits && p[i].m->off == m->off)) i++;
+                if (i == k) { p[k].m = m; p[k].bits = true; p[k++].v = 0; }
+                p[i].v |= ((uint32_t)v & (m->bits == 32 ? 0xffffffff : ((uint32_t)1 << m->bits) - 1)) << m->shift;
+                mixed = true; first = false; if (t->isunion) break; continue;
+            }
+            p[k].bits = false; mixed |= m->off < at; p[k].m = m; if (!mixed) zeros(m->off - at); p[k].from = ch->n; init_value(m->t); p[k++].to = ch->n; at = m->off + m->t->size; first = false;
             if (t->isunion) break;
         }
         if (brace) accept(',');
+        if (mixed) {
+            size_t z = ch->n - base; char *s = cmalloc(z + 1); memcpy(s, ch->text + base, z); ch->n = base; at = 0;
+            for (int i = 0; i < k; i++) {
+                int b = -1; for (int j = 0; j < k; j++) if (p[j].m && (b < 0 || p[j].m->off < p[b].m->off)) b = j;
+                if (p[b].bits) { Type *u = p[b].m->unit; zeros(p[b].m->off - at); out("\tdc.%c\t$%lx\n", u->size == 1 ? 'b' : u->size == 2 ? 'w' : 'l', (unsigned long)p[b].v); at = p[b].m->off + u->size; p[b].m = NULL; continue; }
+                char *q = s + p[b].from - base; size_t n = p[b].to - p[b].from; q[n - 1] = 0;
+                zeros(p[b].m->off - at); out("%s\n", q); at = p[b].m->off + p[b].m->t->size; p[b].m = NULL;
+            }
+        }
         zeros(t->size - at);
     }
 }
@@ -541,11 +600,16 @@ static Node *local_list(Node *lv, bool brace) {
     Node *r = NULL; Type *t = lv->t; int32_t n = 0;
     if (t->k == TY_ARRAY) {
         int32_t max = t->size / t->base->size;
-        while (n < max && !is('}')) { r = seq(r, local_init(deref(binary(N_ADD, lv, num(n, &t_int))))); n++; if (brace || n < max) { if (!accept(',')) break; } }
+        while (n < max && !is('}')) { if (brace && accept('[')) { n = const_int(); expect(']'); expect('='); if (n < 0 || n >= max) die("there is no such element"); } r = seq(r, local_init(deref(binary(N_ADD, lv, num(n, &t_int))))); n++; if (brace || n < max) { if (!accept(',')) break; } }
         if (t->size == UNKNOWN) t->size = n * t->base->size;
-    } else { bool first = true; for (Member *m = t->mem; m && !is('}'); m = m->next) {
+    } else { bool first = true; for (Member *m = t->mem; (m || (brace && is(','))) && !is('}'); m = m ? m->next : NULL) {
         if (!first && !accept(',')) break;
         if (is('}')) break;
+        if (brace) m = named(t, m); if (!m) die("too many initial values");
+        if (m->bits) {
+            Node *b = node(N_CAST, ptr(m->unit), addr_of(lv), NULL); if (m->off) b = node(N_ADD, b->t, b, num(m->off, &t_int)); b = node(N_BITS, m->t, node(N_DEREF, m->unit, b, NULL), NULL); b->v = m->shift; b->hi = m->bits;
+            r = seq(r, estmt(bits_set(b, castto(decay(assign()), &t_int)))); first = false; if (t->isunion) break; continue;
+        }
         Node *a = node(N_ADD, ptr(m->t), node(N_CAST, ptr(m->t), addr_of(lv), NULL), num(m->off, &t_int)); r = seq(r, local_init(node(N_DEREF, m->t, a, NULL))); first = false; if (t->isunion) break; } if (brace) accept(','); }
     return r;
 }

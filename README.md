@@ -35,7 +35,7 @@ vasm's source, so this is not a formal clean-room development.
 
     spcc -Llib -o prog.s prog.c more.s && spasm -align -Ftos -o PROG.TOS prog.s
 
-C99 without bit-fields, variable-length arrays and designated initialisers. `int` is 32 bits, `short`
+C99 without variable-length arrays; `[n] =` in the list of a global array has to go upwards. `int` is 32 bits, `short`
 16, `long long` 64, `float` 32 and `double` 64. C `name` is assembly `_name`; arguments are on the stack as longs, the result is in d0, and
 d3-d7/a2-a6 are kept. Only what a program uses gets into it. After changing a C file in `lib`, run `make`
 again: the `.lib` files next to them are the same modules ready compiled.

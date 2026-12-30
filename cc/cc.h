@@ -48,7 +48,7 @@ void cfree_all(void);
 
 /* ---- types ---- */
 enum { TY_VOID, TY_CHAR, TY_SHORT, TY_INT, TY_LL, TY_PTR, TY_ARRAY, TY_FUNC, TY_STRUCT, TY_FLOAT, TY_DOUBLE };
-typedef struct Member { const char *name; struct Type *t; int off; struct Member *next; } Member;
+typedef struct Member { const char *name; struct Type *t; int off; struct Member *next; int bits, shift; struct Type *unit; } Member;    /* bits: a bit field, in a whole number of the type unit */
 typedef struct Param { const char *name; struct Type *t; struct Param *next; } Param;
 typedef struct Type { int k; int32_t size; int align; bool uns; struct Type *base; Member *mem; bool isunion, open, isbool; Param *par; bool vararg, old; const char *tag; } Type;
 
@@ -76,7 +76,8 @@ typedef struct Sym {
 enum { N_NUM, N_VAR, N_ADDR, N_DEREF, N_ADD, N_SUB, N_MUL, N_DIV, N_MOD, N_AND, N_OR, N_XOR, N_SHL, N_SHR, N_NEG, N_NOT, N_LNOT,
        N_EQ, N_NE, N_LT, N_LE, N_GT, N_GE, N_LAND, N_LOR, N_COND, N_COMMA, N_ASSIGN, N_OPASSIGN, N_PREINC, N_POSTINC, N_CALL, N_CAST, N_STR,
        /* statements */
-       N_EXPR, N_BLOCK, N_IF, N_LOOP, N_DO, N_SWITCH, N_CASE, N_BREAK, N_CONT, N_GOTO, N_LABEL, N_RETURN, N_ASM, N_NOP };
+       N_EXPR, N_BLOCK, N_IF, N_LOOP, N_DO, N_SWITCH, N_CASE, N_BREAK, N_CONT, N_GOTO, N_LABEL, N_RETURN, N_ASM, N_NOP,
+       N_BITS /* a: the number that has them, v: how far up, hi: how many. Never in a finished tree */ };
 typedef struct Node {
     int k; Type *t; struct Node *a, *b, *c, *d; int32_t v, hi; Sym *s; int op; int lab; int line; const char *file; const char *str; struct Node *next;
 } Node;

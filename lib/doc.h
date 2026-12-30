@@ -17,6 +17,7 @@ void doc_changed(FORM *f);                      /* there is something to save. T
 void doc_redraw(FORM *f, long x, long y, long w, long h);       /* calls Draw for a part; form_redraw(f) for all of it */
 void doc_show(FORM *f, long x, long y, int w, int h);           /* scrolls until this can be seen */
 void doc_area(FORM *f, long *x, long *y, int *w, int *h);       /* what the window shows now */
+extern int doc_fine;                            /* 1: who drags a slider moves by single pixels, and not by the steps of the arrows: for pictures and pages */
 extern void (*doc_moves)(FORM *f, int over);     /* a document is being scrolled: called before (over 0) and after it, for what lies on top of it or shows where it is */
 const char *doc_path(FORM *f);                  /* "" as long as it has no name */
 void doc_error(FORM *f, const char *why);       /* in Load and Save */

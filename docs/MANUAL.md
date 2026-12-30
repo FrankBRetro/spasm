@@ -924,6 +924,7 @@ the question whether changes are to be saved. Your routines, named in the form's
 | `doc_changed(f)` | there is something to save |
 | `doc_redraw(f, x, y, w, h)`, `form_redraw(f)` | draws a part again, or everything |
 | `doc_show(f, x, y, w, h)` | scrolls until this can be seen, such as a cursor |
+| `doc_fine` | 1: dragging a slider moves by single pixels and not by whole steps, for pictures and pages |
 | `doc_moves` | a routine `(FORM *f, int over)` of yours: called before a document scrolls (`over` 0) and after it, for what lies on top of it |
 | `doc_new(NULL)`, `doc_open(NULL, path)`, `doc_save(f)`, `doc_close(f)` | for your own code; the menu has them already |
 | `doc_top()`, `doc_next(f)` | the document in front; all of them, one after the other |
@@ -1344,7 +1345,7 @@ An event's routine gets `f` at `4(sp)` and `c` at `8(sp)`.
 
 ### The C compiler
 
-It is C99 without bit-fields, variable-length arrays and designated initialisers. `int` is 32 bits. The calls of GEM and TOS
+It is C99 without variable-length arrays; `[n] =` in the list of a global array has to go upwards. `int` is 32 bits. The calls of GEM and TOS
 are in `LIB\GEM.H` and `LIB\TOS.H`.
 
 ### Names of forms and objects
