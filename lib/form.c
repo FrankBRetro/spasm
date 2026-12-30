@@ -19,6 +19,12 @@ extern short _isacc; extern int _heap_fixed; static int nforms; FORM **_form_all
 
 static int sx(int x) { return x * app_cw / 8; }
 static int sy(int y) { return y * app_ch / 16; }
+/* With letters of 8 lines a form is half as high as it was drawn, and a tool bar at its top has 12 lines: too few for its pictures.
+ * It gets more, and all below it moves down: in ST low as many as whole pictures need, where the dots are as wide as they are high */
+static int taller(FORM *f) { int i; if (app_ch > 8 || f->kind == FK_DESKTOP) return 0; for (i = 0; i < f->n; i++) { CONTROL *c = &f->ctl[i]; if (c->type == CT_TOOLBAR && c->y <= 0 && !(c->flags & CF_SMALL) && c->max <= 0 && c->h >= 20 && c->h < 32) return desk.w < 500 ? c->h - sy(c->h) : 2; } return 0; }
+static int fh(FORM *f) { return sy(f->h) + taller(f); }
+static int cy(CONTROL *c) { int by = c->y > 0 ? taller(c->form) : 0; return sy(c->y) + (c->y + c->h <= 24 ? by / 2 : by); }         /* what is beside the bar stays in its middle */
+static int ch(CONTROL *c) { return sy(c->h) + (c->type == CT_TOOLBAR && c->y <= 0 ? taller(c->form) : 0); }
 static char *copy(const char *s, int room) { int n = strlen(s); char *p = malloc((n > room ? n : room) + 1); if (p) strcpy(p, s); return p; }
 
 /* ---- the font ---- the AES's own, which may be proportional and need a GDOS; app_vdi's is otherwise the fixed one */
@@ -105,7 +111,7 @@ static void more_room(CONTROL *c, int *dx, int *dw, int *dy, int *dh) {
 }
 /* where an object is, in pixels, in a window that is bigger than the form was drawn */
 static void spot(CONTROL *c, int *x, int *y, int *w, int *h) {
-    int dx = 0, dw = 0, dy = 0, dh = 0; if (c->form->ex || c->form->ey) more_room(c, &dx, &dw, &dy, &dh); *x = sx(c->x) + dx; *y = sy(c->y) + dy; *w = sx(c->w) + dw; *h = sy(c->h) + dh;
+    int dx = 0, dw = 0, dy = 0, dh = 0; if (c->form->ex || c->form->ey) more_room(c, &dx, &dw, &dy, &dh); *x = sx(c->x) + dx; *y = cy(c) + dy; *w = sx(c->w) + dw; *h = ch(c) + dh;
     if ((c->type == CT_COMBO || c->type == CT_SPIN) && *h < app_ch + 2 && c->h >= 16) { *y -= (app_ch + 2 - *h) / 2; *h = app_ch + 2; }          /* with 8 lines for 16 its frame would lie on the letters */
 }
 static void slot(FORM *f, TEDINFO *e, int k) { if (k > 78) k = 78; if (k < e->te_txtlen - 1) k = e->te_txtlen - 1; e->te_ptmplt = f->tmpl + 80 - k; e->te_tmplen = k + 1; }        /* the line under a text to edit */
@@ -119,21 +125,22 @@ static void put_there(CONTROL *c) {             /* the tree is as spot says */
     }
 }
 /* On a screen that is smaller than the form (ST low), a form that can be sized gets smaller than it was drawn: what goes with the
- * edges gives way. By how much at most, as a negative number; 0: not at all */
+ * edges gives way. By how much at most, as a negative number; 0: not at all. down & 2: the window is that small already */
 static int squeeze(FORM *f, int down) {
-    int i, k, most = down ? sy(f->h) + 3 * app_ch + 10 > desk.h : sx(f->w) + 2 * app_cw + 6 > desk.w; if (!f->sizable || f->doc || !most) return 0; most = down ? -sy(f->h) : -sx(f->w);
+    int i, k, most = down ? down & 2 || fh(f) + 3 * app_ch + 10 > desk.h : sx(f->w) + 2 * app_cw + 6 > desk.w; if (!f->sizable || f->doc || !most) return 0; most = down ? -fh(f) : -sx(f->w);
     for (i = 0; i < f->n; i++) {
-        CONTROL *c = &f->ctl[i], *d; int l = c->layout, how = down ? (l & 12) >> 2 : l & 3, at = down ? sy(c->y) : sx(c->x), size = down ? sy(c->h) : sx(c->w), room = 0; if (away(c)) continue;
-        if (around_it(c) || how == AT_CENTRE || l & (down ? SHARE_DOWN : SHARE_ACROSS)) return 0;
-        if (how == 0) room = at + size - (down ? sy(f->h) : sx(f->w));
+        CONTROL *c = &f->ctl[i], *d, *in; int l = c->layout, how = down ? (l & 12) >> 2 : l & 3, at = down ? cy(c) : sx(c->x), size = down ? ch(c) : sx(c->w), room = 0; if (away(c)) continue;
+        in = around_it(c); if (in && !(how == WIDER && (down ? (in->layout & 12) >> 2 : in->layout & 3) == WIDER)) return 0;          /* a table in tabs, and both grow */
+        if (how == AT_CENTRE || l & (down ? SHARE_DOWN : SHARE_ACROSS)) return 0;
+        if (how == 0) room = at + size - (down ? fh(f) : sx(f->w));
         else if (how == WIDER) { room = down ? 4 * app_ch : c->type == CT_LABEL || c->type == CT_EDIT ? 8 * app_cw : 20 * app_cw; if (down && c->type == CT_DATE) room = 14 * app_ch; room -= size; }
-        else { room = -at; for (k = 0; k < f->n; k++) { d = &f->ctl[k]; if (d == c || away(d) || (down ? (d->layout & 12) : (d->layout & 3))) continue; if (down ? c->x < d->x + d->w && d->x < c->x + c->w && d->y < c->y : c->y < d->y + d->h && d->y < c->y + c->h && d->x < c->x) { int q = (down ? sy(d->y + d->h) : sx(d->x + d->w)) - at; if (q > room) room = q; } } }
+        else { room = -at; for (k = 0; k < f->n; k++) { d = &f->ctl[k]; if (d == c || away(d) || (down ? (d->layout & 12) : (d->layout & 3))) continue; if (down ? c->x < d->x + d->w && d->x < c->x + c->w && d->y < c->y : c->y < d->y + d->h && d->y < c->y + c->h && d->x < c->x) { int q = (down ? (cy(d) + ch(d)) : sx(d->x + d->w)) - at; if (q > room) room = q; } } }
         if (room > most) most = room; if (most >= 0) return 0;
     }
     return most;
 }
 void _form_layout(FORM *f, int ex, int ey) {
-    int i, lx, ly; if (!f->tree) return; lx = ex < 0 ? squeeze(f, 0) : 0; ly = ey < 0 ? squeeze(f, 1) : 0; f->ex = ex > lx ? ex : lx; f->ey = ey > ly ? ey : ly; f->tree->ob_width = sx(f->w) + f->ex; if (!f->doc) f->tree->ob_height = sy(f->h) + f->ey; for (i = 0; i < f->n; i++) put_there(&f->ctl[i]);
+    int i, lx, ly; if (!f->tree) return; lx = ex < 0 ? squeeze(f, 0) : 0; ly = ey < 0 ? squeeze(f, f->parts & WP_RIGHT ? 1 : 3) : 0; f->ex = ex > lx ? ex : lx; f->ey = ey > ly ? ey : ly; f->tree->ob_width = sx(f->w) + f->ex; if (!f->doc) f->tree->ob_height = fh(f) + f->ey; for (i = 0; i < f->n; i++) put_there(&f->ctl[i]);
 }
 static int state_of(CONTROL *c) { int s = c->flags & CF_DISABLED ? OS_DISABLED : 0; if (c->value && c->type == CT_RADIO) s |= OS_SELECTED; return s; }
 static int build(FORM *f) {
@@ -142,8 +149,8 @@ static int build(FORM *f) {
     f->tree = t = calloc(3 * f->n + 2, sizeof(OBJECT)); f->ted = e = calloc(f->n + 1, sizeof(TEDINFO)); f->owner = calloc(3 * f->n + 2, sizeof(short)); f->tmpl = malloc(82);
     if (!t || !e || !f->owner || !f->tmpl) { app_alert(1, "[3][There is not enough memory|for this form.][Cancel]"); return 0; }
     memset(f->tmpl, '_', 80); f->tmpl[80] = 0; f->edit = 0;
-    obj(t, G_BOX, 0, 0, f->color || f->pattern ? 0x1100 | (f->pattern && f->pattern < 8 ? f->pattern : 7) << 4 | f->color : app_3d ? 0x1178 : 0x1170, 0, 0, sx(f->w), sy(f->h)); t->ob_next = t->ob_head = t->ob_tail = -1; if (app_3d && !f->color && !f->pattern) t->ob_flags = OF_FL3DBAK;
-    if (f->kind == FK_DOCUMENT) { int b = 0, strip = 0, e; for (i = 0; i < f->n; i++) if (f->ctl[i].type == CT_TOOLBAR && f->ctl[i].y <= 0) strip = 1; for (i = 0; i < f->n; i++) { CONTROL *c = &f->ctl[i]; e = c->y + c->h + (c->type == CT_CANVAS && c->flags & CF_SMALL ? 0 : !strip ? 8 : c->type == CT_TOOLBAR && c->y <= 0 ? 0 : 4); if (e > b) b = e; } t->ob_height = sy(b); }       /* only a bar at the top: a tool bar needs no room below it */
+    obj(t, G_BOX, 0, 0, f->color || f->pattern ? 0x1100 | (f->pattern && f->pattern < 8 ? f->pattern : 7) << 4 | f->color : app_3d ? 0x1178 : 0x1170, 0, 0, sx(f->w), fh(f)); t->ob_next = t->ob_head = t->ob_tail = -1; if (app_3d && !f->color && !f->pattern) t->ob_flags = OF_FL3DBAK;
+    if (f->kind == FK_DOCUMENT) { int b = 0, strip = 0, e; for (i = 0; i < f->n; i++) if (f->ctl[i].type == CT_TOOLBAR && f->ctl[i].y <= 0) strip = 1; for (i = 0; i < f->n; i++) { CONTROL *c = &f->ctl[i]; e = c->y + c->h + (c->type == CT_CANVAS && c->flags & CF_SMALL ? 0 : !strip ? 8 : c->type == CT_TOOLBAR && c->y <= 0 ? 0 : 4); if (e > b) b = e; } t->ob_height = sy(b) + taller(f); }       /* only a bar at the top: a tool bar needs no room below it */
     for (i = 0; i < f->n; i++) {
         int x, y, w, h, hid; c = &f->ctl[i]; c->form = f; c->ob = n; spot(c, &x, &y, &w, &h); hid = c->flags & CF_HIDDEN ? OF_HIDETREE : 0; add(t, 0, n); f->owner[n] = i;
         if (c->flags & CF_CHECKED) { c->value = 1; c->flags &= ~CF_CHECKED; }
@@ -430,7 +437,7 @@ void form_scroll(FORM *f, int x, int y) { if (!f->win || f->iconified || !SCROLL
 /* scrolls until an object can be seen */
 static void into_view(FORM *f, CONTROL *c) { GRECT r, q; int x = f->scroll_x, y = f->scroll_y; if (!f->win || !SCROLLS(f) || f->iconified) return; wind_rect(f->win, WF_WORKXYWH, &r); ctl_rect(c, &q); q.x -= 8; q.y -= 8; q.w += 16; q.h += 16; if (q.x + q.w > r.x + r.w) x += q.x + q.w - r.x - r.w; if (q.x < r.x) x -= r.x - q.x; if (q.y + q.h > r.y + r.h) y += q.y + q.h - r.y - r.h; if (q.y < r.y) y -= r.y - q.y; form_scroll(f, x, y); }
 /* after the window has got another size */
-static void sized(FORM *f) { GRECT r; if ((!f->sizable && !SCROLLS(f)) || f->doc) return; wind_rect(f->win, WF_WORKXYWH, &r); _form_layout(f, r.w - sx(f->w), r.h - sy(f->h)); if (SCROLLS(f)) scroll_to(f, f->scroll_x, f->scroll_y); }
+static void sized(FORM *f) { GRECT r; if ((!f->sizable && !SCROLLS(f)) || f->doc) return; wind_rect(f->win, WF_WORKXYWH, &r); _form_layout(f, r.w - sx(f->w), r.h - fh(f)); if (SCROLLS(f)) scroll_to(f, f->scroll_x, f->scroll_y); }
 /* what the window's edges take of the screen */
 static void wind_calc_room(int kind, short *across, short *down) { GRECT r = { 0, 0, 100, 100 }, o; wind_calc(WC_BORDER, kind, &r, &o); *across = o.w - 100; *down = o.h - 100; }
 int form_show(FORM *f) {
@@ -443,7 +450,7 @@ int form_show(FORM *f) {
     if (!f->doc && !SCROLLS(f) && !barred(f) && (!(f->parts & WP_SET) || f->parts & WP_TITLE)) {         /* bigger than the screen, as many are in ST low: it can be scrolled */
         int right = f->tree->ob_height + app_ch + 6 > desk.h, below = f->tree->ob_width + 4 > desk.w; { short side = 0, bars = 0, m; wind_calc_room(kind, &side, &bars); m = below && f->tree->ob_width + squeeze(f, 0) + side <= desk.w; if (m) below = 0; if (right && f->tree->ob_height + squeeze(f, 1) + bars <= desk.h) right = 0; } if (right || below) f->parts = WP_SET | WP_TITLE | (f->modal ? 0 : WP_CLOSE) | (f->sizable ? WP_FULL | WP_SIZE : 0) | (right ? WP_RIGHT : 0) | (below ? WP_BOTTOM : 0); kind = parts(f);
     }
-    r.w = f->tree->ob_width; r.h = f->doc ? sy(f->h) : f->tree->ob_height; { int k = f->kind == FK_DIALOG ? 0 : nforms; r.x = desk.x + (desk.w - r.w) / 2 + k * 2 * app_cw; r.y = desk.y + (desk.h - r.h) / 2 + k * app_ch; }
+    r.w = f->tree->ob_width; r.h = f->doc ? fh(f) : f->tree->ob_height; { int k = f->kind == FK_DIALOG ? 0 : nforms; r.x = desk.x + (desk.w - r.w) / 2 + k * 2 * app_cw; r.y = desk.y + (desk.h - r.h) / 2 + k * app_ch; }
     wind_calc(WC_BORDER, kind, &r, &o); if (o.y < desk.y) o.y = desk.y; if (o.x < desk.x) o.x = desk.x; if (f->doc || SCROLLS(f)) { if (o.x + o.w > desk.x + desk.w) o.x = desk.x; if (o.w > desk.w) o.w = desk.w; if (o.y + o.h > desk.y + desk.h) o.y = desk.y; if (o.h > desk.h) o.h = desk.h; }
     else { if (f->sizable) { if (o.w > desk.w) o.w = desk.w; if (o.h > desk.h) o.h = desk.h; } if (o.x + o.w > desk.x + desk.w) o.x = o.w < desk.w ? desk.x + desk.w - o.w : desk.x; if (o.y + o.h > desk.y + desk.h) o.y = o.h < desk.h ? desk.y + desk.h - o.h : desk.y; }        /* all of it on the screen */
     if (f->kind != FK_DIALOG) nforms = (nforms + 1) % 5;
@@ -662,7 +669,7 @@ void _form_message(short *m) {
     case WM_MOVED: { int on = cursor_on && is_top(f); if (on) cursor(f, 0); _form_snap(f, &r); wind_set(f->win, WF_CURRXYWH, r.x, r.y, r.w, r.h); place(f); if (on) cursor(f, 1); break; }
     case WM_SIZED: case WM_FULLED:
         if (!f->sizable) break; cursor(f, 0); if (m[0] == WM_FULLED) { wind_rect(f->win, f->fulled ? WF_PREVXYWH : WF_FULLXYWH, &r); f->fulled = !f->fulled; } else f->fulled = 0;
-        { GRECT i, o; i.x = i.y = 0; i.w = sx(f->w); i.h = sy(f->h); if (f->parts & WP_BOTTOM) i.w = 12 * app_cw; if (f->parts & WP_RIGHT) i.h = 4 * app_ch; wind_calc(WC_BORDER, parts(f), &i, &o); if (r.w < o.w) r.w = o.w; if (r.h < o.h) r.h = o.h; }          /* never smaller than it was drawn, unless it can scroll */
+        { GRECT i, o; i.x = i.y = 0; i.w = sx(f->w); i.h = fh(f); if (f->parts & WP_BOTTOM) i.w = 12 * app_cw; if (f->parts & WP_RIGHT) i.h = 4 * app_ch; wind_calc(WC_BORDER, parts(f), &i, &o); if (r.w < o.w) r.w = o.w; if (r.h < o.h) r.h = o.h; }          /* never smaller than it was drawn, unless it can scroll */
         _form_snap(f, &r); wind_set(f->win, WF_CURRXYWH, r.x, r.y, r.w, r.h); sized(f); place(f); form_redraw(f); cursor(f, 1); break;
     case WM_ARROWED: { int x = f->scroll_x, y = f->scroll_y, dx = r.x; wind_rect(f->win, WF_WORKXYWH, &r); switch (dx) { case 0: y -= r.h - app_ch; break; case 1: y += r.h - app_ch; break; case 2: y -= app_ch; break; case 3: y += app_ch; break; case 4: x -= r.w - 4 * app_cw; break; case 5: x += r.w - 4 * app_cw; break; case 6: x -= 2 * app_cw; break; case 7: x += 2 * app_cw; } form_scroll(f, x, y); break; }
     case WM_VSLID: case WM_HSLID: { int at = r.x; wind_rect(f->win, WF_WORKXYWH, &r); if (m[0] == WM_VSLID) form_scroll(f, f->scroll_x, (int)((long)(f->tree->ob_height - r.h) * at / 1000)); else form_scroll(f, (int)((long)(f->tree->ob_width - r.w) * at / 1000), f->scroll_y); break; }

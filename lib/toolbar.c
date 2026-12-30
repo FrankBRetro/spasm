@@ -107,6 +107,7 @@ static void parse(CONTROL *c, char *s)
 static int flat(CONTROL *c, const IMAGE *im)
 {
     GRECT r;
+    int i, wide = 0;
     if (app_ch > 8 || im->h > 20)
     {
         return 0;
@@ -117,7 +118,11 @@ static int flat(CONTROL *c, const IMAGE *im)
         return 1;
     }
     ctl_rect(c, &r);                            /* ST low: only if there is no room for the whole picture */
-    return r.h < im->h + 3 || (r.h < 2 * (im->h + 3) && B(c)->n * (im->w + 10) > r.w);
+    for (i = 0; i < B(c)->n; i++)
+    {
+        wide += *B(c)->b[i].s == '-' ? 8 : im->w + 9;
+    }
+    return r.h < im->h + 3 || (r.h < 2 * (im->h + 3) && wide > r.w);
 }
 
 static int line_used(const IMAGE *im, int y)
