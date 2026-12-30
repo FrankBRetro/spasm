@@ -147,10 +147,11 @@ static int fs_idle; static void fs_time(int n) { if (fs_t0) { if (!nth) steps +=
 void fs_workspace(int mode) { if (fs_.on && mode & 0x4000) { fs_.rez = mode & 3; } else if (fs_.on) fs_.rez = 1; }
 /* EMU_THREADS=n: SpriNT's threads (GEMDOS $1f8 to $1fd). They take turns; the first one gets on with its events when the others have had n thousand instructions, or wait */
 enum { T_NONE, T_READY, T_WAIT, T_JOIN, T_ENDED };
-static struct Thread { int state; uint32_t r[16], pc, usp, at, value, to; uint16_t sr; double f[8]; uint64_t until; int who, nice; bool hog; uint32_t own; } th[16];
+extern uint32_t fpcr, fpsr;
+static struct Thread { int state; uint32_t r[16], pc, usp, at, value, to; uint16_t sr; double f[8]; uint32_t fc, fs; uint64_t until; int who, nice; bool hog; uint32_t own; } th[16];
 static int cur, in_turn; static uint64_t given, th_share;           /* in_turn: the last one that did not go first */
-static void th_keep(void) { struct Thread *t = &th[cur]; memcpy(t->r, R, sizeof t->r); memcpy(t->f, F, sizeof t->f); t->pc = pc; t->usp = usp_; t->sr = get_sr(); }
-static void th_take(int n) { static int us = -1; if (us < 0) us = getenv("EMU_MASKED") ? atoi(getenv("EMU_MASKED")) : 0; if (us) { masked = steps + (uint64_t)us; cycles_more += 8 * (uint32_t)us; } else cycles_more += 1500; if (steps / 5 / fs_ms > rd(0x4ba, 4)) wr(0x4ba, (uint32_t)(steps / 5 / fs_ms), 4);          /* a millisecond is a thousand instructions here */ struct Thread *t = &th[n]; uint32_t s = ssp_; set_sr(t->sr); memcpy(R, t->r, sizeof t->r); memcpy(F, t->f, sizeof t->f); pc = t->pc; usp_ = t->usp; ssp_ = s; cur = n; if (fs_t0 ? t->hog : !n || t->nice >= 0) in_turn = n; }
+static void th_keep(void) { struct Thread *t = &th[cur]; memcpy(t->r, R, sizeof t->r); memcpy(t->f, F, sizeof t->f); t->fc = fpcr; t->fs = fpsr; t->pc = pc; t->usp = usp_; t->sr = get_sr(); }
+static void th_take(int n) { static int us = -1; if (us < 0) us = getenv("EMU_MASKED") ? atoi(getenv("EMU_MASKED")) : 0; if (us) { masked = steps + (uint64_t)us; cycles_more += 8 * (uint32_t)us; } else cycles_more += 1500; if (steps / 5 / fs_ms > rd(0x4ba, 4)) wr(0x4ba, (uint32_t)(steps / 5 / fs_ms), 4);          /* a millisecond is a thousand instructions here */ struct Thread *t = &th[n]; uint32_t s = ssp_; set_sr(t->sr); memcpy(R, t->r, sizeof t->r); memcpy(F, t->f, sizeof t->f); fpcr = t->fc; fpsr = t->fs; pc = t->pc; usp_ = t->usp; ssp_ = s; cur = n; if (fs_t0 ? t->hog : !n || t->nice >= 0) in_turn = n; }
 /* With "clock" in EMU_FULL's script as SpriNT really does it: who has just waited comes first, the best nice value of them before the others; those that used all of
  * their turn go round, and what differs is how long a turn is: 20 ms, 40 with -10, 10 with 5, 5 with 10; with 20 only when nobody else wants */
 static int th_fair(int but)

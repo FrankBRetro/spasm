@@ -9,7 +9,7 @@
 #include <string.h>
 
 uint8_t *mem; uint32_t memsize; uint32_t R[16], pc, usp_, ssp_; bool fX, fN, fZ, fV, fC, fS, fT; uint64_t steps;
-int cpu_model; bool has_fpu; double F[8]; static uint32_t fpcr, fpsr, cacr;
+int cpu_model; bool has_fpu; double F[8]; uint32_t fpcr, fpsr; static uint32_t cacr;
 static jmp_buf jb; static uint32_t pc0;
 static int fI;          /* the interrupt level: only kept */
 uint16_t get_sr(void) { return (uint16_t)(fT << 15 | fI << 8 | fS << 13 | fX << 4 | fN << 3 | fZ << 2 | fV << 1 | fC); }
