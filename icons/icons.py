@@ -121,6 +121,15 @@ def pencil(d, c=YELLOW):
     d.polygon([(5, 11), (8, 14), (3, 16)], WHITE, BLACK)
 
 
+@icon
+def clear(d):                                   # a list, and all of it goes
+    d.rectangle([3, 1, 13, 16], WHITE, BLACK)
+    for y in range(4, 15, 3):
+        d.line([(5, y), (11, y)], DGREY)
+    d.line([(9, 8), (17, 16)], RED, 2)
+    d.line([(17, 8), (9, 16)], RED, 2)
+
+
 # ---- files ----
 @icon
 def new(d): paper(d); star(d, 15, 13)

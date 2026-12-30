@@ -736,6 +736,7 @@ if (app_alert(1, "[2][Delete it?][Yes|No]") == 1) ...
 
 char path[130] = "C:\\";
 if (file_pick(path, "Open", "*.TXT")) ...               /* waits for the choice */
+if (folder_pick(path, "Add a folder")) ...              /* a folder: the one that is shown, or picked. Ends with a \\ */
 file_ask("C:\\", "Open", "*.TXT", opened);              /* goes on; calls opened(path), NULL for Cancel */
 ```
 
@@ -1002,7 +1003,7 @@ Platinum (Mac OS 8), Aqua, NeXTSTEP, RISC OS and MagiC. Everything in a form is 
 
 ![One form with the default and ten looks](images/looks.png)
 
-`file_pick` and `file_ask` open a file window like the one of that system. In these windows a double click opens a folder, as it did there; those with two lists open one
+`file_pick` and `file_ask` open a file window like the one of that system. The user can make it bigger. In these windows a double click opens a folder, as it did there; those with two lists open one
 with a single click.
 
 ![The file windows](images/looks-files.png)

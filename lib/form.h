@@ -87,6 +87,7 @@ int app_ask(const char *question, char *answer, int size);      /* a line of tex
 void app_every(long ms, HANDLER routine);       /* calls routine(NULL, NULL) again and again, about so many thousandths of a second apart; 0, NULL stops it */
 /* file selectors. path: where to start, perhaps with a name; mask: "*.TXT" */
 int file_pick(char *path, const char *title, const char *mask);        /* waits; 1 and the choice in path (128 letters) */
+int folder_pick(char *path, const char *title);          /* the same for a folder: the path ends with a \\, before and after */
 int file_ask(const char *path, const char *title, const char *mask, void (*done)(const char *path));     /* a window beside the
                                                    others; done gets the choice, or NULL. 0: there is one already */
 char *ctl_text(CONTROL *c);

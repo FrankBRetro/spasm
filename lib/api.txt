@@ -290,6 +290,7 @@ void app_say(const char *text);|Shows a message. The text is folded to fit.|text
 int app_yes(const char *text);|Asks a question with the buttons Yes and No.|text=the question|=1 for Yes, 0 for No
 int app_ask(const char *question, char *answer, int size);|Asks for a line of text.|question=what to ask|answer=in: the suggestion, out: what was typed|size=how many bytes answer has room for|=0 for Cancel
 int file_pick(char *path, const char *title, const char *mask);|Lets the user choose a file, and waits for it.|path=in: where to start, out: the choice; room for 128 letters|=0 for Cancel
+int folder_pick(char *path, const char *title);|Lets the user choose a folder, and waits for it.|path=in: where it begins, out: the folder, with a \ at its end|title=above it|=1: chosen, 0: cancelled
 int file_ask(const char *path, const char *title, const char *mask, void (*done)(const char *path));|Lets the user choose a file in a window beside the others, and goes on at once.|done=is called with the choice, or NULL for Cancel|=0 if there is such a window already
 @Objects|FORM.H
 +c=the object: &FORM_NAME, or the c of an event's routine

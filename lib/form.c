@@ -486,12 +486,62 @@ void ctl_set_text(CONTROL *c, const char *s) {
     if (f) { OBJECT *o = &f->tree[c->ob]; if (c->type == CT_CHECK || c->type == CT_RADIO) o[2].ob_spec = (long)c->text; else if (c->type == CT_BOX) { if (o->ob_head > 0) ((TEDINFO *)o[1].ob_spec)->te_ptext = c->text; } else if (c->type < CT_LIST) { if (c->type == CT_BUTTON && object_hook[0]) object_hook[0](c, O_TEXT, NULL); o->ob_spec = (long)face(c); } else if (CLASS(c)) CLASS(c)(c, O_TEXT, (void *)s); ctl_redraw(c); }
 }
 long ctl_value(CONTROL *c) { return c->value; }
-void ctl_range(CONTROL *c, long low, long high, long step) { c->low = low; c->high = high; c->step = step ? step : 1; ctl_set(c, c->value); }
+void ctl_range(CONTROL *c, long low, long high, long step) { c->low = low; c->high = high; c->step = step ? step : 1; ctl_set(c, c->value); if (c->type == CT_PROGRESS) ctl_redraw(c); }
 CONTROL *_form_group(CONTROL *c) { FORM *f = c->form; int i; for (i = 0; i < f->n; i++) { CONTROL *b = &f->ctl[i]; if (b->type == CT_BOX && c->x >= b->x && c->y >= b->y && c->x < b->x + b->w && c->y < b->y + b->h) return b; } return NULL; }
+/* A bar that moves on: only the piece between the old end and the new one is painted, and nothing if that is the same
+ * dot. All of it, white first and then the colour, flickered with each step. */
+static int bar_end(CONTROL *c, int room, long v)
+{
+    long all = c->high - c->low;
+
+    v -= c->low;
+    while (all > 60000)
+    {
+        all >>= 1;
+        v >>= 1;
+    }
+    return v * room / all;
+}
+static void bar_moved(CONTROL *c, long old)
+{
+    GRECT r, q;
+    int a, b;
+
+    if (!c->form->win)
+        return;
+    ctl_rect(c, &r);
+    a = bar_end(c, r.w - 2, old);
+    b = bar_end(c, r.w - 2, c->value);
+    q = r;
+    if (a != b)
+    {
+        if (a > b)
+        {
+            int t = a;
+
+            a = b;
+            b = t;
+        }
+        if (theme_hook)         /* its end may be round */
+            a = a > r.h ? a - r.h : 0;
+        q.x = r.x + 1 + a;
+        q.w = b - a;
+        if (theme_hook)
+            q.w += 1;
+        _form_paint(c->form, &q);
+    }
+    if (r.h >= app_ch && bar_end(c, 100, old) != bar_end(c, 100, c->value))     /* with its number */
+    {
+        q.w = 5 * app_cw;
+        q.x = r.x + (r.w - q.w) / 2;
+        _form_paint(c->form, &q);
+    }
+}
 void ctl_set(CONTROL *c, long v) {
     FORM *f = c->form; int i;
     if (f && f->kind == FK_DESKTOP) { c->value = v; if (CLASS(c)) CLASS(c)(c, O_VALUE, NULL); ctl_redraw(c); return; } if (!f || !build(f)) { c->value = v; return; }
     if (c->type >= CT_SPIN && c->type <= CT_PROGRESS) { if (v > c->high) v = c->high; if (v < c->low) v = c->low; if (v == c->value) return; }
+    if (c->type == CT_PROGRESS) { long old = c->value; c->value = v; bar_moved(c, old); return; }
     if (c->type == CT_COMBO) { c->value = v; if (c->max && v >= 0) { char b[80]; int n = c->max; char *s = nth(c->text, v); if (n > 79) n = 79; if (s) { if (n > strcspn(s, "\n")) n = strcspn(s, "\n"); memcpy(b, s, n); b[n] = 0; ctl_set_edit(c, b); } } }
     if (c->type == CT_TABS || c->type == CT_PAGES) { int on = f->win && cursor_on; if (v < 0 || (v >= lines(c) && c->type == CT_TABS)) return; if (on) cursor(f, 0); c->value = v; pages(f); ctl_redraw(c); if (on) cursor(f, 1); return; }
     if (c->type == CT_RADIO && v) for (i = 0; i < f->n; i++) { CONTROL *o = &f->ctl[i]; if (o->type == CT_RADIO && o != c && o->value && _form_group(o) == _form_group(c)) { o->value = 0; f->tree[o->ob + 1].ob_state = state_of(o); ctl_redraw(o); } }
