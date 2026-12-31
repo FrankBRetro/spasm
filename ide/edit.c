@@ -41,17 +41,18 @@ static int state(Doc *d, long y) {              /* does line y start inside a co
     while (d->stn <= y) { d->st[d->stn] = classify(d->l[d->stn-1], 1, d->st[d->stn-1], NULL, 0); d->stn++; } return d->st[y];
 }
 static const char pens16[] = { 1, 11, 10, 12, 15, 13 }, pens4[] = { 1, 3, 2, 1, 2, 1 };
+static void run(int x, int y, const char *s, int n) { int k; for (; n > 0; s += k, x += k * app_tw, n -= k) { k = n > 128 ? 128 : n; v_gtextn(app_vdi, x, y, s, k); } }       /* the VDI takes 128 characters at once */
 static void coloured_text(int x, int y, const char *b, const char *k, int n) {
     const char *pen = app_colours >= 16 ? pens16 : pens4; int i = 0, j;
-    while (i < n) { int c = pen[k[i]]; for (j = i + 1; j < n && (b[j] == ' ' || pen[k[j]] == c); j++) ; vst_color(app_vdi, c); v_gtextn(app_vdi, x + i * app_tw, y, b + i, j - i); i = j; } vst_color(app_vdi, 1);
+    while (i < n) { int c = pen[k[i]]; for (j = i + 1; j < n && (b[j] == ' ' || pen[k[j]] == c); j++) ; vst_color(app_vdi, c); run(x + i * app_tw, y, b + i, j - i); i = j; } vst_color(app_vdi, 1);
 }
 static void row(Win *w, long y, const GRECT *clip) {    /* one line, padded so that nothing needs clearing first */
-    static char b[260], kind[260], ks[600]; int lang; Doc *d = w->d; GRECT r; int gut = w->kind == W_EDIT ? GUT : 1, cols = w->work.w / app_tw + 1, i, c = 0; const char *s = y < d->n ? d->l[y] : ""; int off = w->left;
-    r.x = w->work.x; r.y = w->work.y + (y - w->top) * app_th; r.w = w->work.w; r.h = app_th; if (r.y + r.h > clip->y + clip->h) r.h = clip->y + clip->h - r.y; if (cols > 250) cols = 250; memset(b, ' ', cols); b[cols] = 0;
+    static char b[520], kind[520], ks[600]; int lang; Doc *d = w->d; GRECT r; int gut = w->kind == W_EDIT ? GUT : 1, cols = w->work.w / app_tw + 1, i, c = 0; const char *s = y < d->n ? d->l[y] : ""; int off = w->left;
+    r.x = w->work.x; r.y = w->work.y + (y - w->top) * app_th; r.w = w->work.w; r.h = app_th; if (r.y + r.h > clip->y + clip->h) r.h = clip->y + clip->h - r.y; if (cols > 510) cols = 510; memset(b, ' ', cols); b[cols] = 0;
     if (w->kind == W_EDIT && y < d->n && bp_at(d->path, y + 1)) b[0] = '*';
     lang = coloured && app_colours >= 4 && w->kind == W_EDIT && y < d->n ? is_source(d->path) : 0; if (lang) { classify(s, lang, state(d, y), ks, sizeof ks); memset(kind, S_TEXT, cols); }
     for (i = 0; s[i]; i++) { if (s[i] == '\t') { c = (c | 7) + 1; continue; } if (c >= off + cols - gut) break; if (c >= off) { b[gut + c - off] = s[i]; if (lang) kind[gut + c - off] = i < sizeof ks ? ks[i] : S_TEXT; } c++; }
-    if (lang) coloured_text(r.x, r.y, b, kind, cols); else v_gtextn(app_vdi, r.x, r.y, b, cols);
+    if (lang) coloured_text(r.x, r.y, b, kind, cols); else run(r.x, r.y, b, cols);
     if (d->sel && y < d->n) {
         long y0, y1; int x0, x1, a, e; order(d, &y0, &x0, &y1, &x1);
         if (y >= y0 && y <= y1) { a = y == y0 ? col_of(s, x0) : 0; e = y == y1 ? col_of(s, x1) : col_of(s, 9999) + 1; a -= off; e -= off; if (a < 0) a = 0; if (e > a) { r.x += (gut + a) * app_tw; r.w = (e - a) * app_tw; vswr_mode(app_vdi, 3); vsf_color(app_vdi, 1); vsf_interior(app_vdi, 1); vr_recfl(app_vdi, &r); vswr_mode(app_vdi, 1); } }
