@@ -326,12 +326,42 @@ static int by_cursor(FORM *f, const GRECT *area) { GRECT e; short x, y; if (!f->
  * that works for more than three seconds without looking at its events gets its window painted meanwhile. */
 #define HUSHED 6
 static long hush_ticks(void) { return *(volatile long *)0x4ba; }
-static struct { FORM *f; long since; } hush[HUSHED];
+static struct { FORM *f; long since; int soon; } hush[HUSHED];
 static int hush_off(FORM *f);
-static void hush_on(FORM *f) { int i; GRECT r, w; hush_off(f); for (i = 0; i < HUSHED && hush[i].f; i++) ; if (i == HUSHED) return; hush[i].f = f; hush[i].since = Supexec(hush_ticks);
+static void hush_on(FORM *f) { int i; GRECT r, w; hush_off(f); for (i = 0; i < HUSHED && hush[i].f; i++) ; if (i == HUSHED) return; hush[i].f = f; hush[i].soon = 0; hush[i].since = Supexec(hush_ticks);
     if (f->tree->ob_height) { wind_update(BEG_UPDATE); graf_mouse(M_OFF, NULL); wind_rect(f->win, WF_WORKXYWH, &w); wind_rect(f->win, WF_FIRSTXYWH, &r); while (r.w && r.h) { if (rc_intersect(&desk, &r) && rc_intersect(&w, &r)) { vs_clip(app_vdi, 1, &r); vswr_mode(app_vdi, 1); vsf_interior(app_vdi, theme_hook != NULL); vsf_color(app_vdi, app_face); vr_recfl(app_vdi, &r); vs_clip(app_vdi, 0, &r); } wind_rect(f->win, WF_NEXTXYWH, &r); } vsf_color(app_vdi, 1); graf_mouse(M_ON, NULL); wind_update(END_UPDATE); }
 }
-static int hush_off(FORM *f) { int i; for (i = 0; i < HUSHED; i++) if (hush[i].f == f) { hush[i].f = NULL; return 1; } return 0; }
+static int hush_off(FORM *f) { int i; for (i = 0; i < HUSHED; i++) if (hush[i].f == f) { hush[i].f = NULL; return 1 + hush[i].soon; } return 0; }
+/* A window has another size: all of it is painted, once. Most AES send a WM_REDRAW if it has grown, some always, and what
+ * the program does in its resize handler comes before that. If no message is waiting it is painted then: event() */
+static void hush_soon(FORM *f)
+{
+    int i;
+    hush_off(f);
+    for (i = 0; i < HUSHED && hush[i].f; i++)
+    {
+    }
+    if (i == HUSHED)
+    {
+        form_redraw(f);
+        return;
+    }
+    hush[i].f = f;
+    hush[i].soon = 1;
+    hush[i].since = Supexec(hush_ticks);
+}
+static FORM *hush_next(void)
+{
+    int i;
+    for (i = 0; i < HUSHED; i++)
+    {
+        if (hush[i].f && hush[i].soon)
+        {
+            return hush[i].f;
+        }
+    }
+    return NULL;
+}
 static int hushed(FORM *f) { int i; for (i = 0; i < HUSHED; i++) if (hush[i].f == f) { if (Supexec(hush_ticks) - hush[i].since < 600) return 1; hush[i].f = NULL; form_redraw(f); return 1; } return 0; }
 void _form_paint(FORM *f, const GRECT *area) {
     GRECT r, w, o; int i, on = cursor_on && f->edit && by_cursor(f, area) && is_top(f);
@@ -707,7 +737,7 @@ void _form_message(short *m) {
     if (m[0] == AP_TERM) { app_quit(); if (!quit) { short t[8]; memset(t, 0, sizeof t); t[0] = 51; shel_write(10, 0, 0, (char *)t, NULL); } return; }       /* AP_TFAIL: a document has to be saved */
     if (m[0] == MN_SELECTED) { int o = menu_owner[m[4]]; menu_tnormal(menu_tree, m[3], 1); if (!modal) { if (o == -1) about_(); else if (o > 0) menu_click(&app_menu[o-1]); } return; }
     if (!f) return;
-    if (m[0] == WM_REDRAW) { hush_off(f); _form_paint(f, &r); return; }
+    if (m[0] == WM_REDRAW) { if (hush_off(f) == 2) form_redraw(f); else _form_paint(f, &r); return; }
     /* while a dialog waits, the others can still be moved, looked at and scrolled, but not closed or changed */
     if (modal && f != modal && !(m[0] == WM_TOPPED || m[0] == WM_ONTOP || m[0] == WM_NEWTOP || m[0] == WM_UNTOPPED || m[0] == WM_BOTTOMED || m[0] == WM_MOVED || m[0] == WM_ARROWED || m[0] == WM_VSLID || m[0] == WM_HSLID)) { modal_front(); return; }
     if (f->doc && doc_hook(DOC_MESSAGE, f, m)) return;
@@ -720,11 +750,11 @@ void _form_message(short *m) {
     case WM_SIZED: case WM_FULLED:
         if (!f->sizable) break; cursor(f, 0); if (m[0] == WM_FULLED) { wind_rect(f->win, f->fulled ? WF_PREVXYWH : WF_FULLXYWH, &r); f->fulled = !f->fulled; } else f->fulled = 0;
         { GRECT i, o; i.x = i.y = 0; i.w = sx(f->w); i.h = fh(f); if (f->parts & WP_BOTTOM) i.w = 12 * app_cw; if (f->parts & WP_RIGHT) i.h = 4 * app_ch; wind_calc(WC_BORDER, parts(f), &i, &o); if (r.w < o.w) r.w = o.w; if (r.h < o.h) r.h = o.h; }          /* never smaller than it was drawn, unless it can scroll */
-        _form_snap(f, &r); wind_set(f->win, WF_CURRXYWH, r.x, r.y, r.w, r.h); sized(f); place(f); form_redraw(f); cursor(f, 1); break;
+        _form_snap(f, &r); wind_set(f->win, WF_CURRXYWH, r.x, r.y, r.w, r.h); hush_soon(f); sized(f); place(f); cursor(f, 1); break;
     case WM_ARROWED: { int x = f->scroll_x, y = f->scroll_y, dx = r.x; wind_rect(f->win, WF_WORKXYWH, &r); switch (dx) { case 0: y -= r.h - app_ch; break; case 1: y += r.h - app_ch; break; case 2: y -= app_ch; break; case 3: y += app_ch; break; case 4: x -= r.w - 4 * app_cw; break; case 5: x += r.w - 4 * app_cw; break; case 6: x -= 2 * app_cw; break; case 7: x += 2 * app_cw; } form_scroll(f, x, y); break; }
     case WM_VSLID: case WM_HSLID: { int at = r.x; wind_rect(f->win, WF_WORKXYWH, &r); if (m[0] == WM_VSLID) form_scroll(f, f->scroll_x, (int)((long)(f->tree->ob_height - r.h) * at / 1000)); else form_scroll(f, (int)((long)(f->tree->ob_width - r.w) * at / 1000), f->scroll_y); break; }
     case WM_ICONIFY: cursor(f, 0); f->iconified = 1; wind_set(f->win, WF_ICONIFY, r.x, r.y, r.w, r.h); place(f); break;
-    case WM_UNICONIFY: f->iconified = 0; wind_set(f->win, WF_UNICONIFY, r.x, r.y, r.w, r.h); sized(f); place(f); if (f->sizable) form_redraw(f); cursor(f, 1); break;
+    case WM_UNICONIFY: f->iconified = 0; wind_set(f->win, WF_UNICONIFY, r.x, r.y, r.w, r.h); if (f->sizable) hush_soon(f); sized(f); place(f); cursor(f, 1); break;
     }
 }
 /* the window events. Looking at what has become of the windows, instead of at messages, finds everything: also what the program itself has done */
@@ -798,11 +828,12 @@ int app_waiting(void)
 static int event(int poll) {
     if (menu_dirty) menu_again();
     { int n_ = 0; while (!quit && windows_changed() && ++n_ < 20) ; if (quit) return 0; }          /* not for ever, if a routine always moves its window */
-    static long waited; int seen = 0; short m[8], x, y, b, ks, key, n; int e; if (_desk_form) desk_hook(DESK_RUN, _desk_form, NULL, NULL);
+    static long waited; int seen = 0; short m[8], x, y, b, ks, key, n; int e; FORM *late = hush_next(); if (_desk_form) desk_hook(DESK_RUN, _desk_form, NULL, NULL);
     if (found.have) { e = found.have; found.have = 0; memcpy(m, found.msg, sizeof m); x = found.x; y = found.y; b = found.b; ks = found.ks; key = found.key; n = found.n; }
-    else e = evnt_multi(MU_MESAG | MU_BUTTON | MU_KEYBD | (hook_ms || poll || (seen = wants_over() || _hint_look) || (_desk_form && _desk_form->palette) ? MU_TIMER : 0), _buttons[0], _buttons[1], _buttons[2], 0, NULL, 0, NULL, m, poll ? 0 : seen && (!hook_ms || hook_ms > 100) ? 100 : hook_ms ? hook_ms : 1000, &x, &y, &b, &ks, &key, &n);
+    else e = evnt_multi(MU_MESAG | MU_BUTTON | MU_KEYBD | (hook_ms || poll || late || (seen = wants_over() || _hint_look) || (_desk_form && _desk_form->palette) ? MU_TIMER : 0), _buttons[0], _buttons[1], _buttons[2], 0, NULL, 0, NULL, m, poll || late ? 0 : seen && (!hook_ms || hook_ms > 100) ? 100 : hook_ms ? hook_ms : 1000, &x, &y, &b, &ks, &key, &n);
     asked_at = Supexec(ticks_now);
-    if (e & MU_TIMER && !poll) { int go = !seen || hook_ms <= 100; if (!go) { waited += 100; if (waited >= hook_ms) { waited = 0; go = 1; } } if (go && hook_timer && hook_ms) hook_timer(); }
+    if (late && !(e & MU_MESAG) && late->win && hush_off(late)) form_redraw(late);
+    if (e & MU_TIMER && !poll && !late) { int go = !seen || hook_ms <= 100; if (!go) { waited += 100; if (waited >= hook_ms) { waited = 0; go = 1; } } if (go && hook_timer && hook_ms) hook_timer(); }
     _mouse_b = b;
     if (_hint_look && !poll && !quit) {        /* once the mouse has rested for some seconds a hint has come and gone: nothing to look at until it moves */
         static short at_x, at_y, rest; if (x != at_x || y != at_y || e != MU_TIMER) { at_x = x; at_y = y; rest = 0; }
