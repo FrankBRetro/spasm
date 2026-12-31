@@ -162,6 +162,7 @@ static int typed(char *n)
     memmove(n, s, strlen(s) + 1); if (strcmp(dir, was)) { fill(); put_name(n); } return 1;
 }
 static int folders_only;                        /* folder_pick: a folder is what is wanted */
+int file_or_folder;                             /* file_pick: OK without a name takes the folder that is shown, or picked. Set it before each call */
 /* the folder that is picked in the list, or typed, or else the one that is shown */
 static void on_folder(FORM *f)
 {
@@ -179,7 +180,7 @@ static void on_folder(FORM *f)
 }
 static void on_ok(FORM *f, CONTROL *c) {
     if (folders_only) { if (remasked) { remasked = 0; return; } on_folder(f); return; }
-    char n[130]; (void)c; if (remasked) { remasked = 0; return; } sprintf(n, "%.129s", the_name()); if (!*n) { char b[140]; ctl_line(&ct[C_LIST], b, sizeof b); if (b[0] == 7) enter(b + 1); return; }
+    char n[130]; (void)c; if (remasked) { remasked = 0; return; } sprintf(n, "%.129s", the_name()); if (!*n && file_or_folder && dir[0]) { on_folder(f); return; } if (!*n) { char b[140]; ctl_line(&ct[C_LIST], b, sizeof b); if (b[0] == 7) enter(b + 1); return; }
     if (!dir[0] || !strcmp(n, "..") || strchr(n, 92) || strchr(n, 42) || strchr(n, 63) || n[1] == ':') if (!typed(n)) return;
     if (strlen(dir) + strlen(n) > 126) { app_say("The name is too long for this folder."); return; } sprintf(chosen, "%s%s", dir, n); if (file_is_folder(chosen)) { char t[130]; strcpy(t, n); put_name(""); enter(t); return; } file_name_fit(chosen);
     f->result = 1; form_close(f);
@@ -273,11 +274,17 @@ static int prepare(const char *path, const char *title, const char *mask) {
     if (dir[1] != ':') { char t[130]; strcpy(t, dir); sprintf(dir, "%c:%.123s", (int)('A' + Dgetdrv()), t); } form_title(&fs, title); put_name(name); ctl_set_text(&ct[C_MASK], mask); sprintf(last, "%.19s", ctl_text(&ct[C_MASK])); remasked = 0; fill(); ctl_focus(&ct[C_NAME]); return 1;
 }
 int file_ask(const char *path, const char *title, const char *mask, void (*done)(const char *path)) { if (fs.win) { form_show(&fs); return 0; } tell = NULL; if (!prepare(path, title, mask)) return 0; tell = done; if (form_show(&fs)) return 1; tell = NULL; return 0; }
-int file_pick(char *path, const char *title, const char *mask) {
+static int pick(char *path, const char *title, const char *mask) {
     char p[256], n[256]; short b = 0;          /* 256 each: we have told the AES that we take long names */ char *q;
     if (app_multitask && aes_count != 1) { tell = NULL; if (!prepare(path, title, mask) || !form_modal(&fs)) return 0; strcpy(path, chosen); return 1; }
     strcpy(p, path); q = strrchr(p, '\\'); if (q) { strcpy(n, q + 1); q[1] = 0; } else { strcpy(n, p); p[0] = 'A' + Dgetdrv(); p[1] = ':'; Dgetpath(p + 2, 0); if (p[strlen(p)-1] != '\\') strcat(p, "\\"); } if (strlen(n) > 12 && !(aes_version >= 0x400 && aes_count == 1 && file_name_max(path) > 12)) n[0] = 0; strcat(p, mask);          /* other file selectors have room for 8.3 */
-    wind_update(BEG_UPDATE); if (!fsel_exinput(p, n, &b, title)) b = 0; wind_update(END_UPDATE); if (!b || (!n[0] && !folders_only)) return 0; q = strrchr(p, '\\'); if (q) q[1] = 0; if (strlen(p) + strlen(n) > 126) return 0; strcpy(path, p); strcat(path, n); file_name_fit(path); return 1;
+    wind_update(BEG_UPDATE); if (!fsel_exinput(p, n, &b, title)) b = 0; wind_update(END_UPDATE); if (!b || (!n[0] && !folders_only && !file_or_folder)) return 0; q = strrchr(p, '\\'); if (q) q[1] = 0; if (strlen(p) + strlen(n) > 126) return 0; strcpy(path, p); strcat(path, n); file_name_fit(path); return 1;
+}
+int file_pick(char *path, const char *title, const char *mask)
+{
+    int ok = pick(path, title, mask);
+    file_or_folder = 0;
+    return ok;
 }
 /* a folder: the one that is shown, or picked in it. The path ends with a backslash, before and after */
 int folder_pick(char *path, const char *title)

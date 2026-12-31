@@ -48,7 +48,7 @@ void _vdi_play(int h, int op, int sub, int np, const short *points, int ni, cons
 /* between form.c, draw.c and doc.c */
 void _draw_begin(int x, int y, const GRECT *clip); void _draw_end(void); extern int _draw_patterned; int _draw_active(void); void _app_leave(void);           /* gives everything back to the AES, before exit() */
           /* x, y: where 0,0 is on the screen */
-void _form_font(int on); int _form_measure(const char *s, int n); void _form_paint(FORM *f, const GRECT *area); extern FORM **_form_all;
+void _form_font(int on); int _form_measure(const char *s, int n); void _form_paint(FORM *f, const GRECT *area); extern int _form_bare; extern FORM **_form_all;
 void _form_layout(FORM *f, int ex, int ey); void _form_message(short *m); void _alert_fold(char *out, const char *text, int max); extern int (*place_hook)(FORM *f, GRECT *r, int open);
 enum { DOC_NEW, DOC_OPENED, DOC_DRAW, DOC_CLICK, DOC_KEY, DOC_MESSAGE, DOC_WHERE, DOC_CLOSE, DOC_QUIT };
 extern int (*doc_hook)(int what, FORM *f, void *p);          /* the generator fills it in if the project has documents */

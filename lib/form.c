@@ -363,6 +363,7 @@ static FORM *hush_next(void)
     return NULL;
 }
 static int hushed(FORM *f) { int i; for (i = 0; i < HUSHED; i++) if (hush[i].f == f) { if (Supexec(hush_ticks) - hush[i].since < 600) return 1; hush[i].f = NULL; form_redraw(f); return 1; } return 0; }
+int _form_bare;                                 /* what is drawn again covers all of its place: no background first, that would blink */
 void _form_paint(FORM *f, const GRECT *area) {
     GRECT r, w, o; int i, on = cursor_on && f->edit && by_cursor(f, area) && is_top(f);
     if (!f->win || !f->tree || hushed(f)) return;
@@ -372,7 +373,7 @@ void _form_paint(FORM *f, const GRECT *area) {
         if (rc_intersect(&desk, &r) && rc_intersect(area, &r)) {
             if (f->iconified) { vs_clip(app_vdi, 1, &r); vswr_mode(app_vdi, 1); vsf_interior(app_vdi, 0); vr_recfl(app_vdi, &w); app_text(w.x + 2, w.y + w.h / 2 - app_ch / 2, f->title, w.w - 2); vs_clip(app_vdi, 0, &r); }
             else {
-                if (f->tree->ob_height && !(theme_hook && theme_hook(TH_PAINT, f, &r))) objc_draw(f->tree, 0, 8, &r);
+                if (f->tree->ob_height && !_form_bare && !(theme_hook && theme_hook(TH_PAINT, f, &r))) objc_draw(f->tree, 0, 8, &r);
                 if (f->doc) doc_hook(DOC_DRAW, f, &r);
                 for (i = 0; i < f->n; i++) { CONTROL *c = &f->ctl[i]; if (away(c)) continue; if (glass_hook) glass_hook(GL_BEGIN, c); if (c->type == CT_LIST) draw_list(c, &r); if (c->type == CT_CHECK) check_draw(c, &r); if (c->type == CT_BUTTON && *c->text == '=' && c->text[1] && object_hook[0]) { ctl_rect(c, &o); if (rc_intersect(&r, &o)) { vs_clip(app_vdi, 1, &o); font(1); object_hook[0](c, O_DRAW, &o); font(0); vswr_mode(app_vdi, 1); vst_color(app_vdi, 1); vst_effects(app_vdi, 0); vs_clip(app_vdi, 0, &o); } } if (CLASS(c)) { ctl_rect(c, &o); if (rc_intersect(&r, &o)) { vs_clip(app_vdi, 1, &o); font(1); CLASS(c)(c, O_DRAW, &o); font(0); vswr_mode(app_vdi, 1); vst_color(app_vdi, 1); vst_effects(app_vdi, 0); vsf_perimeter(app_vdi, 1); vs_clip(app_vdi, 0, &o); } } if (c->type >= CT_COMBO && c->type < CT_IMAGE && widget_draw) { ctl_rect(c, &o); if (rc_intersect(&r, &o)) { vs_clip(app_vdi, 1, &o); font(1); widget_draw(c, &o); font(0); vswr_mode(app_vdi, 1); vst_color(app_vdi, 1); vst_effects(app_vdi, 0); vsf_perimeter(app_vdi, 1); vs_clip(app_vdi, 0, &o); } } if (c->type == CT_CANVAS && c->draw) { ctl_rect(c, &o); if (!(c->flags & CF_SMALL)) { o.x++; o.y++; o.w -= 2; o.h -= 2; } if (rc_intersect(&r, &o)) { GRECT k; ctl_rect(c, &k); _draw_begin(k.x, k.y, &o); c->draw(f, c); _draw_end(); } } if (glass_hook) glass_hook(GL_END, NULL); }
                 if (keys_hook) keys_hook(KH_DRAW, f, 0, 0, &r); grip_draw(f, &w, &r);
