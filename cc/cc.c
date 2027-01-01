@@ -37,10 +37,10 @@ void cwarn(const char *fmt, ...) { va_list ap; nwarn++; va_start(ap, fmt); say("
 static Chunk *hash[1024];
 static unsigned hs(const char *s, int n) { unsigned h = 0; for (int i = 0; i < n; i++) h = h * 31 + (unsigned char)s[i]; return h & 1023; }
 
-static bool in_lib; static const char *srcs[100];
+static bool in_lib; static const char *srcs[201];
 static Chunk *find(const char *s, int n);
 Chunk *new_chunk(const char *lab, int sect, bool root) {
-    if (lab && !in_lib && !sect && g_fileno < 100) { Chunk *o = find(lab, (int)strlen(lab)); if (o && !o->lib && !o->sect && o->file != g_fileno) { bool p = parsing; parsing = false; tk.file = srcs[g_fileno]; die("%s is in \"%s\" too: a routine can only be written once", lab[0] == '_' ? lab + 1 : lab, srcs[o->file]); parsing = p; } }
+    if (lab && !in_lib && !sect && g_fileno < 200) { Chunk *o = find(lab, (int)strlen(lab)); if (o && !o->lib && !o->sect && o->file != g_fileno) { bool p = parsing; parsing = false; tk.file = srcs[g_fileno]; die("%s is in \"%s\" too: a routine can only be written once", lab[0] == '_' ? lab + 1 : lab, srcs[o->file]); parsing = p; } }
     Chunk *c = calloc(1, sizeof *c); if (!c) exit(1); c->lab = lab; c->sect = sect; c->root = root; c->file = g_fileno; c->lib = in_lib; *tail = c; tail = &c->next; if (lab && sect && !(sect & 1) && !in_lib) { Chunk *o = find(lab, (int)strlen(lab)); if (o && !o->lib && o->sect & 1) return ch = c; } /* another file gives it a value: that one counts */ if (lab) { unsigned h = hs(lab, (int)strlen(lab)); c->hnext = hash[h]; hash[h] = c; } return ch = c; }
 void out(const char *fmt, ...) {
     va_list ap; char b[700]; va_start(ap, fmt); int n = vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
@@ -148,7 +148,7 @@ static const char *defs[32]; static int ndefs;
 const char *before;                      /* -include: read before every source of the program */
 static void compile(const char *name, bool lib) {
     inc_only_library = lib;
-    g_fileno++; if (!lib && g_fileno < 100) srcs[g_fileno] = name; strl = NULL; nstr = 0; pp_reset(); pp_define("__SPCC__=1");
+    g_fileno++; if (!lib && g_fileno < 200) srcs[g_fileno] = name; strl = NULL; nstr = 0; pp_reset(); pp_define("__SPCC__=1");
 #ifdef SPCC86
     pp_define("__SPCC86__=1"); pp_define("__MSDOS__=1"); pp_define("__LITTLE_ENDIAN__=1"); if (g_sprint) { pp_define("__SPRINT__=1"); pp_define("__MINT__=1"); } pp_define(g_bits == 16 ? "__I86__=1" : "__i386__=1"); if (g_x87) pp_define("__HAVE_FPU__=1");
 #else
@@ -226,10 +226,10 @@ static char **response(int *argc, char **argv) {
 #define NOSRC "\tdbgline\t\"\",0\n"          /* tells the debugger: no source from here on */
 int main(int argc, char **argv) {
     argv = response(&argc, argv);
-    const char *in[99], *o = NULL, *lib = NULL; int nin = 0; bool startup = true, mk = false, acc = false; const char *dbg = NULL, *prog = NULL;
+    const char *in[200], *o = NULL, *lib = NULL; int nin = 0; bool startup = true, mk = false, acc = false; const char *dbg = NULL, *prog = NULL;
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
-        if (*a != '-') { if (nin == 99) { fprintf(stderr, "fatal error: more than 99 files\n"); return 1; } in[nin++] = a; }
+        if (*a != '-') { if (nin == 199) { fprintf(stderr, "fatal error: more than 199 files\n"); return 1; } in[nin++] = a; }
         else if (!strcmp(a, "-o") && i + 1 < argc) o = argv[++i];
         else if (!strncmp(a, "-I", 2)) add_inc(a[2] ? a + 2 : i + 1 < argc ? argv[++i] : ".");
         else if (!strcmp(a, "-include") && i + 1 < argc) before = argv[++i];
@@ -282,7 +282,7 @@ int main(int argc, char **argv) {
     if (dbg && g_fpu) g_usesfp = true;          /* the debugger shows fp0-fp7 */
     if (g_usesfp) scan("__fp_format", 11);       /* printf needs it only then */
     const bool prints_fp = g_usesfp;            /* library modules compiled below (all of them, with an FPU) may calculate too: that doesn't count */
-    char *asmmod[100]; int nasm = 0;
+    char *asmmod[200]; int nasm = 0;
     if (lib) {
         char p[300]; size_t n; snprintf(p, sizeof p,
 #ifdef SPCC86
@@ -291,7 +291,7 @@ int main(int argc, char **argv) {
             "%s/index.txt",
 #endif
             lib); char *ix = slurp(p, &n); if (!ix) { fprintf(stderr, "fatal error: can't open <%s>\n", p); return 1; }
-        struct { char *file, *syms; bool done; } mod[100]; int nm = 0;
+        struct { char *file, *syms; bool done; } mod[200]; int nm = 0;
         for (char *l = strtok(ix, "\r\n"); l; l = strtok(NULL, "\r\n")) { char *c = strchr(l, ':'); if (c && nm < 100) { *c = 0; mod[nm].file = l; mod[nm].syms = c + 1; mod[nm++].done = false; } }
         for (bool again = true; again; ) {
             again = false;

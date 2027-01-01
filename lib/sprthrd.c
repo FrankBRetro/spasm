@@ -14,10 +14,43 @@ int thr_there(void)
     return spr_thread_self() > 0;
 }
 
+#ifdef __SPRINT__
+/* A PC with several processors: whoever has a lock is at work on another one, and ready in a moment. So it is
+ * worth looking again for some microseconds before the kernel is asked to wait. */
+long gemdos_call(int number, const char *kinds, ...);
+static short thr_turns(void)
+{
+    static short turns = -1;
+
+    if (turns < 0)
+        turns = gemdos_call(0x1f6, "ww", 6, -1) > 1 ? 400 : 0;  /* how many there are */
+    return turns;
+}
+static void thr_spin(volatile long *p)          /* until it is 0 */
+{
+    short i;
+
+    for (i = thr_turns(); i > 0 && *p != 0; i--)
+        ;
+}
+static void thr_changes(volatile long *p, long seen)
+{
+    short i;
+
+    for (i = thr_turns() * 5; i > 0 && *p == seen; i--)
+        ;
+}
+#endif
+
 void thr_lock(thr_mutex *m)
 {
     if (thr_swap(&m->v, 1) == 0)
         return;
+#ifdef __SPRINT__
+    thr_spin(&m->v);
+    if (m->v == 0 && thr_swap(&m->v, 1) == 0)
+        return;
+#endif
     /* perhaps others wait, too: whoever unlocks it has to call the kernel */
     while (thr_swap(&m->v, 2) != 0)
         spr_wait(&m->v, 2, THR_FOREVER);
@@ -34,6 +67,9 @@ long thr_wait(thr_cond *c, thr_mutex *m, long ms)
     long seen = c->v, r;
 
     thr_unlock(m);
+#ifdef __SPRINT__
+    thr_changes(&c->v, seen);
+#endif
     r = spr_wait(&c->v, seen, ms);
     thr_lock(m);
 
