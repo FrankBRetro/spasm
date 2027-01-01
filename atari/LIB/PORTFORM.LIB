@@ -1,4 +1,4 @@
-spcc1 1720
+spcc1 1905
 00_portform_fsel
 _portform_fsel:
 	link	a6,#-304
@@ -96,6 +96,19 @@ _portform_evnt_multi:
 	move.l	80(a6),-(sp)
 	move.l	76(a6),-(sp)
 	move.l	72(a6),-(sp)
+	move.l	a2,-(sp)
+	move.l	8(a6),-(sp)
+	jsr	__app_take
+	move.l	d0,d3
+	tst.l	d3
+	add.l	#32,sp
+	bne	.l8
+	move.l	92(a6),-(sp)
+	move.l	88(a6),-(sp)
+	move.l	84(a6),-(sp)
+	move.l	80(a6),-(sp)
+	move.l	76(a6),-(sp)
+	move.l	72(a6),-(sp)
 	move.l	68(a6),-(sp)
 	move.l	a2,-(sp)
 	pea	-16(a6)
@@ -108,51 +121,52 @@ _portform_evnt_multi:
 	move.l	8(a6),-(sp)
 	jsr	_evnt_multi
 	move.l	d0,d3
+	add.l	#64,sp
+.l8:
 	move.l	d3,d0
 	moveq	#16,d1
 	and.l	d1,d0
-	add.l	#64,sp
-	beq	.l8
-	tst.l	_hook_first
 	beq	.l9
+	tst.l	_hook_first
+	beq	.l10
 	move.l	a2,-(sp)
 	move.l	_hook_first,a0
 	jsr	(a0)
 	tst.l	d0
 	add.l	#4,sp
-	beq	.l9
+	beq	.l10
 	move.w	#0,(a2)
-	bra	.l10
-.l9:
+	bra	.l11
+.l10:
 	cmp.w	#50,(a2)
-	beq	.l12
-	cmp.w	#10,(a2)
-	beq	.l12
-	cmp.w	#20,(a2)
-	blt	.l11
-	cmp.w	#40,(a2)
-	bge	.l11
-	tst.l	_portform_own
 	beq	.l13
+	cmp.w	#10,(a2)
+	beq	.l13
+	cmp.w	#20,(a2)
+	blt	.l12
+	cmp.w	#40,(a2)
+	bge	.l12
+	tst.l	_portform_own
+	beq	.l14
 	move.w	6(a2),a0
 	move.l	a0,-(sp)
 	move.l	_portform_own,a0
 	jsr	(a0)
 	tst.l	d0
 	add.l	#4,sp
-	bne	.l11
+	bne	.l12
+.l14:
 .l13:
-.l12:
 	move.l	a2,-(sp)
 	jsr	__form_message
 	cmp.w	#50,(a2)
 	add.l	#4,sp
-	beq	.l14
+	beq	.l15
 	move.w	#0,(a2)
-.l14:
+.l15:
+.l12:
 .l11:
-.l10:
-.l8:
+.l9:
 	move.l	d3,d0
 	ext.l	d0
 .l7:

@@ -835,6 +835,27 @@ int _app_waiting(int events)
     asked_at = Supexec(ticks_now);
     return found.have != 0;
 }
+/* the same for a program that asks the AES itself, with portform.h: what was found comes first, or later keys would overtake it */
+int _app_take(int flags, short *msg, short *x, short *y, short *b, short *ks, short *key, short *n)
+{
+    int e = found.have & flags & (MU_MESAG | MU_KEYBD | MU_BUTTON);
+    if (!e)
+    {
+        return 0;
+    }
+    found.have &= ~e;
+    if (e & MU_MESAG)
+    {
+        memcpy(msg, found.msg, sizeof found.msg);
+    }
+    *x = found.x;
+    *y = found.y;
+    *b = found.b;
+    *ks = found.ks;
+    *key = e & MU_KEYBD ? found.key : 0;
+    *n = e & MU_BUTTON ? found.n : 0;
+    return e;
+}
 int app_waiting(void)
 {
     return _app_waiting(MU_MESAG | MU_KEYBD | MU_BUTTON);

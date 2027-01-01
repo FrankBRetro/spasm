@@ -33,6 +33,7 @@ short portform_fsel(char *path, char *name, short *button, const char *title)
     return 1;
 }
 
+int _app_take(int flags, short *msg, short *x, short *y, short *b, short *ks, short *key, short *n);
 short portform_evnt_multi(int flags, int clicks, int mask, int state, int m1, int x1, int y1, int w1, int h1, int m2, int x2, int y2, int w2, int h2, short *msg, unsigned long ms, short *mx, short *my, short *mb, short *ks, short *key, short *br)
 {
     GRECT a, b;
@@ -45,7 +46,11 @@ short portform_evnt_multi(int flags, int clicks, int mask, int state, int m1, in
     b.y = y2;
     b.w = w2;
     b.h = h2;
-    e = evnt_multi(flags, clicks, mask, state, m1, &a, m2, &b, msg, ms, mx, my, mb, ks, key, br);
+    e = _app_take(flags, msg, mx, my, mb, ks, key, br);
+    if (!e)
+    {
+        e = evnt_multi(flags, clicks, mask, state, m1, &a, m2, &b, msg, ms, mx, my, mb, ks, key, br);
+    }
     if (e & MU_MESAG)
     {
         if (hook_first && hook_first(msg))
