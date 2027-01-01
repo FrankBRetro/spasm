@@ -1,4 +1,4 @@
-#ifdef __MSDOS__
+#if defined(__MSDOS__) && !defined(__SPRINT__)
 #define FILES 5                                 /* the first handle of a file; those below are devices, or what they were sent to */
 #else
 #define FILES 6
