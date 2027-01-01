@@ -60,3 +60,4 @@ portform.c: _portform_own _portform_fsel _portform_evnt_multi
 basepc.c: _b_scan _b_case
 strexpc.c: _strex_open _strex_name _strex_result _strex_fail _strex_later _strex_hold _strex_answer _strex_ask _Finstat _Pkill _Prenice _Psetpgrp _Psignal _Syield _Dopendir _Dreaddir _Dclosedir _Fxattr _Dpathconf _Pgetpid _Pwaitpid __desk_glue __fine_part _Keytbl _Getrez
 exec.c: _Pexec
+rscpc.c: _resource_turn

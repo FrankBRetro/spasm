@@ -105,6 +105,7 @@ static int esc(char **pp) {
     }
     *pp = p; return c;
 }
+static bool closed(const char *p) { char c = *p++; for (; *p && *p != '\n'; p++) { if (*p == c) return true; if (*p == '\\' && p[1]) p++; } return false; }
 static Tok *raw(void) {
     Tok *t = newtok(); memset(t, 0, sizeof *t);
     char *p = src->p;
@@ -141,6 +142,8 @@ static Tok *raw(void) {
         while (*p == 'u' || *p == 'U' || *p == 'l' || *p == 'L') { if (*p == 'u' || *p == 'U') u = true; else l++; p++; }
         t->v = (int32_t)(uint32_t)v; t->hi = (int32_t)(uint32_t)(v >> 32);
         t->ll = l > 1 || t->hi || (base == 10 && !u && t->v < 0); t->uns = u || (!t->ll && t->v < 0); t->s = intern(s, (int)(p - s));
+    } else if ((c == '"' || c == '\'') && ncs && !cs[ncs-1].on && !closed(p)) {      /* somebody's words, left out with #if 0 */
+        p += strcspn(p, "\n"); t->k = T_PUNCT; t->s = "";
     } else if (c == '"') {
         char *b = cmalloc(strcspn(p + 1, "\n") + 2); int n = 0; p++;
         while (*p != '"') { if (*p == '\n' || !*p) { tk = *t; die("missing closing quote"); } b[n++] = (char)esc(&p); }
@@ -159,6 +162,34 @@ static Tok *raw(void) {
     }
     src->p = p;
     return t;
+}
+/* the rest of a line that nobody reads; a comment that begins there may go on */
+static void skip_line(void)
+{
+    while (*src->p && *src->p != '\n')
+    {
+        if (*src->p == '/' && src->p[1] == '/')
+        {
+            src->p += strcspn(src->p, "\n");
+        }
+        else if (*src->p == '/' && src->p[1] == '*')
+        {
+            for (src->p += 2; *src->p && (*src->p != '*' || src->p[1] != '/'); src->p++)
+            {
+                src->line += *src->p == '\n';
+            }
+            src->p += *src->p ? 2 : 0;
+        }
+        else if (*src->p == '"')
+        {
+            src->p += 1 + strcspn(src->p + 1, "\"\n");
+            src->p += *src->p == '"';
+        }
+        else
+        {
+            src->p++;
+        }
+    }
 }
 /* the rest of a directive's line, as a list */
 static Tok *line_toks(void) {
@@ -320,7 +351,7 @@ static bool directive(void) {
         if (cs[ncs-1].taken) cs[ncs-1].on = false; else cs[ncs-1].on = cs[ncs-1].taken = e || cond_value(l);
         cs[ncs-1].els = e;
     } else if (!strcmp(n, "endif")) { if (ncs <= src->cond) die("#endif without #if"); ncs--; line_toks(); }
-    else if (!on) { while (*src->p && *src->p != '\n') src->p++; }
+    else if (!on) skip_line();
     else if (!strcmp(n, "define")) define(line_toks());
     else if (!strcmp(n, "undef")) { Tok *l = line_toks(); if (l && l->k == T_ID) for (Macro **q = mslot(l->s); *q; q = &(*q)->next) if ((*q)->name == l->s) { *q = (*q)->next; break; } }
     else if (!strcmp(n, "include") || !strcmp(n, "include_next")) {
@@ -329,7 +360,7 @@ static bool directive(void) {
         char c = *src->p; char f[200]; size_t k = 0;
         if (c != '"' && c != '<') die("#include: \"file\" or <file> expected");
         for (src->p++; *src->p && *src->p != '\n' && *src->p != (c == '<' ? '>' : '"') && k < sizeof f - 1; src->p++) f[k++] = *src->p;
-        f[k] = 0; while (*src->p && *src->p != '\n') src->p++;
+        f[k] = 0; if (*src->p == '"') src->p++; skip_line();
         if (behind)
         {
             for (int i = 0; i < nincd; i++)
@@ -344,7 +375,7 @@ static bool directive(void) {
         include(f, c == '<' || behind);
         incstart = 0;
     } else if (!strcmp(n, "error")) { while (*src->p == ' ') src->p++; int k = (int)strcspn(src->p, "\n"); die("#error %.*s", k, src->p); }
-    else if (!strcmp(n, "pragma") || !strcmp(n, "line")) { while (*src->p && *src->p != '\n') src->p++; }
+    else if (!strcmp(n, "pragma") || !strcmp(n, "line")) skip_line();
     else die("unknown directive #%s", n);
 
     return true;

@@ -1,4 +1,4 @@
-spcc1 14803
+spcc1 14949
 00_port_appl_write
 _port_appl_write:
 	link	a6,#0
@@ -1515,30 +1515,15 @@ _vqt_advance32:
 	pea	247.w
 	move.l	8(a6),-(sp)
 	jsr	_vdi_call
-	move.w	-8(a6),d0
-	ext.l	d0
-	and.l	#$ffff,d0
-	move.l	d0,-(sp)
-	move.w	-10(a6),d0
-	ext.l	d0
-	swap	d0
-	clr.w	d0
-	move.l	(sp)+,d1
-	or.l	d1,d0
-	move.l	16(a6),a0
-	move.l	d0,(a0)
-	move.w	-4(a6),d0
-	ext.l	d0
-	and.l	#$ffff,d0
-	move.l	d0,-(sp)
-	move.w	-6(a6),d0
-	ext.l	d0
-	swap	d0
-	clr.w	d0
-	move.l	(sp)+,d1
-	or.l	d1,d0
-	move.l	20(a6),a0
-	move.l	d0,(a0)
+	pea	4.w
+	pea	-10(a6)
+	move.l	16(a6),-(sp)
+	jsr	_memcpy
+	add.l	#68,sp
+	pea	4.w
+	pea	-6(a6)
+	move.l	20(a6),-(sp)
+	jsr	_memcpy
 .l88:
 	unlk	a6
 	rts

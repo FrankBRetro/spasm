@@ -53,6 +53,20 @@ class Expressions(Base):
     def test_function_pointers(self): self.body('int (*f)(int,int)=add; int (*t[2])(int,int)={add,mul}; printf("%d %d %d %d",f(2,3),(*f)(4,5),t[1](6,7),apply(mul,8,9));', '5 9 42 72', 'int add(int a,int b){return a+b;} int mul(int a,int b){return a*b;} int apply(int (*f)(int,int),int a,int b){return f(a,b);}')
     def test_comma_and_chars(self): self.ints([("'A'", 65), (r"'\n'", 10), (r"'\x41'", 65), (r"'\0'", 0), (r"'\377'", -1), ("'\\''", 39)])
 
+class Skipped(Base):
+    def test_comments_and_words(self): self.run_c('''#include <stdio.h> /* goes
+on, it's long */
+#ifdef NOPE
+#define A 1 /* one
+   somebody's */
+It isn't there "at all
+#pragma x "/*"
+#else
+#define A 2
+#endif
+int main(void) { printf("%d %d", A, __LINE__); return 0; }
+''', '2 11')
+
 class Easy(Base):
     def test_text(self): self.body('''Text t=NULL,u=NULL; int i; printf("[%s]%d",text_c(t),text_length(t)); text_set(&t,"Atari"); text_add(&t," ST"); text_insert(&t,0,"My "); printf("[%s]%d",t,text_length(t)); text_add(&t,t); text_delete(&t,3,6); printf("[%s]",t); text_insert(&t,2,t+2); printf("[%s]",t);
         printf("%d",text_replace(&t,"ST","Falcon")); printf("[%s]%d",t,text_replace(&t,"zz","y")); text_part(&t,t,3,5); printf("[%s]",t); text_format(&t,"%d-%s-%d",5,"x",7); text_add_format(&t,"/%s",t); printf("[%s]",t); text_set(&t," \\t a b \\r\\n"); text_trim(&t); printf("[%s]",t); text_upper(&t); printf("[%s]",t);

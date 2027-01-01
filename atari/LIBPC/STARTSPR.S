@@ -8,7 +8,14 @@ __start32:
 	mov	eax, [ebp+$18]		; the bss, and what it has
 	add	eax, [ebp+$1c]
 	mov	[__stack_low], eax
-	add	eax, __stack_size
+	cmp	byte [ebp+$ff], $ac	; the AES has started it as an accessory: its memory is as large as it has to be
+	jne	.app
+	mov	word [__isacc], 1
+	mov	eax, [ebp+4]
+	and	eax, -16
+	mov	esp, eax
+	jmp	.acc
+.app:	add	eax, __stack_size
 	and	eax, -16
 	mov	esp, eax
 	sub	eax, ebp
@@ -18,8 +25,23 @@ __start32:
 	push	word $4a
 	int	$81
 	add	esp, 12
+.acc:
 	ifd	__FPU
 	fninit
+	push	$5a5a
+	fnstsw	word [esp]
+	pop	eax
+	test	ax, ax			; 0: there is a coprocessor
+	je	.fpu
+	push	.nofpu			; Cconws
+	push	word 9
+	int	$81
+	add	esp, 6
+	push	word 1			; Pterm
+	push	word $4c
+	int	$81
+.nofpu:	dc.b	"This program needs a maths coprocessor.",13,10,0
+.fpu:
 	push	$27f			; results are doubles, as C has them
 	fldcw	word [esp]
 	pop	eax

@@ -589,8 +589,8 @@ void vqt_advance32(int h, int c, long *x, long *y)
     short in = c, p[8];
     memset(p, 0, sizeof p);
     vdi_call(h, 247, 0, NULL, 0, &in, 1, p, 4, NULL, 0);
-    *x = (long)p[4] << 16 | (unsigned short)p[5];
-    *y = (long)p[6] << 16 | (unsigned short)p[7];
+    memcpy(x, p + 4, 4);                        /* in the machine's own order */
+    memcpy(y, p + 6, 4);
 }
 
 short port_vqt_width(int h, int c, short *cell, short *left, short *right)
@@ -682,8 +682,13 @@ long gemdos_call(int number, const char *kinds, ...)
         if (*kinds == 'l')
         {
             v = va_arg(ap, long);
+#ifdef __LITTLE_ENDIAN__                        /* the low half first */
+            w[n++] = v;
+            w[n++] = v >> 16;
+#else
             w[n++] = v >> 16;
             w[n++] = v;
+#endif
         }
         else
         {

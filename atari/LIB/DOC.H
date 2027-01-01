@@ -14,6 +14,7 @@
 void doc_size(FORM *f, long w, long h);         /* how big the whole document is, in pixels: the scroll bars follow */
 void doc_step(FORM *f, int w, int h);           /* how far an arrow scrolls: a letter and a line unless you say otherwise */
 void doc_changed(FORM *f);                      /* there is something to save. The title gets a *, and closing asks first */
+void doc_saved(FORM *f, const char *path);      /* it was written some other way than with Save, as a script does: no * any more, and this is its name now */
 void doc_redraw(FORM *f, long x, long y, long w, long h);       /* calls Draw for a part; form_redraw(f) for all of it */
 void doc_show(FORM *f, long x, long y, int w, int h);           /* scrolls until this can be seen */
 void doc_area(FORM *f, long *x, long *y, int *w, int *h);       /* what the window shows now */

@@ -1,4 +1,4 @@
-spcc1 23949
+spcc1 23917
 10_me_s767
 	even
 _me_s767:
@@ -3455,18 +3455,10 @@ _build_s767:
 	lea	62(a0),a0
 	move.l	_tree_s767,d0
 	move.l	d0,(a0)
-	clr.l	-(sp)
-	clr.l	-(sp)
-	move.l	_tree_s767,d0
-	and.l	#65535,d0
-	move.l	d0,-(sp)
-	move.l	_tree_s767,d0
-	swap	d0
-	ext.l	d0
-	move.l	d0,-(sp)
+	move.l	_tree_s767,-(sp)
 	pea	14.w
 	clr.l	-(sp)
-	jsr	_wind_set
+	jsr	_wind_str
 	move.l	-56(a6),-(sp)
 	jsr	_free
 	move.l	-60(a6),-(sp)
@@ -3476,7 +3468,7 @@ _build_s767:
 	move.l	-68(a6),-(sp)
 	jsr	_free
 	move.l	#1,d0
-	add.l	#40,sp
+	add.l	#28,sp
 .l310:
 	movem.l	(sp)+,d3-d7/a2-a5
 	unlk	a6

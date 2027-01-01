@@ -66,8 +66,13 @@ FP_API FP _fp_div(FP a, FP b) {
 }
 /* -1, 0, 1; if one is not a number: 1 or -1, so that every comparison but != is false */
 static int fp_order(FP a, FP b, int nan) { if (FP_ISNAN(a) || FP_ISNAN(b)) return nan; if (a == b || !((a | b) << 1)) return 0; if ((a ^ b) >> 63) return a >> 63 ? -1 : 1; return (a < b) != (int)(a >> 63) ? -1 : 1; }
+#if defined(__SPCC86__) && defined(__HAVE_FPU__)
+int _fp_cmpl(FP a, FP b) { int r; asm("\tfld\tqword [ebp+16]\n\tfld\tqword [ebp+8]\n\tfcompp\n\tfnstsw\tax\n\tsahf\n\tmov\teax, 1\n\tjp\t.end\n\tmov\teax, 0\n\tje\t.end\n\tmov\teax, 1\n\tja\t.end\n\tmov\teax, -1\n.end:\tmov\t[ebp-4], eax"); return r; }
+int _fp_cmpg(FP a, FP b) { int r; asm("\tfld\tqword [ebp+16]\n\tfld\tqword [ebp+8]\n\tfcompp\n\tfnstsw\tax\n\tsahf\n\tmov\teax, -1\n\tjp\t.end\n\tmov\teax, 0\n\tje\t.end\n\tmov\teax, 1\n\tja\t.end\n\tmov\teax, -1\n.end:\tmov\t[ebp-4], eax"); return r; }
+#else
 FP_API int _fp_cmpl(FP a, FP b) { return fp_order(a, b, 1); }
 FP_API int _fp_cmpg(FP a, FP b) { return fp_order(a, b, -1); }
+#endif
 
 FP_API FP _fp_ull2d(FP v) { return fp_pack(0, 1023 + 62, v); }
 FP_API FP _fp_ll2d(FP v) { return v >> 63 ? fp_pack(1, 1023 + 62, 0 - v) : fp_pack(0, 1023 + 62, v); }

@@ -55,6 +55,13 @@ FILE *fopen(const char *name, const char *mode) {
 }
 int fclose(FILE *f) { int i, r = fflush(f); if (Fclose(f->h) < 0) r = EOF; for (i = 0; i < MAXF; i++) if (files[i] == f) { files[i] = NULL; free(f); } return r; }
 void exit(int code) { fflush(NULL); _exit(code); }
+#ifdef __SPRINT__
+static int terminal(int h)
+{
+    short g[3];
+    return Fcntl(h, (long)g, 0x5400) >= 0;      /* TIOCGETP */
+}
+#endif
 int fgetc(FILE *f) {
     int c;
     if (f->back >= 0) { c = f->back; f->back = -1; return c; }
@@ -62,7 +69,14 @@ int fgetc(FILE *f) {
     if (f->pos >= f->n) {
         long n; if (f == stdin) fflush(stdout);
         n = Fread(f->h, BUFSIZ - 2, f->buf); if (n < 0) { f->err = 1; n = 0; }
+#ifdef __SPRINT__                               /* a line of a terminal may lack its end, a pipe or a file has all it needs, and nothing is the end there */
+        if (f == stdin && n > 0 && f->buf[n - 1] != '\n' && terminal(f->h))
+        {
+            f->buf[n++] = '\n';
+        }
+#else
         if (f == stdin && n >= 0) f->buf[n++] = '\n';            /* the console gives a line without its end */
+#endif
         f->n = n; f->pos = 0; if (!n) { f->eof = 1; return EOF; }
     }
     return (unsigned char)f->buf[f->pos++];

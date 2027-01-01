@@ -395,6 +395,7 @@ void draw_image(int x, int y, IMAGE *im);|Draws a picture, in a Draw routine.|x,
 void doc_size(FORM *f, long w, long h);|Tells how big the whole document is: the scroll bars follow.
 void doc_step(FORM *f, int w, int h);|Sets how far an arrow scrolls.|w,h=pixels to the side, and up or down
 void doc_changed(FORM *f);|Says that there is something to save: the title gets a *, and closing asks first.
+void doc_saved(FORM *f, const char *path);|Says that it was written some other way than with Save, by a script for example: the title loses its *, and shows that name.|path=the file it is in now. "" leaves the name as it is.
 void doc_redraw(FORM *f, long x, long y, long w, long h);|Has a part of the document drawn again. form_redraw(f) does it for all of it.
 void doc_show(FORM *f, long x, long y, int w, int h);|Scrolls until a part of the document can be seen.
 void doc_area(FORM *f, long *x, long *y, int *w, int *h);|Tells what the window shows now.|x,y=get its top left corner in the document|w,h=get its size

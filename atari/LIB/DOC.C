@@ -18,6 +18,7 @@ static const char *leaf(const char *p) { const char *q = p; for (; *p; p++) if (
 static void menus(void) { MENUITEM *m; FORM *f = doc_top(); if (!f) f = doc_next(NULL); for (m = app_menu; m->kind != MK_END; m++) if (m->kind == MK_ITEM && (m->click == doc_menu_save || m->click == doc_menu_save_as || m->click == doc_menu_close)) menu_enable(m, f != NULL); }
 static void title(FORM *f) { struct DOC *d = f->doc; sprintf(d->title, "%s%.50s ", d->dirty ? "*" : " ", *d->path ? leaf(d->path) : "Untitled"); f->title = d->title; if (f->win) wind_str(f->win, WF_NAME, f->title); }
 void doc_changed(FORM *f) { if (!f->doc->dirty) { f->doc->dirty = 1; title(f); } }
+void doc_saved(FORM *f, const char *path) { if (*path && path != f->doc->path) sprintf(f->doc->path, "%.129s", path); f->doc->dirty = 0; title(f); }
 
 /* ---- the part that shows ---- */
 static void view(FORM *f, GRECT *r) { int bar = f->tree ? f->tree->ob_height : 0; wind_rect(f->win, WF_WORKXYWH, r); r->y += bar; r->h -= bar; if (r->h < 0) r->h = 0; }

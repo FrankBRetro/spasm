@@ -48,9 +48,14 @@ int files_delete(const char *paths) { return each(paths, NULL, 2); }
 
 /* ---- programs ---- */
 static int ends(const char *p, const char *e) { int n = strlen(p), k = strlen(e); return n > k && !stricmp(p + n - k, e); }
-int file_is_program(const char *p) { return ends(p, ".PRG") || ends(p, ".APP") || ends(p, ".GTP") || ends(p, ".TOS") || ends(p, ".TTP") || ends(p, ".ACC"); }
+#ifdef __SPRINT__
+#define IS_EXE(p) ends(p, ".EXE")               /* SpriNTtoDOS runs those of PC GEM and of Windows 3.1 */
+#else
+#define IS_EXE(p) 0
+#endif
+int file_is_program(const char *p) { return IS_EXE(p) || ends(p, ".PRG") || ends(p, ".APP") || ends(p, ".GTP") || ends(p, ".TOS") || ends(p, ".TTP") || ends(p, ".ACC"); }
 int program_run(const char *path, const char *tail) {
-    char t[128], dir[130], d[130]; long r; int gem = ends(path, ".PRG") || ends(path, ".APP") || ends(path, ".GTP"), acc = ends(path, ".ACC"), n = strlen(tail), drv = Dgetdrv(); char *q; if (n > 125) n = 125; t[0] = n; memcpy(t + 1, tail, n); t[n+1] = 0; if (!there(path)) return 0;
+    char t[128], dir[130], d[130]; long r; int gem = IS_EXE(path) || ends(path, ".PRG") || ends(path, ".APP") || ends(path, ".GTP"), acc = ends(path, ".ACC"), n = strlen(tail), drv = Dgetdrv(); char *q; if (n > 125) n = 125; t[0] = n; memcpy(t + 1, tail, n); t[n+1] = 0; if (!there(path)) return 0;
     Dgetpath(dir, 0); if (!*dir) strcpy(dir, "\\"); strcpy(d, path); q = (char *)file_name(d); if (q > d + 3) q[-1] = 0; else *q = 0; if (d[1] == ':') Dsetdrv(toupper_(*d) - 'A'); Dsetpath(d[1] == ':' ? d + 2 : d);
     if (aes_count != 1) r = shel_write(acc ? 3 : 1, gem, 100, path, t) > 0;
     else { FORM *k = _desk_form; if (k) wind_set(0, WF_NEWDESK, 0, 0, 0, 0); _form_windows(0); app_suspend(); if (!gem) { graf_mouse(M_OFF, NULL); Cconws("\033E\033e"); } r = Pexec(0, path, t, NULL); if (!gem) { Cconws("\r\nPress a key."); Cnecin(); Cconws("\033f"); graf_mouse(M_ON, NULL); } app_resume(); _form_windows(1); if (k) form_redraw(k); r = r >= -1; }

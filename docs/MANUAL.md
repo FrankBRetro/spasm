@@ -924,6 +924,7 @@ the question whether changes are to be saved. Your routines, named in the form's
 | `doc_size(f, w, h)` | how big the document is, in pixels, whenever that changes. The scroll bars follow |
 | `doc_step(f, w, h)` | how far an arrow scrolls |
 | `doc_changed(f)` | there is something to save |
+| `doc_saved(f, path)` | it was written some other way than with *Save*, by a script for example: no `*` any more, and that is its name |
 | `doc_redraw(f, x, y, w, h)`, `form_redraw(f)` | draws a part again, or everything |
 | `doc_show(f, x, y, w, h)` | scrolls until this can be seen, such as a cursor |
 | `doc_fine` | 1: dragging a slider moves by single pixels and not by whole steps, for pictures and pages |

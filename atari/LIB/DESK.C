@@ -131,7 +131,7 @@ static int build(FORM *f) {
             if (*I(c)->shown) { int w = strlen(I(c)->shown) * 6 + 4; e = &ted[t++]; e->te_ptext = I(c)->shown; e->te_ptmplt = e->te_pvalid = ""; e->te_font = 5; e->te_just = 2; e->te_color = on ? 0x01F1 : 0x01F0 | 0x100; e->te_thickness = 0; e->te_txtlen = strlen(I(c)->shown) + 1; e->te_tmplen = 1; obj(o, G_BOXTEXT, 0, (long)e, (r.w - w) / 2, r.h - 9, w, 9); add(top, o); o++; }
         }
     }
-    tree[o-1].ob_flags |= OF_LASTOB; f->tree = tree; wind_set(0, WF_NEWDESK, (long)tree >> 16, (int)((long)tree & 0xffff), 0, 0); free(ot); free(ob); free(ote); free(ow); return 1;
+    tree[o-1].ob_flags |= OF_LASTOB; f->tree = tree; wind_str(0, WF_NEWDESK, (const char *)tree); free(ot); free(ob); free(ote); free(ow); return 1;
 }
 /* now, where no window is in front; only if the background is ours at the moment */
 static void repaint(const GRECT *a) { GRECT r; if (!active || !tree) return; wind_update(BEG_UPDATE); graf_mouse(M_OFF, NULL); wind_rect(0, WF_FIRSTXYWH, &r); while (r.w && r.h) { if (rc_intersect(a, &r)) objc_draw(tree, 0, 8, &r); wind_rect(0, WF_NEXTXYWH, &r); } graf_mouse(M_ON, NULL); wind_update(END_UPDATE); }
