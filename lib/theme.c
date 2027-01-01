@@ -35,7 +35,11 @@ static const unsigned char colours[THEMES][ROLES][3] =
 };
 
 enum { WORKSPACES = 0x5753, SETTING = 5, OF_THEME = 7, WF_TAB = 0x5755, NOBODYS = 1000 };        /* SpriNTtoMac's AES: see its WINDOWS-AS-LAYERS.txt */
+#ifdef __SPRINT__
+static const char as_system[] = "As the panel says";      /* SpriNTtoDOS: THEMES.CPX */
+#else
 static const char as_system[] = "As SpriNTtoMac";
+#endif
 static int follow;                              /* the theme is the one the user has chosen there for the title bars */
 static int theme, look, can, direct, ours, started;     /* can: there are enough pens; direct: no palette, so a pen is only good for what is drawn next; ours: the pens are changed */
 static short saved[10][3], had_3d;
@@ -108,10 +112,14 @@ static int number_of(const char *name);
 static int system_theme(void)
 {
     int v;
-#ifdef __MSDOS__
+#if defined(__MSDOS__) && !defined(__SPRINT__)
     return looks_list ? number_of("PC GEM") : -1;               /* at home there */
 #endif
+#ifdef __SPRINT__
+    if (!looks_list)
+#else
     if (!looks_list || !is_mac())
+#endif
     {
         return -1;
     }

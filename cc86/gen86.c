@@ -758,12 +758,17 @@ static void copy(int32_t size, const char *to, const char *from)        /* regis
     }
     out("\tpop\tedi\n\tpop\tesi\n");
 }
+static bool st_assign(Node *n, bool need);
 static void gen_assign(Node *n, bool need)
 {
     Node *l = n->a, *r = n->b;
     Type *t = n->t;
     char b[OPL];
     Ad d;
+    if (st_assign(n, need))
+    {
+        return;
+    }
     if (t->k == TY_STRUCT)
     {
         gen(r, true);
@@ -1325,6 +1330,10 @@ static void gen8(Node *n, bool need)
         }
         return;
     case N_ASSIGN:
+        if (st_assign(n, need))
+        {
+            return;
+        }
         lv_apart(n->a, &d);
         if (!need && n->b->k == N_NUM && (!d.hole || ev(d.hole, "ecx", false)))
         {
@@ -1435,6 +1444,198 @@ static void opassign8(Node *n, bool need)       /* one side at least is long lon
     }
 }
 
+/* ---- with a 387: whole expressions stay on its stack ---- */
+static int st_live;                             /* values there that are still wanted */
+enum { ST_MOST = 4 };                           /* of eight: the rest is for what comes in between */
+static void st_gen(Node *n);
+static bool st_call(Node *n)                    /* is a function called in there? It wants the whole stack */
+{
+    return n && (n->k == N_CALL || st_call(n->a) || st_call(n->b) || st_call(n->c));
+}
+static bool st_sum(Node *n)
+{
+    return n->k == N_ADD || n->k == N_SUB || n->k == N_MUL || n->k == N_DIV;
+}
+static bool st_fits(Node *n)
+{
+    return g_x87 && st_live < ST_MOST && !st_call(n);
+}
+static Node *st_inner(Node *n)                  /* a float that is made a double is the same number */
+{
+    while (n->k == N_CAST && n->t->k == TY_DOUBLE && (n->a->t->k == TY_DOUBLE || n->a->t->k == TY_FLOAT))
+    {
+        n = n->a;
+    }
+    return n;
+}
+static void st_load(Type *t)                    /* from the registers */
+{
+    if (t->k == TY_FLOAT)
+    {
+        out("\tpush\teax\n\tfld\tdword [esp]\n\tadd\tesp, 4\n");
+    }
+    else
+    {
+        push8();
+        out("\tfld\tqword [esp]\n\tadd\tesp, 8\n");
+    }
+}
+static void st_out(Type *t)                     /* to the registers */
+{
+    out(t->k == TY_FLOAT ? "\tpush\teax\n\tfstp\tdword [esp]\n\tpop\teax\n" : "\tsub\tesp, 8\n\tfstp\tqword [esp]\n\tpop\teax\n\tpop\tedx\n");
+}
+static void st_round(void)                      /* to what a float can have */
+{
+    out("\tpush\teax\n\tfstp\tdword [esp]\n\tfld\tdword [esp]\n\tpop\teax\n");
+}
+static void st_place(Node *n, char *b)          /* the address of a fraction in memory; eax may be a part of it */
+{
+    Ad d;
+    lv_apart(n, &d);
+    if (d.hole)
+    {
+        gen(d.hole, true);
+    }
+    spell(&d, "eax", b);
+}
+static bool st_memory(Node *n)
+{
+    return (n->k == N_VAR && !n->s->reg) || n->k == N_DEREF;
+}
+static void st_gen(Node *n)
+{
+    char b[OPL];
+    Node *l, *r;
+    Type *f;
+    n = st_inner(n);
+    l = n->a;
+    if (st_memory(n))
+    {
+        st_place(n, b);
+        out("\tfld\t%s %s\n", n->t->k == TY_FLOAT ? "dword" : "qword", b);
+        return;
+    }
+    if (n->k == N_NUM && n->t->k == TY_DOUBLE && !n->v && (!n->hi || n->hi == 0x3ff00000))
+    {
+        out(n->hi ? "\tfld1\n" : "\tfldz\n");
+        return;
+    }
+    if (n->k == N_NUM)
+    {
+        if (n->t->k == TY_DOUBLE)
+        {
+            out("\tpush\t%ld\n\tpush\t%ld\n\tfld\tqword [esp]\n\tadd\tesp, 8\n", (long)n->hi, (long)n->v);
+        }
+        else
+        {
+            out("\tpush\t%ld\n\tfld\tdword [esp]\n\tadd\tesp, 4\n", (long)n->v);
+        }
+        return;
+    }
+    if (n->k == N_NEG)
+    {
+        st_gen(l);
+        out("\tfchs\n");
+        return;
+    }
+    if (n->k == N_CAST)
+    {
+        f = l->t;
+        if (isfl(f))
+        {
+            st_gen(l);
+            if (n->t->k == TY_FLOAT && f->k == TY_DOUBLE)
+            {
+                st_round();
+            }
+            return;
+        }
+        if (f->k != TY_LL)
+        {
+            if (!f->uns && st_memory(l) && (f->size == 4 || f->size == 2))
+            {
+                st_place(l, b);
+                out("\tfild\t%s %s\n", f->size == 4 ? "dword" : "word", b);
+            }
+            else
+            {
+                gen(l, true);
+                out(f->uns && f->size == 4 ? "\tpush\t0\n\tpush\teax\n\tfild\tqword [esp]\n\tadd\tesp, 8\n" : "\tpush\teax\n\tfild\tdword [esp]\n\tadd\tesp, 4\n");
+            }
+            if (n->t->k == TY_FLOAT && f->size == 4)
+            {
+                st_round();
+            }
+            return;
+        }
+    }
+    if (st_sum(n) && st_live < ST_MOST && !st_call(n))
+    {
+        r = st_inner(n->b);
+        st_gen(l);
+        st_live++;
+        if (st_memory(r))
+        {
+            st_place(r, b);
+            out("\tf%s\t%s %s\n", fops[n->k - N_ADD], r->t->k == TY_FLOAT ? "dword" : "qword", b);
+        }
+        else
+        {
+            st_gen(r);
+            out("\tf%sp\tst1, st0\n", fops[n->k - N_ADD]);
+        }
+        st_live--;
+        return;
+    }
+    gen(n, true);
+    st_load(n->t);
+}
+static bool st_assign(Node *n, bool need)       /* a fraction that has to be computed, straight into memory */
+{
+    Node *r = n->b;
+    char b[OPL];
+    int size = n->t->k == TY_FLOAT;
+    if (!isfl(n->t) || r->t->k != n->t->k || !(st_sum(r) || r->k == N_NEG || r->k == N_CAST) || !st_fits(n) || !st_memory(n->a))
+    {
+        return false;
+    }
+    g_usesfp = true;
+    st_gen(size && r->k == N_CAST && r->a->t->k == TY_DOUBLE ? r->a : r);
+    st_live++;
+    st_place(n->a, b);
+    st_live--;
+    out("\tf%s\t%s %s\n", need ? "st" : "stp", size ? "dword" : "qword", b);
+    if (need)
+    {
+        st_out(n->t);
+    }
+    return true;
+}
+static void st_compare(Node *n, int lab, bool sense)
+{
+    int k = n->k, e;
+    bool turn = k == N_LT || k == N_LE;         /* a < b is b > a: "above" is false if one of them is not a number */
+    st_gen(turn ? n->a : n->b);
+    st_live++;
+    st_gen(turn ? n->b : n->a);
+    st_live--;
+    out("\tfcompp\n\tfnstsw\tax\n\tsahf\n");
+    if (k == N_EQ || k == N_NE)
+    {
+        if ((k == N_EQ) == sense)
+        {
+            e = new_label();
+            out("\tjp\t.l%d\n\tje\t.l%d\n.l%d:\n", e, lab, e);
+        }
+        else
+        {
+            out("\tjp\t.l%d\n\tjne\t.l%d\n", lab, lab);
+        }
+        return;
+    }
+    out("\tj%s\t.l%d\n", k == N_LT || k == N_GT ? sense ? "a" : "be" : sense ? "ae" : "b", lab);
+}
+
 /* ---- fractions: a double is in EDX:EAX and a float in EAX, and the library calculates, or a 387 ---- */
 static void genf(Node *n, bool need)
 {
@@ -1453,6 +1654,12 @@ static void genf(Node *n, bool need)
         return;
     case N_CAST:
         f = l->t;
+        if (need && st_fits(l) && ((isfl(f) && f->k != t->k) || (!isfl(f) && f->k != TY_LL)))
+        {
+            st_gen(n);
+            st_out(t);
+            return;
+        }
         gen(l, need);
         if (!need || f->k == t->k)
         {
@@ -1520,6 +1727,12 @@ static void genf(Node *n, bool need)
             gen(r, false);
             return;
         }
+        if (st_fits(n))
+        {
+            st_gen(n);
+            st_out(t);
+            return;
+        }
         if (g_x87)
         {
             if (memop(r, b))
@@ -1550,6 +1763,13 @@ static void genf(Node *n, bool need)
 static void f2int(Node *n)                      /* to a whole number in eax */
 {
     Type *f = n->a->t;
+    if (st_fits(n->a))
+    {
+        st_gen(n->a);
+        out("\tsub\tesp, 8\n\tfstp\tqword [esp]\n\tcall\t__fp_d2%s\n\tadd\tesp, 8\n", n->t->uns && n->t->size == 4 ? "ull" : "l");
+        clean(n->t, "eax");
+        return;
+    }
     gen(n->a, true);
     if (f->k == TY_FLOAT)
     {
@@ -1572,6 +1792,11 @@ static void compare(Node *n, int lab, bool sense)
     if (isfl(n->a->t))                          /* l and g differ in what they answer for a NaN, so that every comparison with one fails */
     {
         g_usesfp = true;
+        if (st_fits(n))
+        {
+            st_compare(n, lab, sense);
+            return;
+        }
         gen(n->b, true);
         push8();
         gen(n->a, true);

@@ -583,6 +583,12 @@ __thread_fpu:
 	pop	eax
 	endc
 	ret
+__spr_low:
+	push	word [esp+4]
+	push	word $1f7
+	int	$81
+	add	esp, 4
+	ret
 __spr_page:
 	push	word $1f2
 	int	$81

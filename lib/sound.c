@@ -272,6 +272,7 @@ int sound_save(const SOUND *s, const char *path)
     return ok;
 }
 
+#ifndef __i386__
 /* ---- playing ---- a ring of two halves goes round and round; sound_at fills the half that is not heard */
 
 long _xbios_call(const short *words, int n);
@@ -548,3 +549,175 @@ long sound_at(void)
     }
     return from_ + f >= to_ ? to_ - 1 : from_ + f;
 }
+
+#elif !defined(__SPRINT__)
+int sound_can(void)                             /* PC GEM: nobody there plays */
+{
+    return 0;
+}
+
+int sound_play(const SOUND *s, long from, long to, int again)
+{
+    (void)s;
+    (void)from;
+    (void)to;
+    (void)again;
+    return 0;
+}
+
+long sound_at(void)
+{
+    return -1;
+}
+
+void sound_stop(void)
+{
+}
+
+#else
+/* ---- playing with SpriNTtoDOS ---- its U:\\DEV\\AUDIO reads a ring of ours, and mixes it with what others play; sound_at fills it */
+
+typedef struct                                  /* spraudio.h there */
+{
+    long rate, frames;
+    short *out, *in;
+    long in_channels, r[3];
+    volatile unsigned long written, played, missed, recorded, lost;
+    volatile long out_late, in_late, in_state, more[4];
+} SHARE;
+enum { RING = 16384, VERSION = 0x4130, SHARE_IT = 0x4131 };
+
+static const SOUND *now;
+static SHARE *share;
+static long from_, to_, pos, ends;              /* pos: what goes into the ring next; ends: the last frame, or -1 */
+static int again_, chip = -1, twice, done;      /* twice: each frame so often, for rates that are too low; done: of this one */
+static short handle;
+
+int sound_can(void)
+{
+    if (chip < 0)
+    {
+        long h = Fopen("U:\\DEV\\AUDIO", 1), v = 0;
+        chip = h > 0 && Fcntl((short)h, (long)&v, VERSION) >= 0 && v >= 2 ? 2 : 0;
+        if (h > 0)
+        {
+            Fclose((short)h);
+        }
+    }
+    return chip;
+}
+
+static void fill(void)
+{
+    short *ring = (short *)(share + 1);
+    unsigned long w = share->written, p = share->played;
+    if ((long)(w - p) < 0)                      /* we were too late */
+    {
+        w = p + 256;
+    }
+    for (; (long)(w - p) < RING - 64; w++)
+    {
+        short *o = ring + (w & (RING - 1)) * 2;
+        if (pos >= to_ && again_)
+        {
+            pos = from_;
+        }
+        if (pos >= to_)
+        {
+            if (ends < 0)
+            {
+                ends = (long)w;
+            }
+            o[0] = o[1] = 0;
+            continue;
+        }
+        o[0] = (short)sound_get(now, pos, 0);
+        o[1] = now->channels == 2 ? (short)sound_get(now, pos, 1) : o[0];
+        if (++done == twice)
+        {
+            done = 0;
+            pos++;
+        }
+    }
+    share->written = w;
+}
+
+int sound_play(const SOUND *s, long from, long to, int again)
+{
+    long h;
+    if (now)
+    {
+        sound_stop();
+    }
+    if (!s || !sound_can() || from < 0 || to > s->frames || from >= to)
+    {
+        return 0;
+    }
+    if (!share)
+    {
+        share = (SHARE *)Mxalloc(sizeof(SHARE) + RING * 4L, 0x23);
+        if ((long)share <= 0)
+        {
+            share = NULL;
+            return 0;
+        }
+    }
+    h = Fopen("U:\\DEV\\AUDIO", 1);
+    if (h <= 0)
+    {
+        return 0;
+    }
+    handle = (short)h;
+    memset(share, 0, sizeof *share);
+    for (twice = 1; s->rate * twice < 8000; twice++)
+    {
+    }
+    share->rate = s->rate * twice > 96000 ? 96000 : s->rate * twice;
+    share->frames = RING;
+    share->out = (short *)(share + 1);
+    now = s;
+    from_ = pos = from;
+    to_ = to;
+    again_ = again;
+    ends = -1;
+    done = 0;
+    fill();
+    if (Fcntl(handle, (long)share, SHARE_IT) < 0)
+    {
+        sound_stop();
+        return 0;
+    }
+    return 1;
+}
+
+void sound_stop(void)
+{
+    if (now)
+    {
+        Fclose(handle);
+        now = NULL;
+    }
+}
+
+long sound_at(void)
+{
+    long f;
+    if (!now)
+    {
+        return -1;
+    }
+    f = (long)share->played;
+    if (ends >= 0 && f >= ends)
+    {
+        sound_stop();
+        return -1;
+    }
+    fill();
+    f = f / twice;
+    if (again_)
+    {
+        f %= to_ - from_;
+    }
+    return from_ + f >= to_ ? to_ - 1 : from_ + f;
+}
+#endif

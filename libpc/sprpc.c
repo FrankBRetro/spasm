@@ -12,9 +12,14 @@ long _ticks200(void)
     }
     return page[0];
 }
-long Supexec(long (*f)(void))                   /* there is no supervisor mode for programs */
+void _spr_low(int on);                          /* trapspr.s: the system's variables of an Atari are at their addresses, or not */
+long Supexec(long (*f)(void))                   /* there is no supervisor mode for programs, but what it is mostly for works */
 {
-    return f();
+    long r;
+    _spr_low(1);
+    r = f();
+    _spr_low(0);
+    return r;
 }
 long Ssystem(int mode, long a, long b)
 {
@@ -27,3 +32,28 @@ long Keytbl(void)
 {
     return 0;
 }
+/* see-through windows, the address of the screen and the blitter: not on a PC */
+void ctl_glass(void *c, int how)
+{
+    (void)c;
+    (void)how;
+}
+int app_glass(int percent)
+{
+    (void)percent;
+    return 0;
+}
+void *Physbase(void)
+{
+    return (void *)0;
+}
+int Blitmode(int mode)
+{
+    (void)mode;
+    return 0;
+}
+void *Logbase(void)
+{
+    return (void *)0;
+}
+int (*glass_own)(void *c, void *r, short *rgb, int *blur);

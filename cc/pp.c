@@ -22,7 +22,12 @@ static Macro *mfind(const char *n) { for (Macro *m = *mslot(n); m; m = m->next) 
 typedef struct Src { char *buf, *p; int line; const char *file; const char *dir; bool bol; int cond; struct Src *up; } Src;
 static Src *src; static Tok *pushed, *ahead, *tfree; Tok tk;
 static struct { bool on, taken, els; } cs[64]; static int ncs;
-static const char *incd[32]; static int nincd;
+static const char *incd[32]; static int nincd, nown = 32;      /* nown: from there on the library's own folders */
+void inc_library(void)
+{
+    nown = nincd;
+}
+int inc_only_library;                                   /* a file of the library: a program's headers with the same names are not for it */
 void add_inc(const char *d) { if (nincd < 32) incd[nincd++] = d; }
 
 static const struct { const char *s; int k; } kw[] = { {"auto",K_AUTO},{"break",K_BREAK},{"case",K_CASE},{"char",K_CHAR},{"const",K_CONST},{"continue",K_CONTINUE},{"default",K_DEFAULT},{"do",K_DO},{"double",K_DOUBLE},{"else",K_ELSE},
@@ -62,12 +67,14 @@ static void open_src(char *buf, const char *name) {
     Src *s = malloc(sizeof *s); const char *q = strrchr(name, '/'); const char *q2 = strrchr(name, '\\'); if (q2 > q) q = q2;
     s->buf = s->p = buf; s->line = 1; s->file = intern(name, (int)strlen(name)); s->dir = q ? intern(name, (int)(q - name + 1)) : ""; s->bol = true; s->cond = ncs; s->up = src; src = s;
 }
+static int incstart;                             /* #include_next: only the folders behind that of this file */
 static void include(const char *n, bool sys) {
     char p[300]; char *b = NULL; int depth = 0; for (Src *s = src; s; s = s->up) depth++;
     if (depth > 30) die("#include nested too deeply");
     if (!sys && src) { snprintf(p, sizeof p, "%s%s", src->dir, n); b = readfile(p); }
-    for (int i = 0; !b && i < nincd; i++) { snprintf(p, sizeof p, "%s/%s", incd[i], n); b = readfile(p); }
-    if (!b && sys && strchr(n, '/')) for (int i = 0; !b && i < nincd; i++) { snprintf(p, sizeof p, "%s/%s", incd[i], strrchr(n, '/') + 1); b = readfile(p); }         /* <sys/stat.h> is stat.h */
+    int first = inc_only_library && nown < nincd ? nown : incstart;
+    for (int i = first; !b && i < nincd; i++) { snprintf(p, sizeof p, "%s/%s", incd[i], n); b = readfile(p); }
+    if (!b && sys && strchr(n, '/')) for (int i = first; !b && i < nincd; i++) { snprintf(p, sizeof p, "%s/%s", incd[i], strrchr(n, '/') + 1); b = readfile(p); }         /* <sys/stat.h> is stat.h */
     if (!b) { if (!src) { fprintf(stderr, "fatal error: can't open <%s>\n", n); exit(1); } die("can't open <%s>", n); }
     open_src(b, p);
 }
@@ -316,13 +323,26 @@ static bool directive(void) {
     else if (!on) { while (*src->p && *src->p != '\n') src->p++; }
     else if (!strcmp(n, "define")) define(line_toks());
     else if (!strcmp(n, "undef")) { Tok *l = line_toks(); if (l && l->k == T_ID) for (Macro **q = mslot(l->s); *q; q = &(*q)->next) if ((*q)->name == l->s) { *q = (*q)->next; break; } }
-    else if (!strcmp(n, "include")) {
+    else if (!strcmp(n, "include") || !strcmp(n, "include_next")) {
+        bool behind = n[7] != 0;
         while (*src->p == ' ' || *src->p == '\t') src->p++;
         char c = *src->p; char f[200]; size_t k = 0;
         if (c != '"' && c != '<') die("#include: \"file\" or <file> expected");
         for (src->p++; *src->p && *src->p != '\n' && *src->p != (c == '<' ? '>' : '"') && k < sizeof f - 1; src->p++) f[k++] = *src->p;
         f[k] = 0; while (*src->p && *src->p != '\n') src->p++;
-        include(f, c == '<');
+        if (behind)
+        {
+            for (int i = 0; i < nincd; i++)
+            {
+                size_t w = strlen(incd[i]);
+                if (!strncmp(src->dir, incd[i], w) && (src->dir[w] == '/' || src->dir[w] == '\\'))
+                {
+                    incstart = i + 1;
+                }
+            }
+        }
+        include(f, c == '<' || behind);
+        incstart = 0;
     } else if (!strcmp(n, "error")) { while (*src->p == ' ') src->p++; int k = (int)strcspn(src->p, "\n"); die("#error %.*s", k, src->p); }
     else if (!strcmp(n, "pragma") || !strcmp(n, "line")) { while (*src->p && *src->p != '\n') src->p++; }
     else die("unknown directive #%s", n);

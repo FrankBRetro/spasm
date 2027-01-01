@@ -37,10 +37,10 @@ void cwarn(const char *fmt, ...) { va_list ap; nwarn++; va_start(ap, fmt); say("
 static Chunk *hash[1024];
 static unsigned hs(const char *s, int n) { unsigned h = 0; for (int i = 0; i < n; i++) h = h * 31 + (unsigned char)s[i]; return h & 1023; }
 
-static bool in_lib; static const char *srcs[64];
+static bool in_lib; static const char *srcs[100];
 static Chunk *find(const char *s, int n);
 Chunk *new_chunk(const char *lab, int sect, bool root) {
-    if (lab && !in_lib && !sect && g_fileno < 64) { Chunk *o = find(lab, (int)strlen(lab)); if (o && !o->lib && !o->sect && o->file != g_fileno) { bool p = parsing; parsing = false; tk.file = srcs[g_fileno]; die("%s is in \"%s\" too: a routine can only be written once", lab[0] == '_' ? lab + 1 : lab, srcs[o->file]); parsing = p; } }
+    if (lab && !in_lib && !sect && g_fileno < 100) { Chunk *o = find(lab, (int)strlen(lab)); if (o && !o->lib && !o->sect && o->file != g_fileno) { bool p = parsing; parsing = false; tk.file = srcs[g_fileno]; die("%s is in \"%s\" too: a routine can only be written once", lab[0] == '_' ? lab + 1 : lab, srcs[o->file]); parsing = p; } }
     Chunk *c = calloc(1, sizeof *c); if (!c) exit(1); c->lab = lab; c->sect = sect; c->root = root; c->file = g_fileno; c->lib = in_lib; *tail = c; tail = &c->next; if (lab && sect && !(sect & 1) && !in_lib) { Chunk *o = find(lab, (int)strlen(lab)); if (o && !o->lib && o->sect & 1) return ch = c; } /* another file gives it a value: that one counts */ if (lab) { unsigned h = hs(lab, (int)strlen(lab)); c->hnext = hash[h]; hash[h] = c; } return ch = c; }
 void out(const char *fmt, ...) {
     va_list ap; char b[700]; va_start(ap, fmt); int n = vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
@@ -145,10 +145,12 @@ static char *slurp(const char *name, size_t *n) {
 static const char *pname(const char *s) { return strcpy(pmalloc(strlen(s) + 1), s); }
 #endif
 static const char *defs[32]; static int ndefs;
+const char *before;                      /* -include: read before every source of the program */
 static void compile(const char *name, bool lib) {
-    g_fileno++; if (!lib && g_fileno < 64) srcs[g_fileno] = name; strl = NULL; nstr = 0; pp_reset(); pp_define("__SPCC__=1");
+    inc_only_library = lib;
+    g_fileno++; if (!lib && g_fileno < 100) srcs[g_fileno] = name; strl = NULL; nstr = 0; pp_reset(); pp_define("__SPCC__=1");
 #ifdef SPCC86
-    pp_define("__SPCC86__=1"); pp_define("__MSDOS__=1"); pp_define("__LITTLE_ENDIAN__=1"); if (g_sprint) pp_define("__SPRINT__=1"); pp_define(g_bits == 16 ? "__I86__=1" : "__i386__=1"); if (g_x87) pp_define("__HAVE_FPU__=1");
+    pp_define("__SPCC86__=1"); pp_define("__MSDOS__=1"); pp_define("__LITTLE_ENDIAN__=1"); if (g_sprint) { pp_define("__SPRINT__=1"); pp_define("__MINT__=1"); } pp_define(g_bits == 16 ? "__I86__=1" : "__i386__=1"); if (g_x87) pp_define("__HAVE_FPU__=1");
 #else
     pp_define("__atarist__=1"); pp_define("__m68k__=1"); if (g_cpu) pp_define("__mc68020__=1"); if (g_cpu == 30) pp_define("__mc68030__=1"); if (g_cpu == 40) pp_define("__mc68040__=1"); if (g_fpu) pp_define("__HAVE_FPU__=1"); if (g_fpu && g_cpu != 40) pp_define("__HAVE_68881__=1");
 #endif
@@ -224,12 +226,13 @@ static char **response(int *argc, char **argv) {
 #define NOSRC "\tdbgline\t\"\",0\n"          /* tells the debugger: no source from here on */
 int main(int argc, char **argv) {
     argv = response(&argc, argv);
-    const char *in[64], *o = NULL, *lib = NULL; int nin = 0; bool startup = true, mk = false, acc = false; const char *dbg = NULL, *prog = NULL;
+    const char *in[99], *o = NULL, *lib = NULL; int nin = 0; bool startup = true, mk = false, acc = false; const char *dbg = NULL, *prog = NULL;
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
-        if (*a != '-') { if (nin < 64) in[nin++] = a; }
+        if (*a != '-') { if (nin == 99) { fprintf(stderr, "fatal error: more than 99 files\n"); return 1; } in[nin++] = a; }
         else if (!strcmp(a, "-o") && i + 1 < argc) o = argv[++i];
         else if (!strncmp(a, "-I", 2)) add_inc(a[2] ? a + 2 : i + 1 < argc ? argv[++i] : ".");
+        else if (!strcmp(a, "-include") && i + 1 < argc) before = argv[++i];
         else if (!strncmp(a, "-D", 2)) { if (ndefs < 32) defs[ndefs++] = a + 2; }
         #ifdef SPCC86
         else if (!strncmp(a, "-L", 2) && a[2]) { if (lib) lib2 = a + 2; else lib = a + 2; }
@@ -264,6 +267,7 @@ int main(int argc, char **argv) {
     if (!quiet) puts("spcc 1.0 (c) 2026 Francis C Bullen");
     if (!nin) { puts("usage: spcc [-o out.s] [-Idir] [-Dname[=value]] [-Llibdir] [-m68030] [-m68882] [-m68040] [-g] [-nostart] file.c ... file.s ...\nC files are compiled; .s files are included in the result, so that C and assembly can use each other's _names."); return 1; }
 #endif
+    inc_library();
     if (lib) add_inc(lib);
 #ifdef SPCC86
     if (lib2) add_inc(lib2);

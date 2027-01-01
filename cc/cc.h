@@ -31,11 +31,14 @@ void next(void);
 extern int prev_line; extern const char *prev_file; extern bool parsing;
 bool peek_is(int p);            /* the token after the current one */
 void pp_open(const char *file, bool lib);
+extern const char *before;
 void pp_reset(void); FILE *open_file(const char *name);
 void pp_define(const char *def);
 char *bas_to_c(const char *src, const char *file, int *above);     /* bas.c */
 bool has_ext(const char *name, const char *ext);
 void add_inc(const char *dir);
+void inc_library(void);
+extern int inc_only_library;
 const char *intern(const char *s, int n);
 
 void die(const char *fmt, ...);         /* message at the current token, then stop */

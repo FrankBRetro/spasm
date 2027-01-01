@@ -626,6 +626,11 @@ static Node *local_init(Node *lv) {
     if (t->k == TY_STRUCT && accept('{')) { Node *r = local_list(lv, true); if (!is('}')) die("too many initial values"); next(); return r; }
     bool br = accept('{'); Node *n = estmt(node(N_ASSIGN, t, lv, convert(assign(), t, "initial value"))); if (br) expect('}'); return n;
 }
+#ifdef SPCC86
+#define STATIC_LABEL "_%s__st%d"                /* a name like colours_s20 may be the program's own */
+#else
+#define STATIC_LABEL "_%s_s%d"
+#endif
 static const char *mklab(const char *fmt, const char *n, int i) { char b[260]; snprintf(b, sizeof b, fmt, n, i); return intern(b, (int)strlen(b)); }
 
 #ifdef SPCC86
@@ -745,7 +750,7 @@ static void function(Sym *s, Type *t) {
 }
 void compile_file(const char *name, bool lib) {
     static Scope g; memset(&g, 0, sizeof g); t_bool.isbool = true; scope = gscope = &g; nstatic = 0;
-    pp_open(name, lib); next();
+    pp_open(name, lib); if (before && !lib) pp_open(before, false); next();
     while (tk.k != T_EOF) {
         if (accept(';')) continue;
         if (is(K_ASM)) { next(); expect('('); if (tk.k != T_STR) die("asm needs a string"); new_chunk(NULL, 0, true); out("%s\n", tk.s); next(); expect(')'); expect(';'); continue; }
@@ -759,7 +764,7 @@ void compile_file(const char *name, bool lib) {
                 int k = t->k == TY_FUNC ? S_FUNC : S_GLOBAL;
                 if (s && s->k != k) die("%s is already declared as something else", n);
                 if (s && (s->t->k != t->k || (t->k != TY_FUNC && t->k != TY_ARRAY && s->t->size != t->size))) die("%s is declared with two different types", n);
-                if (!s) { s = addsym(n, k, t); s->isstatic = sc == K_STATIC; s->lab = s->isstatic ? mklab("_%s_s%d", n, g_fileno) : mklab("_%s", n, 0); }
+                if (!s) { s = addsym(n, k, t); s->isstatic = sc == K_STATIC; s->lab = s->isstatic ? mklab(STATIC_LABEL, n, g_fileno) : mklab("_%s", n, 0); }
                 else if (k == S_FUNC && t->old && !s->t->old && !is('{')) t = s->t;
                 else if (t->k == TY_ARRAY && t->open && !s->t->open) t = s->t;
                 s->t = t;

@@ -542,6 +542,7 @@ int wind_find(int x, int y);|Tells which window is at a place.|=its handle, 0 fo
 int wind_update(int what);|Says that you begin or end drawing, or use the mouse alone.|what=BEG_UPDATE, END_UPDATE, BEG_MCTRL or END_MCTRL|=0 if it failed
 int wind_calc(int type, int kind, const GRECT *in, GRECT *out);|Works out a window's size from its inside, or the other way.|type=WC_BORDER gives the whole window, WC_WORK its inside|kind=what it has, as in wind_create|in=the one|out=gets the other|=0 if it failed
 int rsrc_obfix(OBJECT *t, int ob);|Turns an object's place from letters into pixels.|=always 1
+void resource_turn(void *rsc);|Turns the bytes of a resource file made on an Atari round, for a program that has the file in memory itself. On an Atari it does nothing.|rsc=the file in memory
 int shel_write(int doex, int gr, int cr, const char *cmd, const char *tail);|Starts a program.|doex=1 a program, 3 an accessory, 0 when we end|gr=1 if it uses GEM|cr=1; 100 under a multitasking AES|cmd=its path|tail=its command line: a length, then the text|=0 if it failed
 int shel_envrn(char **value, const char *name);|Looks up an environment variable.|value=gets the address of its text, or NULL|name=as "PATH="|=always 1
 int shel_find(char *path);|Looks for a file where the AES looks.|path=in: the name, out: the path; room for 128 letters|=0 if it was not found
