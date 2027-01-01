@@ -317,7 +317,20 @@ static int cursor_on; static void grip_draw(FORM *f, const GRECT *w, const GRECT
 static void cursor(FORM *f, int on) {           /* the edit field's cursor: only in the top window, since the AES does not clip it */
     if (!f->edit || on == cursor_on || (on && (!is_top(f) || (modal && modal != f)))) return;
     if (on && f->parts & (WP_RIGHT | WP_BOTTOM)) { GRECT r, q; short x, y; wind_rect(f->win, WF_WORKXYWH, &r); objc_offset(f->tree, f->edit, &x, &y); q.x = x; q.y = y - 3; q.w = f->tree[f->edit].ob_width; q.h = f->tree[f->edit].ob_height + 6; if (q.x < r.x || q.y < r.y || q.x + q.w > r.x + r.w || q.y + q.h > r.y + r.h) return; }          /* scrolled away */
-    cursor_on = on; objc_edit(f->tree, f->edit, 0, &f->idx, on ? ED_INIT : ED_END);
+    {   /* ED_INIT puts it at the end, wherever it was: back to its place */
+        int at = f->idx;
+        cursor_on = on;
+        objc_edit(f->tree, f->edit, 0, &f->idx, on ? ED_INIT : ED_END);
+        while (on && at >= 0 && f->idx > at)
+        {
+            int was = f->idx;
+            objc_edit(f->tree, f->edit, 0x4b00, &f->idx, ED_CHAR);
+            if (f->idx >= was)
+            {
+                break;
+            }
+        }
+    }
 }
 int _form_away(CONTROL *c) { return away(c); }
 static int by_cursor(FORM *f, const GRECT *area) { GRECT e; short x, y; if (!f->tree) return 1; objc_offset(f->tree, f->edit, &x, &y); e.x = x - 8; e.y = y - 8; e.w = f->tree[f->edit].ob_width + 16; e.h = f->tree[f->edit].ob_height + 16; return rc_intersect(area, &e); }
