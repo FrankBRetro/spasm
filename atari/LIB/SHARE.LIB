@@ -1,4 +1,4 @@
-spcc1 10708
+spcc1 10894
 00_clip_folder_s1093
 _clip_folder_s1093:
 	link	a6,#-8
@@ -1177,8 +1177,8 @@ _given_L1393:	ds.b	4
 _turn_L1493:	ds.b	4
 00_share_open
 _share_open:
-	link	a6,#-314
-	movem.l	d3/a2-a3,-(sp)
+	link	a6,#-378
+	movem.l	d3/a2-a4,-(sp)
 	move.l	8(a6),a2
 	move.l	a2,-(sp)
 	jsr	_share_running
@@ -1228,9 +1228,9 @@ _share_open:
 	lsl.l	#5,d0
 	move.l	_given_L1393,d1
 	add.l	d1,d0
-	move.l	d0,a3
+	move.l	d0,a4
 	pea	-290(a6)
-	move.l	a3,-(sp)
+	move.l	a4,-(sp)
 	jsr	_strcpy
 	pea	16.w
 	clr.l	-(sp)
@@ -1240,7 +1240,7 @@ _share_open:
 	pea	2.w
 	jsr	_aes_info
 	move.w	d0,-304(a6)
-	move.l	a3,-300(a6)
+	move.l	a4,-300(a6)
 	pea	-306(a6)
 	pea	16.w
 	move.l	d3,-(sp)
@@ -1267,35 +1267,50 @@ _share_open:
 	add.l	#8,sp
 	bra	.l151
 .l150:
-	move.l	a2,-(sp)
-	move.l	a2,-(sp)
 	move.l	#S1093_13,-(sp)
-	move.l	#S1093_14,-(sp)
+	jsr	_getenv
+	move.l	d0,a3
+	move.l	a3,d0
+	add.l	#4,sp
+	beq	.l152
+	move.l	a3,d0
+	bra	.l153
+.l152:
+	move.l	#S1093_14,d0
+.l153:
+	move.l	d0,-(sp)
+	move.l	#S1093_15,-(sp)
+	pea	-378(a6)
+	jsr	_sprintf
+	move.l	a2,-(sp)
+	move.l	a2,-(sp)
+	pea	-378(a6)
+	move.l	#S1093_16,-(sp)
 	jsr	_setting_text
 	add.l	#8,sp
 	move.l	d0,-(sp)
-	move.l	#S1093_15,-(sp)
+	move.l	#S1093_17,-(sp)
 	pea	-140(a6)
 	jsr	_sprintf
-	add.l	#20,sp
+	add.l	#32,sp
 .l151:
 	pea	-140(a6)
 	jsr	_file_exists
 	tst.l	d0
 	add.l	#4,sp
-	beq	.l152
+	beq	.l154
 	pea	-290(a6)
 	pea	-140(a6)
 	jsr	_program_run
 	tst.l	d0
 	add.l	#8,sp
-	beq	.l152
+	beq	.l154
 	moveq	#1,d0
-	bra	.l153
-.l152:	moveq	#0,d0
-.l153:
+	bra	.l155
+.l154:	moveq	#0,d0
+.l155:
 .l141:
-	movem.l	(sp)+,d3/a2-a3
+	movem.l	(sp)+,d3/a2-a4
 	unlk	a6
 	rts
 10S1093_11
@@ -1303,11 +1318,15 @@ S1093_11:	dc.b	34,37,46,49,52,48,115,34,0
 10S1093_12
 S1093_12:	dc.b	37,46,49,52,48,115,0
 10S1093_13
-S1093_13:	dc.b	67,58,92,65,80,80,83,0
+S1093_13:	dc.b	83,80,82,73,78,84,68,73,82,0
 10S1093_14
-S1093_14:	dc.b	97,112,112,115,0
+S1093_14:	dc.b	67,58,0
 10S1093_15
-S1093_15:	dc.b	37,46,57,48,115,92,37,115,92,37,115,46,80,82,71,0
+S1093_15:	dc.b	37,46,52,56,115,92,65,80,80,83,0
+10S1093_16
+S1093_16:	dc.b	97,112,112,115,0
+10S1093_17
+S1093_17:	dc.b	37,46,57,48,115,92,37,115,92,37,115,46,80,82,71,0
 00_share_changed
 _share_changed:
 	link	a6,#-20
@@ -1318,9 +1337,9 @@ _share_changed:
 	moveq	#1,d1
 	cmp.l	d1,d0
 	add.l	#4,sp
-	bne	.l155
-	bra	.l154
-.l155:
+	bne	.l157
+	bra	.l156
+.l157:
 	pea	16.w
 	clr.l	-(sp)
 	pea	-16(a6)
@@ -1331,9 +1350,9 @@ _share_changed:
 	move.w	d0,-14(a6)
 	tst.b	(a2)
 	add.l	#16,sp
-	beq	.l156
+	beq	.l158
 	cmp.b	#58,1(a2)
-	bne	.l156
+	bne	.l158
 	move.b	(a2),d0
 	ext.w	d0
 	ext.l	d0
@@ -1342,40 +1361,40 @@ _share_changed:
 	moveq	#-65,d1
 	add.l	d1,d0
 	add.l	#4,sp
-	bra	.l157
-.l156:
+	bra	.l159
+.l158:
 	move.l	#-1,d0
-.l157:
+.l159:
 	move.w	d0,-10(a6)
 	pea	-16(a6)
 	pea	16.w
 	clr.l	-(sp)
 	jsr	_appl_write
-	move.l	#S1093_16,-(sp)
+	move.l	#S1093_18,-(sp)
 	jsr	_share_running
 	move.l	d0,d3
 	tst.l	d3
 	add.l	#16,sp
-	ble	.l158
+	ble	.l160
 	pea	2.w
 	jsr	_aes_info
 	move.l	d0,-(sp)
 	move.l	d3,d0
 	cmp.l	(sp)+,d0
 	add.l	#4,sp
-	beq	.l158
+	beq	.l160
 	pea	-16(a6)
 	pea	16.w
 	move.l	d3,-(sp)
 	jsr	_appl_write
 	add.l	#12,sp
-.l158:
-.l154:
+.l160:
+.l156:
 	movem.l	(sp)+,d3/a2
 	unlk	a6
 	rts
-10S1093_16
-S1093_16:	dc.b	70,68,69,83,75,0
+10S1093_18
+S1093_18:	dc.b	70,68,69,83,75,0
 20_opener_s1093
 	even
 _opener_s1093:	ds.b	4

@@ -35,7 +35,7 @@ vasm's source, so this is not a formal clean-room development.
 
     spcc -Llib -o prog.s prog.c more.s && spasm -align -Ftos -o PROG.TOS prog.s
 
-C99 without bit-fields, variable-length arrays and designated initialisers. `int` is 32 bits, `short`
+C99 without variable-length arrays; `[n] =` in the list of a global array has to go upwards. `int` is 32 bits, `short`
 16, `long long` 64, `float` 32 and `double` 64. C `name` is assembly `_name`; arguments are on the stack as longs, the result is in d0, and
 d3-d7/a2-a6 are kept. Only what a program uses gets into it. After changing a C file in `lib`, run `make`
 again: the `.lib` files next to them are the same modules ready compiled.
@@ -80,6 +80,11 @@ with it can have one too (`lib/strex.h`), which makes it testable by script.
 
 The look follows the style guides in the Atari Compendium and tos.hyp. Where they differ (closing a window), SpIDE uses
 Control-U to close and Control-W for the next window, as most later programs do.
+
+## PC GEM
+
+SpIDE also builds its projects for PCs with GEM (GEM/3, FreeGEM, OpenGEM): 16-bit programs for every PC and 32-bit ones for a 386 with a DPMI host. `spcc86` and `spasm86` are programs of their own for
+that, and `libpc` has what the library needs there. SpIDE itself runs on PC GEM, too (`make pc`), and has built itself there. See the manual, chapter 11.
 
 ## What has been tested, and where
 

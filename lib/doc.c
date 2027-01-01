@@ -30,6 +30,7 @@ static void sliders(FORM *f) {
 }
 static void paint(FORM *f, int x, int y, int w, int h) { GRECT r; if (w <= 0 || h <= 0) return; r.x = x; r.y = y; r.w = w; r.h = h; _form_paint(f, &r); }
 void (*doc_moves)(FORM *f, int over);
+int doc_fine;
 static int scroll(FORM *f, long left, long top) {       /* 1: it moved */
     struct DOC *d = f->doc; GRECT r, q; long dx, dy;
     if (!f->win) { d->left = left; d->top = top; return 0; } view(f, &r);
@@ -128,8 +129,8 @@ static int message(FORM *f, short *m) {
     switch (m[0]) {
     case WM_FULLED: d->fulled = !d->fulled; wind_rect(f->win, d->fulled ? WF_FULLXYWH : WF_PREVXYWH, &r); _form_snap(f, &r); wind_set(f->win, WF_CURRXYWH, r.x, r.y, r.w, r.h); fit(f); bar(f); return 1;
     case WM_SIZED: if (r.w < 16 * app_cw) r.w = 16 * app_cw; if (r.h < f->tree->ob_height + 6 * app_ch) r.h = f->tree->ob_height + 6 * app_ch; d->fulled = 0; _form_snap(f, &r); wind_set(f->win, WF_CURRXYWH, r.x, r.y, r.w, r.h); fit(f); bar(f); return 1;
-    case WM_VSLID: { long a = most(d->h, v.h), t = a / 1000 * m[4] + a % 1000 * m[4] / 1000; if (m[4] < 1000) t -= t % d->sy; scroll(f, d->left, t); return 1; }
-    case WM_HSLID: { long a = most(d->w, v.w), t = a / 1000 * m[4] + a % 1000 * m[4] / 1000; if (m[4] < 1000) t -= t % d->sx; scroll(f, t, d->top); return 1; }
+    case WM_VSLID: { long a = most(d->h, v.h), t = a / 1000 * m[4] + a % 1000 * m[4] / 1000; if (m[4] < 1000 && !doc_fine) t -= t % d->sy; scroll(f, d->left, t); return 1; }
+    case WM_HSLID: { long a = most(d->w, v.w), t = a / 1000 * m[4] + a % 1000 * m[4] / 1000; if (m[4] < 1000 && !doc_fine) t -= t % d->sx; scroll(f, t, d->top); return 1; }
     case WM_ARROWED: {
         int pw = v.w - v.w % d->sx - d->sx, ph = v.h - v.h % d->sy - d->sy; if (pw < d->sx) pw = d->sx; if (ph < d->sy) ph = d->sy;
         switch (m[4]) { case WA_UPPAGE: scroll(f, d->left, d->top - ph); break; case WA_DNPAGE: scroll(f, d->left, d->top + ph); break; case WA_UPLINE: scroll(f, d->left, d->top - d->sy); break; case WA_DNLINE: scroll(f, d->left, d->top + d->sy); break; case WA_LFPAGE: scroll(f, d->left - pw, d->top); break; case WA_RTPAGE: scroll(f, d->left + pw, d->top); break; case WA_LFLINE: scroll(f, d->left - d->sx, d->top); break; case WA_RTLINE: scroll(f, d->left + d->sx, d->top); break; } return 1; }

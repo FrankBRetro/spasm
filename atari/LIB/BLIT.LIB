@@ -1,4 +1,4 @@
-spcc1 2105
+spcc1 2347
 10_can_s859
 	even
 _can_s859:
@@ -213,25 +213,80 @@ _blit_back:
 	movem.l	(sp)+,d3
 	unlk	a6
 	rts
+00_blit_fill
+_blit_fill:
+	link	a6,#0
+	movem.l	d3/a2,-(sp)
+	move.l	12(a6),d3
+	move.l	8(a6),a2
+	tst.l	28(a6)
+	ble	.l26
+	move.l	32(a6),d0
+	bra	.l27
+.l26:
+	move.l	#0,d0
+.l27:
+	move.l	d0,-(sp)
+	clr.l	-(sp)
+	clr.l	-(sp)
+	move.l	24(a6),-(sp)
+	move.l	20(a6),-(sp)
+	move.l	16(a6),-(sp)
+	move.l	d3,d0
+	lsl.l	#4,d0
+	move.l	a2,d1
+	add.l	d1,d0
+	move.l	d0,-(sp)
+	jsr	_add_s859
+	move.l	36(a6),d0
+	lsl.l	#4,d0
+	moveq	#4,d1
+	or.l	d1,d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	move.l	d3,d0
+	lsl.l	#4,d0
+	lea	(a2),a0
+	add.l	d0,a0
+	lea	12(a0),a0
+	move.l	(sp)+,d0
+	move.w	d0,(a0)
+	move.l	28(a6),d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	move.l	d3,d0
+	lsl.l	#4,d0
+	lea	(a2),a0
+	add.l	d0,a0
+	lea	14(a0),a0
+	move.l	(sp)+,d0
+	move.w	d0,(a0)
+	move.l	d3,d0
+	add.l	#1,d0
+	add.l	#28,sp
+.l25:
+	movem.l	(sp)+,d3/a2
+	unlk	a6
+	rts
 00_blit_run
 _blit_run:
 	link	a6,#0
 	tst.l	12(a6)
-	bgt	.l26
-	bra	.l25
-.l26:
+	bgt	.l29
+	bra	.l28
+.l29:
 	move.l	8(a6),__blit_list
 	move.l	12(a6),__blit_count
 	jsr	_blit_can
 	tst.l	d0
-	beq	.l27
+	beq	.l30
 	move.l	#__blit_super,-(sp)
 	jsr	_Supexec
 	add.l	#4,sp
-	bra	.l28
-.l27:
+	bra	.l31
+.l30:
 	jsr	__blit_plain
+.l31:
 .l28:
-.l25:
 	unlk	a6
 	rts

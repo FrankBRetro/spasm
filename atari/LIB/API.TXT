@@ -184,6 +184,7 @@ int full_down(int key);|Is this key held?|key=its place: KEY_ESC, KEY_SPACE, KEY
 int full_hit(int key);|Was this key pressed since you last asked?|key=its place|=1 if it was
 int full_key(void);|Any key that was pressed, for programs with many: ask until it is 0. full_key_with says what was held with it.|=its place, or 0
 int full_raster(int colour, const short *rgb, int n, int first, int step);|One of the 16 colours is another one from line to line. Timer B does that, while the screen is shown.|colour=0 to 15|rgb=n numbers as for full_colours; the first is above the lines, and below them|n=how many, up to 100; 0 ends it|first=the line where it begins, from 1|step=so many lines for each|=0: not possible
+int full_blank(void (*what)(void));|Calls a routine in each vertical blank, while the screen is shown: for a pointer that is always smooth. Short, without system calls or the blitter.|what=the routine; NULL ends it|=0: not possible
 void full_mouse(int on);|The mouse is there in a full screen, too: full_mouse_x and full_mouse_y. The program draws the pointer.|on=1 or 0
 int full_button(int which);|Is this mouse button held?|which=MOUSE_LEFT or MOUSE_RIGHT|=1 if it is
 int full_press(int which, short *x, short *y);|Was this mouse button pressed since you last asked?|which=MOUSE_LEFT or MOUSE_RIGHT|x=gets the place|y=gets the place|=1 if it was
@@ -203,6 +204,7 @@ int full_stick0(void);|The joystick in the mouse's port.|=the same
 int blit_sprite(BLIT *list, int n, short *page, int x, int y, const short *picture, int width, int lines);|Adds a sprite to a list. x + width must stay within 320.|picture=for each line the mask and four planes: 5 words, or 10|=n + 1
 int blit_wipe(BLIT *list, int n, short *page, int x, int y, int width, int lines);|Adds the wiping of a place where a sprite was.|=n + 1
 int blit_back(BLIT *list, int n, short *page, const short *background, int x, int y, int width, int lines);|Puts a piece of the background back where a sprite was: from another page that has nothing else.|background=that page, 32000 bytes|=n + 1
+int blit_fill(BLIT *list, int n, short *page, int x, int y, int width, int lines, int colour);|Adds a rectangle in one colour.|width=1 to 320 dots|colour=0 to 15, as the bits are in the screen's memory|=n + 1
 void blit_run(const BLIT *list, int n);|Does the whole list, with the blitter if there is one.
 int blit_can(void);|Is the blitter used?|=1 if so
 void blit_use(int on);|Switches to the processor, or back.|on=0 the processor, 1 the blitter if there is one
@@ -288,6 +290,7 @@ void app_say(const char *text);|Shows a message. The text is folded to fit.|text
 int app_yes(const char *text);|Asks a question with the buttons Yes and No.|text=the question|=1 for Yes, 0 for No
 int app_ask(const char *question, char *answer, int size);|Asks for a line of text.|question=what to ask|answer=in: the suggestion, out: what was typed|size=how many bytes answer has room for|=0 for Cancel
 int file_pick(char *path, const char *title, const char *mask);|Lets the user choose a file, and waits for it.|path=in: where to start, out: the choice; room for 128 letters|=0 for Cancel
+int folder_pick(char *path, const char *title);|Lets the user choose a folder, and waits for it.|path=in: where it begins, out: the folder, with a \ at its end|title=above it|=1: chosen, 0: cancelled
 int file_ask(const char *path, const char *title, const char *mask, void (*done)(const char *path));|Lets the user choose a file in a window beside the others, and goes on at once.|done=is called with the choice, or NULL for Cancel|=0 if there is such a window already
 @Objects|FORM.H
 +c=the object: &FORM_NAME, or the c of an event's routine

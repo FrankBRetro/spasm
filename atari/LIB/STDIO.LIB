@@ -1,4 +1,4 @@
-spcc1 9809
+spcc1 10016
 10__stdin
 	even
 __stdin:
@@ -88,8 +88,8 @@ _to_mode_s751:
 	ext.l	d1
 	cmp.l	d1,d0
 	bge	.l6
-	cmp.w	#5,(a2)
-	ble	.l6
+	cmp.w	#6,(a2)
+	blt	.l6
 	pea	1.w
 	move.w	(a2),a0
 	move.l	a0,-(sp)
@@ -680,8 +680,8 @@ _fread:
 	cmp.l	d1,d0
 	blt	.l89
 .l90:
-	cmp.w	#5,(a2)
-	ble	.l89
+	cmp.w	#6,(a2)
+	blt	.l89
 	pea	1.w
 	move.l	a2,-(sp)
 	jsr	_to_mode_s751
@@ -753,8 +753,8 @@ _fwrite:
 	move.l	16(a6),d1
 	jsr	__mulsi
 	move.l	d0,d5
-	cmp.w	#5,(a2)
-	ble	.l100
+	cmp.w	#6,(a2)
+	blt	.l100
 	cmp.l	#1024,d5
 	blo	.l100
 	pea	2.w
@@ -783,8 +783,8 @@ _fwrite:
 .l103:
 	bra	.l99
 .l100:
-	cmp.w	#5,(a2)
-	ble	.l104
+	cmp.w	#6,(a2)
+	blt	.l104
 	cmp.l	#__stderr,a2
 	beq	.l104
 	pea	2.w

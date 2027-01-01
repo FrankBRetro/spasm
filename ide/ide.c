@@ -126,17 +126,31 @@ static void into_own(char *p) {
     char dir[140], file[130], *z; int k; strcpy(dir, p); *(char *)leaf(dir) = 0; if (out_of_own(dir, leaf(p))) return; strcpy(file, leaf(p)); z = strrchr(file, '.'); k = z ? z - file : strlen(file); if (!k || strlen(dir) + 2 * k + 14 > 100) return;
     strcat(dir, file); dir[strlen(dir) - strlen(file) + k] = 0; Dcreate(dir); sprintf(p, "%s\\%s", dir, file);       /* if it cannot be made, writing the project says so */
 }
+static const char *pc_start(int mixed, int forms, int cpu)      /* the first assembler file of a project for a PC */
+{
+    if (mixed)
+    {
+        return cpu == CPU_8086 ? "; int twice(int n)    far; keep si, di, bp and ds, the result is in dx:ax\n\tsection\ttext\n\tpiece\n_twice:\tpush\tbp\n\tmov\tbp, sp\n\tmov\tax, [bp+6]\n\tmov\tdx, [bp+8]\n\tadd\tax, ax\n\tadc\tdx, dx\n\tpop\tbp\n\tretf\n"
+            : "; int twice(int n)    keep ebx, esi, edi and ebp, the result is in eax\n\tsection\ttext\n_twice:\n\tmov\teax, [esp+4]\n\tadd\teax, eax\n\tret\n";
+    }
+    if (forms)
+    {
+        return "; the program's routines\n\tsection\ttext\n";
+    }
+    return cpu == CPU_8086 ? "\tsection\ttext\n__start16:\n\tmov\tdx, hello\n\tpush\tcs\n\tpop\tds\n\tmov\tah, 9\t\t\t; writes up to the $\n\tint\t$21\n\tmov\tax, $4c00\t\t; the end\n\tint\t$21\nhello:\tdc.b\t\"Hello!\",13,10,\"$\"\n"
+        : "; with 32 bits the library starts a program: this is its main\n\tsection\ttext\n_main:\n\tpush\thello\n\tcall\t_puts\n\tpop\tecx\n\txor\teax, eax\n\tret\n\tsection\tdata\nhello:\tdc.b\t\"Hello!\",0\n";
+}
 void file_newprj(void) {
     char p[140], n[12], b[16], *t; int type, forms, kind, docs, ok, cpu, multi_; Form *f;
     ctl_set_text(&newprj_name, ""); for (;;) { if (form_modal(&frm_newprj) != &newprj_ok - frm_newprj.ctl + 1) return; strcpy(n, ctl_text(&newprj_name)); if (is_name(n)) break; app_alert(1, "[1][A project's name has up to 8|letters and digits and starts|with a letter.][ OK ]"); }
     for (t = n; *t; t++) *t = toupper(*t); type = ctl_value(&newprj_basic) ? PT_BASIC : ctl_value(&newprj_asm) ? PT_ASM : ctl_value(&newprj_c) ? PT_C : PT_MIXED; forms = !ctl_value(&newprj_text) && !ctl_value(&newprj_gem); kind = ctl_value(&newprj_doc) ? PK_DOCUMENT : ctl_value(&newprj_docs) ? PK_DOCUMENTS : ctl_value(&newprj_acc) ? PK_ACCESSORY : ctl_value(&newprj_gem) ? PK_GEM : ctl_value(&newprj_back) ? PK_BACKGROUND : PK_FORM; if (kind == PK_GEM && type == PT_BASIC) { app_alert(1, "[1][GEM by hand needs C or|assembler: I have chosen C.][ OK ]"); type = PT_C; } docs = kind == PK_DOCUMENT || kind == PK_DOCUMENTS;
-    multi_ = ctl_value(&newprj_multi); cpu = ctl_value(&newprj_p030) ? CPU_68030 : ctl_value(&newprj_p882) ? CPU_68882 : ctl_value(&newprj_p040) ? CPU_68040 : CPU_68000;
+    multi_ = ctl_value(&newprj_multi); cpu = ctl_value(&newprj_target);
     strcpy(p, *prj_dir ? prj_dir : tool_dir); if (*prj_dir) out_of_own(p, leaf(prj_path)); strcat(p, n); strcat(p, ".PRJ"); if (!pick(p, "Where to put the project", "*.PRJ") || !close_all()) return; if (!exists(p)) into_own(p);
     if (exists(p) && app_alert(2, "[2][This project exists already.|Replace it?][Replace|Cancel]") == 2) return;
     prj_new(&prj, n, type, forms, kind); prj.cpu = cpu; prj.multitask = multi_; strcpy(prj_path, p); set_dir(); have_prj = 1; ok = 1;
     if (type == PT_BASIC) { sprintf(b, "%s.BAS", n); prj_add(b); ok &= docs ? copy_start(b, "NEWDOCB.TXT") : put_file(b, forms ? "' The procedures that the forms call\n" : "PRINT \"Hello!\"\n"); }
     else if (type != PT_ASM) { sprintf(b, "%s.C", n); prj_add(b); ok &= docs ? copy_start(b, "NEWDOC.TXT") : kind == PK_GEM ? copy_start(b, "NEWGEM.TXT") : put_source(b, forms ? "#include \"FORMS.H\"\n" : type == PT_C ? "#include <stdio.h>\n\nint main(void)\n{\n    printf(\"Hello!\\n\");\n    return 0;\n}\n" : "#include <stdio.h>\n#include \"EXPORTS.H\"               /* greeting: in MORE.BAS */\n\nint twice(int n);              /* in ROUTINES.S */\n\nint main(void)\n{\n    printf(\"Twice 4 is %d.\\n\", twice(4));\n    printf(\"%s\\n\", greeting(\"Atari\", 21));\n    return 0;\n}\n"); }
-    if (type == PT_ASM || type == PT_MIXED) { if (type == PT_ASM) sprintf(b, "%s.S", n); else strcpy(b, "ROUTINES.S"); prj_add(b); ok &= put_file(b, type == PT_MIXED ? "; int twice(int n)    keep d3-d7/a2-a6, the result is in d0\n\tsection\ttext\n_twice:\n\tmove.l\t4(sp),d0\n\tadd.l\td0,d0\n\trts\n" : forms ? "; the program's routines: d3-d7/a2-a6 must be kept\n\tsection\ttext\n" : "\tsection\ttext\nstart:\n\tpea\thello\n\tmove.w\t#9,-(sp)\t\t; Cconws\n\ttrap\t#1\n\taddq.l\t#6,sp\n\tclr.w\t-(sp)\t\t\t; Pterm0\n\ttrap\t#1\n\n\tsection\tdata\nhello:\tdc.b\t\"Hello!\",13,10,0\n"); }
+    if (type == PT_ASM || type == PT_MIXED) { if (type == PT_ASM) sprintf(b, "%s.S", n); else strcpy(b, "ROUTINES.S"); prj_add(b); ok &= put_file(b, PC_(cpu) ? pc_start(type == PT_MIXED, forms, cpu) : type == PT_MIXED ? "; int twice(int n)    keep d3-d7/a2-a6, the result is in d0\n\tsection\ttext\n_twice:\n\tmove.l\t4(sp),d0\n\tadd.l\td0,d0\n\trts\n" : forms ? "; the program's routines: d3-d7/a2-a6 must be kept\n\tsection\ttext\n" : "\tsection\ttext\nstart:\n\tpea\thello\n\tmove.w\t#9,-(sp)\t\t; Cconws\n\ttrap\t#1\n\taddq.l\t#6,sp\n\tclr.w\t-(sp)\t\t\t; Pterm0\n\ttrap\t#1\n\n\tsection\tdata\nhello:\tdc.b\t\"Hello!\",13,10,0\n"); }
     if (type == PT_MIXED && kind != PK_GEM) { prj_add("MORE.BAS"); ok &= copy_start("MORE.BAS", "NEWMIX.TXT"); }
     if (forms) {
         prj_add("MAIN.FRM"); path_of(p, "MAIN.FRM"); if (!exists(p) && (f = malloc(sizeof(Form))) != NULL) {
@@ -225,11 +239,21 @@ void menu_editor(void) {
 }
 void pprop_themed(FORM *f, CONTROL *c) { (void)f; ctl_enable(&pprop_looks, ctl_value(c)); ctl_enable(&pprop_glass, ctl_value(c)); }
 void prj_props(void) {
-    int r; char *q; ctl_set_text(&pprop_name, prj.name); ctl_set_text(&pprop_version, prj.version); ctl_enable(&pprop_aboutbox, prj.forms && prj.kind != PK_ACCESSORY); ctl_set_text(&pprop_init, prj.init); ctl_set(prj.type == PT_BASIC ? &pprop_basic : prj.type == PT_ASM ? &pprop_asm : prj.type == PT_C ? &pprop_c : &pprop_mixed, 1); ctl_set(&pprop_multi, prj.multitask); r = prj_has(&prj); ctl_set(&pprop_hints, (r & OP_HINTS) != 0); ctl_set(&pprop_keys, (r & OP_KEYS) != 0); ctl_set(&pprop_themes, (r & OP_THEMES) != 0); ctl_set(&pprop_looks, (r & OP_LOOKS) != 0); ctl_enable(&pprop_hints, prj.forms); ctl_enable(&pprop_keys, prj.forms); ctl_enable(&pprop_themes, prj.forms); ctl_enable(&pprop_looks, r & OP_THEMES); ctl_set(&pprop_glass, (r & OP_GLASS) != 0); ctl_enable(&pprop_glass, r & OP_THEMES); ctl_set(&pprop_svg, (r & OP_SVG) != 0); ctl_enable(&pprop_svg, prj.forms); ctl_set(prj.cpu == CPU_68030 ? &pprop_p030 : prj.cpu == CPU_68882 ? &pprop_p882 : prj.cpu == CPU_68040 ? &pprop_p040 : &pprop_p000, 1);
-    r = form_modal(&frm_pprop); if (!r) return; if (*ctl_text(&pprop_name)) strcpy(prj.name, ctl_text(&pprop_name)); strcpy(prj.version, ctl_text(&pprop_version)); for (q = prj.version; *q; q++) if (*q == '"' || *q == '\\') *q = ' '; strcpy(prj.init, is_name(ctl_text(&pprop_init)) ? ctl_text(&pprop_init) : ""); prj.type = ctl_value(&pprop_basic) ? PT_BASIC : ctl_value(&pprop_asm) ? PT_ASM : ctl_value(&pprop_c) ? PT_C : PT_MIXED; prj.cpu = ctl_value(&pprop_p030) ? CPU_68030 : ctl_value(&pprop_p882) ? CPU_68882 : ctl_value(&pprop_p040) ? CPU_68040 : CPU_68000; prj.multitask = ctl_value(&pprop_multi); prj_want(&prj, OP_HINTS, ctl_value(&pprop_hints)); prj_want(&prj, OP_KEYS, ctl_value(&pprop_keys)); prj_want(&prj, OP_THEMES, ctl_value(&pprop_themes)); prj_want(&prj, OP_LOOKS, ctl_value(&pprop_looks) && ctl_value(&pprop_themes)); prj_want(&prj, OP_GLASS, ctl_value(&pprop_glass) && ctl_value(&pprop_themes)); prj_want(&prj, OP_SVG, ctl_value(&pprop_svg)); prj_dirty = 1; prj_changed(); if (r == &pprop_aboutbox - frm_pprop.ctl + 1) about_edit();
+    int r; char *q; ctl_set_text(&pprop_name, prj.name); ctl_set_text(&pprop_version, prj.version); ctl_enable(&pprop_aboutbox, prj.forms && prj.kind != PK_ACCESSORY); ctl_set_text(&pprop_init, prj.init); ctl_set(prj.type == PT_BASIC ? &pprop_basic : prj.type == PT_ASM ? &pprop_asm : prj.type == PT_C ? &pprop_c : &pprop_mixed, 1); ctl_set(&pprop_multi, prj.multitask); r = prj_has(&prj); ctl_set(&pprop_hints, (r & OP_HINTS) != 0); ctl_set(&pprop_keys, (r & OP_KEYS) != 0); ctl_set(&pprop_themes, (r & OP_THEMES) != 0); ctl_set(&pprop_looks, (r & OP_LOOKS) != 0); ctl_enable(&pprop_hints, prj.forms); ctl_enable(&pprop_keys, prj.forms); ctl_enable(&pprop_themes, prj.forms); ctl_enable(&pprop_looks, r & OP_THEMES); ctl_set(&pprop_glass, (r & OP_GLASS) != 0); ctl_enable(&pprop_glass, r & OP_THEMES); ctl_set(&pprop_svg, (r & OP_SVG) != 0); ctl_enable(&pprop_svg, prj.forms); ctl_set(&pprop_target, prj.cpu);
+    r = form_modal(&frm_pprop); if (!r) return; if (*ctl_text(&pprop_name)) strcpy(prj.name, ctl_text(&pprop_name)); strcpy(prj.version, ctl_text(&pprop_version)); for (q = prj.version; *q; q++) if (*q == '"' || *q == '\\') *q = ' '; strcpy(prj.init, is_name(ctl_text(&pprop_init)) ? ctl_text(&pprop_init) : ""); prj.type = ctl_value(&pprop_basic) ? PT_BASIC : ctl_value(&pprop_asm) ? PT_ASM : ctl_value(&pprop_c) ? PT_C : PT_MIXED; prj.cpu = ctl_value(&pprop_target); prj.multitask = ctl_value(&pprop_multi); prj_want(&prj, OP_HINTS, ctl_value(&pprop_hints)); prj_want(&prj, OP_KEYS, ctl_value(&pprop_keys)); prj_want(&prj, OP_THEMES, ctl_value(&pprop_themes)); prj_want(&prj, OP_LOOKS, ctl_value(&pprop_looks) && ctl_value(&pprop_themes)); prj_want(&prj, OP_GLASS, ctl_value(&pprop_glass) && ctl_value(&pprop_themes)); prj_want(&prj, OP_SVG, ctl_value(&pprop_svg)); prj_dirty = 1; prj_changed(); if (r == &pprop_aboutbox - frm_pprop.ctl + 1) about_edit();
 }
 
-/* ---- building: SPCC.TTP, then SPASM.TTP; in the background if the system can ---- */
+/* ---- building: SPCC.TTP, then SPASM.TTP; in the background if the system can. For a PC: SPCC86 and SPASM86. On a PC they are .EXE ---- */
+#ifdef __MSDOS__
+#define TOOLS ".EXE"
+#else
+#define TOOLS ".TTP"
+#endif
+static const char *tool_of(int stage)
+{
+    static const char *const t[2][2] = { { "SPCC" TOOLS, "SPASM" TOOLS }, { "SPCC86" TOOLS, "SPASM86" TOOLS } };
+    return t[PC_(prj.cpu)][stage == 2];
+}
 static char prg[140]; static void run(int dbg); static void start_tool(void);
 static void show_log(void) { char p[140], l[200]; FILE *f; path_of(p, "BUILD.LOG"); f = fopen(p, "r"); if (!f) return; while (fgets(l, sizeof l, f)) { l[strcspn(l, "\r\n")] = 0; if (*l) output(l); } fclose(f); Fdelete(p); }
 static long launch(const char *tool, const char *rsp) {        /* output goes to BUILD.LOG */
@@ -238,25 +262,95 @@ static long launch(const char *tool, const char *rsp) {        /* output goes to
     graf_mouse(BUSYBEE, NULL); r = Pexec(mint ? 100 : 0, p, t, NULL); if (mint) graf_mouse(ARROW, NULL);
     if (logh > 0) { Fforce(1, sav1); Fclose(sav1); if (mint) { Fforce(2, sav2); Fclose(sav2); } Fclose(logh); } return r;
 }
-static void finish(int ok) { stage = 0; hook_ms = 0; graf_mouse(ARROW, NULL); menus(); output(ok ? "Done." : "Stopped. Double-click a line above to see the place."); rexx_built(ok); if (ok && after) { int d = after == 2; after = 0; run(d); } else after = 0; }
+/* A program for a PC goes to the folder that Doze shows as its drive D: as well, so that it can be tried there at once */
+static int pc_folder(char *p)                   /* with a \ at its end. 0: there is none */
+{
+    const char *s = setting_text("prefs.pcdir", "");
+    int n;
+    strcpy(p, s);
+    if (!*p)
+    {
+        strcpy(p, tool_dir);                    /* beside SpIDE's folder */
+        n = strlen(p) - 1;
+        while (n > 2 && p[n - 1] != '\\')
+        {
+            n--;
+        }
+        strcpy(p + (n > 2 ? n : 3), "DOZE\\DRIVE_D");
+    }
+    n = strlen(p);
+    if (n && p[n - 1] == '\\')
+    {
+        p[n - 1] = 0;
+    }
+    if (Fattrib(p, 0, 0) < 0 && Fsfirst(p, 16) < 0)
+    {
+        return 0;
+    }
+    strcat(p, "\\");
+    return 1;
+}
+static void pc_install(void)
+{
+#ifndef __MSDOS__
+    char to[200], t[230];
+    long n;
+    char *b;
+    int ok;
+    if (!PC_(prj.cpu) || !pc_folder(to))
+    {
+        return;
+    }
+    strcat(to, leaf(prg));
+    b = file_read(prg, &n);
+    ok = b && file_write(to, b, n);
+    free(b);
+    sprintf(t, ok ? "It is in %s, too: on D: in Doze." : "It could not be copied to %s.", to);
+    output(t);
+#endif
+}
+static void finish(int ok) { if (ok) pc_install(); stage = 0; hook_ms = 0; graf_mouse(ARROW, NULL); menus(); output(ok ? "Done." : "Stopped. Double-click a line above to see the place."); rexx_built(ok); if (ok && after) { int d = after == 2; after = 0; run(d); } else after = 0; }
 static void next_stage(long r) {                /* the tool of this stage has ended */
-    show_log(); if (r) { if (r < 0) output(r == -33 ? "SPCC.TTP or SPASM.TTP is missing. They belong in SPIDE's folder." : r == -39 ? "There is not enough memory for the tool." : "The tool could not be run."); finish(0); return; }
+    show_log(); if (r) { if (r < 0) output(r == -33 ? PC_(prj.cpu) ? "SPCC86" TOOLS " or SPASM86" TOOLS " is missing. They belong in SPIDE's folder." : "SPCC" TOOLS " or SPASM" TOOLS " is missing. They belong in SPIDE's folder." : r == -39 ? "There is not enough memory for the tool." : "The tool could not be run."); finish(0); return; }
     if (stage == 1) { stage = 2; start_tool(); return; }
     if (debugging) { char p[140]; FILE *f; int i; path_of(p, "BUILD.DBG"); f = fopen(p, "a"); if (f) { for (i = 0; i < nbps; i++) fprintf(f, "B %ld %s\n", bps[i].line, leaf(bps[i].path)); fclose(f); } }
     finish(1);
 }
-static void start_tool(void) { long r; output(stage == 1 ? "Compiling..." : "Assembling..."); r = launch(stage == 1 ? "SPCC.TTP" : "SPASM.TTP", stage == 1 ? "BUILD.RSP" : "ASM.RSP"); if (mint && r > 0) { pid = r; hook_ms = 100; } else { graf_mouse(ARROW, NULL); next_stage(r); } }
+static void start_tool(void) { long r; output(stage == 1 ? "Compiling..." : "Assembling..."); r = launch(tool_of(stage), stage == 1 ? "BUILD.RSP" : "ASM.RSP"); if (mint && r > 0) { pid = r; hook_ms = 100; } else { graf_mouse(ARROW, NULL); next_stage(r); } }
 static void timer(void) { long r; if (!stage) return; r = Pwaitpid(pid, 1, NULL); if (!r) return; hook_ms = 0; next_stage(r < 0 ? r : (r & 0xffff) != 0); }       /* old MiNTs have the exit code in the low byte, others in the next */
 static int build(int dbg) {
     const char *e; char p[140]; FILE *f; static char lib[140]; if (!have_prj || stage || !save_everything()) return 0;
     output_clear(); { Win *w = out_win(); if (w && w != win_top()) to_top(w); } sprintf(lib, "%sLIB", tool_dir); debugging = dbg; e = prj_generate(&prj, prj_dir, lib, dbg); if (e) { char t[200]; sprintf(t, "%.190s", e); output(t); after = 0; return 0; }
     { const char *n = leaf(prj_path), *z = strrchr(n, '.'); int k = 0; strcpy(prg, prj_dir); { char *q = prg + strlen(prg); for (; n < z && k < 8; n++) if (isalnum(*n) || *n == '_' || *n == '-') q[k++] = *n; if (!k) q[k++] = 'P'; sprintf(q + k, ".%s", prj_ext(&prj)); } }          /* the program itself keeps to 8.3: it goes to other people's drives */
-    path_of(p, "ASM.RSP"); f = fopen(p, "w"); if (!f) { cannot("ASM.RSP cannot be written", "The disk is full or write-protected."); return 0; } fprintf(f, "-quiet -align -Ftos -o \"%s\"\n", prg); if (dbg) fprintf(f, "\"-dbg=%sBUILD.DBG\"\n", prj_dir); fprintf(f, "\"%sBUILD.S\"\n", prj_dir); fclose(f);
+    path_of(p, "ASM.RSP"); f = fopen(p, "w"); if (!f) { cannot("ASM.RSP cannot be written", "The disk is full or write-protected."); return 0; } if (PC_(prj.cpu)) fprintf(f, "-quiet -Fdos%d -stack=%ld -o", prj.cpu == CPU_8086 ? 16 : 32, prj.cpu == CPU_8086 ? 20480L : 65536L); else fprintf(f, "-quiet -align -Ftos -o"); fprintf(f, " \"%s\"\n", prg); if (dbg) fprintf(f, "\"-dbg=%sBUILD.DBG\"\n", prj_dir); fprintf(f, "\"%sBUILD.S\"\n", prj_dir); fclose(f);
     stage = 1; menus(); start_tool(); return 1;
 }
 void _form_windows(int open);                   /* lib/form.c: closes all windows of forms, here the inspector's, and opens them again */
 static void run(int dbg) {
-    char tail[2], dir[130]; long r; Win *w; (void)dbg; tail[0] = tail[1] = 0; if (!exists(prg)) return; Dgetpath(dir, 0); if (!*dir) strcpy(dir, "\\"); Dsetdrv(toupper(prg[0]) - 'A'); { char d[130]; strcpy(d, prj_dir); if (strlen(d) > 3) d[strlen(d) - 1] = 0; Dsetpath(d[1] == ':' ? d + 2 : d); }
+    char tail[2], dir[130]; long r; Win *w; (void)dbg;
+#ifndef __MSDOS__
+    if (PC_(prj.cpu))                           /* not here: in Doze, if that can run beside us */
+    {
+        char p[200];
+        int n;
+        tail[0] = tail[1] = 0;
+        if (pc_folder(p))
+        {
+            n = strlen(p) - 1;
+            while (n && p[n - 1] != '\\')
+            {
+                n--;
+            }
+            strcpy(p + n, "DOZE.PRG");
+        }
+        if (!multi || !exists(p) || !shel_write(1, 1, 100, p, tail))
+        {
+            output("A program for a PC. It runs in Doze, or on a PC.");
+        }
+        return;
+    }
+#endif
+    tail[0] = tail[1] = 0; if (!exists(prg)) return; Dgetpath(dir, 0); if (!*dir) strcpy(dir, "\\"); Dsetdrv(toupper(prg[0]) - 'A'); { char d[130]; strcpy(d, prj_dir); if (strlen(d) > 3) d[strlen(d) - 1] = 0; Dsetpath(d[1] == ':' ? d + 2 : d); }
     if (multi) { if (!shel_write(prj.kind == PK_ACCESSORY ? 3 : 1, prj.forms || prj.kind == PK_GEM, 100, prg, tail)) app_alert(1, "[3][The program could not be|started.][ OK ]"); }
     else {
         struct { Win *w; GRECT r; } o[24]; int n = 0; for (w = wins; w && n < 24; w = w->next) { o[n].w = w; wind_rect(w->h, WF_CURRXYWH, &o[n++].r); wind_close(w->h); wind_delete(w->h); w->h = 0; }
@@ -276,7 +370,7 @@ void ide_open(const char *p) { if (has_ext(p, ".PRJ")) load_project(p); else ope
 void win_front(Win *w) { to_top(w); }
 void build_only(void) { after = 0; build(0); }
 void build_run(void) { if (stage) return; after = 1; if (!build(0)) after = 0; }
-void build_debug(void) { if (stage) return; if (!nbps && app_alert(1, "[1][No breakpoint is set: the|program will only stop if it|crashes.][ OK |Cancel]") == 2) return; after = 2; if (!build(1)) after = 0; }
+void build_debug(void) { if (stage) return; if (have_prj && PC_(prj.cpu)) { app_alert(1, "[1][The debugger is for programs|of the Atari only.][ OK ]"); return; } if (!nbps && app_alert(1, "[1][No breakpoint is set: the|program will only stop if it|crashes.][ OK |Cancel]") == 2) return; after = 2; if (!build(1)) after = 0; }
 void bp_menu(void) { Win *w = win_top(); if (w && w->kind == W_EDIT) { bp_toggle(path_in(w), ((Doc *)w->d)->cy + 1); win_redraw(w); } }
 void bp_clear(void) { Win *w; nbps = 0; for (w = wins; w; w = w->next) if (w->kind == W_EDIT) win_redraw(w); }
 

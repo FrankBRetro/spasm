@@ -1,3 +1,8 @@
+#if defined(__MSDOS__) && !defined(__SPRINT__)
+#define FILES 5                                 /* the first handle of a file; those below are devices, or what they were sent to */
+#else
+#define FILES 6
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,7 +16,7 @@ static int put_out(FILE *f) { long n = f->n; f->n = 0; if (n && Fwrite(f->h, n, 
 static void to_mode(FILE *f, int m) {
     if (f->mode == m) return;
     if (f->mode == 2) put_out(f);
-    if (f->mode == 1 && f->pos < f->n && f->h > 5) Fseek(f->pos - f->n, f->h, 1);
+    if (f->mode == 1 && f->pos < f->n && f->h >= FILES) Fseek(f->pos - f->n, f->h, 1);
     f->mode = m; f->n = f->pos = 0;
 }
 int fflush(FILE *f) { int i; if (!f) { fflush(stdout); for (i = 0; i < MAXF; i++) if (files[i]) fflush(files[i]); return 0; } return f->mode == 2 ? put_out(f) : 0; }
@@ -67,8 +72,8 @@ int getchar(void) { return fgetc(stdin); }
 int ungetc(int c, FILE *f) { f->back = c; f->eof = 0; return c; }
 int fputc(int c, FILE *f) {
     to_mode(f, 2);
-    if (c == '\n' && f->h < 6) fputc('\r', f);                  /* the console wants CR LF */
-    f->buf[f->n++] = c; if (f->n == BUFSIZ || (c == '\n' && f->h < 6) || f == stderr) if (put_out(f)) return EOF;
+    if (c == '\n' && f->h < FILES) fputc('\r', f);                  /* the console wants CR LF */
+    f->buf[f->n++] = c; if (f->n == BUFSIZ || (c == '\n' && f->h < FILES) || f == stderr) if (put_out(f)) return EOF;
     return (unsigned char)c;
 }
 int putc(int c, FILE *f) { return fputc(c, f); }
@@ -78,13 +83,13 @@ int puts(const char *s) { fputs(s, stdout); return putchar('\n'); }
 char *fgets(char *s, int n, FILE *f) { char *p = s; int c; while (n > 1 && (c = fgetc(f)) != EOF) { *p++ = c; n--; if (c == '\n') break; } if (p == s) return NULL; *p = 0; return s; }
 size_t fread(void *p, size_t size, size_t n, FILE *f) {
     char *b = p; size_t want = size * n, got = 0; int c;
-    while (got < want) { if (want - got >= BUFSIZ && f->back < 0 && (f->mode != 1 || f->pos >= f->n) && f->h > 5) { long r; to_mode(f, 1); r = Fread(f->h, want - got, b + got); if (r <= 0) { f->eof = 1; break; } got += r; continue; } if ((c = fgetc(f)) == EOF) break; b[got++] = c; }
+    while (got < want) { if (want - got >= BUFSIZ && f->back < 0 && (f->mode != 1 || f->pos >= f->n) && f->h >= FILES) { long r; to_mode(f, 1); r = Fread(f->h, want - got, b + got); if (r <= 0) { f->eof = 1; break; } got += r; continue; } if ((c = fgetc(f)) == EOF) break; b[got++] = c; }
     return size ? got / size : 0;
 }
 size_t fwrite(const void *p, size_t size, size_t n, FILE *f) {
     const char *b = p; size_t want = size * n, i;
-    if (f->h > 5 && want >= BUFSIZ) { to_mode(f, 2); if (put_out(f)) return 0; return Fwrite(f->h, want, p) == want ? n : 0; }
-    if (f->h > 5 && f != stderr)                /* a file: whole pieces */
+    if (f->h >= FILES && want >= BUFSIZ) { to_mode(f, 2); if (put_out(f)) return 0; return Fwrite(f->h, want, p) == want ? n : 0; }
+    if (f->h >= FILES && f != stderr)                /* a file: whole pieces */
     {
         to_mode(f, 2);
         for (i = 0; i < want; )

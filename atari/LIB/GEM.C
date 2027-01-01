@@ -63,7 +63,11 @@ int wind_delete(int w) { I[0] = w; return aes(103, 1, 1, 0); }
 int wind_get(int w, int f, short *a, short *b, short *c, short *d) { I[0] = w; I[1] = f; aes(104, 2, 5, 0); out4(a, b, c, d); return O[0]; }
 int wind_rect(int w, int f, GRECT *r) { return wind_get(w, f, &r->x, &r->y, &r->w, &r->h); }
 int wind_set(int w, int f, int a, int b, int c, int d) { I[0] = w; I[1] = f; I[2] = a; I[3] = b; I[4] = c; I[5] = d; return aes(105, 6, 1, 0); }
+#ifdef __LITTLE_ENDIAN__                        /* a long has its low half first */
+int wind_str(int w, int f, const char *s) { return wind_set(w, f, (long)s, (long)s >> 16, 0, 0); }
+#else
 int wind_str(int w, int f, const char *s) { return wind_set(w, f, (long)s >> 16, (long)s, 0, 0); }
+#endif
 int wind_find(int x, int y) { I[0] = x; I[1] = y; return aes(106, 2, 1, 0); }
 int wind_update(int w) { I[0] = w; return aes(107, 1, 1, 0); }
 int wind_calc(int t, int k, const GRECT *i, GRECT *o) { I[0] = t; I[1] = k; rin(2, i); aes(108, 6, 5, 0); out4(&o->x, &o->y, &o->w, &o->h); return O[0]; }

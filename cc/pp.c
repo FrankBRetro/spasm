@@ -119,6 +119,14 @@ static Tok *raw(void) {
         if (c == '0' && (p[1] == 'x' || p[1] == 'X')) { base = 16; p += 2; while (isxdigit((unsigned char)*p)) { v = (v << 4) + (unsigned)(isdigit((unsigned char)*p) ? *p - '0' : tolower((unsigned char)*p) - 'a' + 10); p++; } }
         else if (c == '0') { base = 8; while (*p >= '0' && *p <= '7') v = (v << 3) + (unsigned)(*p++ - '0'); }
         else while (isdigit((unsigned char)*p)) v = (v << 3) + (v << 1) + (unsigned)(*p++ - '0');
+        if (base == 16 && (*p == '.' || *p == 'p' || *p == 'P')) {      /* 0x1.8p3 */
+            int e = 0, k = 0, neg = 0; Bits x;
+            if (*p == '.') for (p++; isxdigit((unsigned char)*p); p++) { v = (v << 4) + (unsigned)(isdigit((unsigned char)*p) ? *p - '0' : tolower((unsigned char)*p) - 'a' + 10); e -= 4; }
+            if (*p == 'p' || *p == 'P') { p++; if (*p == '-' || *p == '+') neg = *p++ == '-'; while (isdigit((unsigned char)*p)) k = k * 10 + *p++ - '0'; }
+            e += neg ? -k : k; x = _fp_ull2d(v); while (e > 0) { k = e > 1000 ? 1000 : e; x = _fp_mul(x, (Bits)(1023 + k) << 52); e -= k; } while (e < 0) { k = -e > 1000 ? 1000 : -e; x = _fp_mul(x, (Bits)(1023 - k) << 52); e += k; }
+            t->fl = 1; if (*p == 'f' || *p == 'F') { t->fl = 2; x = _fp_d2s(x); p++; }
+            t->v = (int32_t)(uint32_t)x; t->hi = (int32_t)(uint32_t)(x >> 32); t->s = intern(s, (int)(p - s)); src->p = p; return t;
+        }
         { char *q = s; while (isdigit((unsigned char)*q)) q++;
           if (base != 16 && (*q == '.' || *q == 'e' || *q == 'E')) {
             const char *e; Bits x = _fp_atod(s, &e); p = (char *)e; t->fl = 1; if (*p == 'f' || *p == 'F') { t->fl = 2; x = _fp_d2s(x); p++; } else if (*p == 'l' || *p == 'L') p++;
@@ -240,19 +248,19 @@ static Tok *expand_list(Tok *l) {               /* a macro argument on its own *
 /* ---- #if ---- */
 static Tok *cx;
 static bool cis(int p) { return cx && cx->k == T_PUNCT && cx->p == p; }
-static int32_t ifexp(int lvl) {
-    int32_t a;
+static int64_t ifexp(int lvl) {
+    int64_t a;
     if (!cx) die("#if: expression expected");
-    if (cx->k == T_NUM) { a = cx->v; cx = cx->next; } else if (cx->k == T_ID) { a = 0; cx = cx->next; }
+    if (cx->k == T_NUM) { a = cx->hi || cx->uns ? (int64_t)((uint64_t)(uint32_t)cx->hi << 32 | (uint32_t)cx->v) : cx->v; cx = cx->next; } else if (cx->k == T_ID) { a = 0; cx = cx->next; }
     else if (cis('(')) { cx = cx->next; a = ifexp(0); if (!cis(')')) die("#if: missing )"); cx = cx->next; }
     else if (cis('!')) { cx = cx->next; a = !ifexp(20); } else if (cis('-')) { cx = cx->next; a = -ifexp(20); } else if (cis('~')) { cx = cx->next; a = ~ifexp(20); } else if (cis('+')) { cx = cx->next; a = ifexp(20); }
     else { die("#if: expression expected"); return 0; }
     for (;;) {
         static const struct { int p, l; } op[] = { {'*',10},{'/',10},{'%',10},{'+',9},{'-',9},{P_SHL,8},{P_SHR,8},{'<',7},{'>',7},{P_LE,7},{P_GE,7},{P_EQ,6},{P_NE,6},{'&',5},{'^',4},{'|',3},{P_ANDAND,2},{P_OROR,1} };
         int l = 0, p = 0; for (size_t i = 0; i < sizeof op / sizeof *op; i++) if (cis(op[i].p)) { l = op[i].l; p = op[i].p; }
-        if (cis('?') && lvl == 0) { cx = cx->next; int32_t b = ifexp(0); if (!cis(':')) die("#if: missing :"); cx = cx->next; int32_t c = ifexp(0); a = a ? b : c; continue; }
+        if (cis('?') && lvl == 0) { cx = cx->next; int64_t b = ifexp(0); if (!cis(':')) die("#if: missing :"); cx = cx->next; int64_t c = ifexp(0); a = a ? b : c; continue; }
         if (!l || l <= lvl) return a;
-        cx = cx->next; int32_t b = ifexp(l);
+        cx = cx->next; int64_t b = ifexp(l);
         switch (p) { case '*': a *= b; break; case '/': case '%': if (!b) die("#if: division by zero"); a = p == '/' ? a / b : a % b; break; case '+': a += b; break; case '-': a -= b; break; case P_SHL: a <<= b; break; case P_SHR: a >>= b; break;
             case '<': a = a < b; break; case '>': a = a > b; break; case P_LE: a = a <= b; break; case P_GE: a = a >= b; break; case P_EQ: a = a == b; break; case P_NE: a = a != b; break; case '&': a &= b; break; case '^': a ^= b; break; case '|': a |= b; break;
             case P_ANDAND: a = a && b; break; case P_OROR: a = a || b; break; }

@@ -9,7 +9,7 @@
 #include <string.h>
 
 uint8_t *mem; uint32_t memsize; uint32_t R[16], pc, usp_, ssp_; bool fX, fN, fZ, fV, fC, fS, fT; uint64_t steps;
-int cpu_model; bool has_fpu; double F[8]; static uint32_t fpcr, fpsr, cacr;
+int cpu_model; bool has_fpu; double F[8]; uint32_t fpcr, fpsr; static uint32_t cacr;
 static jmp_buf jb; static uint32_t pc0;
 static int fI;          /* the interrupt level: only kept */
 uint16_t get_sr(void) { return (uint16_t)(fT << 15 | fI << 8 | fS << 13 | fX << 4 | fN << 3 | fZ << 2 | fV << 1 | fC); }
@@ -150,10 +150,10 @@ static void fpu(uint32_t op) {
 }
 uint32_t (*nat_hook)(int call, uint32_t sp);      /* native features: $7300 asks for the number of one, $7301 calls it */
 uint32_t *prof;                                 /* EMU_PROF: how often each address was run */
-void step(void) {
+static void step1(void) {
     static const int zs[] = { 1, 2, 4, 0 };
     if (setjmp(jb)) return;
-    bool trace = fT; pc0 = pc; steps++; if (prof) prof[pc >> 1 & 0x1fffff]++;
+    bool trace = fT; pc0 = pc; steps++; if (prof && !cycles_on) prof[pc >> 1 & 0x1fffff]++;
     uint32_t op = f16(); int m = op >> 3 & 7, r = op & 7, x = op >> 9 & 7, z = zs[op >> 6 & 3]; uint32_t a, s, d, v;
     switch (op >> 12) {
     case 0:
@@ -289,4 +289,55 @@ void step(void) {
     }
 done:
     if (trace) exception(9);
+}
+
+/* EMU_CYCLES: "steps" are microseconds of a 68000 with 8 MHz in an ST, where every instruction ends at a multiple of 4 cycles */
+bool cycles_on; uint32_t cycles_more; static uint32_t cycles_left;
+static int cyc_ea(int m, int r, bool l)          /* the address, and what is read there */
+{
+    static const uint8_t t[12] = { 0, 0, 4, 4, 6, 8, 10, 8, 12, 8, 10, 4 };
+    int i = m < 7 ? m : 7 + r; if (i > 11) return 0;
+    return t[i] + (i > 1 && l ? 4 : 0);
+}
+static int cycles68(uint32_t op, uint32_t at)
+{
+    int m = op >> 3 & 7, r = op & 7, z = op >> 6 & 3, x = op >> 9 & 7; bool l = z == 2, reg = m < 2, taken = pc != at + 2 && pc != at + 4; int e = cyc_ea(m, r, l), n = 0;
+    uint32_t w = rd(at + 2, 2);
+    switch (op >> 12)
+    {
+    case 0: if (op & 0x100 && m == 1) return z & 1 ? 24 : 16; if (op & 0x100 || x == 4) return (op & 0x100 ? 0 : 4) + (reg ? 8 : (z ? 8 : 4) + cyc_ea(m, r, false)); return reg ? l ? x == 6 ? 14 : 16 : 8 : (x == 6 ? l ? 12 : 8 : l ? 20 : 12) + e;
+    case 1: case 2: case 3: { bool b = op >> 12 == 2; int dm = z | (op >> 6 & 4 ? 4 : 0), i; static const uint8_t t[9] = { 0, 0, 4, 4, 4, 8, 10, 8, 12 }; dm = (int)(op >> 6 & 7); i = dm < 7 ? dm : 7 + x; return 4 + cyc_ea(m, r, b) + (i < 9 ? t[i] : 0) + (i > 1 && b ? 4 : 0); }
+    case 4:
+        if ((op & 0xfb80) == 0x4880 && m) { static const uint8_t c[12] = { 0, 0, 0, 0, 0, 4, 6, 4, 8, 4, 6, 0 }; for (; w; w &= w - 1) n++; return (op & 0x400 ? 12 : 8) + c[m < 7 ? m : 7 + r] + n * (op & 0x40 ? 8 : 4); }
+        if ((op & 0x1c0) == 0x1c0) { static const uint8_t t[12] = { 0, 0, 4, 0, 0, 8, 12, 8, 12, 8, 12, 0 }; return t[m < 7 ? m : 7 + r]; }
+        if ((op & 0xff80) == 0x4e80) { static const uint8_t t[12] = { 0, 0, 8, 0, 0, 10, 14, 10, 12, 10, 14, 0 }; return t[m < 7 ? m : 7 + r] + (op & 0x40 ? 0 : 8); }
+        if (op == 0x4e75) return 16; if (op == 0x4e73 || op == 0x4e77) return 20; if ((op & 0xfff0) == 0x4e40) return 400; if ((op & 0xfff8) == 0x4e50) return 16; if ((op & 0xfff8) == 0x4e58) return 12; if ((op & 0xfff0) == 0x4e60 || op == 0x4e71) return 4; if (op == 0x4e72) return 4;
+        if ((op & 0xffc0) == 0x4840) { static const uint8_t t[12] = { 4, 0, 12, 0, 0, 16, 20, 16, 20, 16, 20, 0 }; return t[m < 7 ? m : 7 + r]; }
+        if ((op & 0xff80) == 0x4880) return 4;
+        if ((op & 0xff00) == 0x4a00) return z == 3 ? 14 + e : 4 + e;
+        if (z == 3) return op & 0x400 ? 12 + cyc_ea(m, r, false) : reg ? 6 : 8 + cyc_ea(m, r, false);
+        return reg ? l ? 6 : 4 : (l ? 12 : 8) + e;
+    case 5: if (z == 3) return m == 1 ? taken ? 10 : 12 : reg ? 6 : 8 + cyc_ea(m, r, false); return m == 1 || (reg && l) ? 8 : reg ? 4 : (l ? 12 : 8) + e;
+    case 6: if ((op >> 8 & 15) == 1) return 18; return taken || (op & 0xff && pc != at + 2) ? 10 : op & 0xff ? 8 : 12;
+    case 7: return 4;
+    case 8: if (z == 3) return (op & 0x100 ? 150 : 132) + cyc_ea(m, r, false); break;
+    case 12: if (z == 3) { uint32_t q = m == 0 ? R[r] : m == 7 && r == 4 ? w : 0x5555; q &= 0xffff; if (op & 0x100) q = (q ^ q << 1) & 0xffff; for (; q; q &= q - 1) n++; return 38 + 2 * n + cyc_ea(m, r, false); } if ((op & 0x130) == 0x100 && (op & 0xc0)) return 6; break;
+    case 14: if (z == 3) return 8 + cyc_ea(m, r, false); n = op & 0x20 ? (int)(R[x] & 63) : x ? x : 8; return (l ? 8 : 6) + 2 * n;
+    case 10: case 15: return 34;
+    }
+    if (z == 3) return (op & 0x100 ? op >> 12 == 11 ? 6 + cyc_ea(m, r, true) : (m < 2 || (m == 7 && r == 4) ? 8 : 6) + cyc_ea(m, r, true) : (op >> 12 == 11 ? 6 : 8) + cyc_ea(m, r, false));
+    if (op & 0x100 && op >> 12 != 11 && m < 2) return m ? l ? 30 : 18 : l ? 8 : 4;       /* addx, subx */
+    if (op & 0x100 && op >> 12 == 11 && m == 1) return l ? 20 : 12;
+    if (op & 0x100) return reg ? l ? 8 : 4 : (l ? 12 : 8) + e;
+    return (l ? reg || (m == 7 && r == 4) ? 8 : 6 : 4) + e;
+}
+void step(void)
+{
+    if (!cycles_on) { step1(); return; }
+    uint32_t at = pc, op = at + 1 < memsize ? rd(at, 2) : 0x4e71; int n;
+    n = op >> 12 == 14 || op >> 12 == 12 ? cycles68(op, at) : 0;
+    step1(); if (!n) n = cycles68(op, at);
+    if (prof) prof[at >> 1 & 0x1fffff] += (uint32_t)((n + 3) & ~3);
+    cycles_left += (uint32_t)((n + 3) & ~3) + cycles_more; cycles_more = 0;
+    steps += cycles_left >> 3; steps--; cycles_left &= 7;
 }

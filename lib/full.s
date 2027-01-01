@@ -118,9 +118,12 @@ __full_term:
 
 ; ---- a colour that changes on the way down the screen ----
 ; The timer counts lines (its event mode), so nothing is computed about where the beam is. In each blank __full_vbl begins again: it is in the
-; system's list of such routines, so a workspace that is not shown has none of it. The new count is written while the timer runs, and is used
-; from its next beginning on.
-	xdef	__full_vbl,__full_unhook,__full_slot,__full_rgb,__full_reg,__full_from,__full_step,__full_count,__full_blit
+; system's list of such routines, so a workspace that is not shown has none of it.
+; The interrupt can come late: a kernel that changes from one thread to another keeps all of them off for a while, and of those that would have come
+; meanwhile only one is left. So behind each count the timer has a long one, LONG lines. What is gone of that says how many lines too late we are; the
+; colours for them are left out, and the next count is so much shorter. Everything below is where it belongs again.
+LONG	equ	200
+	xdef	__full_blank,__full_vbl,__full_unhook,__full_slot,__full_rgb,__full_reg,__full_from,__full_step,__full_count,__full_blit
 __full_vbl:
 	move.l	a0,-(sp)
 	move.l	d0,-(sp)
@@ -134,32 +137,57 @@ __full_vbl:
 	move.l	__full_reg,a0
 	move.w	d0,(a0)
 	move.b	__full_from,$fffffa21.w
+	move.b	#$fe,$fffffa0b.w	; one that was left of the last picture
 	move.b	#8,$fffffa1b.w
-	move.b	__full_step,$fffffa21.w
-.none:	move.l	(sp)+,d0
+	move.b	#LONG,$fffffa21.w
+.none:	move.l	__full_blank,d0		; the program's own
+	beq.s	.no
+	move.l	d0,a0
+	movem.l	d1-d7/a1-a6,-(sp)
+	jsr	(a0)
+	movem.l	(sp)+,d1-d7/a1-a6
+.no:	move.l	(sp)+,d0
 	move.l	(sp)+,a0
 	rts
 __full_line:
 	move.l	a0,-(sp)
 	move.l	a1,-(sp)
 	move.l	d0,-(sp)
+	move.l	d1,-(sp)
 	tst.b	__full_blit		; somebody else's blit holds us up: it has to wait
 	beq.s	.free
 	move.b	$ffff8a3c.w,d0
 	bclr	#7,$ffff8a3c.w
 .free:	move.l	next,a0
-	move.l	__full_reg,a1
+	clr.b	$fffffa1b.w
+	moveq	#LONG-256,d1
+	sub.b	$fffffa21.w,d1		; so many lines too late
+	beq.s	.now
+.late:	cmp.b	__full_step,d1
+	blo.s	.now
+	sub.b	__full_step,d1
+	addq.l	#2,a0
+	subq.w	#1,count
+	bne.s	.late
+	subq.l	#2,a0			; all of them are over: the last one stays
+	addq.w	#1,count
+.now:	move.l	__full_reg,a1
 	move.w	(a0)+,(a1)
 	move.l	a0,next
 	subq.w	#1,count
-	bne.s	.more
-	clr.b	$fffffa1b.w
-.more:	tst.b	__full_blit
+	beq.s	.over
+	neg.b	d1
+	add.b	__full_step,d1
+	move.b	d1,$fffffa21.w		; it stands, so this counts at once
+	move.b	#8,$fffffa1b.w
+	move.b	#LONG,$fffffa21.w
+.over:	tst.b	__full_blit
 	beq.s	.out
 	tst.b	d0
 	bpl.s	.out
 	move.b	d0,$ffff8a3c.w
 .out:	move.b	#$fe,$fffffa0f.w
+	move.l	(sp)+,d1
 	move.l	(sp)+,d0
 	move.l	(sp)+,a1
 	move.l	(sp)+,a0
@@ -211,6 +239,7 @@ _full_mouse_y:	ds.w	1
 __full_limit:	ds.w	2		; the last place of each: they are here after the two above
 __full_where:	ds.w	2
 __full_slot:	ds.l	1
+__full_blank:	ds.l	1
 __full_reg:	ds.l	1
 next:		ds.l	1
 oldline:	ds.l	1

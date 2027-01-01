@@ -710,7 +710,7 @@ static long wanted, *found;
 
 static long jar(void)
 {
-    long *p = *(long **)0x5a0;
+    long *p = COOKIE_JAR;
     for (found = NULL; p && p[0]; p += 2)
     {
         if (p[0] == wanted)

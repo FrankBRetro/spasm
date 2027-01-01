@@ -30,8 +30,8 @@ static int on(void)
 
 static int is_mac(void)
 {
-    short yes = 0, a, b, c;
-    return aes_version >= 0x400 && appl_getinfo(WORKSPACES, &yes, &a, &b, &c) && yes == 1;
+    short n = 0, a, b, c;
+    return aes_version >= 0x400 && appl_getinfo(WORKSPACES, &n, &a, &b, &c) && n > 0;     /* n: how many there are */
 }
 
 /* SpriNTtoMac's own preference, 10 to 100 per cent, as it has one for menus and one for dialogs. 100 if it has none, and on any other system.

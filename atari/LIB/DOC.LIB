@@ -1,4 +1,4 @@
-spcc1 15251
+spcc1 15291
 00_doc_next
 _doc_next:
 	link	a6,#0
@@ -2376,6 +2376,8 @@ _message_s414:
 	cmp.w	#1000,8(a4)
 	add.l	#8,sp
 	bge	.l262
+	tst.l	_doc_fine
+	bne	.l262
 	move.l	d6,d0
 	move.l	20(a2),d1
 	jsr	__modsi
@@ -2415,6 +2417,8 @@ _message_s414:
 	cmp.w	#1000,8(a4)
 	add.l	#8,sp
 	bge	.l263
+	tst.l	_doc_fine
+	bne	.l263
 	move.l	d5,d0
 	move.l	16(a2),d1
 	jsr	__modsi
@@ -3015,3 +3019,6 @@ _dead_s414:	ds.b	4
 20_doc_moves
 	even
 _doc_moves:	ds.b	4
+20_doc_fine
+	even
+_doc_fine:	ds.b	4

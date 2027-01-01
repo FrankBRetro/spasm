@@ -231,7 +231,7 @@ static long ticks;
 
 static long read_ticks(void)
 {
-    ticks = *(volatile long *)0x4ba;
+    ticks = TICKS200;
     return 0;
 }
 

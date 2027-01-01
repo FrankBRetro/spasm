@@ -108,6 +108,30 @@ back	macro
 	nop
 	endm
 
+; what a rectangle needs: d2 the left mask, d4 the right one, d1 the words less one, d0 from the last word to the next line, d5 the colour
+masks	macro
+	move.w	14(a0),d0			; the width
+	move.w	10(a0),d1
+	moveq	#-1,d2
+	lsr.w	d1,d2
+	add.w	d0,d1
+	subq.w	#1,d1				; the last dot
+	move.w	d1,d3
+	and.w	#15,d3
+	move.w	#$7fff,d4
+	lsr.w	d3,d4
+	not.w	d4
+	lsr.w	#4,d1
+	bne.s	.two\@
+	and.w	d4,d2
+.two\@:	move.w	d1,d0
+	lsl.w	#3,d0
+	neg.w	d0
+	add.w	#160,d0
+	move.w	12(a0),d5
+	lsr.w	#4,d5
+	endm
+
 __blit_super:
 	movem.l	d2-d7/a2-a5,-(sp)
 	lea	YCOUNT.w,a5
@@ -138,7 +162,9 @@ __blit_super:
 	bra	.free
 .back2:	back	2
 	bra	.free
-.wipe:	move.w	#$2400,sr
+.wipe:	btst	#2,13(a0)
+	bne	.fill
+	move.w	#$2400,sr
 	tst.w	12(a0)
 	bne.s	.wipe2
 	wipe	1
@@ -156,6 +182,29 @@ __blit_super:
 .end:	movem.l	(sp)+,d2-d7/a2-a5
 	moveq	#0,d0
 	rts
+.fill:	masks
+	move.w	#$2400,sr
+	move.w	d2,b_mask(a5)
+	move.w	#-1,b_mask+2(a5)
+	move.w	d4,b_mask+4(a5)
+	move.w	#8,b_dstx(a5)
+	move.w	d0,b_dstx+2(a5)
+	addq.w	#1,d1
+	move.w	d1,b_xcnt(a5)
+	move.w	8(a0),d2
+	move.l	(a0),d1
+	moveq	#3,d4
+.bits:	lsr.w	#1,d5				; ones or zeros, plane by plane: nothing is read
+	scs	d0
+	and.w	#15,d0
+	move.w	d0,b_hop(a5)
+	move.l	d1,(a3)
+	move.w	d2,(a5)
+	move.w	#$c000,(a4)
+	nop
+	addq.l	#2,d1
+	dbra	d4,.bits
+	bra	.free
 .far:	tst.l	__blit_cache
 	beq.s	.near
 	dc.w	$4e7a,$0002
@@ -260,7 +309,9 @@ one:	movem.l	d6-d7/a0/a2,-(sp)
 	lea	136(a2),a2
 	dbra	d7,.back2
 	bra	.out
-.wipe:	moveq	#0,d1
+.wipe:	btst	#2,13(a0)
+	bne	.fill
+	moveq	#0,d1
 	tst.w	d0
 	bne.s	.wipe2
 .w1:	move.l	d1,(a2)+
@@ -269,7 +320,7 @@ one:	movem.l	d6-d7/a0/a2,-(sp)
 	move.l	d1,(a2)+
 	lea	144(a2),a2
 	dbra	d7,.w1
-	bra.s	.out
+	bra	.out
 .wipe2:	move.l	d1,(a2)+
 	move.l	d1,(a2)+
 	move.l	d1,(a2)+
@@ -278,6 +329,43 @@ one:	movem.l	d6-d7/a0/a2,-(sp)
 	move.l	d1,(a2)+
 	lea	136(a2),a2
 	dbra	d7,.wipe2
+	bra	.out
+.fill:	masks
+	moveq	#3,d6
+.plane:	move.l	a2,a1
+	move.w	8(a0),d7
+	subq.w	#1,d7
+	lsr.w	#1,d5
+	bcc.s	.zeros
+.on:	or.w	d2,(a1)
+	move.w	d1,d3
+	beq.s	.on2
+.on1:	addq.l	#8,a1
+	subq.w	#1,d3
+	beq.s	.onr
+	move.w	#-1,(a1)
+	bra.s	.on1
+.onr:	or.w	d4,(a1)
+.on2:	add.w	d0,a1
+	dbra	d7,.on
+	bra.s	.nextp
+.zeros:	not.w	d2
+	not.w	d4
+.off:	and.w	d2,(a1)
+	move.w	d1,d3
+	beq.s	.off2
+.off1:	addq.l	#8,a1
+	subq.w	#1,d3
+	beq.s	.offr
+	clr.w	(a1)
+	bra.s	.off1
+.offr:	and.w	d4,(a1)
+.off2:	add.w	d0,a1
+	dbra	d7,.off
+	not.w	d2
+	not.w	d4
+.nextp:	addq.l	#2,a2
+	dbra	d6,.plane
 .out:	movem.l	(sp)+,d6-d7/a0/a2
 	rts
 

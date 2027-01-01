@@ -66,5 +66,14 @@ long Cconrs(char *buf);
 long Finstat(int h); long Pkill(int pid, int signal); long Prenice(int pid, int by); long Psetpgrp(int pid, int group); long Psignal(int signal, void (*handler)(long signal)); long Syield(void);          /* background programs: see task.h */
 long Dopendir(const char *path, int mode); long Dreaddir(int size, long handle, char *buf); long Dclosedir(long handle);          /* long names: folder_read is easier */
 long Fxattr(int link, const char *path, void *attributes); long Dpathconf(const char *path, int what);
+/* the clock with 200 a second, for a routine that Supexec calls */
+#ifdef __MSDOS__
+long _ticks200(void);
+#define TICKS200 _ticks200()
+#define COOKIE_JAR ((long *)0)                  /* a PC has none */
+#else
+#define TICKS200 (*(volatile long *)0x4ba)
+#define COOKIE_JAR (*(long *const *)0x5a0)       /* 0: there is none. Pairs of a name and a value; the name 0 is the end */
+#endif
 typedef struct { char reserved[21]; char d_attrib; unsigned short d_time, d_date; long d_length; char d_fname[14]; } DTA;
 #endif

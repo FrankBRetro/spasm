@@ -1,4 +1,4 @@
-spcc1 5079
+spcc1 7683
 00_give_s488
 _give_s488:
 	link	a6,#-8

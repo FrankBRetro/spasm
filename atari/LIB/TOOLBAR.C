@@ -107,6 +107,7 @@ static void parse(CONTROL *c, char *s)
 static int flat(CONTROL *c, const IMAGE *im)
 {
     GRECT r;
+    int i, wide = 0;
     if (app_ch > 8 || im->h > 20)
     {
         return 0;
@@ -117,7 +118,11 @@ static int flat(CONTROL *c, const IMAGE *im)
         return 1;
     }
     ctl_rect(c, &r);                            /* ST low: only if there is no room for the whole picture */
-    return r.h < im->h + 3 || (r.h < 2 * (im->h + 3) && B(c)->n * (im->w + 10) > r.w);
+    for (i = 0; i < B(c)->n; i++)
+    {
+        wide += *B(c)->b[i].s == '-' ? 8 : im->w + 9;
+    }
+    return r.h < im->h + 3 || (r.h < 2 * (im->h + 3) && wide > r.w);
 }
 
 static int line_used(const IMAGE *im, int y)
@@ -215,17 +220,27 @@ static IMAGE *half_high(const IMAGE *im)
 static int aside(const IMAGE *im)
 {
     int y, x, k, left = im->w, right = 0;
-    for (k = 0; k < im->n; k++)
+    for (x = 0; x < im->words; x++)
     {
-        for (y = 0; y < im->h; y++)
+        unsigned short all = 0;
+        int at = x * 16;
+        for (k = 0; k < im->n; k++)
         {
-            for (x = 0; x < im->w; x++)
+            const unsigned short *p = (const unsigned short *)im->bits[k] + x;
+            for (y = 0; y < im->h; y++, p += im->words)
             {
-                if (im->bits[k][y * im->words + (x >> 4)] & (0x8000 >> (x & 15)))
-                {
-                    left = x < left ? x : left;
-                    right = x > right ? x : right;
-                }
+                all |= *p;
+            }
+        }
+#ifdef __LITTLE_ENDIAN__
+        all = all << 8 | all >> 8;
+#endif
+        for (; all; all <<= 1, at++)
+        {
+            if (all & 0x8000)
+            {
+                left = at < left ? at : left;
+                right = at > right ? at : right;
             }
         }
     }
@@ -360,8 +375,8 @@ static void place(CONTROL *c, const GRECT *r)
         high = r->h - 4;
         if (app_ch <= 8)                        /* ST medium: no line is wasted */
         {
-            high = r->h;
-            y = 0;
+            y = app_3d ? 1 : 0;                 /* ST low: a line is left free above and below; the picture covers the button's light and dark lines there */
+            high = r->h - 2 * y;
         }
         if (equal && b->n && (equal + 2) * b->n + 2 > r->w)
         {

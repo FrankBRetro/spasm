@@ -13,16 +13,15 @@ radio basic 128 136 72 16 "BASIC"
 radio c 32 160 160 16 "C" checked
 radio mixed 32 184 160 16 "Mixed"
 box cpu 216 120 184 112 "Runs on"
-radio p000 232 136 160 16 "Every Atari" checked
-radio p030 232 160 160 16 "68030"
-radio p882 232 184 160 16 "68030 + 68882"
-radio p040 232 208 160 16 "68040"
+combo target 232 136 152 16 "Every Atari\n68030\n68030 + 68882\n68040\nPC GEM, 8086\nPC GEM, 386\nPC GEM, 386+387" hint="Every Atari is a 68000. PC GEM: 8086 makes programs with 16 bits for every PC, 386 those with 32 bits"
+label l5 232 168 160 16 "A PC: GEM, or DOS"
+label l6 232 184 160 16 "for text programs."
 check multi 16 240 368 16 "Multitasking: dialogs in windows"
 box parts 16 264 384 64 "Also in the program"
 check hints 32 272 160 16 "Hints"
 check keys 216 272 176 16 "Keyboard for all"
 check themes 32 292 160 16 "Themes" click=pprop_themed
-check looks 216 292 176 16 "Other systems' looks"
+check looks 216 292 184 16 "Other systems' looks"
 check glass 32 310 176 16 "See-through windows" hint="On SpriNTtoMac one can see what is below the windows"
 check svg 216 310 176 16 "SVG for pictures" hint="SAVE.SVG beside SAVE.IMG: SpriNTtoMac shows that one"
 button ok 112 340 80 16 "OK" default close

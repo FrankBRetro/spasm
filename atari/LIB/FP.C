@@ -4,7 +4,7 @@
 #ifndef FP_API
 #define FP_API
 #endif
-#ifdef __SPCC__
+#if defined(__SPCC__) && !defined(__SPCC86__)
 /* on an Atari fpfast.s has the usual cases of these, and calls them for the others */
 #define _fp_add _fp_add_c
 #define _fp_sub _fp_sub_c

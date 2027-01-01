@@ -48,7 +48,7 @@ void _vdi_play(int h, int op, int sub, int np, const short *points, int ni, cons
 /* between form.c, draw.c and doc.c */
 void _draw_begin(int x, int y, const GRECT *clip); void _draw_end(void); extern int _draw_patterned; int _draw_active(void); void _app_leave(void);           /* gives everything back to the AES, before exit() */
           /* x, y: where 0,0 is on the screen */
-void _form_font(int on); int _form_measure(const char *s, int n); void _form_paint(FORM *f, const GRECT *area); extern FORM **_form_all;
+void _form_font(int on); int _form_measure(const char *s, int n); void _form_paint(FORM *f, const GRECT *area); extern int _form_bare; extern FORM **_form_all;
 void _form_layout(FORM *f, int ex, int ey); void _form_message(short *m); void _alert_fold(char *out, const char *text, int max); extern int (*place_hook)(FORM *f, GRECT *r, int open);
 enum { DOC_NEW, DOC_OPENED, DOC_DRAW, DOC_CLICK, DOC_KEY, DOC_MESSAGE, DOC_WHERE, DOC_CLOSE, DOC_QUIT };
 extern int (*doc_hook)(int what, FORM *f, void *p);          /* the generator fills it in if the project has documents */
@@ -62,6 +62,7 @@ long _image_object(CONTROL *c, int what, void *p); long _icon_object(CONTROL *c,
 enum { DESK_SHOW, DESK_CLOSE, DESK_CHANGED, DESK_CLICK, DESK_RECT, DESK_LOOK, DESK_RUN };
 extern int (*desk_hook)(int what, FORM *f, CONTROL *c, void *p); int _file_kind(const char *path); int _fits(const char *mask, const char *name);          /* *.TXT, ?A*.* */
 extern FORM *_desk_form; extern short _click_x, _click_y; void _form_snap(FORM *f, GRECT *r);           /* r: a whole window, moved to where its inside begins at a multiple of 8 */
+extern short _mouse_b;                          /* the buttons as the last event had them: in a timer's routine that saves a call of the AES */
 extern short _click_b, _buttons[3];             /* the mouse button of the last click: 1 left, 2 right; what evnt_multi is asked for: { 2, 1, 1 }. A drawing program sets { 0x101, 3, 0 } while the pointer is over its picture: either button, at once. Only canvases get the right one */
 extern int (*_hint_look)(CONTROL *c, int x, int y);         /* ten times a second; NULL: something has happened; -1, -1: show it now. 1: there was one */ void _form_again(const GRECT *r);        /* what lay there is drawn again */ extern void (*_bury)(void); extern int _form_shift;          /* the Shift keys of the last click */ void _form_windows(int open); CONTROL *_form_at(FORM *f, int x, int y); FORM *_form_window(int w);
 void _pictures_again(void);          /* the colours are others now: those in the program are made again when they are needed */ struct IMAGE *_picture(const PICTURE_ *t); struct IMAGE *_picture_file(const char *s, int len); struct IMAGE *_image_of(CONTROL *c); void _image_outline(struct IMAGE *im); void _image_icon(struct IMAGE *im, int x, int y, int dark);

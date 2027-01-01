@@ -40,10 +40,20 @@ IDE_ALL := $(wildcard ide/*)
 LIBDIR  := $(CURDIR)/lib
 TOS     := bin/spasm -quiet -nosym -Ftos -tos-flags=7
 
-.PHONY: all tools library atari spide spide-mac spasm-ttp spcc-ttp atari-files project test install clean
-all: tools atari
+.PHONY: all tools pctools pc library atari spide spide-mac spasm-ttp spcc-ttp atari-files project test testpc install clean
+all: tools pctools atari
 
 # ---- for this computer ----
+# spcc86 and spasm86 make programs for PCs: spcc's front end with another back end, and an assembler of their own
+CC86_C  := cc/cc.c cc/pp.c cc/parse.c cc/bas.c cc/fp.c $(wildcard cc86/*.c)
+LIBPC   := $(wildcard libpc/*)
+pctools: bin/spasm86 bin/spcc86
+bin/spasm86: src86/asm86.c
+	@mkdir -p bin
+	$(CC) -std=c99 $(CFLAGS) -o $@ src86/asm86.c
+bin/spcc86: $(CC86_C) cc/cc.h cc86/gen86.h $(FPLIB)
+	@mkdir -p bin
+	$(CC) -std=c99 $(CFLAGS) -DSPCC86 -o $@ $(CC86_C)
 tools: bin/spasm bin/spcc bin/spform
 bin/spasm: $(SPASM_C) $(wildcard src/*.h)
 	@mkdir -p bin
@@ -61,7 +71,7 @@ lib/%.lib: lib/%.c bin/spcc $(wildcard lib/*.h)
 	bin/spcc -quiet -Llib -mklib $(notdir $<)
 
 # ---- the Atari programs ----
-atari: spide spasm-ttp spcc-ttp atari-files
+atari: spide spasm-ttp spcc-ttp pc-ttp atari-files
 spide: $(OUT)/SPIDE.PRG
 spide-mac:
 	$(MAKE) spide atari-files CPU=68030 WITH=hints,keyboard,themes,looks,glass OUT=atari-mac TMP=build/mac
@@ -75,6 +85,15 @@ $(OUT)/SPCC.TTP: $(SPCC_C) cc/cc.h $(LIB_ALL) bin/spasm bin/spcc
 	@mkdir -p $(OUT) $(TMP)
 	bin/spcc -quiet -Llib $(CPUFLAGS) -o $(TMP)/spcc.s $(SPCC_C)
 	$(TOS) -DSTACK=49152 -o $@ $(TMP)/spcc.s
+pc-ttp: $(OUT)/SPASM86.TTP $(OUT)/SPCC86.TTP
+$(OUT)/SPASM86.TTP: src86/asm86.c $(LIB_ALL) bin/spasm bin/spcc
+	@mkdir -p $(OUT) $(TMP)
+	bin/spcc -quiet -Llib $(CPUFLAGS) -o $(TMP)/spasm86.s src86/asm86.c
+	$(TOS) -DSTACK=49152 -o $@ $(TMP)/spasm86.s
+$(OUT)/SPCC86.TTP: $(CC86_C) cc/cc.h cc86/gen86.h $(LIB_ALL) bin/spasm bin/spcc
+	@mkdir -p $(OUT) $(TMP)
+	bin/spcc -quiet -Llib $(CPUFLAGS) -DSPCC86 -Icc -Icc86 -o $(TMP)/spcc86.s $(CC86_C)
+	$(TOS) -DSTACK=49152 -o $@ $(TMP)/spcc86.s
 # SpIDE is a SpIDE project: a copy with the file names an Atari would show
 $(OUT)/SPIDE.PRG: $(IDE_ALL) $(LIB_ALL) bin/spasm bin/spcc bin/spform $(TMP)/parts
 	@mkdir -p $(OUT) $(TMP)/ide
@@ -90,16 +109,50 @@ atari-files: $(LIB_ALL)
 	@mkdir -p $(OUT)/LIB
 	@cp ide/SPIDE.TXT LICENSE $(OUT)/
 	@for f in lib/*; do cp $$f $(OUT)/LIB/$$(basename $$f | tr a-z A-Z); done
+	@mkdir -p $(OUT)/LIBPC
+	@for f in libpc/*; do cp $$f $(OUT)/LIBPC/$$(basename $$f | tr a-z A-Z); done
+
+# ---- SpIDE and all tools for PC GEM: a 386 and a DPMI host. The folder pc is what the PC needs ----
+PCOUT := pc
+PCCC = bin/spcc86 -quiet -m32 -Llibpc -Llib
+PCAS = bin/spasm86 -quiet -Fdos32 -stack=262144 -Ilibpc -Ilib
+pc: tools pctools
+	@mkdir -p $(PCOUT)/LIB $(PCOUT)/LIBPC $(TMP)/pc $(TMP)/pcide
+	$(PCCC) -o $(TMP)/pc/spasm86.s src86/asm86.c
+	$(PCAS) -o $(PCOUT)/SPASM86.EXE $(TMP)/pc/spasm86.s
+	$(PCCC) -DSPCC86 -Icc -Icc86 -o $(TMP)/pc/spcc86.s $(CC86_C)
+	$(PCAS) -o $(PCOUT)/SPCC86.EXE $(TMP)/pc/spcc86.s
+	$(PCCC) -Isrc -o $(TMP)/pc/spasm.s $(SPASM_C)
+	$(PCAS) -o $(PCOUT)/SPASM.EXE $(TMP)/pc/spasm.s
+	$(PCCC) -Icc -o $(TMP)/pc/spcc.s $(SPCC_C)
+	$(PCAS) -o $(PCOUT)/SPCC.EXE $(TMP)/pc/spcc.s
+	@for f in ide/*; do n=$$(basename $$f); case $$n in *.c) n=$$(echo $$n | tr a-z A-Z);; esac; cp $$f $(TMP)/pcide/$$n; done
+	$(MAKE) project PRJ=$(TMP)/pcide/SPIDE.PRJ PC=386
+	@cp $(TMP)/pcide/SPIDE.APP ide/SPIDE.TXT LICENSE $(PCOUT)/
+	@for f in lib/*; do cp $$f $(PCOUT)/LIB/$$(basename $$f | tr a-z A-Z); done
+	@for f in libpc/*; do cp $$f $(PCOUT)/LIBPC/$$(basename $$f | tr a-z A-Z); done
+	@ls -l $(PCOUT)
 
 # ---- any project made with SpIDE ----
+# PC=8086, 386 or 386+387: for PC GEM, whatever the project says
 PRJDIR := $(dir $(PRJ))
+PRJPC = $(basename $(PRJ)).$(shell grep -Eq "^(forms 1|kind gem)" "$(PRJ)" && echo APP || echo EXE)
 PRJOUT = $(basename $(PRJ)).$(shell grep -q "^kind accessory" "$(PRJ)" && echo ACC || { grep -Eq "^(forms 1|kind gem)" "$(PRJ)" && echo PRG || echo TOS; })
+ifneq ($(PC),)
+project: tools pctools $(LIB_ALL)
+	@test -f "$(PRJ)" || { echo 'usage: make project PRJ=dir/NAME.PRJ PC=386'; exit 1; }
+	bin/spform "-L$(LIBDIR)" $(PARTS) -cpu=$(PC) "$(PRJ)"
+	bin/spcc86 "@$(PRJDIR)BUILD.RSP"
+	bin/spasm86 -quiet $(if $(filter 8086,$(PC)),-Fdos16 -stack=20480,-Fdos32 -stack=65536) "-I$(PRJDIR)" -o "$(PRJPC)" "$(PRJDIR)BUILD.S"
+	@ls -l "$(PRJPC)"
+else
 project: tools $(LIB_ALL)
 	@test -f "$(PRJ)" || { echo 'usage: make project PRJ=dir/NAME.PRJ [DEBUG=1]'; exit 1; }
 	bin/spform "-L$(LIBDIR)" $(PARTS) $(if $(DEBUG),-g) "$(PRJ)"
 	bin/spcc "@$(PRJDIR)BUILD.RSP"
 	bin/spasm -quiet -align -Ftos $(if $(DEBUG),"-dbg=$(PRJDIR)BUILD.DBG") -o "$(PRJOUT)" "$(PRJDIR)BUILD.S"
 	@ls -l "$(PRJOUT)"
+endif
 
 # ---- tests, all of them on the simulated Atari; the compiler's for every processor ----
 build/emu68: $(wildcard tests/emu/*.c) $(wildcard tests/emu/*.h)
@@ -110,10 +163,16 @@ test: tools $(LIB_PRE) build/emu68
 	for c in 68000 68030 68030fpu 68040; do echo "spcc for the $$c:"; SPCC_TARGET=$$c python3 -W ignore tests/run_cc_tests.py bin/spcc bin/spasm build/emu68 && SPCC_TARGET=$$c python3 -W ignore tests/run_bas_tests.py bin/spcc bin/spasm build/emu68 || exit 1; done
 	python3 -W ignore tests/run_gui_tests.py bin/spasm bin/spcc bin/spform build/emu68
 
+# the PC's tools. DOZE: the folder of Doze's sources, whose PC runs what the compiler has made (built with its tests/build.sh)
+DOZE ?= ../Doze
+testpc: pctools
+	python3 -W ignore tests/run_asm86_tests.py bin/spasm86
+	for c in pc32 pc387 pc16; do echo "spcc86, $$c:"; DOZE="$(abspath $(DOZE))" SPCC_TARGET=$$c python3 -W ignore tests/run_cc_tests.py bin/spcc86 bin/spasm86 tests/pcrun.py || exit 1; done
+
 install: tools $(LIB_PRE)
 	mkdir -p "$(PREFIX)/bin" "$(PREFIX)/share/spasm/lib"
 	cp bin/spasm bin/spcc bin/spform "$(PREFIX)/bin/"
 	cp lib/* "$(PREFIX)/share/spasm/lib/"
 	@echo "The library is in $(PREFIX)/share/spasm/lib: spcc -L$(PREFIX)/share/spasm/lib"
 clean:
-	rm -rf bin build atari-68030 atari-68882 atari-68040
+	rm -rf bin build pc atari-68030 atari-68882 atari-68040

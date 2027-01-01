@@ -22,7 +22,8 @@ New to it? The [tutorial](TUTORIAL.md) makes a small program of every kind, step
 8. [Programming with forms](#8-programming-with-forms)
 9. [Scripts: the STREX port](#9-scripts-the-strex-port)
 10. [Without SpIDE: the command line](#10-without-spide-the-command-line)
-11. [Known limits](#11-known-limits)
+11. [Programs for PC GEM](#11-programs-for-pc-gem)
+12. [Known limits](#12-known-limits)
 
 *About the pictures: those of dialogs, the widget demo, the editor and the build were taken by FCap under MultiTOS in the
 Hatari emulator. Those marked "simulated" come from the project's own test simulator, which draws title bars and scroll
@@ -736,6 +737,7 @@ if (app_alert(1, "[2][Delete it?][Yes|No]") == 1) ...
 
 char path[130] = "C:\\";
 if (file_pick(path, "Open", "*.TXT")) ...               /* waits for the choice */
+if (folder_pick(path, "Add a folder")) ...              /* a folder: the one that is shown, or picked. Ends with a \ */
 file_ask("C:\\", "Open", "*.TXT", opened);              /* goes on; calls opened(path), NULL for Cancel */
 ```
 
@@ -924,6 +926,7 @@ the question whether changes are to be saved. Your routines, named in the form's
 | `doc_changed(f)` | there is something to save |
 | `doc_redraw(f, x, y, w, h)`, `form_redraw(f)` | draws a part again, or everything |
 | `doc_show(f, x, y, w, h)` | scrolls until this can be seen, such as a cursor |
+| `doc_fine` | 1: dragging a slider moves by single pixels and not by whole steps, for pictures and pages |
 | `doc_moves` | a routine `(FORM *f, int over)` of yours: called before a document scrolls (`over` 0) and after it, for what lies on top of it |
 | `doc_new(NULL)`, `doc_open(NULL, path)`, `doc_save(f)`, `doc_close(f)` | for your own code; the menu has them already |
 | `doc_top()`, `doc_next(f)` | the document in front; all of them, one after the other |
@@ -997,11 +1000,11 @@ about 10 KB; one without the menu entry does not grow.
 ### The looks of other systems
 
 With *Other systems' looks* in the project's settings the *Theme...* window also has Haiku, Windows 95, Amiga 1.3, Amiga 3, the classic Macintosh,
-Platinum (Mac OS 8), Aqua, NeXTSTEP, RISC OS and MagiC. Everything in a form is drawn as it was there: buttons, ticks, scroll bars, tabs, sliders, tool bars.
+Platinum (Mac OS 8), Aqua, NeXTSTEP, RISC OS, MagiC and PC GEM. Everything in a form is drawn as it was there: buttons, ticks, scroll bars, tabs, sliders, tool bars.
 
 ![One form with the default and ten looks](images/looks.png)
 
-`file_pick` and `file_ask` open a file window like the one of that system. In these windows a double click opens a folder, as it did there; those with two lists open one
+`file_pick` and `file_ask` open a file window like the one of that system. The user can make it bigger. In these windows a double click opens a folder, as it did there; those with two lists open one
 with a single click.
 
 ![The file windows](images/looks-files.png)
@@ -1263,6 +1266,7 @@ What makes a game a good neighbour, whichever way it goes:
 **A tool in full screen.** What a program with buttons of its own needs, as FTracker does:
 
 - `full_mouse(1)` after `full_open`: `full_mouse_x`, `full_mouse_y`, `full_button` and `full_press(MOUSE_LEFT, &x, &y)`. The pointer is the program's to draw.
+- `full_blank(routine)` calls a routine of yours in each vertical blank, 50 times a second, even while the program is busy or another thread computes. FTracker moves its pointer there. It interrupts the program anywhere, so set a flag while you draw, and let the routine do nothing then. No system calls and no blitter in it.
 - `full_key()` gives the keys one after the other, and `full_key_with` says what was held when each went down.
 - It need not draw everything again: draw one page, call `full_show` once, and go on drawing into that same page, only what has changed.
 - `full_raster(2, table, 20, 100, 3)` gives colour 2 twenty other shades from line 100 on, one for each 3 lines. Timer B counts the lines, and the handler holds a running blit for that moment. The first colour of the table is seen above and below; where a machine shows no such changes it is the only one, so choose one that looks right.
@@ -1343,7 +1347,7 @@ An event's routine gets `f` at `4(sp)` and `c` at `8(sp)`.
 
 ### The C compiler
 
-It is C99 without bit-fields, variable-length arrays and designated initialisers. `int` is 32 bits. The calls of GEM and TOS
+It is C99 without variable-length arrays; `[n] =` in the list of a global array has to go upwards. `int` is 32 bits. The calls of GEM and TOS
 are in `LIB\GEM.H` and `LIB\TOS.H`.
 
 ### Names of forms and objects
@@ -1441,7 +1445,61 @@ Or use the tools by themselves:
 file, together with the parts of the library that they use; `.s` files are included. `-m68030`, `-m68030 -m68882` and
 `-m68040` choose another processor. The README has the details.
 
-## 11. Known limits
+## 11. Programs for PC GEM
+
+The same project can become a program for a PC: for GEM there (GEM/3, FreeGEM, OpenGEM), or for DOS if it is a text program. In *File > New project...* or
+*Project > Settings...* choose under *Runs on*:
+
+| | |
+|---|---|
+| PC GEM, 8086 | every PC; the program has 16-bit code with far calls and must fit into 640 KB, which suits small programs |
+| PC GEM, 386 | 32-bit code in protected mode: no such limits. The PC needs a 386 and a DPMI host (Doze has one; on a real PC for example CWSDPMI, which is not ours and not included) |
+| PC GEM, 386+387 | the same, with the arithmetic unit for `double` |
+
+In the project's file that is `cpu 8086`, `cpu 386` or `cpu 386+387`. *Build* then uses `SPCC86` and `SPASM86` instead of `SPCC` and `SPASM`, and makes `NAME.APP`, or
+`NAME.EXE` if it is a text program. These are programs of their own: the Atari's compiler has not grown by them.
+
+**Trying it in Doze.** Doze, the PC emulator for the Atari, shows a folder as the PC's drive D:. A program for a PC is copied there when it is built: into `DRIVE_D` in the folder `DOZE`
+beside SpIDE's, or into the folder that you name under *File > Preferences...*. *Run* starts Doze if the system can run several programs; in OpenGEM open drive D: and then the program.
+
+**What is different there**
+
+- `int` has 32 bits and `short` 16, as on the Atari; numbers in memory have their low byte first. Files with binary numbers need care, `.IMG` pictures are taken care of.
+- Assembler is Intel's: `mov eax, [ebx+4]`. A file `NAME.S` of the project is replaced by `NAME.A86` if there is one, or by `NAME.C86`, the same in C.
+  For a 386 a routine keeps `ebx`, `esi`, `edi` and `ebp`, and finds its arguments from `[esp+4]` on. For an 8086 it is called far, keeps `si`, `di`, `bp` and `ds`, has its
+  arguments from `[bp+6]` on after `push bp` and `mov bp, sp`, and gives its result in `dx:ax`.
+- In C `__MSDOS__` is defined, with `__i386__` or `__I86__`. `TICKS200` and `COOKIE_JAR` of `tos.h` do the right thing on both.
+- GEMDOS's calls are there, on top of DOS. There are no threads, no MiNT, no sound, no `BLIT.H` and no `FULL.H`, no see-through windows and no SVG. The debugger is for the Atari only.
+- Names of files are 8.3.
+- The form library looks like FreeGEM's own dialogs (the theme *PC GEM*), if the project has themes.
+
+**SpIDE on the PC.** `make pc` makes the folder `pc`: SpIDE for PC GEM with all four tools, for a 386 with about 16 MB. It builds for the PC and for the Atari, and has built itself.
+
+**From the command line**
+
+```
+bin/spcc86 -m32 -Llibpc -Llib -o hello.s hello.c        (-m16 for an 8086, -m387)
+bin/spasm86 -Fdos32 -o HELLO.EXE hello.s                (-Fdos16, -Fbin; -stack=bytes, -map=file)
+make project PRJ=dir/NAME.PRJ PC=386
+```
+
+Everything in such a program is ours and under the MIT licence: the start code, the DPMI loader, the C library and the bindings to GEM were written for it, after the published descriptions
+of DOS, DPMI and GEM. Nothing in it comes from DJGPP, Open Watcom or FreeGEM.
+
+### Programs for SpriNTtoDOS
+
+SpriNTtoDOS is SpriNT for a PC, on top of FreeDOS. Its programs have 32 bits, need no DPMI host, and call the same GEMDOS as on the Atari
+(processes, pipes, signals and threads included), so the library's own sources for the Atari are used where they can be. There is no target
+for it in SpIDE yet, and no GEM; text programs are made with the tools:
+
+    bin/spcc86 -m32 -msprint -Llibpc -Llib -o hello.s hello.c
+    bin/spasm86 -Fsprint -Ilibpc -Ilib -o HELLO.TTP hello.s
+
+`-stack=bytes` is the stack, 64 KB without it, and `-flags=number` what is in the program's header. In C, `__SPRINT__` is defined
+besides `__MSDOS__`. `-org=address` is for kernels: a program with `-Fdos32` or `-Fbin` is made for that address, and `__image_bss`,
+`__image_size` and `__image_all` say where its parts are.
+
+## 12. Known limits
 
 - **What has been tried where.** Everything runs in the project's own simulator. Under MultiTOS in Hatari (STE, TOS 2.06,
   monochrome, 14 MB), SpIDE's test script passed: dialogs, alerts, file selectors, the editor, a background build and the

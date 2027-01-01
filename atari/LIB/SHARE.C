@@ -438,7 +438,12 @@ int share_open(const char *program, const char *file)
     }
     else
     {
-        sprintf(p, "%.90s\\%s\\%s.PRG", setting_text("apps", "C:\\APPS"), program, program);
+        /* SpriNT can be in a folder of its own: then it says so */
+        const char *in = getenv("SPRINTDIR");
+        char apps[60];
+
+        sprintf(apps, "%.48s\\APPS", in ? in : "C:");
+        sprintf(p, "%.90s\\%s\\%s.PRG", setting_text("apps", apps), program, program);
     }
     return file_exists(p) && program_run(p, b);
 }

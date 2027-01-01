@@ -89,7 +89,7 @@ static void forget(WORK *w)
 
 static long ticks(void)
 {
-    return *(volatile long *)0x4ba;
+    return TICKS200;
 }
 
 static void answer(WORK *w, long v)

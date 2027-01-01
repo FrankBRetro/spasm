@@ -22,7 +22,10 @@ enum { MK_TITLE, MK_ITEM, MK_LINE, MK_END };
 enum { PT_ASM, PT_C, PT_MIXED, PT_BASIC };
 enum { PK_FORM, PK_DOCUMENT, PK_DOCUMENTS, PK_ACCESSORY, PK_GEM, PK_BACKGROUND, PK_KINDS };       /* what a program with forms is: a document window, one for each document... */
 enum { FM_WINDOW, FM_DIALOG, FM_DOCUMENT, FM_DESKTOP, FM_KINDS };        /* the last is a background */
-enum { CPU_68000, CPU_68030, CPU_68882, CPU_68040, CPU_KINDS };         /* 68882: with a 68030 */
+enum { CPU_68000, CPU_68030, CPU_68882, CPU_68040, CPU_8086, CPU_386, CPU_387, CPU_KINDS };         /* 68882: with a 68030. From the 8086 on: a PC with DOS, or with PC GEM; the 386 in protected mode, by DPMI */
+#define PC_(cpu) ((cpu) >= CPU_8086)
+int prj_cpu(const char *name);                           /* the number of a target by its name in a project, or -1 */
+void prj_pc_lib(const char *lib, char *pc);             /* the folder of the PC's library, beside the other one */
 /* parts of the library that a program can have or not. Themes: also without "with" if the menu has theme_choose; "without" takes that out */
 enum { OP_HINTS = 1, OP_KEYS = 2, OP_THEMES = 4, OP_LOOKS = 8, OP_GLASS = 16, OP_SVG = 32, OP_KINDS = 6 };          /* looks and glass need themes */
 typedef struct { short type, x, y, w, h, flags, max, page, layout /* 0-3 left, centre, right, stretch; + 4 * top, middle, bottom, stretch */; long tag; char name[NAMELEN], text[240], click[NAMELEN], change[NAMELEN], draw[NAMELEN], over[NAMELEN], drop[NAMELEN], hint[96]; short glass /* 0 as usual, 1 see-through, 2 solid */; } Ctl;

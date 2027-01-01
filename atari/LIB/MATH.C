@@ -44,7 +44,9 @@ double fmod(double x, double y) {               /* exact: the remainder of a lon
     if (m) { while (!(m >> 52) && ea > 1) { m <<= 1; ea--; } if (m >> 52) m += (U)(ea - 1) << 52; }
     a.u = m | s; return a.d;
 }
-#ifdef __HAVE_FPU__
+#if defined(__HAVE_FPU__) && defined(__SPCC86__)
+double sqrt(double x) { asm("\tfld\tqword [ebp+8]\n\tfsqrt\n\tfstp\tqword [ebp+8]"); return x; }
+#elif defined(__HAVE_FPU__)
 double sqrt(double x) { asm("\tfsqrt.d\t8(a6),fp0"); }
 #else
 /* 15 bits with whole numbers, two of Newton's steps with doubles, and then the last bit is put right: the difference of the squares is small enough for 64 bits */

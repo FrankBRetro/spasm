@@ -130,7 +130,7 @@ static unsigned b_seed;                         /* 0: not chosen yet */
 unsigned b_step(void) { if (!b_seed) b_randomize(0); b_seed ^= b_seed << 13; b_seed ^= b_seed >> 17; b_seed ^= b_seed << 5; return b_seed; }
 void b_randomize(int seed) { b_seed = seed ? (unsigned)seed * 2654435761u : (unsigned)Random() * 256u + 1; if (!b_seed) b_seed = 1; }
 int b_random(int n) { return n < 1 ? 0 : (int)(b_step() % (unsigned)n); }
-static long b_ticks(void) { return *(volatile long *)0x4ba; }
+static long b_ticks(void) { return TICKS200; }
 int b_timer(void) { return (int)Supexec(b_ticks); }
 int b_fre(void) { return (int)(long)Malloc(-1); }
 char *b_time(void) { int t = (int)Tgettime(); char s[12]; sprintf(s, "%02d:%02d:%02d", t >> 11 & 31, t >> 5 & 63, (t & 31) * 2); return b_new(s); }

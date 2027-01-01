@@ -287,7 +287,7 @@ static int heard, wide;                         /* halves that have been heard; 
 static long cookie_;
 static long look(void)
 {
-    const long *p = *(const long **)0x5a0;
+    const long *p = COOKIE_JAR;
     cookie_ = 0;
     while (p && *p)
     {

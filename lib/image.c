@@ -39,7 +39,7 @@ static int vdi_order(const unsigned char *b, int bytes, int planes, int w, int h
     if (pal[0][0] + pal[0][1] + pal[0][2] > 2600 && planes == 4) { if (pal[1][0] + pal[1][1] + pal[1][2] < 200) near[1] = near[1] * 3 / 4; if (pal[15][0] + pal[15][1] + pal[15][2] < 200) near[0] = near[0] * 3 / 4; }          /* flat drawings: colour 1 is black for the VDI, 15 for the ST */
     return near[1] < near[0];
 }
-static long ticks(void) { return *(volatile long *)0x4ba; }
+static long ticks(void) { return TICKS200; }
 static int nearest(const short *c, short (*have)[3], int n) { int i, best = 0; long d, min = 0x7fffffff; for (i = 0; i < n; i++) { long r = (c[0] - have[i][0]) >> 2, g = (c[1] - have[i][1]) >> 2, b = (c[2] - have[i][2]) >> 2; d = r * r * 3 + g * g * 5 + b * b * 2; if (d < min) { min = d; best = i; } } return best; }
 
 /* the pen of each value. The pictures of a toolbar have the same palette, one after another: it is looked up once. The screen's
@@ -219,17 +219,24 @@ IMAGE *image_flat(const IMAGE *s)
     return smaller(s, 0);
 }
 
+/* 16 dots as a number, the leftmost one at the top: on a PC the bytes of the picture are the other way round for that */
+#ifdef __LITTLE_ENDIAN__
+#define DOTS(v) ((unsigned short)((unsigned short)(v) << 8 | (unsigned short)(v) >> 8))
+#else
+#define DOTS(v) (v)
+#endif
+
 /* ---- pictures of icons: white that reaches the edge is nothing ---- */
 void _image_outline(IMAGE *im) {
     int y, x, k, w = im->words, h = im->h, again; unsigned short *out, *full, *m; long all = (long)w * h; if (im->mask) return; m = calloc(all, 2); im->dark = calloc(all, 2); if (!m || !im->dark) { free(m); free(im->dark); im->dark = NULL; return; }
     out = calloc(all, 2); full = calloc(all, 2); if (!out || !full) { free(out); free(full); memset(m, 0, all * 2); im->mask = (short *)m; return; }
-    for (k = 0; k < im->n; k++) for (x = 0; x < all; x++) full[x] |= im->bits[k][x];
+    for (k = 0; k < im->n; k++) for (x = 0; x < all; x++) full[x] |= DOTS(im->bits[k][x]);
     do { again = 0;
         for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
             long i = (long)y * w + x; unsigned v = out[i], was = v, n = ~full[i] & 0xffff; if (!n) continue; if (y == 0 || y == h - 1) v = n; else v |= (out[i-w] | out[i+w]) & n; if (x == 0) v |= n & 0x8000; else if (out[i-1] & 1) v |= n & 0x8000; if (x == w - 1) v |= n & (im->w & 15 ? 0x10000 >> (im->w & 15) : 1); else if (out[i+1] & 0x8000) v |= n & 1;
             for (;;) { unsigned t = (v | v << 1 | v >> 1) & n; if (t == v) break; v = t; } if (v != was) { out[i] = v; again = 1; }
         } } while (again);
-    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { long i = (long)y * w + x; m[i] = ~out[i]; if (x == w - 1 && im->w & 15) m[i] &= 0xffff << (16 - (im->w & 15)); im->dark[i] = m[i] & (y & 1 ? 0x5555 : 0xaaaa); } free(out); free(full); im->mask = (short *)m;
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { long i = (long)y * w + x; m[i] = ~out[i]; if (x == w - 1 && im->w & 15) m[i] &= 0xffff << (16 - (im->w & 15)); m[i] = DOTS(m[i]); im->dark[i] = m[i] & (y & 1 ? 0x5555 : 0xaaaa); } free(out); free(full); im->mask = (short *)m;
 }
 /* dark: 1 pressed, with black dots; 2 greyed, half of it in the colour of what is behind it */
 void _image_icon(IMAGE *im, int x, int y, int dark) {

@@ -13,6 +13,12 @@ A first program
   3. Double-click the button: its routine opens in the editor.
   4. Type   ctl_set_text(&main_button1, "Hello");   press Control-T.
 
+Programs for PC GEM
+  Project, Settings, Runs on: PC GEM. Build makes NAME.APP and puts it
+  into the folder DRIVE_D of Doze as well, where it is on drive D:.
+  SPCC86.TTP, SPASM86.TTP and the folder LIBPC are for that. They belong
+  into SpIDE's folder. Everything else is in the manual, chapter 11.
+
 The form designer
   Toolbox      choose an object, then click or draw in the form
   Drag         moves an object; its lower right corner sizes it

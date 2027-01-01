@@ -1,4 +1,4 @@
-/* The looks of other systems: Haiku, Windows 95, Amiga 1.3 and 3, the classic Macintosh and its Platinum, Mac OS X with Aqua, NeXTSTEP, RISC OS, MagiC. theme.c has them in its list if the project's
+/* The looks of other systems: Haiku, Windows 95, Amiga 1.3 and 3, the classic Macintosh and its Platinum, Mac OS X with Aqua, NeXTSTEP, RISC OS, MagiC, PC GEM. theme.c has them in its list if the project's
  * option "looks" is on; otherwise they are not in the program. All is drawn with a few filled boxes. Copyright (c) 2026 Francis C
  * Bullen. MIT licence. */
 #include <formlow.h>
@@ -1290,6 +1290,108 @@ static int magic(int part, int x, int y, int w, int h, int state)
     return 0;
 }
 
+/* ---- PC GEM, as FreeGEM's AES draws its dialogs: grey, black outlines, green ticks ---- */
+
+static int pcgem(int part, int x, int y, int w, int h, int state)
+{
+    int on = state & PS_ON;
+    ready();
+    switch (part)
+    {
+        case PT_FOLDER:
+            return folder(x, y, h, PEN(INK), 0, 0);
+        case PT_BUTTON:
+            if (state & PS_DEFAULT)             /* a ring round it, with a gap */
+            {
+                frame(x - 4, y - 4, w + 8, h + 8, PEN(DARK_), PEN(DARK_));
+                frame(x - 3, y - 3, w + 6, h + 6, PEN(DARK_), PEN(DARK_));
+            }
+            frame(x - 1, y - 1, w + 2, h + 2, PEN(INK), PEN(INK));
+            thin(x, y, w, h, on, PEN(FACE));
+            return 1;
+        case PT_KNOB:
+        case PT_THUMB:
+        case PT_TOOL:
+            fill(x, y, w, h, PEN(FACE));
+            frame(x, y, w, h, PEN(INK), PEN(INK));
+            frame(x + 1, y + 1, w - 2, h - 2, PEN(on ? DARK_ : LIGHT_), PEN(on ? LIGHT_ : DARK_));
+            return 1;
+        case PT_FIELD:
+            fill(x, y, w, h, app_paper);
+            frame(x, y, w, h, PEN(INK), PEN(INK));
+            return 1;
+        case PT_CHECK:
+            square(&x, &y, &w, &h, 13);
+            fill(x, y, w, h, PEN(LIGHT_));
+            frame(x, y, w, h, PEN(INK), PEN(INK));
+            if (on)
+            {
+                tick(x, y, w, h, PEN(A));
+            }
+            return 1;
+        case PT_RADIO:
+            square(&x, &y, &w, &h, 11);
+            if (w == 11 && h == 11)             /* so small a circle is better made by hand than by a VDI */
+            {
+                static const char in[11] = { 4, 2, 1, 1, 0, 0, 0, 1, 1, 2, 4 };
+                int j;
+                for (j = 0; j < 11; j++)
+                {
+                    fill(x + in[j], y + j, 11 - 2 * in[j], 1, PEN(INK));
+                }
+                for (j = 1; j < 10; j++)
+                {
+                    int k = j == 1 || j == 9 ? 4 : in[j] + 1;
+                    fill(x + k, y + j, 11 - 2 * k, 1, PEN(on ? B : LIGHT_));
+                }
+                return 1;
+            }
+            disc(x, y, w, h, PEN(INK));
+            disc(x + 1, y + 1, w - 2, h - 2, PEN(on ? B : LIGHT_));
+            return 1;
+        case PT_FRAME:
+            frame(x, y, w, h, PEN(INK), PEN(INK));
+            return 1;
+        case PT_TAB:
+            if (state & PS_FLAT)
+            {
+                frame(x, y, w, h, PEN(INK), PEN(INK));
+                return 1;
+            }
+            y += on ? 0 : 3;
+            h -= on ? 0 : 3;
+            fill(x, y, w, h, PEN(on ? FACE : MARGIN));
+            fill(x, y, w, 1, PEN(INK));
+            fill(x, y, 1, h, PEN(INK));
+            fill(x + w - 1, y, 1, h, PEN(INK));
+            fill(x + 1, y + 1, w - 2, 1, PEN(LIGHT_));
+            if (!on)
+            {
+                fill(x, y + h - 1, w, 1, PEN(INK));
+            }
+            return 1;
+        case PT_TRACK:
+        case PT_GROOVE:
+            fill(x, y, w, h, PEN(MARGIN));
+            frame(x, y, w, h, PEN(INK), PEN(INK));
+            return 1;
+        case PT_HEAD:
+            thin(x, y, w, h, on, PEN(FACE));
+            return 1;
+        case PT_BAR:
+            fill(x, y, w, h, PEN(FACE));
+            if (!(state & PS_FLAT))
+            {
+                fill(x, y + h - 1, w, 1, PEN(INK));
+            }
+            return 1;
+        case PT_FILL:
+            fill(x, y, w, h, PEN(C));
+            return 1;
+    }
+    return 0;
+}
+
 /* ---- the file windows ---- where the parts of filesel.c's window go, and which of them a system has. In 8 x 16 for a letter */
 
 #define LOW(n) (1000 + (n))                     /* so far below the list */
@@ -1415,4 +1517,12 @@ static const struct LOOK_ magic_ =
     { 8, 0, 9, 1, 8, 3 }, { 4, 1, 1, 1 }, 1, 0, 1, 0, magic, magic_files, FINE_MAGIC, _fine_part
 };
 
-const struct LOOK_ *const _looks[] = { &haiku_, &windows_, &amiga1_, &amiga3_, &mac_, &platinum_, &aqua_, &next_, &riscos_, &magic_, NULL };
+static const struct LOOK_ pcgem_ =
+{
+    "PC GEM", 16,
+    { { 170, 170, 170 }, { 255, 255, 255 }, { 85, 85, 85 }, { 0, 0, 0 }, { 212, 212, 212 }, { 181, 181, 8 } },
+    { { 0, 170, 0 }, { 0, 255, 0 }, { 170, 0, 0 }, { 0, 0, 0 } },
+    { 8, 0, 9, 1, 8, 9 }, { 11, 3, 2, 1 }, 1, 0, 1, 0, pcgem, magic_files, FINE_NOT, _fine_part
+};
+
+const struct LOOK_ *const _looks[] = { &haiku_, &windows_, &amiga1_, &amiga3_, &mac_, &platinum_, &aqua_, &next_, &riscos_, &magic_, &pcgem_, NULL };

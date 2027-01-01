@@ -1,5 +1,6 @@
 menu File|New project
 type CPU
+clicktext Every Atari
 clicktext CHOICE
 key Return
 fsel C:\P\CPU.PRJ

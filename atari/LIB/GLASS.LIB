@@ -1,4 +1,4 @@
-spcc1 10691
+spcc1 10716
 00_solid_s994
 _solid_s994:
 	tst.w	_mine_s994
@@ -44,8 +44,8 @@ _is_mac_s994:
 	tst.l	d0
 	add.l	#20,sp
 	beq	.l8
-	cmp.w	#1,-2(a6)
-	bne	.l8
+	tst.w	-2(a6)
+	ble	.l8
 	moveq	#1,d0
 	bra	.l9
 .l8:	moveq	#0,d0

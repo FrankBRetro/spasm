@@ -27,9 +27,14 @@ class Gui(unittest.TestCase):
         d = tempfile.mkdtemp(dir=WORK); p = os.path.join(d, 'P'); os.mkdir(p); os.mkdir(os.path.join(d, 'CLIPBRD'))
         shutil.copytree(LIB, os.path.join(d, 'LIB')); os.mkdir(os.path.join(d, 'My own projects'))
         for f in ('SPCC.TTP', 'SPASM.TTP', 'ide/SPIDE.PRG'): shutil.copy(os.path.join(WORK, f), d)
+        if script == 'pc.txt':                  # the PC's tools and library, and the folder that Doze shows as drive D:
+            for f, src, more in ('SPCC86.TTP', ('cc/cc.c', 'cc/pp.c', 'cc/parse.c', 'cc/bas.c', 'cc/fp.c', 'cc86/*.c'), ('-DSPCC86', '-Icc', '-Icc86')), ('SPASM86.TTP', ('src86/asm86.c',), ()):
+                if not os.path.exists(os.path.join(WORK, f)): must([SPCC, '-quiet', '-Llib', *more, '-o', os.path.join(WORK, 't.s'), *sum((sorted(glob.glob(os.path.join(TOP, g))) for g in src), [])], TOP); must([SPASM, '-quiet', '-align', '-nosym', '-DSTACK=49152', '-Ftos', '-o', os.path.join(WORK, f), os.path.join(WORK, 't.s')], TOP)
+                shutil.copy(os.path.join(WORK, f), d)
+            upper(os.path.join(TOP, 'libpc', '*'), os.path.join(d, 'LIBPC')); os.makedirs(os.path.join(d, 'DOZE', 'DRIVE_D'))
         if script == 'image.txt': p = os.path.join(p, 'PIC'); os.mkdir(p)
         for f in files: shutil.copy(os.path.join(HERE, 'gui', 'ide', f), p)
-        with open(os.path.join(HERE, 'gui', 'ide', script)) as h: write(d, 'script', re.sub(r'(?m)^at (\d+) (\d+)$', lambda m: 'near %d %s Select' % (int(m[1]) + 10 * tools, m[2]), h.read()).replace('clicktext CHOICE', 'click 356 145' if choice == '68030' else 'clicktext CHOICE').replace('CHOICE', choice).replace('CODE', code).replace('clicktext MODE\n', 'clicktext %s\n' % mode if mode else ''))
+        with open(os.path.join(HERE, 'gui', 'ide', script)) as h: write(d, 'script', re.sub(r'(?m)^at (\d+) (\d+)$', lambda m: 'near %d %s Select' % (int(m[1]) + 10 * tools, m[2]), h.read()).replace('clicktext CHOICE', 'key Down\n' * (1 if choice == '68030' else 5) + 'key Return' if choice in ('68030', 'PC GEM, 386') else 'clicktext CHOICE').replace('CHOICE', choice).replace('CODE', code).replace('clicktext MODE\n', 'clicktext %s\n' % mode if mode else ''))
         r = run([EMU, '-max', 60000, '-gem', 'script', 'SPIDE.PRG', *args], d, **env)
         self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1')); self.assertNotIn(b'left open', r.stdout)
         p = os.path.normpath(os.path.join(d, folder)); own = [q for q in os.listdir(p) if os.path.exists(os.path.join(p, q, q + '.PRJ'))]          # a new project has made its own folder
@@ -179,7 +184,7 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
         out = self.script(d, 'expect Go\nmenu File|Theme\nexpect Colours\nkey Undo\nrexx 0 THEME\nresult =Atari\nrexx 0 THEME Lagoon 2\nrexx 0 THEME\nresult =Lagoon\nrexx 10 THEME Pink\nkey ^Q\n', EMU_MULTI='1', EMU_FONT='10x20', EMU_REXX='1', EMU_COLOURS='256')
         self.assertEqual(open(inf).read().split(), ['Lagoon', '2']); self.assertIn('SHEL_WRITE 7', out); self.assertIn('COLOUR 250 = 690 815 815', out)
         self.script(d, 'expect Go\nmessage %d 0\nidle\nkey ^Q\n' % 0x5448, EMU_MULTI='1', EMU_COLOURS='256')
-    NAMES = 'Haiku', 'Windows 95', 'Amiga 1.3', 'Amiga 3', 'Macintosh', 'Platinum', 'Aqua', 'NeXTSTEP', 'RISC OS', 'MagiC'
+    NAMES = 'Haiku', 'Windows 95', 'Amiga 1.3', 'Amiga 3', 'Macintosh', 'Platinum', 'Aqua', 'NeXTSTEP', 'RISC OS', 'MagiC', 'PC GEM'
     def test_hints_and_keys(self):              # what an object is for; Tab, Space, the cursor keys, underlined letters and the menus
         d = self.built('looks', 'LOOKS.PRJ')
         for env in {}, {'EMU_MONO': '1'}, {'EMU_FONT': '8x8'}, {'EMU_FONT': '10x20'}, {'EMU_FONT': 'prop'}:
@@ -255,7 +260,7 @@ int main(void) { FILEINFO *v; int i, n; Pexec(0, "A.TOS", "\\x7f", env); Pexec(0
         for name, was in ('Windows 95', 'a.ppm'), ('Aqua', 'b.ppm'), ('Atari', 'c.ppm'):
             write(d, 'THEME.INF', name + ' 0\r\n'); out = self.script(d, go('d.ppm'), **mac); self.assertEqual(pic('d.ppm'), pic(was), name); self.assertEqual(tabs(out)[-1], ({'Windows 95': '300', 'Aqua': '800', 'Atari': '0'}[name], '0', '0'))
         write(d, 'THEME.INF', 'Dune 0\r\n'); self.assertEqual(tabs(self.script(d, go('d.ppm'), **mac))[-1], ('0', '1be', 'b29c')); self.assertEqual(tabs(self.script(d, go('d.ppm'), EMU_MULTI='1', EMU_COLOURS='256')), [])
-        self.script(d, 'menu File|Theme\nexpect Colours\nkey Tab\n' + 'key Down\n' * 21 + 'expect As SpriNTtoMac\nkey Return\nidle\nkey ^Q\n', **mac); self.assertEqual(open(inf).read().split('\n')[0].strip(), 'As SpriNTtoMac 0'); self.script(d, go('d.ppm'), **mac); self.assertEqual(pic('d.ppm'), pic('a.ppm'))
+        self.script(d, 'menu File|Theme\nexpect Colours\nkey Tab\n' + 'key Down\n' * 22 + 'expect As SpriNTtoMac\nkey Return\nidle\nkey ^Q\n', **mac); self.assertEqual(open(inf).read().split('\n')[0].strip(), 'As SpriNTtoMac 0'); self.script(d, go('d.ppm'), **mac); self.assertEqual(pic('d.ppm'), pic('a.ppm'))
         self.script(d, go('d.ppm'), EMU_MULTI='1', EMU_COLOURS='256'); os.remove(inf); self.script(d, go('e.ppm'), EMU_MULTI='1', EMU_COLOURS='256'); self.assertEqual(pic('d.ppm'), pic('e.ppm'))         # elsewhere: as usual
     def test_port(self):                        # an old source for gemlib and MiNTLib, untouched, in a program with forms
         d = self.built('port', 'PORT.PRJ'); write(d, 'FILE.TXT', 'abc'); self.script(d, 'clicktext Go\nexpect Shall the old\nshot a.ppm\nclicktext Yes\nidle\nexpect extent 32;3 12 34 blue;3;1;3;101;11100;TOS\nkey ^Q\n', EMU_MULTI='1')
@@ -532,25 +537,27 @@ void begin(FORM *f, CONTROL *c) { app_every(50, tick); }
         project(d, 'T.PRJ', 'X.PRG')
         for env in {}, {'EMU_MULTI': '1'}, {'EMU_MULTI': '1', 'EMU_MINT': '1', 'EMU_THREADS': '20'}:
             with self.subTest(env): self.script(d, 'idle 2\nkey a\nidle 2\nkey a\nclicktext Press\nidle 2\nkey a\nidle 3\nexpect keys 3 clicks 1 stops\nkey ^Q\n', **env)
-    def test_place(self):                       # form_place: a window that only goes elsewhere is not drawn again (MShell leaves its text out while it is sized), one with another size is
+    def test_place(self):                       # form_place: a window that only goes elsewhere is not drawn again (MShell leaves its text out while it is sized), one with another size is, once, when the program is back at its events
         d = tempfile.mkdtemp(dir=WORK)
         write(d, 'T.PRJ', 'project "T"\ntype c\nforms 1\nmultitask 1\nfile "M.FRM"\nfile "T.C"\n')
         write(d, 'M.FRM', '; SpIDE form\nform main "Place" window 240 80 sizable key=on_key\nlabel said 16 16 208 16 "-"\ncanvas view 16 40 200 32 "" draw=on_draw\n')
         write(d, 'T.C', '''#include <stdio.h>
 #include <form.h>
 #include "FORMS.H"
-static int drawn;
+static int drawn, sized;
 void on_draw(FORM *f, CONTROL *c) { drawn++; }
 void on_key(FORM *f, CONTROL *c)
 {
     GRECT r, now; char s[60]; int k = f->keycode & 255, was = drawn;
+    if (k == 'd') { f->keycode = 0; sprintf(s, "d: drawn %d", drawn - sized); ctl_set_text(&main_said, s); return; }
     if (k != 'm' && k != 's') return;
+    sized = drawn;
     f->keycode = 0; form_where(f, &r);
     form_place(f, r.x + 16, r.y + 8, r.w + (k == 's' ? 32 : 0), r.h);
     form_where(f, &now); sprintf(s, "%c: %s, %s", k, now.x != r.x || now.y != r.y ? "went" : "stayed", drawn > was ? "drawn" : "as it was"); ctl_set_text(&main_said, s);
 }
 ''')
-        project(d, 'T.PRJ', 'X.PRG'); self.script(d, 'idle 2\nkey m\nexpect m: went, as it was\nkey s\nexpect s: went, drawn\nkey m\nexpect m: went, as it was\nclose\n')
+        project(d, 'T.PRJ', 'X.PRG'); self.script(d, 'idle 2\nkey m\nexpect m: went, as it was\nkey s\nexpect s: went, as it was\nkey d\nexpect d: drawn 1\nkey m\nexpect m: went, as it was\nclose\n')
     def test_response(self):                    # apps/response: it can be made. Running it needs a real Atari or Hatari: it reads the timer chip
         d = tempfile.mkdtemp(dir=WORK); a = os.path.join(TOP, 'apps', 'response'); lib = os.path.join(TOP, 'lib')
         for c in ([SPCC, '-quiet', '-L' + lib, '-I' + lib, '-o', os.path.join(d, 'B.S'), 'RESPONSE.C', 'KEYS.S'], [SPASM, '-quiet', '-nosym', '-DSTACK=16384', '-Ftos', '-tos-flags=7', '-o', os.path.join(d, 'X.PRG'), os.path.join(d, 'B.S')]): r = run(c, a); self.assertEqual(r.returncode, 0, r.stdout.decode('latin-1'))
@@ -631,6 +638,11 @@ void on_key(FORM *f, CONTROL *c)
     def test_processors(self):
         for choice, cpu, want in ('Every Atari', '68000', None), ('68030', '68030', 'cpu 68030\n'), ('68030 + 68882', '68030fpu', 'cpu 68030+68882\n'), ('68040', '68040', 'cpu 68040\n'):
             with self.subTest(choice): p = self.ide('cpu.txt', choice=choice, EMU_CPU=cpu)('CPU.PRJ'); self.assertIn(want, p) if want else self.assertNotIn('\ncpu', p)
+    def test_pc_gem(self):                      # a program for a PC: the same as the tools of this computer make it
+        for choice, cpu in ('PC GEM, 8086', '8086'), ('PC GEM, 386', '386'), ('PC GEM, 386+387', '386+387'):
+            with self.subTest(choice):
+                f = self.ide('pc.txt', choice=choice, EMU_KB='8000'); self.assertIn('cpu %s\n' % cpu, f('PCT.PRJ')); a = open(os.path.join(self.where, 'PCT.APP'), 'rb').read(); self.assertEqual(a[:2], b'MZ'); self.assertGreater(len(a), 50000)
+                self.assertEqual(a, open(os.path.join(self.where, '..', '..', 'DOZE', 'DRIVE_D', 'PCT.APP'), 'rb').read())
     def test_little_memory(self): self.ide('form.txt', EMU_KB='2000')
     def test_background_build(self): self.ide('mint.txt', EMU_MINT='1')
     def test_debugger(self): self.ide('debug.txt')
@@ -650,7 +662,7 @@ void on_key(FORM *f, CONTROL *c)
         self.assertIn(' item "Ask\\t^A" click=show_ask\n item "Quit\\t^Q" click=app_quit', f('DES.PRJ')); self.assertIn('void show_ask(FORM *f, CONTROL *c)', f('DES.C')); self.assertIn('version "1.0b"', f('DES.PRJ'))
 
 class LookUp(unittest.TestCase):                # LIB/API.TXT against the headers and the BASIC compiler
-    SKIP = {'vsnprintf', 'vprintf', 'vfprintf', 'strtoull'}
+    SKIP = {'_ticks200', 'vsnprintf', 'vprintf', 'vfprintf', 'strtoull'}
     def entries(self, basic):
         with open(os.path.join(LIB, 'api.txt'), encoding='latin-1') as f: head, common, text = '', [], f.read().split('\n')
         for l in text:

@@ -103,10 +103,14 @@ static int is_mac(void)
     return yes == 1;
 }
 
+static int number_of(const char *name);
 /* its theme, as a number of ours: 0 is GEM, and the others are in the order of the looks. -1: it has none, or we have no looks */
 static int system_theme(void)
 {
     int v;
+#ifdef __MSDOS__
+    return looks_list ? number_of("PC GEM") : -1;               /* at home there */
+#endif
     if (!looks_list || !is_mac())
     {
         return -1;

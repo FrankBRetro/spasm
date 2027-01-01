@@ -21,6 +21,7 @@ extern volatile unsigned char _full_buttons, _full_presses, _full_from, _full_st
 extern short _full_rgb[101];
 extern volatile short *_full_reg;
 extern long _full_hook(void), _full_unhook(void);
+extern void (*volatile _full_blank)(void);
 static int mouse;
 const char *full_name = "A program";
 static short old_colours[16], colours[16], rgb[16][3];
@@ -151,6 +152,19 @@ static void lock(int on)                        /* other programs do not draw me
     form_dial(FMD_FINISH, &r);                  /* all windows are drawn again */
 }
 
+static void ports(void)                         /* joysticks, and a mouse or none */
+{
+    if (!mouse)
+    {
+        Bconout(4, 0x12);
+    }
+    Bconout(4, 0x14);                           /* this switches the mouse off... */
+    if (mouse)
+    {
+        Bconout(4, 0x08);                       /* ...so it comes on after that */
+    }
+}
+
 /* takes the screen and the keyboard. 0: that cannot be done, and nothing has changed */
 static int take(void)
 {
@@ -184,8 +198,7 @@ static int take(void)
     }
     naps = nap(100) != -32;                     /* the key or button that started it goes up, and the system still sees that */
     old_signal = (void *)Psignal(15, end_please);
-    Bconout(4, mouse ? 0x08 : 0x12);            /* a mouse, or none... */
-    Bconout(4, 0x14);                           /* ...but joysticks */
+    ports();
     _full_buttons = _full_presses = 0;
     memset((void *)_full_down, 0, 128);
     _full_sticks[0] = _full_sticks[1] = 0;
@@ -194,7 +207,7 @@ static int take(void)
     _full_old = (void *)Setexc(0x46, (void *)-1L);
     Setexc(0x102, _full_term);
     Setexc(0x46, _full_irq);
-    if (_full_count)
+    if (_full_count || _full_blank)
     {
         Supexec(_full_hook);
     }
@@ -741,8 +754,7 @@ void full_mouse(int on)
         _full_limit[1] = screen_mode == FULL_HIGH ? 399 : 199;
         full_mouse_x = (_full_limit[0] + 1) / 2;
         full_mouse_y = (_full_limit[1] + 1) / 2;
-        Bconout(4, on ? 0x08 : 0x12);
-        Bconout(4, 0x14);
+        ports();
     }
 }
 int full_button(int which)
@@ -779,7 +791,10 @@ int full_raster(int colour, const short *rgb, int n, int first, int step)
     _full_count = 0;
     if (n < 2)
     {
-        Supexec(_full_unhook);
+        if (!_full_blank)
+        {
+            Supexec(_full_unhook);
+        }
         return n == 0;
     }
     if (!is_open || full_where || screen_mode != FULL_LOW || n > 100 || first < 1 || step < 1 || first + (n - 2) * step > 199)
@@ -801,6 +816,15 @@ int full_raster(int colour, const short *rgb, int n, int first, int step)
     }
     _full_count = first + (n - 1) * step > 199 ? n - 1 : n;     /* and the first one again under it, if there is something under it */
     return 1;
+}
+int full_blank(void (*what)(void))
+{
+    _full_blank = what;
+    if (!what && !_full_count)
+    {
+        Supexec(_full_unhook);
+    }
+    return !what || is_open && (full_where || Supexec(_full_hook));
 }
 int full_next(void)
 {

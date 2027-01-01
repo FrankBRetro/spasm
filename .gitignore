@@ -17,3 +17,4 @@ apps/*/*.PRG
 lib/*.lib
 EXPORTS.H
 atari-mac/
+pc/

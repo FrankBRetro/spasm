@@ -2,12 +2,13 @@
 """spcc's tests: programs are compiled, assembled by spasm and run on the 68000 emulator in tests/emu.
 python3 tests/run_cc_tests.py spcc spasm emu68     (Python 3 standard library only)
 SPCC_TARGET=68000, 68030, 68030fpu or 68040 chooses the machine (68000 if not set).
+SPCC_TARGET=pc32, pc387 or pc16 tests the PC's tools: run_cc_tests.py spcc86 spasm86 tests/pcrun.py (see there).
 The random tests need the machine's own C compiler (cc) and are skipped without it."""
 import os, random, shutil, subprocess, sys, tempfile, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__)); LIB = os.path.join(HERE, '..', 'lib')
 SPCC, SPASM, EMU = [os.path.abspath(x) for x in sys.argv[1:4]]; del sys.argv[1:4]
-TARGET = os.environ.get('SPCC_TARGET', '68000'); FLAGS = {'68000': [], '68030': ['-m68030'], '68030fpu': ['-m68030', '-m68882'], '68040': ['-m68040']}[TARGET]; os.environ['EMU_CPU'] = TARGET
+TARGET = os.environ.get('SPCC_TARGET', '68000'); FLAGS = {'68000': [], '68030': ['-m68030'], '68030fpu': ['-m68030', '-m68882'], '68040': ['-m68040'], 'pc32': ['-m32'], 'pc387': ['-m32', '-m387'], 'pc16': ['-m16']}[TARGET]; PC = TARGET.startswith('pc'); LIBS = ['-L' + LIB + 'pc', '-L' + LIB] if PC else ['-L' + LIB]; ASM = ['-Fdos16' if TARGET == 'pc16' else '-Fdos32', *['-I' + x[2:] for x in LIBS]] if PC else ['-nosym', '-Ftos']; PRG = 't.exe' if PC else 't.prg'; os.environ['EMU_CPU'] = TARGET
 TMP = tempfile.mkdtemp(prefix='spcc'); HOSTCC = shutil.which('cc') or shutil.which('gcc')
 
 def sh(*a, **k): return subprocess.run(a, cwd=TMP, capture_output=True, text=True, errors='replace', **k)
@@ -18,19 +19,19 @@ class Base(unittest.TestCase):
     def build(self, src, *opts, extra=None):
         files = {'t.c': src, **(extra or {})}
         for n, t in files.items(): write(n, t)
-        r = sh(SPCC, '-quiet', '-L' + LIB, *FLAGS, *opts, '-o', 't.s', *[n for n in files if n.endswith(('.c', '.s'))])
+        r = sh(SPCC, '-quiet', *LIBS, *FLAGS, *opts, '-o', 't.s', *[n for n in files if n.endswith(('.c', '.s'))])
         self.assertEqual(r.returncode, 0, r.stderr + '\n' + src)
-        a = sh(SPASM, '-quiet', '-nosym', '-Ftos', '-o', 't.prg', 't.s'); self.assertEqual(a.returncode, 0, a.stderr + '\n' + src)
+        a = sh(SPASM, '-quiet', *ASM, '-o', PRG, 't.s'); self.assertEqual(a.returncode, 0, a.stderr + '\n' + src)
         return r
     def run_c(self, src, want, *opts, rc=0, extra=None, args=(), stdin=''):
-        self.build(src, *opts, extra=extra); e = sh(EMU, 't.prg', *args, input=stdin)
+        self.build(src, *opts, extra=extra); e = sh(*([sys.executable] if PC else []), EMU, PRG, *args, input=stdin)
         self.assertEqual(e.stdout.replace('\r', ''), want, e.stderr + '\n' + src); self.assertEqual(e.returncode, rc, e.stderr)
     def body(self, body, want, top=''): self.run_c('#include <stdio.h>\n#include <string.h>\n#include <stdlib.h>\n%s\nint main(void) { %s return 0; }\n' % (top, body), want)
     def ints(self, pairs, decl='', top=''):
         """each expression printed as an int, compared with its value"""
         self.body(decl + ' '.join('printf("%%d\\n", (int)(%s));' % e for e, _ in pairs), ''.join('%d\n' % v for _, v in pairs), top)
     def bad(self, src, text):
-        write('t.c', src); r = sh(SPCC, '-quiet', '-L' + LIB, '-o', 'no.s', 't.c')
+        write('t.c', src); r = sh(SPCC, '-quiet', *LIBS, '-o', 'no.s', 't.c')
         self.assertNotEqual(r.returncode, 0, 'no error for: ' + src); self.assertIn(text, r.stderr)
 
 class Expressions(Base):
@@ -110,7 +111,7 @@ class Fractions(Base):
             r = random.Random(seed); s = '#include <stdio.h>\ndouble g = 0.7; void show(double x) { union { double d; unsigned w[2]; } v; v.d = x; if (x != x) puts("nan"); else printf("%08x%08x\\n", v.w[HI], v.w[1 - HI]); }\ndouble clip(double x) { return x != x ? 0 : x > 1000 ? 100 : x < -1000 ? -100 : x; } double fn(double x, float y) { return x - (double)y * 0.5; }\n'
             for k in range(3): s += 'void t%d(void) { double x = %r, y = %r, z = 3, a[4] = {1, -2.5, 1e10, 0.125}, *p = a; float f = 0.3f, h = 2; int i = %d; unsigned u = 3000000000u; long long l = -5000000000LL; %s show(x); show(y); show(z); show(f); show(h); show(a[0] + a[1]); show(a[2]); show(a[3]); show(i); show(u); show(l); }\n' % (k, r.uniform(-9, 9), r.uniform(-1, 1), r.randrange(-9, 9), ' '.join(st(r, 2) for _ in range(6)))
             s += 'int main(void) { t0(); t1(); t2(); show(g); return 0; }\n'; write('h.c', s); h = sh(HOSTCC, '-w', '-O0', '-fwrapv', '-ffp-contract=off', '-DHI=1', '-o', 'h', 'h.c'); self.assertEqual(h.returncode, 0, h.stderr)
-            with self.subTest(seed=seed): self.run_c(s, sh('./h').stdout, '-DHI=0')
+            with self.subTest(seed=seed): self.run_c(s, sh('./h').stdout, '-DHI=1' if PC else '-DHI=0')
 
 class Statements(Base):
     def test_loops(self): self.body('int i,t=0; for(i=0;i<10;i++){ if(i==3) continue; if(i==8) break; t+=i; } while(i>0) i-=3; do t++; while(t<30); for(;;) if(++t>40) break; printf("%d %d",t,i);', '41 -1')
@@ -132,12 +133,46 @@ class Data(Base):
     def test_globals(self): self.body('printf("%d %d %d %s %s %d %d",a[0],a[3],(int)(sizeof a/sizeof a[0]),s,t[1],m[1][0],*pa);', '1 0 5 hi two 3 9', 'int a[5]={1,2,3}; char s[]="hi"; char *t[]={"one","two"}; int m[2][2]={{1,2},{3,4}}; int b=9; int *pa=&b;')
     def test_structs(self): self.body('struct p q={3,4},r; struct p *z=&q; r=q; r.x++; z->y=10; swap(&q,&r); printf("%d %d %d %d ",q.x,q.y,r.x,r.y); r=make(7,8); printf("%d %d %d ",r.x,r.y,sum(r)); printf("%d %s %d",l.in.y,l.name,make(5,6).y);', '4 4 3 10 7 8 15 2 zed 6', 'struct p { int x; short y; }; struct l { char c; struct p in; char name[4]; } l={1,{1,2},"zed"}; void swap(struct p *a,struct p *b){ struct p t=*a; *a=*b; *b=t; } struct p make(int x,int y){ struct p r; r.x=x; r.y=y; return r; } int sum(struct p a){ return a.x+a.y; }')
     def test_big_struct(self): self.body('struct b x,y; int i; for(i=0;i<50;i++) x.a[i]=i; x.c=5; y=x; x.a[49]=0; printf("%d %d %d",y.a[49],y.c,sizeof(struct b)==202 && f(y)==49+5);', '49 5 1', 'struct b { int a[50]; char c; }; int f(struct b v){ return v.a[49]+v.c; }')
-    def test_union_enum(self): self.body('union u v; enum e k=B; v.l=0x12345678; printf("%x %x %d %d",v.s[0],v.c[3],k,C);', '1234 78 5 6', 'union u { int l; short s[2]; char c[4]; }; enum e { A, B=5, C };')
+    def test_union_enum(self): self.body('union u v; enum e k=B; v.l=0x12345678; printf("%x %x %d %d",v.s[0],v.c[3],k,C);', '5678 12 5 6' if PC else '1234 78 5 6', 'union u { int l; short s[2]; char c[4]; }; enum e { A, B=5, C };')
     def test_list(self): self.body('struct n *h=0,*p; int i; for(i=0;i<5;i++){ p=malloc(sizeof *p); p->v=i; p->next=h; h=p; } for(p=h;p;p=p->next) printf("%d",p->v);', '43210', 'struct n { int v; struct n *next; };')
     def test_local_init(self): self.body('int a[4]={1,2}; char s[]="xyz"; char t[6]="ab"; struct { int a; char b[3]; } q={7,"no"}; printf("%d%d%d %s %d %s %d %s",a[1],a[2],a[3],s,(int)sizeof s,t,q.a,q.b);', '200 xyz 4 ab 7 no')
     def test_typedef(self): self.body('num a=3; list l={1,2,3}; fn f=sq; printf("%d %d %d",a,l[2],f(a));', '3 3 9', 'typedef int num; typedef num list[3]; typedef int (*fn)(int); int sq(int x){return x*x;}')
     def test_strings(self): self.body(r'char *p="a\tb\"c" "def"; printf("%s %d",p,(int)strlen(p));', 'a\tb"cdef 8')
     def test_tentative(self): self.run_c('int x; int x=5; extern int x; int f(void); int main(void){ return f()+x; } int f(void){ return 2; }', '', rc=7)
+
+    def test_c99_more(self):                    # bit-fields, designated initialisers, hexadecimal fractions, arrays without a length at the end: as the host's compiler has it
+        src = r'''#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+enum E { E0, E1, E2, E3 };
+struct B { unsigned a : 3, b : 9; int c : 5; signed char d; unsigned e : 1, : 4, f : 20; enum E g : 2; unsigned : 0; unsigned short h : 7; int z; };
+struct P { int x, y; const char *n; struct { short s; char t[4]; } in; };
+struct F { int n; short v[]; };
+struct B g1 = { 5, 300, -7, -3, 1, 0xabcde, E3, 99, 77 };
+struct P g2 = { .n = "name", .x = 3, .in = { .t = "ab", .s = -2 } };
+int g3[10] = { 1, [2] = 20, 30, [7] = 70 }, g4[] = { [4] = 1, 2 };
+struct P g5[3] = { { 1, 2 }, [2] = { .y = 9 } };
+#if UINT64_MAX == 0xffffffffffffffff && 0x100000000 > 1
+int wide = 1;
+#endif
+#if INT32_MAX == 2147483647 && (1 << 31) > 0
+int wide2 = 1;
+#endif
+static void show(const struct B *b) { printf("%d %d %d %d %d %d %d %d %d\n", (int)b->a, (int)b->b, b->c, b->d, (int)b->e, (int)b->f, (int)b->g, b->h, b->z); }
+int main(void)
+{
+    struct B b, lb = { .g = E1, .a = 6, .c = -2, .d = 4 }; struct P l = { .in = { 5 }, .y = 2 }, m[2] = { [1] = { .n = "m" } }; struct F *f = malloc(sizeof *f + 6); int i, k = 3, q[6] = { [3] = 1, k, [1] = k * 2 }; const struct B *cb = &g1;
+    memset(&b, 0, sizeof b); show(&g1); show(&lb);
+    b.a = 9; b.b = 0x3ff; b.c = 15; b.c++; b.e = 3; b.f = 1 << 19; b.f += 5; b.g = E2; b.h = 127; b.h++; b.z = -1; show(&b);
+    b.c = -1; b.c >>= 1; b.b ^= 0x55; b.a |= 4; b.b--; --b.a; k = b.a++; k += b.c * 10; b.f = b.f / 3; show(&b); printf("%d %d %d\n", k, (b.a = 15), (b.c = 31));
+    b = *cb; show(&b); printf("%d %d %d\n", b.g == E3, cb->c < 0, b.a - 6 < 0);
+    printf("%d %d %s %d %s\n", g2.x, g2.y, g2.n, g2.in.s, g2.in.t); for (i = 0; i < 10; i++) printf("%d ", g3[i]); printf("%d %d %d %d %d\n", (int)(sizeof g4 / sizeof *g4), g4[5], g5[0].y, g5[1].x, g5[2].y);
+    printf("%d %d %d %s %d %d\n", l.in.s, l.y, l.x, m[1].n, m[0].x, m[0].n == NULL); for (i = 0; i < 6; i++) printf("%d ", q[i]);
+    f->n = 3; for (i = 0; i < 3; i++) f->v[i] = i * i; printf("%d %d %d %d\n", (int)sizeof *f, f->v[2], wide, wide2); printf("%g %g %g\n", 0x1.8p3, 0x.8p0, 0xAp-2f); free(f); return 0;
+}
+'''
+        write('h.c', src); h = sh(HOSTCC, '-w', '-O0', '-fwrapv', '-o', 'h', 'h.c'); self.assertEqual(h.returncode, 0, h.stderr); self.run_c(src, sh('./h').stdout)
 
 class Preprocessor(Base):
     def test_macros(self): self.ints([('SQ(3+1)', 16), ('MAX(2,7)', 7), ('ADD(1,ADD(2,3))', 6), ('CAT(1,2)', 12), ('N', 3), ('EMPTY 4', 4), ('ALL(ADD, 2)', 7), ('ALL(MAX, 3)', 7)], '', '#define SQ(x) ((x)*(x))\n#define MAX(a,b) ((a)>(b)?(a):(b))\n#define ADD(a,b) ((a)+(b))\n#define CAT(a,b) a##b\n#define M 3\n#define N M\n#define EMPTY\n#define ALL(X, n) X(n, 1) + X(4, 0)')
@@ -151,7 +186,7 @@ class Preprocessor(Base):
 class Library(Base):
     def test_printf(self): self.body('printf("%5d|%-5d|%05d|%+d|%x|%X|%#x|%o|%u|%c|%%|%s|%.2s|%8.3s|%-4s|%.3d|%*d|%ld\\n",42,42,-42,42,255,255,255,8,4000000000u,65,"str","abc","abcdef","ab",5,4,7,-2147483647L-1);', '   42|42   |-0042|+42|ff|FF|0xff|10|4000000000|A|%|str|ab|     abc|ab  |005|   7|-2147483648\n')
     def test_strings(self): self.body('char b[20]="abc"; strcat(b,"def"); printf("%s %d %d %s %s %s %d ",b,strcmp("a","b")<0,strncmp("abx","aby",2),strchr(b,\'c\'),strrchr("a/b/c",\'/\'),strstr("hello","ll"),(int)strspn("aab","a")); memmove(b+1,b,5); b[6]=0; printf("%s ",b); memset(b,\'z\',9); b[9]=0; printf("%s %d",b,memcmp("ab","ac",2)<0);', 'abcdef 1 0 cdef /c llo 2 aabcde zzzzzzzzz 1')
-    def test_malloc(self): self.body('char *p[40]; int i,ok=1; for(i=0;i<40;i++){ p[i]=malloc(i*97+1); memset(p[i],i,i*97+1); } for(i=0;i<40;i+=2) free(p[i]); for(i=0;i<40;i+=2){ p[i]=malloc(i*50+1); memset(p[i],i,i*50+1); } for(i=0;i<40;i++) if(p[i][0]!=i||p[i][i*50]!=i) ok=0; p[0]=realloc(p[0],5000); for(i=0;i<40;i++) free(p[i]); printf("%d %d",ok,malloc(100000)!=0);', '1 1')
+    def test_malloc(self): self.body('char *p[40]; int i,ok=1; for(i=0;i<40;i++){ p[i]=malloc(i*97+1); memset(p[i],i,i*97+1); } for(i=0;i<40;i+=2) free(p[i]); for(i=0;i<40;i+=2){ p[i]=malloc(i*50+1); memset(p[i],i,i*50+1); } for(i=0;i<40;i++) if(p[i][0]!=i||p[i][i*50]!=i) ok=0; p[0]=realloc(p[0],5000); for(i=0;i<40;i++) free(p[i]); printf("%%d %%d",ok,malloc(%d)!=0);' % (40000 if TARGET == 'pc16' else 100000), '1 1')
     def test_qsort(self): self.body('int a[100],i; for(i=0;i<100;i++) a[i]=(i*37)%101; qsort(a,100,4,cmp); for(i=1;i<100&&a[i-1]<=a[i];i++); printf("%d %d %d",i,a[0],*(int*)bsearch(&a[50],a,100,4,cmp)==a[50]);', '100 0 1', 'int cmp(const void*a,const void*b){ return *(int*)a-*(int*)b; }')
     def test_numbers(self): self.ints([('atoi("  -123x")', -123), ('strtol("ff",0,16)', 255), ('strtol("0x1F",0,0)', 31), ('abs(-4)', 4)])
     def test_files(self): self.body('FILE *f=fopen("X.TXT","w"); char b[100]; int i,t=0; for(i=0;i<500;i++) fprintf(f,"line %d\\n",i); fclose(f); f=fopen("x.txt","r"); while(fgets(b,100,f)) t++; printf("%d %d ",t,feof(f)!=0); fseek(f,7,SEEK_SET); fgets(b,100,f); printf("%s",b); printf("%ld ",ftell(f)); fclose(f); f=fopen("X.TXT","a"); fputs("end",f); fclose(f); f=fopen("X.TXT","r"); fseek(f,-3,SEEK_END); printf("%s %d ",fgets(b,100,f),fopen("NOPE","r")==0); fclose(f); printf("%d",remove("X.TXT"));', '500 1 line 1\n14 end 1 0')
@@ -159,6 +194,7 @@ class Library(Base):
 
 class Assembly(Base):
     """C and assembly in one program"""
+    @unittest.skipIf(PC, 'the 68000\'s')
     def test_fast_doubles(self):                # fpfast.s against fp.c, bit by bit: usual numbers and strange ones
         if FLAGS and '-m68030' != FLAGS[-1]: return
         self.run_c('''#include <stdio.h>
@@ -173,13 +209,17 @@ bad += (_fp_add(a, b) != _fp_add_c(a, b)) + (_fp_sub(a, b) != _fp_sub_c(a, b)) +
         n = [2, 3, 4, 1e-310, 5e-324, 1.7976931348623157e308, 0.1, 1 - 2**-53, 1 + 2**-52, 2 + 2**-51, 4 - 2**-51, 1e15 + 0.5, 1 / 3]; b = [struct.unpack('>Q', struct.pack('>d', x))[0] for x in n]
         self.run_c('#include <stdio.h>\n#include <math.h>\nstatic const unsigned long long t[] = {%s}; int main(void) { int i; union { unsigned long long u; double d; } v; for (i = 0; i < %d; i++) { v.u = t[i]; v.d = sqrt(v.d); printf("%%08lx%%08lx ", (unsigned long)(v.u >> 32), (unsigned long)v.u); } return 0; }' % (','.join('0x%xULL' % x for x in b), len(b)), ''.join(struct.pack('>d', math.sqrt(x)).hex() + ' ' for x in n))
 
+    @unittest.skipIf(PC, 'the 68000\'s')
     def test_both_ways(self): self.run_c('#include <stdio.h>\nint half(int n); int twice(int n){ return n*2; }\nint main(void){ printf("%d",half(40)); return 0; }', '25', extra={'x.s': '; d0 = twice(n/4) + 5\n\tsection\ttext\n_half:\tmove.l\t4(sp),d0\n\tlsr.l\t#2,d0\n\tmove.l\td0,-(sp)\n\tjsr\t_twice\n\taddq.l\t#4,sp\n\taddq.l\t#5,d0\n\trts\n'})
+    @unittest.skipIf(PC, 'the 68000\'s')
     def test_own_routine(self):                 # the library has it, too, in assembler and in C: the program's own counts, and the library's others work
         own = {'x.s': '\tsection\ttext\n\txdef\t_Tgetdate,_labs\n_Tgetdate:\tmove.l\t#77,d0\n\trts\n_labs:\tmove.l\t#88,d0\n\trts\n'}
         self.run_c('#include <stdio.h>\n#include <stdlib.h>\n#include <tos.h>\nint main(void){ printf("%d %ld %d %d",(int)Tgetdate(),labs(-5L),abs(-5),Sversion() != 0); return 0; }', '77 88 5 1', extra=own)
         self.run_c('#include <stdio.h>\nlong Tgetdate(void){ return 66; } long Tgettime(void); int main(void){ Tgettime(); printf("%d",(int)Tgetdate()); return 0; }', '66')
-    def test_shared_data(self): self.run_c('extern short tab[]; extern int count; int main(void){ int i,t=0; for(i=0;i<count;i++) t+=tab[i]; return t; }', '', rc=60, extra={'x.s': '\tsection\tdata\n_tab:\tdc.w\t10,20,30\n_count:\tdc.l\t3\n'})
+    def test_shared_data(self): self.run_c('extern short tab[]; extern int count; int main(void){ int i,t=0; for(i=0;i<count;i++) t+=tab[i]; return t; }', '', rc=60, extra={'x.s': '\tsection\tdata\n_tab:\tdc.w\t10,20,30\n%s_count:\tdc.l\t3\n' % ('\tsection\tnear\n' if PC else '')})
+    @unittest.skipIf(PC, 'the 68000\'s')
     def test_inline(self): self.run_c('int g; int main(void){ asm("\\tmove.l\\t#41,_g\\n\\taddq.l\\t#1,_g"); return g; }', '', rc=42)
+    @unittest.skipIf(PC, 'the 68000\'s')
     def test_registers_kept(self):
         """a function must give d3-d7/a2-a6 back as they were"""
         self.run_c('int work(int a,int b){ int i,j,k,l,m,t=0; char *p="abcdef",*q=p,*r=q,*s=r; for(i=0;i<a;i++) for(j=0;j<b;j++) for(k=0;k<2;k++){ l=i*j; m=l+k; t+=m+*p+*q+*r+*s; } return t; } int check(void); int main(void){ return check(); }', '', rc=1, extra={'x.s': '''	section	text
@@ -202,10 +242,72 @@ _check:	movem.l	d2-d7/a2-a6,-(sp)
 regs:	dc.l	$11111111,$22222222,$33333333,$44444444,$55555555,$66666666,$77777770,$88888880,$99999990,$aaaaaaa0
 '''})
     def test_unused_left_out(self): self.build('int used(void){return 1;} int unused(void){return 2;} int main(void){return used();}'); t = open(os.path.join(TMP, 't.s')).read(); self.assertIn('_used:', t); self.assertNotIn('_unused:', t); self.assertNotIn('_printf', t)
+    @unittest.skipIf(PC, 'the 68000\'s')
     def test_debug_lines(self): self.build('int main(void)\n{\n return 5;\n}', '-g'); self.assertIn('dbgline\t"t.c",3', open(os.path.join(TMP, 't.s')).read())
 
+    @unittest.skipIf(PC, 'the 68000\'s')
     def test_library_calculates(self):          # table.c uses doubles, the program itself doesn't: printf must not ask for them
         self.build('#include <stdio.h>\n#include <table.h>\nint main(int c, char **v){ if (c > 5) table_sort(NULL, 0, 0); printf("%d", c); return 0; }')
+@unittest.skipUnless(PC, 'the PC\'s')
+class AssemblyPC(Base):
+    X = TARGET == 'pc16'
+    def test_both_ways(self): self.run_c('#include <stdio.h>\nint half(int n); int twice(int n){ return n*2; }\nint main(void){ printf("%d",half(40)); return 0; }', '25', extra={'x.s': '\tsection\ttext\n_half:\tpush\tbp\n\tmov\tbp, sp\n\tmov\tax, [bp+6]\n\tshr\tax, 1\n\tshr\tax, 1\n\txor\tdx, dx\n\tpush\tdx\n\tpush\tax\n\tcall\tfar _twice\n\tadd\tsp, 4\n\tadd\tax, 5\n\tpop\tbp\n\tretf\n' if self.X else '\tsection\ttext\n_half:\tmov\teax, [esp+4]\n\tshr\teax, 2\n\tpush\teax\n\tcall\t_twice\n\tpop\tecx\n\tadd\teax, 5\n\tret\n'})
+    def test_own_routine(self):
+        self.run_c('#include <stdio.h>\nlong Tgetdate(void){ return 66; } long Tgettime(void); int main(void){ Tgettime(); printf("%d",(int)Tgetdate()); return 0; }', '66')
+    def test_inline(self): self.run_c('int g; int main(void){ %s return g; }' % ('asm("\\tmov\\tax, seg _g\\n\\tmov\\tes, ax\\n\\tmov\\tword [es:_g], 42");' if self.X else 'asm("\\tmov\\tdword [_g], 41\\n\\tinc\\tdword [_g]");'), '', rc=42)
+    def test_registers_kept(self):
+        """a function gives the registers that C uses for variables back as they were"""
+        work = 'int work(int a,int b){ int i,j,k,l,m,t=0; char *p="abcdef",*q=p,*r=q,*s=r; for(i=0;i<a;i++) for(j=0;j<b;j++) for(k=0;k<2;k++){ l=i*j; m=l+k; t+=m+*p+*q+*r+*s; } return t; } int check(void); int main(void){ return check(); }'
+        self.run_c(work, '', rc=1, extra={'x.s': """	section	text
+_check:	push	si
+	push	di
+	mov	si, 1111
+	mov	di, 2222
+	xor	dx, dx
+	push	dx
+	mov	ax, 3
+	push	ax
+	push	dx
+	dec	ax
+	push	ax
+	call	far _work
+	add	sp, 8
+	mov	ax, 2
+	xor	dx, dx
+	cmp	si, 1111
+	jne	.no
+	cmp	di, 2222
+	jne	.no
+	dec	ax
+.no:	pop	di
+	pop	si
+	retf
+""" if self.X else """	section	text
+_check:	push	ebx
+	push	esi
+	push	edi
+	mov	ebx, $1111
+	mov	esi, $2222
+	mov	edi, $3333
+	push	3
+	push	2
+	call	_work
+	add	esp, 8
+	mov	eax, 2
+	cmp	ebx, $1111
+	jne	.no
+	cmp	esi, $2222
+	jne	.no
+	cmp	edi, $3333
+	jne	.no
+	dec	eax
+.no:	pop	edi
+	pop	esi
+	pop	ebx
+	ret
+"""})
+    def test_files(self): self.body('FILE *f=fopen("ABC.DAT","wb"); static char b[40000]; long i,n=0; DTA *d=Fgetdta(); char p[80]; for(i=0;i<40000;i++) b[i]=i*7; fwrite(b,1,40000,f); fseek(f,100,0); fputc(99,f); fclose(f); memset(b,0,40000); f=fopen("abc.dat","rb"); printf("%d ",(int)fread(b,1,50000,f)); fclose(f); for(i=0;i<40000;i++) n+=b[i]!=(char)(i*7); printf("%ld %d ",n,b[100]); printf("%ld ",Fsfirst("*.DAT",0)); printf("%ld %s ",d->d_length,d->d_fname); rename("ABC.DAT","X.DAT"); printf("%ld ",Fopen("ABC.DAT",0)); printf("%d ",remove("X.DAT")); Dcreate("DD"); Dsetpath("DD"); Dgetpath(p,0); printf("%s %ld ",p,Dgetdrv()); Dsetpath(".."); printf("%ld",Ddelete("DD"));', '40000 1 99 0 40000 ABC.DAT -33 0 \\DD 3 0', '#include <tos.h>')
+    def test_memory(self): self.body('char *p[200]; int i,j,bad=0; for(i=0;i<200;i++){ p[i]=malloc(i*13+1); if(!p[i]) return 9; memset(p[i],i,i*13+1); } for(i=0;i<200;i+=2) free(p[i]); for(i=0;i<200;i+=2){ p[i]=malloc(i*13+1); memset(p[i],i,i*13+1); } for(i=0;i<200;i++) for(j=0;j<i*13+1;j++) bad+=p[i][j]!=(char)i; printf("%d",bad); p[0]=malloc(30000); memset(p[0],1,30000); free(p[0]);', '0')
 class Errors(Base):
     def test_messages(self):
         for s, t in [('int main(void){ return x; }', 'x is not declared'), ('int main(void){ return (int)atof("1"); }', 'atof needs #include <stdlib.h>'), ('int main(void){ int Xa = 1; return xA; }', 'xA is not declared. Did you mean Xa?'), ('int main(void){ return frm_a; }', 'no form called a'), ('int main(void){ int a; int a; }', 'already declared'), ('int main(void){ return 1 }', "';' expected"), ('int f(int a){return a;} int main(void){ return f(); }', 'not enough arguments'), ('int f(int a){return a;} int main(void){ return f(1,2); }', 'too many arguments'),

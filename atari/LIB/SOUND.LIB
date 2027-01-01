@@ -1,4 +1,4 @@
-spcc1 14052
+spcc1 14041
 00_sound_new
 _sound_new:
 	link	a6,#-4
