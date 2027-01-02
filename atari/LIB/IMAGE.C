@@ -108,13 +108,13 @@ typedef struct KEPT { const void *file; IMAGE *im; struct KEPT *next; } KEPT;
 static KEPT *kept;
 static int low(void) { GRECT d; wind_rect(0, WF_CURRXYWH, &d); return d.h < 300; }
 void _pictures_again(void) { while (kept) { KEPT *k = kept; kept = k->next; image_free(k->im); free(k); } }
-static IMAGE *unpacked(const long *file)        /* its length, then the file: pictures.c has that in numbers of 32 bits, so an Intel processor sees them the wrong way round */
+static IMAGE *unpacked(const int32_t *file)        /* its length, then the file: pictures.c has that in numbers of 32 bits, so an Intel processor sees them the wrong way round */
 {
 #ifdef __LITTLE_ENDIAN__
-    long n = (*file + 3) / 4, i;
+    int32_t n = (*file + 3) / 4, i;
     if (file[1] == 0x10008)
     {
-        unsigned long *t = malloc(n * 4 + 4);
+        uint32_t *t = malloc(n * 4 + 4);
         IMAGE *im;
         if (!t)
         {
@@ -122,7 +122,7 @@ static IMAGE *unpacked(const long *file)        /* its length, then the file: pi
         }
         for (i = 0; i < n; i++)
         {
-            unsigned long v = file[i + 1];
+            uint32_t v = file[i + 1];
             t[i] = v << 24 | (v & 0xff00) << 8 | (v >> 8 & 0xff00) | v >> 24;
         }
         im = image_make(t, *file);
@@ -132,7 +132,7 @@ static IMAGE *unpacked(const long *file)        /* its length, then the file: pi
 #endif
     return image_make(file + 1, *file);
 }
-IMAGE *_picture(const PICTURE_ *t) { const long *file; KEPT *k; if (!t) return NULL; file = low() && (*t)[2] ? (*t)[2] : app_colours <= 2 && (*t)[1] ? (*t)[1] : (*t)[0]; if (!file) return NULL; for (k = kept; k; k = k->next) if (k->file == file) return k->im; k = malloc(sizeof(KEPT)); if (!k) return NULL; graf_mouse(BUSYBEE, NULL); k->file = file; k->im = unpacked(file); if (k->im && svg_hook && file == (*t)[0]) k->im->svg = (*t)[3]; k->next = kept; kept = k; graf_mouse(ARROW, NULL); return k->im; }
+IMAGE *_picture(const PICTURE_ *t) { const int32_t *file; KEPT *k; if (!t) return NULL; file = low() && (*t)[2] ? (*t)[2] : app_colours <= 2 && (*t)[1] ? (*t)[1] : (*t)[0]; if (!file) return NULL; for (k = kept; k; k = k->next) if (k->file == file) return k->im; k = malloc(sizeof(KEPT)); if (!k) return NULL; graf_mouse(BUSYBEE, NULL); k->file = file; k->im = unpacked(file); if (k->im && svg_hook && file == (*t)[0]) k->im->svg = (*t)[3]; k->next = kept; kept = k; graf_mouse(ARROW, NULL); return k->im; }
 /* from the disk: "A.IMG", or "COLOUR.IMG/MONO.IMG/LOW.IMG" */
 IMAGE *_picture_file(const char *s, int len) {
     const char *v[3]; int n[3], i, use; char p[130]; for (i = 0; i < 3; i++) { v[i] = s; for (n[i] = 0; n[i] < len && s[n[i]] != '/'; n[i]++) ; use = n[i] < len; s += n[i] + use; len -= n[i] + use; } use = low() && n[2] ? 2 : app_colours <= 2 && n[1] ? 1 : 0; if (!n[use] || n[use] > 128) return NULL; memcpy(p, v[use], n[use]); p[n[use]] = 0; return image_load(p);

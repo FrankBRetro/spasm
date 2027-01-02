@@ -86,6 +86,11 @@ Control-U to close and Control-W for the next window, as most later programs do.
 SpIDE also builds its projects for PCs with GEM (GEM/3, FreeGEM, OpenGEM): 16-bit programs for every PC and 32-bit ones for a 386 with a DPMI host. `spcc86` and `spasm86` are programs of their own for
 that, and `libpc` has what the library needs there. SpIDE itself runs on PC GEM, too (`make pc`), and has built itself there. See the manual, chapter 11.
 
+## Native programs
+
+A project can have a 64-bit version for the computer's own processor in the same file, which SpriNTtoMac runs beside its 68030 programs. SpriNTtoMac's `native/ncc.sh` and the
+computer's own compiler make it; see [docs/NATIVE.md](docs/NATIVE.md).
+
 ## What has been tested, and where
 
 `tests/strex/SPTEST.REX` tests SpIDE and the widget demo on a real AES: `scripts/install-spide.command` puts it on a Hatari

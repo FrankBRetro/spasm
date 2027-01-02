@@ -160,7 +160,7 @@ static void one(OBJECT *t, int i, int x, int y)
 {
     OBJECT *o = &t[i];
     int type = o->ob_type & 255, w = o->ob_width, h = o->ob_height, state = o->ob_state, thick = 0, edge = 1, on = state & OS_SELECTED, grey = state & OS_DISABLED;
-    long spec = o->ob_spec;
+    intptr_t spec = o->ob_spec;
     char b[132];
     const char *s = NULL;
     int n = 0, tx = x, ty = y, ink = 1, mode = 2;
@@ -258,12 +258,12 @@ static void one(OBJECT *t, int i, int x, int y)
         {
             OBJECT *tree;
             short ob, before, now, x, y, w, h, cx, cy, cw, ch;
-            long parm;
+            intptr_t parm;
         } q;
         struct
         {
             int (*code)(void *);
-            long parm;
+            intptr_t parm;
         } *u = (void *)spec;
         q.tree = t;
         q.ob = i;

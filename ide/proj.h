@@ -22,8 +22,8 @@ enum { MK_TITLE, MK_ITEM, MK_LINE, MK_END };
 enum { PT_ASM, PT_C, PT_MIXED, PT_BASIC };
 enum { PK_FORM, PK_DOCUMENT, PK_DOCUMENTS, PK_ACCESSORY, PK_GEM, PK_BACKGROUND, PK_KINDS };       /* what a program with forms is: a document window, one for each document... */
 enum { FM_WINDOW, FM_DIALOG, FM_DOCUMENT, FM_DESKTOP, FM_KINDS };        /* the last is a background */
-enum { CPU_68000, CPU_68030, CPU_68882, CPU_68040, CPU_8086, CPU_386, CPU_387, CPU_KINDS };         /* 68882: with a 68030. From the 8086 on: a PC with DOS, or with PC GEM; the 386 in protected mode, by DPMI */
-#define PC_(cpu) ((cpu) >= CPU_8086)
+enum { CPU_68000, CPU_68030, CPU_68882, CPU_68040, CPU_8086, CPU_386, CPU_387, CPU_NATIVE, CPU_KINDS };         /* 68882: with a 68030. From the 8086 on: a PC with DOS, or with PC GEM; the 386 in protected mode, by DPMI. Native: a program for the 68000, and behind it one for the computer that SpriNTtoMac runs on: ../docs/NATIVE.md */
+#define PC_(cpu) ((cpu) >= CPU_8086 && (cpu) <= CPU_387)
 int prj_cpu(const char *name);                           /* the number of a target by its name in a project, or -1 */
 void prj_pc_lib(const char *lib, char *pc);             /* the folder of the PC's library, beside the other one */
 /* parts of the library that a program can have or not. Themes: also without "with" if the menu has theme_choose; "without" takes that out */
@@ -52,6 +52,7 @@ int form_parts(const Form *f);          /* PT_..., also if they are the usual on
 int menu_add(Proj *p, const char *text, const char *opens);     /* an entry that opens a form, before Quit; 0: no room or no menu */
 int is_name(const char *s);                             /* fit for a C and assembler name? */
 int has_ext(const char *file, const char *ext);
+extern int prj_native;                                   /* 1: a native version as well, whatever the target. Then prj_generate writes FORMS.C and NATIVE.TXT, the list of its C files, too */
 /* FORMS.S and FORMS.H, and the file of arguments for spcc, all in the project's folder */
 const char *prj_generate(const Proj *p, const char *dir, const char *lib, int debug);
 /* appends an empty routine for an event to a source file, if it is not there */

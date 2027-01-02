@@ -1,4 +1,4 @@
-spcc1 12030
+spcc1 12070
 00_rexxd_s778
 _rexxd_s778:
 	move.l	#S778_1,-(sp)
@@ -28,9 +28,7 @@ _post_s778:
 	clr.w	d0
 	swap	d0
 	move.w	d0,-10(a6)
-	move.l	a2,d0
-	and.l	#65535,d0
-	move.w	d0,-8(a6)
+	move.w	a2,-8(a6)
 	bra	.l4
 .l3:
 	pea	10.w

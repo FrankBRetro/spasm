@@ -612,7 +612,7 @@ long Fsfirst(const char *spec, int attr);|Looks for the first file.|spec=as "C:\
 long Fsnext(void);|Looks for the next file after Fsfirst.|=0, or below 0 if there are no more
 long Fdup(int h);|Makes a second handle for a standard one.|h=0 input, 1 output, 2 AUX, 3 PRN|=the new handle, or below 0
 long Fforce(int std, int h);|Connects a standard handle to a file.|std=0 input, 1 output, 2 AUX, 3 PRN|=0, or below 0
-long Dfree(long *buf, int drive);|Tells how much room a disk has.|buf=gets 4 numbers: free clusters, all of them, bytes in a sector, sectors in a cluster|=0, or below 0
+long Dfree(int32_t *buf, int drive);|Tells how much room a disk has.|buf=gets 4 numbers: free clusters, all of them, bytes in a sector, sectors in a cluster|=0, or below 0
 long Dcreate(const char *path);|Makes a folder.|=0, or below 0
 long Ddelete(const char *path);|Deletes an empty folder.|=0, or below 0
 long Dsetpath(const char *path);|Goes to a folder.|=0, or below 0

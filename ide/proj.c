@@ -6,7 +6,9 @@ const char *const ct_name[CT_KINDS] = { "button", "check", "radio", "label", "ed
 static const char *const across_name[] = { "left", "centre", "right", "stretch" }, *const down_name[] = { "top", "middle", "bottom", "stretch" };
 static const struct { const char *s; int f; } flagn[] = { { "default", CF_DEFAULT }, { "cancel", CF_CANCEL }, { "disabled", CF_DISABLED }, { "hidden", CF_HIDDEN }, { "checked", CF_CHECKED }, { "close", CF_CLOSE }, { "bar", CF_BAR }, { "small", CF_SMALL }, { "secret", CF_SECRET } };
 #define NFLAG 9
-static const char *const cpu_name[CPU_KINDS] = { "68000", "68030", "68030+68882", "68040", "8086", "386", "386+387" }, *const cpu_opt[CPU_KINDS] = { "", " -m68030", " -m68030 -m68882", " -m68040", " -m16", " -m32", " -m32 -m387" };
+static const char *const cpu_name[CPU_KINDS] = { "68000", "68030", "68030+68882", "68040", "8086", "386", "386+387", "native" }, *const cpu_opt[CPU_KINDS] = { "", " -m68030", " -m68030 -m68882", " -m68040", " -m16", " -m32", " -m32 -m387", "" };
+int prj_native;
+#define NATIVE(p) (prj_native || (p)->cpu == CPU_NATIVE)
 static const char *const kind_name[PK_KINDS] = { "form", "document", "documents", "accessory", "gem", "background" }, *const form_name[] = { "window", "dialog", "document", "background" };
 int glass_of(const char *s) { int n = atoi(s); return !strcmp(s, "yes") ? 1 : !strcmp(s, "no") ? 2 : n >= 10 && n < 100 ? n : 0; }
 void glass_say(int g, char *b) { if (g < 10) strcpy(b, g == 1 ? "yes" : g ? "no" : ""); else sprintf(b, "%d", g); }
@@ -220,6 +222,391 @@ static void without_entry(Proj *p, const char *click) {
     }
 }
 static const char *generate(const Proj *p, const char *dir, const char *lib, int debug, int has);
+#ifdef NATIVE_PROGRAMS                          /* only in spform and NATIVE.TTP: SpIDE itself has to fit into an ST with 4 MB beside the compiler */
+/* ---- native programs ---- the same in C: for the computer's own compiler, which has structures of another size. See docs/NATIVE.md */
+typedef struct { int has, widgets, docs, places, about, desk, hintm; long used; } NATIVEPARTS;
+/* code for the 68000 is no use there: NAME.C64, or NAME.C86 if that is there, takes the place of NAME.S */
+static int native_twin(const char *dir, char *name)
+{
+    static const char *const ext[] = { "C64", "C86", "c64", "c86" };
+    char b[300];
+    int i;
+    for (i = 0; i < 4; i++)
+    {
+        FILE *f;
+        strcpy(name + strlen(name) - (i ? 3 : 1), ext[i]);
+        sprintf(b, "%s%s", dir, name);
+        f = fopen(b, "r");
+        if (f)
+        {
+            fclose(f);
+            return 1;
+        }
+    }
+    return 0;
+}
+/* NATIVE.TXT: what the program is, and then its C files, one a line */
+static const char *native_list(const Proj *p, const char *dir)
+{
+    char path[300];
+    FILE *s;
+    int i;
+    sprintf(path, "%sNATIVE.TXT", dir);
+    s = fopen(path, "w");
+    if (!s)
+    {
+        return "NATIVE.TXT can't be written.";
+    }
+    fprintf(s, "%s\n", p->forms || p->kind == PK_GEM ? "gem" : "tos");
+    for (i = 0; i < p->nfile; i++)
+    {
+        static char m[200];
+        char name[70];
+        strcpy(name, p->file[i]);
+        if (has_ext(name, ".BAS"))
+        {
+            fclose(s);
+            sprintf(m, "%.64s: a native program cannot have BASIC in it yet.", name);
+            return m;
+        }
+        if (has_ext(name, ".S") && !native_twin(dir, name))
+        {
+            fclose(s);
+            sprintf(m, "%.64s is for the 68000. A native program needs the same in C, with the ending C64.", p->file[i]);
+            return m;
+        }
+        if (!has_ext(name, ".FRM") && !has_ext(name, ".H") && (has_ext(name, ".C") || has_ext(name, ".C64") || has_ext(name, ".C86")))
+        {
+            fprintf(s, "%s\n", name);
+        }
+    }
+    if (p->forms)
+    {
+        fputs("FORMS.C\n", s);
+    }
+    return closed(s);
+}
+static void c_text(FILE *f, const char *s)
+{
+    int i;
+    fputc('"', f);
+    for (i = 0; s[i]; i++)
+    {
+        int c = s[i] & 255;
+        fprintf(f, c < 32 || c > 126 || c == '"' || c == '\\' || c == '?' ? "\\%03o" : "%c", c);
+    }
+    fputc('"', f);
+}
+static void c_string(FILE *f, const char *name, int n, int k, const char *s)    /* it may be written to */
+{
+    fprintf(f, "static char %s%d_%d[] = ", name, n, k);
+    c_text(f, s);
+    fputs(";\n", f);
+}
+static const char *fn(const char *s)
+{
+    return *s ? s : "0";
+}
+/* a file, after its length */
+static int c_file(FILE *f, const char *name, const char *path)
+{
+    FILE *g = fopen(path, "rb");
+    long n = 0;
+    int c;
+    if (!g)
+    {
+        return 0;
+    }
+    fseek(g, 0, SEEK_END);
+    n = ftell(g);
+    rewind(g);
+    fprintf(f, "static const struct { int32_t n; unsigned char b[%ld]; } %s = { %ld, {", n ? n : 1, name, n);
+    for (n = 0; (c = fgetc(g)) != EOF; n++)
+    {
+        fprintf(f, n % 24 ? "%d," : "\n%d,", c);
+    }
+    fputs(n ? "\n} };\n" : "0 } };\n", f);
+    fclose(g);
+    return 1;
+}
+/* as picture() */
+static void c_picture(FILE *f, const char *dir, const char *t, int len, const char *name)
+{
+    int i, n = 0;
+    char path[400], own[4][80], file[60];
+    for (i = 0; i < 4; i++)
+    {
+        strcpy(own[i], "0");
+    }
+    for (i = 0; i < 3; i++)
+    {
+        int m = 0;
+        const char *q;
+        if (n > len)
+        {
+            n = len;
+        }
+        q = t + n;
+        while (n + m < len && q[m] != '/')
+        {
+            m++;
+        }
+        n += m + 1;
+        if (!m)
+        {
+            continue;
+        }
+        sprintf(path, "%s%.*s", memchr_(q, ':', m) || *q == '\\' ? "" : dir, m, q);
+        sprintf(file, "%s%c", name, 'a' + i);
+        if (c_file(f, file, path))
+        {
+            sprintf(own[i], "&%s", file);
+        }
+        if (!i && with_svg && strrchr(path, '.'))
+        {
+            strcpy(strrchr(path, '.') + 1, "SVG");
+            sprintf(file, "%ss", name);
+            if (c_file(f, file, path) || (strcpy(strrchr(path, '.') + 1, "svg"), c_file(f, file, path)))
+            {
+                sprintf(own[3], "&%s", file);
+            }
+        }
+    }
+    fprintf(f, "static const PICTURE %s = { %s, %s, %s, %s };\n", name, own[0], own[1], own[2], own[3]);
+}
+/* as pictures(): the table, whose lines are kept until the pictures themselves are written */
+static void c_pictures(FILE *f, const char *dir, const Ctl *c, int n, int k)
+{
+    static char list[6000];
+    const char *t = c->text;
+    int j, at = 0;
+    if (c->type == CT_ICON)
+    {
+        t = strchr(t, '\n');
+        t = t ? t + 1 : NULL;
+    }
+    for (j = 0; t && *t; j++)
+    {
+        int l = (int)strcspn(t, "\n"), a = l, skip = 0, half;
+        if (c->type == CT_ICON)
+        {
+            a = (int)strcspn(t, ">\n");
+        }
+        if (c->type == CT_BUTTON)
+        {
+            skip = 1;
+            a = (int)strcspn(t, " \n");
+        }
+        if (c->type == CT_TOOLBAR)
+        {
+            if (*t == '=')
+            {
+                skip = 1;
+                for (a = 1; a < l && t[a] != ':'; a++)
+                {
+                }
+                if (a > 1 && (t[a - 1] == '!' || t[a - 1] == '?'))
+                {
+                    a--;
+                }
+                if (memchr_(t, ' ', a))
+                {
+                    a = (int)strcspn(t, " ");
+                }
+            }
+            else
+            {
+                a = 0;
+            }
+        }
+        for (half = 0; half < (c->type == CT_ICON ? 2 : 1); half++)
+        {
+            const char *q = half ? t + a + 1 : t + skip;
+            int len = half ? a < l ? l - a - 1 : 0 : a - skip;
+            char name[40];
+            if (at > (int)sizeof list - 80)
+            {
+                break;
+            }
+            if (len < 1)
+            {
+                at += sprintf(list + at, "0, ");
+            }
+            else if (*q == '*')
+            {
+                at += sprintf(list + at, "&pic_%.*s, ", len - 1, q + 1);
+            }
+            else
+            {
+                sprintf(name, "i%d_%d_%d", n, k, half * 100 + j);
+                c_picture(f, dir, q, len, name);
+                at += sprintf(list + at, "&%s, ", name);
+            }
+        }
+        t += l;
+        if (*t)
+        {
+            t++;
+        }
+    }
+    fprintf(f, "static const PICTURE *const i%d_%d[] = { %.*s0, 0 };\n", n, k, at, list);
+}
+/* FORMS.C. What can go wrong has gone wrong in generate() already */
+static const char *native_forms(const Proj *p, const char *dir, const NATIVEPARTS *q)
+{
+    static const char *const objects[] = { "image", "icon", "table", "files", "toolbar", "date", "grid" };
+    char path[300], all[300];
+    Form *f = malloc(sizeof *f);
+    FILE *s;
+    int i, k, n = 0;
+    if (!f)
+    {
+        return "Not enough memory.";
+    }
+    sprintf(path, "%sFORMS.C", dir);
+    s = fopen(path, "w");
+    if (!s)
+    {
+        free(f);
+        return "FORMS.C can't be written.";
+    }
+    fputs("/* made by SpIDE from the project's forms, for a native program: changes here are lost */\n#include \"FORMS.H\"\n#include <formlow.h>\n#include <icon.h>\n#include <doc.h>\n\n", s);
+    for (i = 0; i < p->nfile; i++)
+    {
+        if (!has_ext(p->file[i], ".FRM"))
+        {
+            continue;
+        }
+        sprintf(path, "%s%s", dir, p->file[i]);
+        if (frm_load(f, path))
+        {
+            continue;
+        }
+        n++;
+        c_string(s, "title", n, 0, filled(f->title));
+        c_string(s, "files", n, 0, f->files);
+        for (k = 0; k < f->n; k++)
+        {
+            c_string(s, "text", n, k, filled(f->c[k].text));
+            if (has_pictures(&f->c[k]))
+            {
+                c_pictures(s, dir, &f->c[k], n, k);
+            }
+        }
+        if (*f->palette)
+        {
+            sprintf(path, "%s%s", dir, f->palette);
+            sprintf(all, "pal%d", n);
+            c_file(s, all, path);
+        }
+        fprintf(s, "CONTROL ctls_%s[%d] =\n{\n", f->name, f->n ? f->n : 1);
+        for (k = 0; k < f->n; k++)
+        {
+            const Ctl *c = &f->c[k];
+            fprintf(s, "    { .type = %d, .x = %d, .y = %d, .w = %d, .h = %d, .flags = %d, .max = %d, .text = text%d_%d, .click = %s, .change = %s, .draw = %s, .name = \"%s\",\n",
+                c->type, c->x, c->y, c->w, c->h, c->flags, c->max, n, k, fn(c->click), fn(c->change), fn(c->draw), c->name);
+            fprintf(s, "      .form = &frm_%s, .page = %d, .layout = %d, .tag = %ld, .over = %s, .drop = %s, .glass = %d", f->name, c->page, c->layout, c->tag, fn(c->over), fn(c->drop), c->glass);
+            if (has_pictures(c))
+            {
+                fprintf(s, ", .picture = i%d_%d", n, k);
+            }
+            if (q->has & OP_HINTS && *c->hint)
+            {
+                fputs(", .hint = ", s);
+                c_text(s, c->hint);
+            }
+            fputs(" },\n", s);
+        }
+        fprintf(s, "%s};\nFORM frm_%s =\n{\n    .name = \"%s\", .title = title%d_0, .kind = %d, .w = %d, .h = %d, .n = %d, .ctl = ctls_%s,\n", f->n ? "" : "    { 0 }\n", f->name, f->name, n, f->kind, f->w, f->h, f->n, f->name);
+        fprintf(s, "    .open = %s, .close = %s, .key = %s, .done = %s, .block = %d, .draw = %s, .click = %s, .load = %s, .save = %s, .files = files%d_0,\n",
+            fn(f->open), fn(f->close), fn(f->key), fn(f->done), f->block, fn(f->draw), fn(f->click), fn(f->load), fn(f->save), n);
+        fprintf(s, "    .remember = %d, .sizable = %d, .drop = %s, .color = %d, .pattern = %d, .tool = %d, .resize = %s, .move = %s, .front = %s, .iconify = %s, .parts = %d, .glass = %d",
+            f->remember, f->sizable, fn(f->drop), f->color, f->pattern, f->tool, fn(f->resize), fn(f->move), fn(f->front), fn(f->iconify), f->parts, f->glass);
+        if (*f->palette)
+        {
+            fprintf(s, ", .palette = &pal%d", n);
+        }
+        fputs("\n};\n\n", s);
+    }
+    fputs("FORM *app_forms[] = { ", s);
+    for (i = 0; i < p->nfile; i++)
+    {
+        if (has_ext(p->file[i], ".FRM"))
+        {
+            sprintf(path, "%s%s", dir, p->file[i]);
+            frm_load(f, path);
+            fprintf(s, "&frm_%s, ", f->name);
+        }
+    }
+    free(f);
+    fputs("0 };\n", s);
+    for (i = 0; i < p->nmenu; i++)
+    {
+        c_string(s, "entry", 0, i, p->menu[i].text);
+    }
+    fputs("MENUITEM app_menu[] =\n{\n", s);
+    for (i = 0; i < p->nmenu; i++)
+    {
+        const Menu *m = &p->menu[i];
+        fprintf(s, "    { %d, entry0_%d, (HANDLER)%s, 0, %s%s, %d },\n", m->kind, i, fn(m->click), *m->opens ? "&frm_" : "0", m->opens, m->flags);
+    }
+    fprintf(s, "    { %d, 0, 0, 0, 0, 0 }\n};\n", MK_END);
+    fputs("const char app_name[] = ", s);
+    c_text(s, p->name);
+    fputs(", app_version[] = ", s);
+    c_text(s, p->version);
+    fputs(", app_about[] = ", s);
+    sprintf(all, "[0][%s][OK]", *p->about ? p->about : p->name);
+    for (i = 4; i < (int)strlen(all) - 5; i++)
+    {
+        all[i] = all[i] == '\n' ? '|' : all[i] == '[' || all[i] == ']' || all[i] == '|' ? ' ' : all[i];
+    }
+    c_text(s, all);
+    fprintf(s, ";\nFORM *app_about_form = %s;\nconst short app_multitask = %d, app_multidoc = %d;\n", q->about ? "&frm_about" : "0", p->multitask, p->kind == PK_DOCUMENTS);
+    if (*p->init)
+    {
+        fprintf(s, "void (*app_init)(void) = (void (*)(void))%s;\n", p->init);
+    }
+    else
+    {
+        fputs("void (*app_init)(void) = 0;\n", s);
+    }
+    fputs("int _doc_event(int, FORM *, void *), _place_form(FORM *, GRECT *, int), alert_window(int, const char *), _keys_event(int, FORM *, int, int, const GRECT *), _hints_kept(int);\n"
+        "void _widget_draw(CONTROL *, const GRECT *), _widget_click(CONTROL *, int, int);\nlong _theme_event(int, void *, const GRECT *), _glass_event(int, void *);\n"
+        "int _svg_put(const int32_t *, int, int, int, int, int);\n", s);
+    fprintf(s, "int (*doc_hook)(int, FORM *, void *) = %s;\n", q->docs ? "_doc_event" : "0");
+    fprintf(s, "int (*place_hook)(FORM *, GRECT *, int) = %s;\n", q->places ? "_place_form" : "0");
+    fprintf(s, "int (*alert_hook)(int, const char *) = %s;\n", p->multitask ? "alert_window" : "0");
+    fprintf(s, "void (*widget_draw)(CONTROL *, const GRECT *) = %s;\n", q->widgets ? "_widget_draw" : "0");
+    fprintf(s, "void (*widget_click)(CONTROL *, int, int) = %s;\n", q->widgets ? "_widget_click" : "0");
+    fprintf(s, "int (*desk_hook)(int, FORM *, CONTROL *, void *) = %s;\n", q->desk ? "_desk_event" : "0");
+    fprintf(s, "long (*theme_hook)(int, void *, const GRECT *) = %s;\n", q->has & OP_THEMES ? "_theme_event" : "0");
+    fprintf(s, "const struct LOOK_ *const *const looks_list = %s;\n", q->has & OP_LOOKS ? "_looks" : "0");
+    fprintf(s, "long (*glass_hook)(int, void *) = %s;\n", q->has & OP_GLASS ? "_glass_event" : "0");
+    fprintf(s, "int (*svg_hook)(const int32_t *, int, int, int, int, int) = %s;\n", q->has & OP_SVG ? "_svg_put" : "0");
+    fprintf(s, "int (*keys_hook)(int, FORM *, int, int, const GRECT *) = %s;\n", q->has & OP_KEYS ? "_keys_event" : "0");
+    fprintf(s, "int (*_hint_look)(CONTROL *, int, int) = %s;\n", q->has & OP_HINTS || q->used >> CT_TOOLBAR & 1 ? "_hint_over" : "0");
+    fprintf(s, "int (*hint_keep)(int) = %s;\nOBJECT_HOOK object_hook[] = { ", q->hintm ? "_hints_kept" : "0");
+    for (i = 0; i < 7; i++)
+    {
+        if (q->used >> (CT_IMAGE + i) & 1)
+        {
+            fprintf(s, "_%s_object, ", objects[i]);
+        }
+        else
+        {
+            fputs("0, ", s);
+        }
+    }
+    fputs("0 };\nint main(void)\n{\n", s);
+    if (*p->early)
+    {
+        fprintf(s, "    void %s();\n    %s();\n", p->early, p->early);
+    }
+    fputs("    return app_run();\n}\n", s);
+    return closed(s);
+}
+#endif
 /* Code for the 68000 is no use on a PC. NAME.A86, in the PC's assembler, or NAME.C86, in C, takes the place of NAME.S there. 0: there is neither */
 static int pc_twin(const char *dir, char *name)
 {
@@ -270,11 +657,14 @@ static const char *generate(const Proj *p, const char *dir, const char *lib, int
     char path[300], a[40], b[40], c[40], opened[MAXMENU]; FILE *s, *h; Form *f; int ex, i, k, n = 0, widgets = 0, docs = 0, places = 0, about = 0, desk = 0, hintm = 0; long used = 0; const char *e; const char *r; P = p; with_svg = has & OP_SVG; memset(opened, 0, sizeof opened);
     const char *jsr = p->cpu == CPU_8086 ? "call\tfar" : PC_(p->cpu) ? "call" : "jsr", *near_ = PC_(p->cpu) ? "\tsection\tnear\n" : "", *back = PC_(p->cpu) ? "\tsection\tdata\n" : "";      /* variables that are no arrays and no structures: spcc86 wants them there */
     sprintf(path, "%sBUILD.RSP", dir); s = fopen(path, "w"); if (!s) return "BUILD.RSP can't be written.";
-    if (p->forms) fputs("-forms ", s); if (PC_(p->cpu)) { prj_pc_lib(lib, path); fprintf(s, "\"-L%s\" ", path); } fprintf(s, "-quiet \"-L%s\" \"-I%s\"%s%s%s -o \"%sBUILD.S\"\n", lib, *dir ? dir : ".", cpu_opt[p->cpu], debug ? " -g" : "", p->type == PT_ASM && !p->forms ? " -nostart" : p->forms && p->kind == PK_ACCESSORY && !PC_(p->cpu) ? " -acc" : "", dir); { for (i = 0, k = 0; p->name[i] && k < 8; i++) if (isalnum((unsigned char)p->name[i])) a[k++] = (char)toupper((unsigned char)p->name[i]); a[k] = 0; if (k) fprintf(s, "-name %s\n", a); }
+    if (p->forms) fputs("-forms ", s); if (PC_(p->cpu)) { prj_pc_lib(lib, path); fprintf(s, "\"-L%s\" ", path); } fprintf(s, "-quiet \"-L%s\" \"-I%s\"%s%s%s -o \"%sBUILD.S\"\n", lib, *dir ? dir : ".", cpu_opt[p->cpu], debug ? " -g" : NATIVE(p) ? " -w64" : "", p->type == PT_ASM && !p->forms ? " -nostart" : p->forms && p->kind == PK_ACCESSORY && !PC_(p->cpu) ? " -acc" : "", dir); { for (i = 0, k = 0; p->name[i] && k < 8; i++) if (isalnum((unsigned char)p->name[i])) a[k++] = (char)toupper((unsigned char)p->name[i]); a[k] = 0; if (k) fprintf(s, "-name %s\n", a); }
     if (debug) fprintf(s, "\"-dbg=%sBUILD.DBG\"\n", dir);
     for (i = 0; i < p->nfile; i++) if (has_ext(p->file[i], ".C") || has_ext(p->file[i], ".BAS") || has_ext(p->file[i], ".S")) { strcpy(path, p->file[i]); if (PC_(p->cpu) && has_ext(path, ".S") && !pc_twin(dir, path)) continue; fprintf(s, "\"%s%s\"\n", dir, path); }
     if (p->forms) fprintf(s, "\"%sFORMS.S\"\n", dir);
     if ((r = closed(s))) return r; ex = exports(p, dir);
+#ifdef NATIVE_PROGRAMS
+    if (NATIVE(p) && (e = native_list(p, dir)) != NULL) return e;
+#endif
     if (!p->forms) return NULL;
     f = malloc(sizeof *f); if (!f) return "Not enough memory.";
     sprintf(path, "%sFORMS.S", dir); s = fopen(path, "w"); sprintf(path, "%sFORMS.H", dir); h = fopen(path, "w"); if (!s || !h) { free(f); return "FORMS.S or FORMS.H can't be written."; }
@@ -285,7 +675,7 @@ static const char *generate(const Proj *p, const char *dir, const char *lib, int
         sprintf(path, "%s%s", dir, p->file[i]); e = frm_load(f, path); if (e) { static char m[200]; sprintf(m, "%s: %s", p->file[i], e); fclose(s); fclose(h); free(f); return m; }
         n++; for (k = 0; k < p->nmenu; k++) if (!strcmp(p->menu[k].opens, f->name)) opened[k] = 1; fprintf(h, "extern FORM frm_%s;\n", f->name); { const char *r_[8]; routine(h, f->drop); routine(h, f->resize); routine(h, f->move); routine(h, f->front); routine(h, f->iconify); if (!strcmp(f->name, "about")) about = 1; r_[0] = f->open; r_[1] = f->close; r_[2] = f->key; r_[3] = f->done; r_[4] = f->draw; r_[5] = f->click; r_[6] = f->load; r_[7] = f->save; for (k = 0; k < 8; k++) routine(h, r_[k]); for (k = 0; k < f->n; k++) { routine(h, f->c[k].click); routine(h, f->c[k].change); routine(h, f->c[k].draw); routine(h, f->c[k].over); routine(h, f->c[k].drop); } }
         fprintf(s, "\teven\n_frm_%s:\n\tdc.l\t.n,.t\n\tdc.w\t%d,%d,%d,%d\n\tdc.l\t%s,%s", f->name, f->kind, f->w, f->h, f->n, f->n ? ".c" : "0", lab(f->open, a)); fprintf(s, ",%s,%s", lab(f->close, a), lab(f->key, b)); fprintf(s, ",%s\n\tdc.w\t%d\n\tdcb.w\t10,0\n\tdcb.l\t5,0\n", lab(f->done, a), f->block); fprintf(s, "\tdc.l\t%s,%s", lab(f->draw, a), lab(f->click, b)); fprintf(s, ",%s,%s,.f\n\tdcb.l\t5,0\n\tdc.w\t%d,%d,0,0,0\n", lab(f->load, a), lab(f->save, b), f->remember, f->sizable); fprintf(s, "\tdc.l\t%s\n\tdc.w\t%d,%d\n\tdc.l\t%s\n\tdc.w\t0,0,%d\n", lab(f->drop, a), f->color, f->pattern, *f->palette ? ".pal" : "0", f->tool); fprintf(s, "\tdc.l\t%s,%s", lab(f->resize, a), lab(f->move, b)); fprintf(s, ",%s,%s\n\tdc.w\t0,0,%d\n\tdcb.w\t6,0\n\tdc.w\t%d,0\n.c:\n", lab(f->front, a), lab(f->iconify, b), f->parts, f->glass); desk |= f->kind == FM_DESKTOP; places |= f->remember; if (f->kind == FM_DOCUMENT && !docs) { docs = 1; fputs("#include <doc.h>\n", h); }
-        for (k = 0; k < f->n; k++) { Ctl *q = &f->c[k]; char pic[10]; if (has_pictures(q)) sprintf(pic, ".i%d", k); else strcpy(pic, "0"); fprintf(s, "\tdc.w\t%d,%d,%d,%d,%d,%d,%d\n\tdc.l\t.t%d,%s,%s,%s,.n%d,0,_frm_%s\n\tdc.w\t0,0,%d\n\tdcb.l\t4,0\n\tdc.w\t%d\n\tdc.l\t%ld,%s,0,0,", q->type, q->x, q->y, q->w, q->h, q->flags, q->max, k, lab(q->click, a), lab(q->change, b), lab(q->draw, c), k, f->name, q->page, q->layout, q->tag, pic); fprintf(s, "%s,%s", lab(q->over, a), lab(q->drop, b)); if (has & OP_HINTS && *q->hint) fprintf(s, ",.h%d", k); else fputs(",0", s); fprintf(s, "\n\tdc.w\t%d\n", q->glass); used |= 1L << q->type; if (q->type == CT_BUTTON && has_pictures(q)) used |= 1L << CT_IMAGE; if ((q->type >= CT_COMBO && q->type < CT_IMAGE) || q->type == CT_TOOLBAR) widgets = 1; fprintf(h, "extern CONTROL %s_%s;\n", f->name, q->name); }
+        for (k = 0; k < f->n; k++) { Ctl *q = &f->c[k]; char pic[10]; if (has_pictures(q)) sprintf(pic, ".i%d", k); else strcpy(pic, "0"); fprintf(s, "\tdc.w\t%d,%d,%d,%d,%d,%d,%d\n\tdc.l\t.t%d,%s,%s,%s,.n%d,0,_frm_%s\n\tdc.w\t0,0,%d\n\tdcb.l\t4,0\n\tdc.w\t%d\n\tdc.l\t%ld,%s,0,0,", q->type, q->x, q->y, q->w, q->h, q->flags, q->max, k, lab(q->click, a), lab(q->change, b), lab(q->draw, c), k, f->name, q->page, q->layout, q->tag, pic); fprintf(s, "%s,%s", lab(q->over, a), lab(q->drop, b)); if (has & OP_HINTS && *q->hint) fprintf(s, ",.h%d", k); else fputs(",0", s); fprintf(s, "\n\tdc.w\t%d\n", q->glass); used |= 1L << q->type; if (q->type == CT_BUTTON && has_pictures(q)) used |= 1L << CT_IMAGE; if ((q->type >= CT_COMBO && q->type < CT_IMAGE) || q->type == CT_TOOLBAR) widgets = 1; fprintf(h, "extern CONTROL %s_%s;\n", f->name, q->name); if (NATIVE(p)) fprintf(h, "#ifdef __SPRINT64__\n%s%s%s#define %s_%s ctls_%s[%d]\n#endif\n", k ? "" : "extern CONTROL ctls_", k ? "" : f->name, k ? "" : "[];\n", f->name, q->name, f->name, k); }
         bytes(s, ".n", f->name); bytes(s, ".t", filled(f->title)); bytes(s, ".f", f->files);
         for (k = 0; k < f->n; k++) { sprintf(a, ".n%d", k); bytes(s, a, f->c[k].name); sprintf(a, ".t%d", k); bytes(s, a, filled(f->c[k].text)); if (has & OP_HINTS && *f->c[k].hint) { sprintf(a, ".h%d", k); bytes(s, a, f->c[k].hint); } }
         for (k = 0; k < f->n; k++) if (has_pictures(&f->c[k])) { e = pictures(s, dir, &f->c[k], k); if (e) { static char m[260]; sprintf(m, "%s: %s", p->file[i], e); fclose(s); fclose(h); free(f); return m; } }
@@ -296,13 +686,17 @@ static const char *generate(const Proj *p, const char *dir, const char *lib, int
     for (i = 0; i < p->nmenu; i++) hintm |= !strcmp(p->menu[i].click, "hints_menu"); if (has & (OP_THEMES | OP_KEYS)) widgets = 1;       /* their windows have combo boxes */
     fprintf(s, "\tdc.l\t0\n%s", near_); fprintf(s, "_app_init:\tdc.l\t%s\n_app_multitask:\tdc.w\t%d\n_app_multidoc:\tdc.w\t%d\n_doc_hook:\tdc.l\t%s\n_place_hook:\tdc.l\t%s\n_alert_hook:\tdc.l\t%s\n_widget_draw:\tdc.l\t%s\n_widget_click:\tdc.l\t%s\n_desk_hook:\tdc.l\t%s\n_theme_hook:\tdc.l\t%s\n_looks_list:\tdc.l\t%s\n_glass_hook:\tdc.l\t%s\n_svg_hook:\tdc.l\t%s\n_keys_hook:\tdc.l\t%s\n__hint_look:\tdc.l\t%s\n_hint_keep:\tdc.l\t%s\n", lab(p->init, a), p->multitask, p->kind == PK_DOCUMENTS, docs ? "__doc_event" : "0", places ? "__place_form" : "0", p->multitask ? "_alert_window" : "0", widgets ? "__widget_draw" : "0", widgets ? "__widget_click" : "0", desk ? "__desk_event" : "0", has & OP_THEMES ? "__theme_event" : "0", has & OP_LOOKS ? "__looks" : "0", has & OP_GLASS ? "__glass_event" : "0", has & OP_SVG ? "__svg_put" : "0", has & OP_KEYS ? "__keys_event" : "0", has & OP_HINTS || used >> CT_TOOLBAR & 1 ? "__hint_over" : "0", hintm ? "__hints_kept" : "0");
     { static const char *const n_[] = { "image", "icon", "table", "files", "toolbar", "date", "grid" }; fprintf(s, "%s_object_hook:\n", back); for (i = 0; i < 7; i++) if (used >> (CT_IMAGE + i) & 1) fprintf(s, "\tdc.l\t__%s_object\n", n_[i]); else fputs("\tdc.l\t0\n", s); fputs("_app_menu:\n", s); if (used >> CT_ICON & 1 || desk) fputs("#include <icon.h>\n#include <drag.h>\n", h); if (used >> CT_TABLE & 1) fputs("#include <table.h>\n", h); if (used >> CT_FILES & 1) fputs("#include <folder.h>\n#include <drag.h>\n", h); if (used >> CT_TOOLBAR & 1) fputs("#include <toolbar.h>\n", h); if (used >> CT_DATE & 1) fputs("#include <date.h>\n", h); if (used >> CT_GRID & 1) fputs("#include <grid.h>\n", h); if (has & OP_THEMES) fputs("#include <theme.h>\n", h); if (has & OP_HINTS) fputs("#include <hint.h>\n", h); }
-    for (i = 0; i < p->nmenu; i++) { const Menu *m = &p->menu[i]; { const char *t = symbol(m); for (k = 0; k < i && strcmp(symbol(&p->menu[k]), t); k++) ; if (*t && k == i) { fprintf(s, "_menu_%s:\n", t); fprintf(h, "extern MENUITEM menu_%s;\n", t); } } if (*m->opens) sprintf(b, "_frm_%s", m->opens); else strcpy(b, "0"); fprintf(s, "\tdc.w\t%d\n\tdc.l\tMT%d,%s\n\tdc.w\t0\n\tdc.l\t%s\n\tdc.w\t%d\n", m->kind, i, lab(m->click, a), b, m->flags); }
+    for (i = 0; i < p->nmenu; i++) { const Menu *m = &p->menu[i]; { const char *t = symbol(m); for (k = 0; k < i && strcmp(symbol(&p->menu[k]), t); k++) ; if (*t && k == i) { fprintf(s, "_menu_%s:\n", t); fprintf(h, "extern MENUITEM menu_%s;\n", t); if (NATIVE(p)) fprintf(h, "#ifdef __SPRINT64__\n#define menu_%s app_menu[%d]\n#endif\n", t, i); } } if (*m->opens) sprintf(b, "_frm_%s", m->opens); else strcpy(b, "0"); fprintf(s, "\tdc.w\t%d\n\tdc.l\tMT%d,%s\n\tdc.w\t0\n\tdc.l\t%s\n\tdc.w\t%d\n", m->kind, i, lab(m->click, a), b, m->flags); }
     fprintf(s, "\tdc.w\t3\n\tdc.l\t0,0\n\tdc.w\t0\n\tdc.l\t0\n\tdc.w\t0\n%s_app_about_form:\tdc.l\t%s\n%s", near_, about ? "_frm_about" : "0", back); fprintf(h, "#define APP_VERSION \"%s\"\n", p->version);
     for (i = 0; i < p->nmenu; i++) routine(h, p->menu[i].click); routine(h, p->init); fclose(h); free(f); sprintf(path, "%sFORMS.H", dir); h = fopen(path, "a"); if (!h) { fclose(s); return "FORMS.H can't be written."; } fputs("#endif\n", h);
     for (i = 0; i < p->nmenu; i++) { sprintf(a, "MT%d", i); bytes(s, a, p->menu[i].text); }
     { char ab[260]; bytes(s, "_app_name", p->name); bytes(s, "_app_version", p->version); if (*p->about) { char t[170]; int j; strcpy(t, p->about); for (j = 0; t[j]; j++) if (t[j] == '\n') t[j] = '|'; else if (t[j] == '[' || t[j] == ']' || t[j] == '|') t[j] = ' '; sprintf(ab, "[0][%s][OK]", t); } else sprintf(ab, "[0][%s][OK]", p->name); bytes(s, "_app_about", ab); }
     for (i = 0; i < p->nmenu; i++) if (*p->menu[i].opens && !opened[i]) { static char m[90]; sprintf(m, "The menu opens the form %s, which the project does not have.", p->menu[i].opens); fclose(s); fclose(h); return m; }
-    e = closed(s); r = closed(h); return e ? e : r ? r : n ? NULL : "The project has no form yet.";
+    e = closed(s); r = closed(h);
+#ifdef NATIVE_PROGRAMS
+    if (!e && !r && n && NATIVE(p)) { NATIVEPARTS q; q.has = has; q.used = used; q.widgets = widgets; q.docs = docs; q.places = places; q.about = about; q.desk = desk; q.hintm = hintm; e = native_forms(p, dir, &q); }
+#endif
+    return e ? e : r ? r : n ? NULL : "The project has no form yet.";
 }
 
 /* ---- handlers in source files ---- */

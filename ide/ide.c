@@ -6,7 +6,7 @@
 #define MAXBP 40
 Win *wins; Proj prj; int have_prj, prj_dirty; char prj_path[130], prj_dir[130], tool_dir[130]; GRECT desk;
 static struct { char path[130]; long line; } bps[MAXBP]; static int nbps;
-static int nwin, mint, multi; static int stage, debugging, after, pid, sav1, sav2, logh; static char find_what[42]; int describe = 1;      /* stage: 0 idle, 1 compiling, 2 assembling */
+static int nwin, mint, multi; static int stage, debugging, after, pid, sav1, sav2, logh; static char find_what[42]; int describe = 1;      /* stage: 0 idle, 1 compiling, 2 assembling, 3 the native version */
 
 /* ---- small things ---- */
 const char *leaf(const char *p) { const char *q = p; for (; *p; p++) if (*p == '\\' || *p == '/' || *p == ':') q = p + 1; return q; }
@@ -252,7 +252,7 @@ void prj_props(void) {
 static const char *tool_of(int stage)
 {
     static const char *const t[2][2] = { { "SPCC" TOOLS, "SPASM" TOOLS }, { "SPCC86" TOOLS, "SPASM86" TOOLS } };
-    return t[PC_(prj.cpu)][stage == 2];
+    return stage == 3 ? "NATIVE" TOOLS : t[PC_(prj.cpu)][stage == 2];
 }
 static char prg[140]; static void run(int dbg); static void start_tool(void);
 static void show_log(void) { char p[140], l[200]; FILE *f; path_of(p, "BUILD.LOG"); f = fopen(p, "r"); if (!f) return; while (fgets(l, sizeof l, f)) { l[strcspn(l, "\r\n")] = 0; if (*l) output(l); } fclose(f); Fdelete(p); }
@@ -310,13 +310,29 @@ static void pc_install(void)
 #endif
 }
 static void finish(int ok) { if (ok) pc_install(); stage = 0; hook_ms = 0; graf_mouse(ARROW, NULL); menus(); output(ok ? "Done." : "Stopped. Double-click a line above to see the place."); rexx_built(ok); if (ok && after) { int d = after == 2; after = 0; run(d); } else after = 0; }
+/* for NATIVE.TTP, which is a native program itself: SpIDE's folder, the project's, the program that gets the native version, too, and the project */
+static int native_arguments(void)
+{
+    char p[140];
+    FILE *f;
+    path_of(p, "NATIVE.RSP");
+    f = fopen(p, "w");
+    if (!f)
+    {
+        return 0;
+    }
+    fprintf(f, "%s\n%s\n%s\n%s\n", tool_dir, prj_dir, prg, prj_path);
+    fclose(f);
+    return 1;
+}
 static void next_stage(long r) {                /* the tool of this stage has ended */
-    show_log(); if (r) { if (r < 0) output(r == -33 ? PC_(prj.cpu) ? "SPCC86" TOOLS " or SPASM86" TOOLS " is missing. They belong in SPIDE's folder." : "SPCC" TOOLS " or SPASM" TOOLS " is missing. They belong in SPIDE's folder." : r == -39 ? "There is not enough memory for the tool." : "The tool could not be run."); finish(0); return; }
+    show_log(); if (r) { if (r < 0) output(r == -33 ? stage == 3 ? "NATIVE" TOOLS " is missing. It belongs in SPIDE's folder: docs/NATIVE.md says how it is made. The program for the Atari is ready." : PC_(prj.cpu) ? "SPCC86" TOOLS " or SPASM86" TOOLS " is missing. They belong in SPIDE's folder." : "SPCC" TOOLS " or SPASM" TOOLS " is missing. They belong in SPIDE's folder." : r == -39 ? "There is not enough memory for the tool." : "The tool could not be run."); finish(0); return; }
     if (stage == 1) { stage = 2; start_tool(); return; }
+    if (stage == 2 && prj.cpu == CPU_NATIVE && !debugging && native_arguments()) { stage = 3; start_tool(); return; }
     if (debugging) { char p[140]; FILE *f; int i; path_of(p, "BUILD.DBG"); f = fopen(p, "a"); if (f) { for (i = 0; i < nbps; i++) fprintf(f, "B %ld %s\n", bps[i].line, leaf(bps[i].path)); fclose(f); } }
     finish(1);
 }
-static void start_tool(void) { long r; output(stage == 1 ? "Compiling..." : "Assembling..."); r = launch(tool_of(stage), stage == 1 ? "BUILD.RSP" : "ASM.RSP"); if (mint && r > 0) { pid = r; hook_ms = 100; } else { graf_mouse(ARROW, NULL); next_stage(r); } }
+static void start_tool(void) { long r; output(stage == 1 ? "Compiling..." : stage == 2 ? "Assembling..." : "The native version..."); r = launch(tool_of(stage), stage == 1 ? "BUILD.RSP" : stage == 2 ? "ASM.RSP" : "NATIVE.RSP"); if (mint && r > 0) { pid = r; hook_ms = 100; } else { graf_mouse(ARROW, NULL); next_stage(r); } }
 static void timer(void) { long r; if (!stage) return; r = Pwaitpid(pid, 1, NULL); if (!r) return; hook_ms = 0; next_stage(r < 0 ? r : (r & 0xffff) != 0); }       /* old MiNTs have the exit code in the low byte, others in the next */
 static int build(int dbg) {
     const char *e; char p[140]; FILE *f; static char lib[140]; if (!have_prj || stage || !save_everything()) return 0;

@@ -7,18 +7,19 @@
 #include <string.h>
 #include <ctype.h>
 #include <stdio.h>
+#include <addr.h>
 enum { HELLO = 0x5258, REGISTER, REGISTERED, UNREGISTER, LOOKUP, PORT, COMMAND, REPLY, FREE };
-typedef struct { long magic; short version, flags, client, pad; long rc; char *result; long reslen, cmdlen; char cmd[2]; } Msg;
+typedef struct { int32_t magic; short version, flags, client, pad; int32_t rc; uint32_t result /* an address */; int32_t reslen, cmdlen; char cmd[2]; } Msg;
 static char base[10], name[12], why[100]; static STREX_HANDLER own; static Msg *now, *held; static char *answer; static char *given[16]; static void (*todo)(char *arg); static char *todo_arg;
 
 static int rexxd(void) { return appl_find("REXXD   "); }
-static void post(int to, int type, const void *p, const char *s) { short m[8]; memset(m, 0, sizeof m); m[0] = type; m[1] = aes_info(2); if (p) { m[3] = (unsigned long)p >> 16; m[4] = (unsigned long)p & 0xffff; } else strncpy((char *)&m[3], s, 10); appl_write(to, 16, m); }
+static void post(int to, int type, const void *p, const char *s) { short m[8]; memset(m, 0, sizeof m); m[0] = type; m[1] = aes_info(2); if (p) { m[3] = ADDR_HIGH(p); m[4] = ADDR_LOW(p); } else _words_of(m + 3, s, 10); appl_write(to, 16, m); }
 static void enrol(void) { int r = rexxd(); name[0] = 0; if (r >= 0) post(r, REGISTER, NULL, base); }
-static char *global(const char *s) { long n = strlen(s) + 1; char *p = Mxalloc(n, 0x23); if ((long)p == -32) p = Malloc(n); if ((long)p <= 0) return NULL; return strcpy(p, s); }
+static char *global(const char *s) { long n = strlen(s) + 1; char *p = Mxalloc(n, 0x23); if ((intptr_t)p == -32) p = Malloc(n); if ((intptr_t)p <= 0) return NULL; return strcpy(p, s); }
 static void reply(Msg *m, long rc, const char *s) {
-    int i; m->rc = rc; m->result = NULL; m->reslen = 0;
-    if (!rc && s && m->flags & 1) { for (i = 0; i < 16 && given[i]; i++) ; if (i < 16 && (given[i] = global(s)) != NULL) { m->result = given[i]; m->reslen = strlen(s); } }
-    post(m->client, REPLY, m, NULL);
+    int i; SET_L(m->rc, rc); m->result = 0; m->reslen = 0;
+    if (!rc && s && GET_W(m->flags) & 1) { for (i = 0; i < 16 && given[i]; i++) ; if (i < 16 && (given[i] = global(s)) != NULL) { SET_L(m->result, ADDR_OF(given[i])); SET_L(m->reslen, strlen(s)); } }
+    post(GET_W(m->client), REPLY, m, NULL);
 }
 const char *strex_name(void) { return name; }
 void strex_result(const char *s) { free(answer); answer = strdup(s); }
@@ -97,18 +98,18 @@ static long common(char *c, char *a) {
 
 /* ---- messages ---- */
 static void command(Msg *m) {
-    char *b, *a, *p; long rc; if (m->magic != 0x5258534D || m->version < 1) return; b = malloc(m->cmdlen + 1); if (!b) { reply(m, STREX_FAILED, NULL); return; }
-    memcpy(b, m->cmd, m->cmdlen); b[m->cmdlen] = 0; for (p = b; *p && *p != ' '; p++) *p = toupper(*p); a = p; if (*a) *a++ = 0; if (strcmp(b, "TYPE")) while (*a == ' ') a++;
+    char *b, *a, *p; long rc; if (GET_L(m->magic) != 0x5258534D || GET_W(m->version) < 1) return; b = malloc(GET_L(m->cmdlen) + 1); if (!b) { reply(m, STREX_FAILED, NULL); return; }
+    memcpy(b, m->cmd, GET_L(m->cmdlen)); b[GET_L(m->cmdlen)] = 0; for (p = b; *p && *p != ' '; p++) *p = toupper(*p); a = p; if (*a) *a++ = 0; if (strcmp(b, "TYPE")) while (*a == ' ') a++;
     now = m; rc = own ? own(b, a) : STREX_UNKNOWN; if (rc == STREX_UNKNOWN) rc = common(b, a); if (rc == STREX_UNKNOWN) strex_fail("The command is not known."); now = NULL; free(b);
     if (rc != STREX_HELD) reply(m, rc, answer); free(answer); answer = NULL;
     if (todo) { void (*f)(char *) = todo; char *t = todo_arg; todo = NULL; todo_arg = NULL; f(t ? t : ""); free(t); }
 }
 static int (*before)(short *m); static void (*after)(void);             /* the program's own hooks */
 static int message(short *m) {
-    char *p = (char *)((unsigned long)(unsigned short)m[3] << 16 | (unsigned short)m[4]); int i;
+    char *p = PTR_IN(m[3], m[4]); int i;
     switch (m[0]) {
     case HELLO: enrol(); return 1;
-    case REGISTERED: if (m[3] > 0 && m[3] < 100 && !strncmp((char *)&m[4], base, 8)) sprintf(name, "%s.%d", base, m[3]); return 1;
+    case REGISTERED: if (m[3] > 0 && m[3] < 100 && !_words_differ(m + 4, base, 8)) sprintf(name, "%s.%d", base, m[3]); return 1;
     case COMMAND: command((Msg *)p); return 1;
     case FREE: for (i = 0; i < 16; i++) if (given[i] == p) { Mfree(p); given[i] = NULL; break; } return 1;
     case REPLY: case PORT: return 1;

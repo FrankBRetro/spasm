@@ -2,6 +2,7 @@
 #include <formlow.h>
 #include <strex.h>
 #include <share.h>
+#include <addr.h>
 #include <tos.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,11 +10,11 @@
 enum { LOOKUP = 0x525c, PORT, COMMAND, REPLY, FREE };
 typedef struct
 {
-    long magic;
+    int32_t magic;
     short version, flags, client, pad;
-    long rc;
-    char *result;
-    long reslen, cmdlen;
+    int32_t rc;
+    uint32_t result;                            /* an address */
+    int32_t reslen, cmdlen;
     char cmd[2];
 } MSG;
 
@@ -59,7 +60,7 @@ static int who(const char *port)
     memset(m, 0, sizeof m);
     m[0] = LOOKUP;
     m[1] = aes_info(2);
-    strncpy((char *)&m[3], port, 10);
+    _words_of(m + 3, port, 10);
     appl_write(rexxd, 16, m);
     return wait_for(PORT, m, 20) ? m[3] : -1;
 }
@@ -69,43 +70,43 @@ static int ask(int to, const char *command, char **result)
     long n = strlen(command), rc;
     MSG *q = Mxalloc(sizeof *q + n, 0x23);      /* the other program can read and write it */
     short m[8];
-    if ((long)q == -32)
+    if ((intptr_t)q == -32)
     {
         q = Malloc(sizeof *q + n);
     }
-    if ((long)q <= 0)
+    if ((intptr_t)q <= 0)
     {
         return -1;
     }
     memset(q, 0, sizeof *q);
-    q->magic = 0x5258534DL;
-    q->version = 1;
-    q->flags = 1;
-    q->client = aes_info(2);
-    q->cmdlen = n;
+    SET_L(q->magic, 0x5258534D);
+    SET_W(q->version, 1);
+    SET_W(q->flags, 1);
+    SET_W(q->client, aes_info(2));
+    SET_L(q->cmdlen, n);
     strcpy(q->cmd, command);
     memset(m, 0, sizeof m);
     m[0] = COMMAND;
-    m[1] = q->client;
-    m[3] = (unsigned long)q >> 16;
-    m[4] = (unsigned long)q;
+    m[1] = aes_info(2);
+    m[3] = ADDR_HIGH(q);
+    m[4] = ADDR_LOW(q);
     if (!appl_write(to, 16, m) || !wait_for(REPLY, m, 100))
     {
         return -1;                              /* the memory stays: perhaps it still answers */
     }
-    rc = q->rc;
+    rc = GET_L(q->rc);
     if (q->result)
     {
-        if (result && (*result = malloc(q->reslen + 1)) != NULL)
+        if (result && (*result = malloc(GET_L(q->reslen) + 1)) != NULL)
         {
-            memcpy(*result, q->result, q->reslen);
-            (*result)[q->reslen] = 0;
+            memcpy(*result, PTR_AT(GET_L(q->result)), GET_L(q->reslen));
+            (*result)[GET_L(q->reslen)] = 0;
         }
         memset(m, 0, sizeof m);
         m[0] = FREE;
-        m[1] = q->client;
-        m[3] = (unsigned long)q->result >> 16;
-        m[4] = (unsigned long)q->result;
+        m[1] = aes_info(2);
+        m[3] = (short)(GET_L(q->result) >> 16);
+        m[4] = (short)GET_L(q->result);
         appl_write(to, 16, m);
     }
     Mfree(q);

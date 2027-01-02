@@ -1,4 +1,5 @@
 /* see share.h. Copyright (c) 2026 Francis C Bullen. MIT licence. */
+#include <addr.h>
 #include <formlow.h>
 #include <share.h>
 #include <drag.h>
@@ -202,7 +203,7 @@ static void receive(short *m)
             break;
         }
         head[len] = 0;
-        size = *(long *)(head + 4);
+        size = GET_L(*(int32_t *)(head + 4));
         head[4] = 0;
         for (p = like; *p && memcmp(p, head, 4); p += 4)
         {
@@ -320,9 +321,9 @@ static int send(int win, int x, int y, int keys, const char *text)
         }
         *q++ = 0;
         memset(b, 0, 24);
-        *(short *)b = 16;                       /* the head: its length, the kind, how much, a name, a file name */
+        b[1] = 16;                              /* the head: its length, the kind, how much, a name, a file name */
         memcpy(b + 2, "ARGS", 4);
-        *(long *)(b + 6) = q - (b + 24);
+        SET_L(*(int32_t *)(b + 6), q - (b + 24));
         strcpy(b + 10, "Files");
         if (Fwrite(h, 18, b) == 18 && pipe_wait(h, 1) && Fread(h, 1, &c) == 1 && !c)
         {
@@ -416,7 +417,7 @@ int share_open(const char *program, const char *file)
         if (!given)
         {
             given = (char *)Mxalloc(8 * 160, 0x20);
-            if ((long)given <= 0)
+            if ((intptr_t)given <= 0)
             {
                 given = malloc(8 * 160);
             }
@@ -428,7 +429,12 @@ int share_open(const char *program, const char *file)
             memset(m, 0, sizeof m);
             m[0] = VA_START;
             m[1] = aes_info(2);
+#ifdef __SPRINT64__
+            m[3] = ADDR_HIGH(g);
+            m[4] = ADDR_LOW(g);
+#else
             *(char **)(m + 3) = g;
+#endif
             return appl_write(id, 16, m) != 0;
         }
     }

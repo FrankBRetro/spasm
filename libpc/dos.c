@@ -46,7 +46,7 @@ long Sversion(void)
 {
     return 0;
 }
-long Dfree(long *b, int drive)
+long Dfree(int32_t *b, int drive)
 {
     _dos_call(0x3600, 0, 0, drive, 0);
     if ((_dos_r.ax & 0xffff) == 0xffff)

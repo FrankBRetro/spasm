@@ -1,9 +1,10 @@
 /* What the library for PCs uses below DOS and GEM. Copyright (c) 2027 Francis C Bullen. MIT licence, see LICENSE. */
 #ifndef DOSPC_H
 #define DOSPC_H
+#include <stdint.h>
 typedef struct                                  /* registers for an interrupt in real mode, as DPMI has them */
 {
-    unsigned long di, si, bp, zero, bx, dx, cx, ax;
+    uint32_t di, si, bp, zero, bx, dx, cx, ax;
     unsigned short flags, es, ds, fs, gs, ip, cs, sp, ss, pad;
 } DOSREGS;
 void _dos_int(int number, DOSREGS *r);

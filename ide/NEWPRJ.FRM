@@ -15,7 +15,7 @@ radio basic 136 224 72 16 "BASIC"
 radio c 32 248 176 16 "C" checked
 radio mixed 32 272 176 16 "Mixed: all of them"
 box cpu 232 56 192 112 "Runs on"
-combo target 248 80 160 16 "Every Atari\n68030\n68030 + 68882\n68040\nPC GEM, 8086\nPC GEM, 386\nPC GEM, 386+387"
+combo target 248 80 160 16 "Every Atari\n68030\n68030 + 68882\n68040\nPC GEM, 8086\nPC GEM, 386\nPC GEM, 386+387\nNative, on SpriNTtoMac"
 label l5 248 112 168 16 "A PC: GEM, or DOS"
 label l6 248 128 168 16 "for text programs."
 box opt 232 208 192 88 "Multitasking"

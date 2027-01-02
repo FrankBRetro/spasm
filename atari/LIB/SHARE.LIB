@@ -1,4 +1,4 @@
-spcc1 10894
+spcc1 11033
 00_clip_folder_s1093
 _clip_folder_s1093:
 	link	a6,#-8
@@ -921,7 +921,7 @@ _send_s1093:
 	clr.l	-(sp)
 	move.l	a4,-(sp)
 	jsr	_memset
-	move.w	#16,(a4)
+	move.b	#16,1(a4)
 	pea	4.w
 	move.l	#S1093_6,-(sp)
 	pea	2(a4)

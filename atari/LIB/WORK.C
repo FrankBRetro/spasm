@@ -5,7 +5,9 @@
 #include <tos.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
 
+#define NUMBER(w) ((uint32_t)(uintptr_t)(w))    /* only to find it again in our own list */
 
 enum { CREW = 15 };                             /* as many threads at most help the one that calls work_all */
 enum { MESSAGE = 0x7057, SHOW = 1, READY = 2, CALL = 3, STACK = 16384, PATIENCE = 5000, BETWEEN = 20 };       /* thousandths of a second; ticks of 5 ms */
@@ -46,8 +48,8 @@ static void say(WORK *w, int what)
     m[0] = MESSAGE;
     m[1] = me;
     m[2] = 0;
-    m[3] = (short)((long)w >> 16);
-    m[4] = (short)(long)w;
+    m[3] = (short)(NUMBER(w) >> 16);
+    m[4] = (short)NUMBER(w);
     m[5] = (short)what;
     m[6] = m[7] = 0;
     thr_message(me, m);
@@ -117,11 +119,12 @@ static void finish(WORK *w, long ms)
 
 static int message(short *m)
 {
-    WORK *w, *who;
+    WORK *w;
+    uint32_t who;
     if (m[0] == MESSAGE && m[1] == me)
     {
-        who = (WORK *)((long)m[3] << 16 | (unsigned short)m[4]);
-        for (w = all; w && w != who; w = w->next)
+        who = (uint32_t)(unsigned short)m[3] << 16 | (unsigned short)m[4];
+        for (w = all; w && NUMBER(w) != who; w = w->next)
         {
             ;
         }

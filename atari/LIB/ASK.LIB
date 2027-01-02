@@ -1,4 +1,4 @@
-spcc1 3807
+spcc1 3944
 00_wait_for_s735
 _wait_for_s735:
 	link	a6,#-6
@@ -175,7 +175,9 @@ _ask_s735:
 	pea	-28(a6)
 	jsr	_memset
 	move.w	#21086,-28(a6)
-	move.w	8(a2),-26(a6)
+	pea	2.w
+	jsr	_aes_info
+	move.w	d0,-26(a6)
 	move.l	a2,d0
 	clr.w	d0
 	swap	d0
@@ -186,7 +188,7 @@ _ask_s735:
 	move.l	8(a6),-(sp)
 	jsr	_appl_write
 	tst.l	d0
-	add.l	#48,sp
+	add.l	#52,sp
 	beq	.l21
 	pea	100.w
 	pea	-28(a6)
@@ -227,7 +229,9 @@ _ask_s735:
 	pea	-28(a6)
 	jsr	_memset
 	move.w	#21088,-28(a6)
-	move.w	8(a2),-26(a6)
+	pea	2.w
+	jsr	_aes_info
+	move.w	d0,-26(a6)
 	move.l	16(a2),d0
 	clr.w	d0
 	swap	d0
@@ -237,7 +241,7 @@ _ask_s735:
 	pea	16.w
 	move.l	8(a6),-(sp)
 	jsr	_appl_write
-	add.l	#24,sp
+	add.l	#28,sp
 .l22:
 	move.l	a2,-(sp)
 	jsr	_Mfree

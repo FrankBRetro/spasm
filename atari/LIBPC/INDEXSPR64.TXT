@@ -1,0 +1,63 @@
+startspr64.s: __exit __isacc __lib_lock __debugged __stack_low __basepage
+str64.s: _strlen _strcpy _strcmp _strncmp _strchr _memcmp _memmove _memcpy _memset
+setjmp64.s: _setjmp _longjmp
+trapspr64.s: __spr_low __spr_page _Pterm0 _Cconin _Cconout _Crawio _Crawcin _Cnecin _Cconws _Cconis _Dsetdrv _Dgetdrv _Fsetdta _Tgetdate _Tgettime _Fgetdta _Sversion _Dfree _Dcreate _Ddelete _Dsetpath _Fcreate _Fopen _Fclose _Fread _Fwrite _Fdelete _Fseek _Fattrib _Mxalloc _Dgetpath _Malloc _Mfree _Pexec _Fsfirst _Fsnext _Frename _Bconstat _Bconin _Bconout _Kbshift _Getrez _Random _Vsync _Fdup _Fforce _Pwaitpid _Pgetpid _Fdatime _Cconrs _Dopendir _Dreaddir _Dclosedir _Fxattr _Dpathconf _Finstat _Pkill _Syield _Prenice _Psetpgrp _Psignal _Fpipe _Fcntl _Foutstat _Pvfork _Pfork _Pusrval _Pgetppid _Pmsg _Psemaphore _Fselect _Talarm _Pause _Psigblock _Psigsetmask _Psigreturn _Dcntl _Shutdown _Pterm _spr_sleep _spr_wake _spr_setting _spr_list _spr_semwords _spr_thread _spr_thread_exit _spr_thread_join _spr_thread_self _spr_wait _spr_wakeup _thr_swap __thread_fpu
+gemspr64.s: __port_trap _gemtrap _thr_aes _vq_gdos _vq_vgdos __desk_glue __desk_busy __fine_part
+sprpc.c: _Logbase _glass_own _ctl_glass _app_glass _Physbase _Blitmode __ticks200 _Supexec _Ssystem _Keytbl
+sprthrd.c: _thr_there _thr_lock _thr_unlock _thr_wait _thr_signal _thr_broadcast _thr_post _thr_take _thr_message
+task.c: _task_start _task_read _task_stop _getenv
+fp.c: __fp_add __fp_sub __fp_mul __fp_div __fp_cmpl __fp_cmpg __fp_ull2d __fp_ll2d __fp_ul2d __fp_l2d __fp_d2ll __fp_d2ull __fp_d2l __fp_s2d __fp_d2s
+stdio.c: _fopen _fclose _fread _fwrite _fgetc _fputc _getc _putc _fgets _fputs _puts _putchar _getchar _printf _fprintf _sprintf _snprintf _vsnprintf _vprintf _vfprintf _fseek _ftell _rewind _feof _ferror _fflush _remove _rename _ungetc _exit __stdin __stdout __stderr _perror
+string.c: _strncpy _strcat _strncat _strrchr _strstr _strspn _strcspn _strpbrk _strdup _strtok _stricmp _strnicmp _memchr
+stdlib.c: _malloc _free _calloc _realloc _atoi _atol _strtol _strtoul _strtoull _abs _labs _rand _srand _qsort _bsearch __heap_fixed
+ctype.c: __ctab _toupper _tolower
+fpconv.c: __fp_atod __fp_digits __fp_format
+math.c: _atof _strtod _fabs _sqrt _floor _ceil _trunc _round _fmod _modf _frexp _ldexp _sin _cos _tan _asin _acos _atan _atan2 _sinh _cosh _tanh _exp _log _log10 _log2 _pow _hypot _isnan _isinf
+easy.c: _file_read _file_write _file_exists _setting_text _setting_number _set_setting_text _set_setting_number
+text.c: _text_set _text_add _text_add_part _text_format _text_add_format _text_insert _text_delete _text_part _text_piece _text_replace _text_upper _text_lower _text_trim _text_free _text_c _text_length _text_find _text_same _text_starts _text_ends
+date.c: _date_today _time_now _date_make _date_split _date_weekday _date_week _date_month_length _date_add_months _date_parse _date_format _date_names __date_name __date_first
+dir.c: _folder_read _file_name _drive_there _file_is_folder _file_name_max _file_name_fit __file_kind
+gem.c: __aes_array _appl_init _appl_exit _appl_write _appl_find _appl_getinfo _evnt_multi _evnt_timer _evnt_button _menu_bar _menu_icheck _menu_ienable _menu_tnormal _menu_text _menu_register _objc_draw _objc_find _objc_offset _objc_edit _objc_change _form_do _form_dial _form_alert _form_center _form_keybd _form_button _graf_handle _graf_mouse _graf_mkstate _graf_rubberbox _graf_dragbox _scrp_read _scrp_write _fsel_exinput _wind_create _wind_open _wind_close _wind_delete _wind_get _wind_rect _wind_set _wind_str _wind_find _wind_update _wind_calc _rsrc_obfix _shel_write _shel_envrn _shel_find _v_opnvwk _v_clsvwk _vs_clip _v_gtext _v_gtextn _vr_recfl _v_pline _v_ellipse _vsf_color _vsf_interior _vsf_style _vsf_perimeter _vsl_color _vsl_type _vsl_width _vst_color _vst_height _vst_alignment _vst_font _vst_load_fonts _vst_unload_fonts _vqt_width _vqt_cell _vst_effects _vswr_mode _rc_intersect _v_fillarea _vro_scroll _aes_info _v_ellarc _aes_call _vdi_call _vro_cpyfm _vrt_cpyfm _vr_trnfm _vs_color _vq_color __vdi_tap __vdi_play _vq_extnd __gem_busy
+form.c: __app_menu_tree __form_away _hook_first _hook_end _app_key _form_waiting _form_top _form_next _form_front _ctl_usable _ctl_press _menu_run _app_run _app_quit _app_suspend _app_resume _form_show _form_modal _form_wait _form_close _form_redraw _form_scroll _form_title _form_control _app_alert _ctl_text _ctl_set_text _ctl_value _ctl_set _ctl_enable _ctl_hide _ctl_focus _ctl_redraw _ctl_line _ctl_rect _menu_enable _menu_check _hook_message _hook_button _hook_key _hook_timer _hook_ms _app_colours _app_tw _app_th _app_3d _app_text _app_text_width _app_poll _form_add _form_drop _ctl_set_edit _ctl_range _app_vdi _app_cw _app_ch _form_drag _ctl_move _ctl_size __form_at __form_window __form_windows __desk_form __bury __form_shift __form_font __form_measure __form_paint __form_all __app_leave __form_message __form_layout _menu_label _hook_share _app_face _app_light _app_dark _app_ink _app_desk __theme_part __panel_y __by_key _app_paper _app_pick _app_pickink __theme_bar __form_focus __form_group __menu_where __menu_title __menu_about __form_again _app_recent
+widget.c: __popup __widget_draw __widget_click __popup_ends
+alert.c: _alert_window
+filesel.c: _file_pick _file_ask
+basic.c: _b_length _b_error _b_end _b_free _b_cond _b_set _b_copy _b_drop _b_ret _b_new _b_cat _b_cmp _b_left _b_right _b_mid _b_chr _b_asc _b_upper _b_lower _b_trim _b_space _b_string _b_mirror _b_instr _b_rinstr _b_hex _b_bin _b_oct _b_str _b_strd _b_vali _b_dim _b_erase _b_at1 _b_at _b_nz _b_sgn _b_sgnd _b_max _b_min _b_even _b_odd _b_step _b_random _b_randomize _b_timer _b_fre _b_time _b_date _b_ps _b_pi _b_pd _b_nl _b_tab _b_at_xy _b_using _b_ask _b_field _b_line_in _b_inkey _b_inp _b_keys _b_pause _b_open _b_close _b_eof _b_lof _b_exist _b_kill _b_read _b_mark _b_line _b_next _b_delete _b_differ _b_insert _b_midcmp
+basfp.c: _b_val _b_nzd _b_pow _b_sqr _b_log _b_log10 _b_frac _b_deg _b_rad _b_round _b_cint _b_maxd _b_mind _b_rnd
+draw.c: _draw_color _draw_width _draw_pattern _draw_style _draw_font _draw_line _draw_frame _draw_box _draw_oval _draw_lines _draw_shape _draw_invert _draw_text _draw_textn _draw_area _draw_text_width _draw_textn_width _draw_text_height _draw_colours __draw_begin __draw_end __draw_patterned _draw_ring __draw_active _draw_origin _draw_size _draw_dash _draw_slice
+doc.c: _doc_size _doc_step _doc_changed _doc_redraw _doc_show _doc_area _doc_path _doc_error _doc_new _doc_open _doc_save _doc_save_as _doc_close _doc_top _doc_next _doc_menu_new _doc_menu_open _doc_menu_save _doc_menu_save_as _doc_menu_close __doc_event
+basform.c: _b_form _b_ctl _b_form_say _b_c _b_f _b_ctl_line _b_ctl_text _b_ctl_on _b_title _b_alert _b_fileselect _b_box _b_ellipse _b_text _b_plot _b_area _b_mouse _b_clicks _b_win _b_keycode _b_key _b_keyused _b_dragging _b_textwidth _b_redraw _b_say_ _b_yes _b_asktext
+basstart.c: _b_start
+easyform.c: _app_say _app_yes _app_ask _app_every _form_where _form_place _win_tile _win_cascade _win_menu_tile _win_menu_cascade _win_menu_next __alert_fold __place_form
+baseasy.c: _b_readfile _b_writefile _b_setting _b_setset
+image.c: _image_load _image_make _image_free _image_width _image_height _draw_image __image_put __image_object __picture __picture_file __image_of __image_outline __image_icon __pictures_again _image_half _image_flat
+desk.c: _icon_add _icon_remove _icon_next _icon_find _icon_picked _icon_pick _icon_note _icon_set_note _icon_picture _icons_arrange _desk_fill __icon_object __desk_event __desk_paint _desk_colours _desk_picture
+drag.c: _drop_text _drop_from _drop_keys _drag_start _drop_kind _hook_out __drop_here
+table.c: _table_columns _table_add _table_delete _table_clear _table_rows _table_cell _table_set_cell _table_tag _table_color _table_icon _table_picked _table_pick _table_sort _table_refresh _table_view __table_object _table_at _table_icons _table_swatch _table_sorted
+folder.c: _file_date _file_time _file_copy _file_move _file_delete _file_rename _folder_make _file_is_program _files_copy _files_move _files_delete _program_run _files_show _files_refresh _files_up _files_folder _files_path _files_picked _files_view __files_object _files_disks
+fits.c: __fits
+pictures.c: _pic_disk _pic_folder _pic_program _pic_file _pic_trash _pic_trash_full
+toolbar.c: _toolbar_choice _toolbar_down _toolbar_press _toolbar_enable __toolbar_object _toolbar_at _toolbar_colour _toolbar_mark _toolbar_set _toolbar_small _toolbar_width
+formnew.c: _form_new
+calendar.c: _calendar_shown _calendar_show _calendar_note _calendar_clear _calendar_notes _calendar_at __date_object
+work.c: _work_start _work_report _work_stop _work_call _work_processors _work_all _work_threads _work_parallel _work_nice
+imgfile.c: _image_read _image_write _image_scaled
+grid.c: _grid_point _grid_source _grid_size _grid_set_width _grid_width _grid_goto _grid_select _grid_where _grid_range _grid_at _grid_redraw _grid_edit _grid_typed _grid_stop __grid_object
+share.c: _clip_clear _clip_put _clip_get _clip_has _clip_path _share_files _share_listen _share_open _share_running _share_changed
+meta.c: _meta_size _meta_begin _meta_end _meta_load _meta_make _meta_free _meta_draw _meta_next
+theme.c: _theme_choose _theme_set _theme_name __theme_event __look_pen _app_solid _app_blur _app_as_system
+looks.c: __looks
+hint.c: __hint_over _hints_show _hints_shown _ctl_hint
+hintmenu.c: _hints_menu __hints_kept
+keys.c: __keys_event
+contact.c: _contact_address _contact_ask
+chart.c: _chart_pie _chart_bars _chart_columns _chart_at _chart_color _chart_swatch
+port.c: _port_form_center _port_form_do _port_menu_icheck _port_menu_ienable _port_menu_tnormal _port_rsrc_obfix _port_appl_write _port_appl_getinfo _port_evnt_timer _port_evnt_multi _port_menu_bar _port_objc_draw_grect _port_objc_draw _port_objc_find _port_objc_offset _port_form_dial _port_graf_mouse _port_wind_create _port_wind_open _port_wind_get_int _port_wind_calc _port_shel_read _port_fsel_input _port_wind_new _port_v_opnvwk _port_v_opnwk _port_v_opnbm _v_clswk _v_clsbm _v_clrwk _v_updwk _port_vq_extnd _vq_scrninfo _port_vs_clip _port_vs_clip_grect _port_vr_recfl _port_v_bar _v_rbox _v_rfbox _port_v_pline _port_v_fillarea _v_pmarker _v_circle _v_arc _v_pieslice _v_ellpie _v_contourfill _port_v_gtext _v_justified _v_get_pixel _v_show_c _v_hide_c _port_v_bit_image _vsf_udpat _vsl_udsty _vsl_ends _vsm_type _vsm_color _vsm_height _vst_rotation _port_vst_height _vst_point _vst_arbpt _port_vst_alignment _port_vst_load_fonts _port_vst_unload_fonts _vst_scratch _vst_kern _port_vst_error _vst_charmap _vqt_extent _vqt_advance _vqt_advance32 _port_vqt_width _vqt_name _vqt_ext_name _vqt_fontinfo _vqt_attributes _port_vq_color _vq_mouse _port_vr_trnfm _gemdos_call _bios_drives _xbios_call _Getcookie
+portlib.c: _port_fopen _port_remove _port_rename _port_ftruncate _utime _opendir _readdir _closedir _vsprintf _port_sscanf _time _mktime _localtime _clock _sleep _stat _unlink _mkdir _rmdir _access _getcwd _getpid __exit _signal
+portform.c: _portform_own _portform_fsel _portform_evnt_multi
+basepc.c: _b_scan _b_case
+strex.c: _strex_open _strex_name _strex_result _strex_fail _strex_later _strex_hold _strex_answer
+ask.c: _strex_ask
+rxsport.c: _rxs_open _rxs_close _rxs_name _rxs_available _rxs_set_result _rxs_defer _rxs_reply _rxs_message _rxs_message_later _rxs_pending _rxs_idle
+rscpc.c: _resource_turn
+sound.c: _sound_new _sound_load _sound_make _sound_save _sound_free _sound_get _sound_set _sound_can _sound_play _sound_at _sound_stop

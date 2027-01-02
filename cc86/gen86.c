@@ -2256,7 +2256,7 @@ void gen_stmt(const Target *t, Node *n)
         {
             t->jump(n->a, l, false);
         }
-        else if (!n->a->v)
+        else if (!(n->a->v || (n->a->t->k == TY_LL && n->a->hi)))
         {
             out("\tjmp\t.l%d\n", l);
         }
@@ -2273,7 +2273,7 @@ void gen_stmt(const Target *t, Node *n)
     case N_LOOP:                                /* the test at the bottom: one branch a turn */
         l = new_label();
         e = new_label();
-        always = !n->a || (n->a->k == N_NUM && n->a->v);
+        always = !n->a || (n->a->k == N_NUM && (n->a->v || (n->a->t->k == TY_LL && n->a->hi)));
         if (!always)
         {
             out("\tjmp\t.l%d\n", e);
@@ -2369,6 +2369,11 @@ void gen_func(Sym *f, Node *body, Sym *locals, int32_t frame, Node *at, Node *en
     if (g_bits == 16)
     {
         gen_func16(f, body, locals, frame, at, end);
+        return;
+    }
+    if (g_bits == 64)
+    {
+        gen_func64(f, body, locals, frame, at, end);
         return;
     }
     g_fn = f;

@@ -2,13 +2,14 @@
 """spcc's tests: programs are compiled, assembled by spasm and run on the 68000 emulator in tests/emu.
 python3 tests/run_cc_tests.py spcc spasm emu68     (Python 3 standard library only)
 SPCC_TARGET=68000, 68030, 68030fpu or 68040 chooses the machine (68000 if not set).
+SPCC_TARGET=pc64: run_cc_tests.py spcc86 spasm86 build/x64run, on an x86-64 with Linux.
 SPCC_TARGET=pc32, pc387 or pc16 tests the PC's tools: run_cc_tests.py spcc86 spasm86 tests/pcrun.py (see there).
 The random tests need the machine's own C compiler (cc) and are skipped without it."""
 import os, random, shutil, subprocess, sys, tempfile, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__)); LIB = os.path.join(HERE, '..', 'lib')
 SPCC, SPASM, EMU = [os.path.abspath(x) for x in sys.argv[1:4]]; del sys.argv[1:4]
-TARGET = os.environ.get('SPCC_TARGET', '68000'); FLAGS = {'68000': [], '68030': ['-m68030'], '68030fpu': ['-m68030', '-m68882'], '68040': ['-m68040'], 'pc32': ['-m32'], 'pc387': ['-m32', '-m387'], 'pc16': ['-m16']}[TARGET]; PC = TARGET.startswith('pc'); LIBS = ['-L' + LIB + 'pc', '-L' + LIB] if PC else ['-L' + LIB]; ASM = ['-Fdos16' if TARGET == 'pc16' else '-Fdos32', *['-I' + x[2:] for x in LIBS]] if PC else ['-nosym', '-Ftos']; PRG = 't.exe' if PC else 't.prg'; os.environ['EMU_CPU'] = TARGET
+TARGET = os.environ.get('SPCC_TARGET', '68000'); FLAGS = {'68000': [], '68030': ['-m68030'], '68030fpu': ['-m68030', '-m68882'], '68040': ['-m68040'], 'pc32': ['-m32'], 'pc387': ['-m32', '-m387'], 'pc16': ['-m16'], 'pc64': ['-m64']}[TARGET]; PC = TARGET.startswith('pc'); LIBS = ['-L' + LIB + 'pc', '-L' + LIB] if PC else ['-L' + LIB]; ASM = ['-Fdos16' if TARGET == 'pc16' else '-Fsprint' if TARGET == 'pc64' else '-Fdos32', *(['-m64'] if TARGET == 'pc64' else []), *['-I' + x[2:] for x in LIBS]] if PC else ['-nosym', '-Ftos']; PRG = 't.exe' if PC else 't.prg'; os.environ['EMU_CPU'] = TARGET
 TMP = tempfile.mkdtemp(prefix='spcc'); HOSTCC = shutil.which('cc') or shutil.which('gcc')
 
 def sh(*a, **k): return subprocess.run(a, cwd=TMP, capture_output=True, text=True, errors='replace', **k)
@@ -24,7 +25,7 @@ class Base(unittest.TestCase):
         a = sh(SPASM, '-quiet', *ASM, '-o', PRG, 't.s'); self.assertEqual(a.returncode, 0, a.stderr + '\n' + src)
         return r
     def run_c(self, src, want, *opts, rc=0, extra=None, args=(), stdin=''):
-        self.build(src, *opts, extra=extra); e = sh(*([sys.executable] if PC else []), EMU, PRG, *args, input=stdin)
+        self.build(src, *opts, extra=extra); e = sh(*([sys.executable] if EMU.endswith('.py') else []), EMU, PRG, *args, input=stdin)
         self.assertEqual(e.stdout.replace('\r', ''), want, e.stderr + '\n' + src); self.assertEqual(e.returncode, rc, e.stderr)
     def body(self, body, want, top=''): self.run_c('#include <stdio.h>\n#include <string.h>\n#include <stdlib.h>\n%s\nint main(void) { %s return 0; }\n' % (top, body), want)
     def ints(self, pairs, decl='', top=''):
@@ -51,6 +52,8 @@ class Expressions(Base):
     def test_value_from_another_file(self):     # whichever comes first, the one with the value counts
         for x, y in ('int v=5; int *p=&v;', 'int v; int *p;'), ('int v; int *p;', 'int v=5; int *p=&v;'): self.run_c('#include <stdio.h>\n%s int f(void); int main(void) { printf("%%d %%d %%d",v,*p,f()); return 0; }' % x, '5 5 5', extra={'u.c': '%s int f(void) { return v; }' % y})
     def test_function_pointers(self): self.body('int (*f)(int,int)=add; int (*t[2])(int,int)={add,mul}; printf("%d %d %d %d",f(2,3),(*f)(4,5),t[1](6,7),apply(mul,8,9));', '5 9 42 72', 'int add(int a,int b){return a+b;} int mul(int a,int b){return a*b;} int apply(int (*f)(int,int),int a,int b){return f(a,b);}')
+    def test_wide_constant_condition(self): self.body('int n = 0; if (0x100000000LL) n++; if (0LL) n += 10; while (0xffffffff00000000ull) { n += 2; break; } printf("%d", n);', '3')
+    def test_nothing_done_is_unsigned(self): self.ints([('a/1u>0', 1), ('a+0u>0', 1), ('(long long)(a*1u)>0', 1), ('(a-0u)/2>0', 1)], 'int a=-3; ')
     def test_comma_and_chars(self): self.ints([("'A'", 65), (r"'\n'", 10), (r"'\x41'", 65), (r"'\0'", 0), (r"'\377'", -1), ("'\\''", 39)])
 
 class Skipped(Base):
@@ -265,7 +268,7 @@ regs:	dc.l	$11111111,$22222222,$33333333,$44444444,$55555555,$66666666,$77777770
 @unittest.skipUnless(PC, 'the PC\'s')
 class AssemblyPC(Base):
     X = TARGET == 'pc16'
-    def test_both_ways(self): self.run_c('#include <stdio.h>\nint half(int n); int twice(int n){ return n*2; }\nint main(void){ printf("%d",half(40)); return 0; }', '25', extra={'x.s': '\tsection\ttext\n_half:\tpush\tbp\n\tmov\tbp, sp\n\tmov\tax, [bp+6]\n\tshr\tax, 1\n\tshr\tax, 1\n\txor\tdx, dx\n\tpush\tdx\n\tpush\tax\n\tcall\tfar _twice\n\tadd\tsp, 4\n\tadd\tax, 5\n\tpop\tbp\n\tretf\n' if self.X else '\tsection\ttext\n_half:\tmov\teax, [esp+4]\n\tshr\teax, 2\n\tpush\teax\n\tcall\t_twice\n\tpop\tecx\n\tadd\teax, 5\n\tret\n'})
+    def test_both_ways(self): self.run_c('#include <stdio.h>\nint half(int n); int twice(int n){ return n*2; }\nint main(void){ printf("%d",half(40)); return 0; }', '25', extra={'x.s': '\tsection\ttext\n_half:\tpush\tbp\n\tmov\tbp, sp\n\tmov\tax, [bp+6]\n\tshr\tax, 1\n\tshr\tax, 1\n\txor\tdx, dx\n\tpush\tdx\n\tpush\tax\n\tcall\tfar _twice\n\tadd\tsp, 4\n\tadd\tax, 5\n\tpop\tbp\n\tretf\n' if self.X else '\tsection\ttext\n_half:\tmov\teax, [rsp+8]\n\tshr\teax, 2\n\tpush\trax\n\tcall\t_twice\n\tpop\trcx\n\tadd\teax, 5\n\tret\n' if TARGET == 'pc64' else '\tsection\ttext\n_half:\tmov\teax, [esp+4]\n\tshr\teax, 2\n\tpush\teax\n\tcall\t_twice\n\tpop\tecx\n\tadd\teax, 5\n\tret\n'})
     def test_own_routine(self):
         self.run_c('#include <stdio.h>\nlong Tgetdate(void){ return 66; } long Tgettime(void); int main(void){ Tgettime(); printf("%d",(int)Tgetdate()); return 0; }', '66')
     def test_inline(self): self.run_c('int g; int main(void){ %s return g; }' % ('asm("\\tmov\\tax, seg _g\\n\\tmov\\tes, ax\\n\\tmov\\tword [es:_g], 42");' if self.X else 'asm("\\tmov\\tdword [_g], 41\\n\\tinc\\tdword [_g]");'), '', rc=42)
@@ -297,6 +300,56 @@ _check:	push	si
 	pop	si
 	retf
 """ if self.X else """	section	text
+_check:	push	rbx
+	push	rsi
+	push	rdi
+	push	r12
+	push	r13
+	push	r14
+	push	r15
+	mov	rbx, $11111111:$22222222
+	mov	rsi, $21111111:$22222222
+	mov	rdi, $31111111:$22222222
+	mov	r12, $41111111:$22222222
+	mov	r13, $51111111:$22222222
+	mov	r14, $61111111:$22222222
+	mov	r15, $71111111:$22222222
+	push	3
+	push	2
+	call	_work
+	add	rsp, 16
+	mov	eax, 2
+	mov	rcx, $11111111:$22222222
+	cmp	rbx, rcx
+	jne	.no
+	mov	rcx, $21111111:$22222222
+	cmp	rsi, rcx
+	jne	.no
+	mov	rcx, $31111111:$22222222
+	cmp	rdi, rcx
+	jne	.no
+	mov	rcx, $41111111:$22222222
+	cmp	r12, rcx
+	jne	.no
+	mov	rcx, $51111111:$22222222
+	cmp	r13, rcx
+	jne	.no
+	mov	rcx, $61111111:$22222222
+	cmp	r14, rcx
+	jne	.no
+	mov	rcx, $71111111:$22222222
+	cmp	r15, rcx
+	jne	.no
+	dec	eax
+.no:	pop	r15
+	pop	r14
+	pop	r13
+	pop	r12
+	pop	rdi
+	pop	rsi
+	pop	rbx
+	ret
+""" if TARGET == 'pc64' else """	section	text
 _check:	push	ebx
 	push	esi
 	push	edi
@@ -320,6 +373,7 @@ _check:	push	ebx
 	pop	ebx
 	ret
 """})
+    @unittest.skipIf(TARGET == 'pc64', 'x64run has no folders')
     def test_files(self): self.body('FILE *f=fopen("ABC.DAT","wb"); static char b[40000]; long i,n=0; DTA *d=Fgetdta(); char p[80]; for(i=0;i<40000;i++) b[i]=i*7; fwrite(b,1,40000,f); fseek(f,100,0); fputc(99,f); fclose(f); memset(b,0,40000); f=fopen("abc.dat","rb"); printf("%d ",(int)fread(b,1,50000,f)); fclose(f); for(i=0;i<40000;i++) n+=b[i]!=(char)(i*7); printf("%ld %d ",n,b[100]); printf("%ld ",Fsfirst("*.DAT",0)); printf("%ld %s ",d->d_length,d->d_fname); rename("ABC.DAT","X.DAT"); printf("%ld ",Fopen("ABC.DAT",0)); printf("%d ",remove("X.DAT")); Dcreate("DD"); Dsetpath("DD"); Dgetpath(p,0); printf("%s %ld ",p,Dgetdrv()); Dsetpath(".."); printf("%ld",Ddelete("DD"));', '40000 1 99 0 40000 ABC.DAT -33 0 \\DD 3 0', '#include <tos.h>')
     def test_memory(self): self.body('char *p[200]; int i,j,bad=0; for(i=0;i<200;i++){ p[i]=malloc(i*13+1); if(!p[i]) return 9; memset(p[i],i,i*13+1); } for(i=0;i<200;i+=2) free(p[i]); for(i=0;i<200;i+=2){ p[i]=malloc(i*13+1); memset(p[i],i,i*13+1); } for(i=0;i<200;i++) for(j=0;j<i*13+1;j++) bad+=p[i][j]!=(char)i; printf("%d",bad); p[0]=malloc(30000); memset(p[0],1,30000); free(p[0]);', '0')
 class Errors(Base):
@@ -364,6 +418,36 @@ class Random(Base):
         for n in range(4):
             s.append('int t%d(void) { %s int i1 = 0, i2 = 0; int *p = tab; %s %s return (int)(a ^ b ^ u ^ s ^ w ^ c ^ k ^ l ^ l >> 32 ^ q ^ q >> 32); }' % (n, ' '.join('%s %s = %d;' % (t, v, r.randrange(-300, 300)) for t, v in self.V), 'int *z = &a; (*z)++; ' if r.random() < .3 else '', ' '.join(self.st(r, 2) for _ in range(6))))
         s.append('int main(void) { %s printf("%%d %%d %%d %%d %%d\\n", g, arr[0] + arr[1], arr[2] ^ arr[3], st.m, tab[0] ^ tab[1] ^ tab[2] ^ tab[3]); return 0; }' % ' '.join('printf("%%d\\n", t%d());' % n for n in range(4))); return '\n'.join(s) + '\n'
+    @unittest.skipUnless(HOSTCC, 'no C compiler here')
+    def test_random_wide(self):                 # long long with everything else
+        T = ['long long', 'unsigned long long', 'int', 'unsigned', 'short', 'unsigned short', 'signed char', 'unsigned char']
+        def ex(r, d):
+            k = r.randrange(12) if d else r.randrange(3)
+            if k == 0: return r.choice(['0LL', '1LL', '5', '-7', '255', '0x7fffffff', '0x80000000u', '-1LL', '0x123456789abcdefLL', '0xffffffff00000000ull', '4096', '300LL', '8u'])
+            if k < 3: return r.choice(['v%d' % r.randrange(8), 'p->%s' % r.choice('abcd'), 'w[%s & 3]' % (ex(r, 0) if d else 'v2'), 'g', 'z[v4 & 1]'])
+            if k == 3: return '(%s)(%s)' % (r.choice(T), ex(r, d - 1))
+            if k == 4: return '(%s %s (int)(%s & %d))' % (ex(r, d - 1), r.choice(['<<', '>>']), ex(r, d - 1), r.choice([31, 7, 15]))
+            if k == 5: return '(%s %s (%s | 1))' % (ex(r, d - 1), r.choice('/%'), r.choice(['(%s & 0xffff)' % ex(r, d - 1), '(%s >> 1 & 0xffffffffffLL)' % ex(r, d - 1)]))
+            if k == 6: return '(%s ? %s : %s)' % (ex(r, d - 1), ex(r, d - 1), ex(r, d - 1))
+            if k == 7: return '(%s %s %s)' % (ex(r, d - 1), r.choice(['<', '>', '<=', '>=', '==', '!=', '&&', '||']), ex(r, d - 1))
+            if k == 8: return '%s(%s)' % (r.choice(['-', '~', '!', 'f', '(int)f']), ex(r, d - 1))
+            return '(%s %s %s)' % (ex(r, d - 1), r.choice('+-*&|^'), ex(r, d - 1))
+        def st(r, d):
+            lv = r.choice(['v%d' % r.randrange(8), 'v%d' % r.randrange(2), 'p->%s' % r.choice('abcd'), 'w[%s & 3]' % ex(r, 1), 'g', 'z[%s & 1]' % ex(r, 1)]); k = r.randrange(9)
+            if k < 3: return '%s = %s;' % (lv, ex(r, 3))
+            if k < 5: return '%s %s %s;' % (lv, r.choice(['+=', '-=', '*=', '&=', '|=', '^=']), ex(r, 2))
+            if k == 5: return '%s %s (%s & 15) + 1;' % (lv, r.choice(['<<=', '>>=', '/=', '%=']), ex(r, 1))
+            if k == 6: return r.choice(['%s++;', '--%s;', 'g = %s++;', 'v0 = --%s;', 'v3 = %s--;']) % lv
+            if d <= 0: return 'g ^= %s;' % ex(r, 1)
+            if k == 7: return 'if (%s) { %s } else { %s }' % (ex(r, 2), st(r, d - 1), st(r, d - 1))
+            return 'for (i%d = 0; i%d < %d; i%d++) { %s %s }' % (d, d, r.randrange(1, 5), d, st(r, d - 1), st(r, d - 1))
+        count = int(os.environ.get('SPCC_RANDOM', '150')); start = int(os.environ.get('SPCC_SEED', '0'))
+        for seed in range(start, start + count):
+            r = random.Random(seed); src = '#include <stdio.h>\nstruct S { int a; long long b; unsigned char c; unsigned long long d; } s = {1, -2, 3, 4}; long long g = 77, w[4] = {1, -1, 1LL << 40, 9}; unsigned z[2] = {5, 0xfffffff0u};\nvoid show(long long x) { printf("%08x%08x ", (unsigned)(x >> 32), (unsigned)x); }\nlong long f(long long x) { return (x ^ g) - (x >> 3); }\n'
+            for n in range(3): src += 'void t%d(int k, struct S *p) { int i1, i2; %s %s show(%s); }\n' % (n, ' '.join('%s v%d = (%s)%s;' % (T[i], i, T[i], r.choice(['k', 'k * 1000003LL', '-1', 'g'])) for i in range(8)), ' '.join(st(r, 2) for _ in range(7)) + ' '.join('show(v%d);' % i for i in range(8)), ex(r, 2))
+            src += 'int main(void) { int i; for (i = 0; i < 3; i++) { t0(i, &s); t1(i - 5, &s); t2(i * 999, &s); } show(g); show(s.a); show(s.b); show(s.c); show(s.d); for (i = 0; i < 4; i++) show(w[i]); show(z[0]); show(z[1]); return 0; }\n'
+            write('h.c', src); h = sh(HOSTCC, '-w', '-O0', '-fwrapv', '-o', 'h', 'h.c'); self.assertEqual(h.returncode, 0, h.stderr)
+            with self.subTest(seed=seed): self.run_c(src, sh('./h').stdout)
     def test_random(self):
         count = int(os.environ.get('SPCC_RANDOM', '150')); start = int(os.environ.get('SPCC_SEED', '0'))
         for seed in range(start, start + count):

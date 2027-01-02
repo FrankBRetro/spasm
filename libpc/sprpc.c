@@ -1,11 +1,12 @@
 /* What programs for SpriNTtoDOS ask the kernel for where those of the Atari look into the system's memory. Copyright (c) 2027 Francis C Bullen.
  * MIT licence, see LICENSE. */
+#include <stdint.h>
 #include <tos.h>
 #include <sprthrd.h>
-volatile unsigned long *_spr_page(void);        /* trapspr.s: a page of the kernel's that everybody can read: the clock, ... */
+volatile uint32_t *_spr_page(void);        /* trapspr.s: a page of the kernel's that everybody can read: the clock, ... */
 long _ticks200(void)
 {
-    static volatile unsigned long *page;
+    static volatile uint32_t *page;
     if (!page)
     {
         page = _spr_page();

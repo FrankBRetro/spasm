@@ -33,7 +33,7 @@ PARTS := $(if $(WITH),-with=$(WITH)) $(if $(WITHOUT),-without=$(WITHOUT))
 SPASM_C := $(wildcard src/*.c)
 SPCC_C  := $(wildcard cc/*.c)
 FPLIB   := lib/fp.c lib/fpconv.c
-LIB_C   := $(wildcard lib/*.c)
+LIB_C   := $(filter-out lib/nativert.c,$(wildcard lib/*.c))
 LIB_PRE := $(LIB_C:.c=.lib)
 LIB_ALL := $(filter-out %.lib,$(wildcard lib/*)) $(LIB_PRE)
 IDE_ALL := $(wildcard ide/*)
@@ -63,7 +63,7 @@ bin/spcc: $(SPCC_C) cc/cc.h $(FPLIB)
 	$(CC) -std=c99 $(CFLAGS) -o $@ $(SPCC_C)
 bin/spform: ide/spform.c ide/proj.c ide/proj.h
 	@mkdir -p bin
-	$(CC) -std=c99 $(CFLAGS) -o $@ ide/spform.c ide/proj.c
+	$(CC) -std=c99 $(CFLAGS) -DNATIVE_PROGRAMS -o $@ ide/spform.c ide/proj.c
 
 # ---- the library's C modules, ready compiled ----
 library: $(LIB_PRE)
@@ -133,12 +133,26 @@ pc: tools pctools
 	@for f in libpc/*; do cp $$f $(PCOUT)/LIBPC/$$(basename $$f | tr a-z A-Z); done
 	@ls -l $(PCOUT)
 
+# ---- NATIVE.TTP, with which SpIDE makes native programs: it is one itself. NATIVE: SpriNTtoMac's folder native. See docs/NATIVE.md ----
+native-tool:
+	@test -f "$(NATIVE)/ncc.sh" || { echo 'usage: make native-tool NATIVE=../SpriNTtoMac/native'; exit 1; }
+	@mkdir -p $(OUT)
+	sh "$(NATIVE)/ncc.sh" $(OUT)/NATIVE.TTP native/native.c ide/proj.c -D_GNU_SOURCE -DNATIVE_PROGRAMS -w
+	cp scripts/native.sh $(OUT)/NATIVE.SH
+	@echo "$(abspath $(NATIVE))/ncc.sh" > $(OUT)/NATIVE.CFG
+	@ls -l $(OUT)/NATIVE.*
+.PHONY: native-tool
+
 # ---- any project made with SpIDE ----
 # PC=8086, 386 or 386+387: for PC GEM, whatever the project says
+# NATIVE=../SpriNTtoMac/native: with a version for this computer's own processor in the same file, see docs/NATIVE.md
 PRJDIR := $(dir $(PRJ))
 PRJPC = $(basename $(PRJ)).$(shell grep -Eq "^(forms 1|kind gem)" "$(PRJ)" && echo APP || echo EXE)
 PRJOUT = $(basename $(PRJ)).$(shell grep -q "^kind accessory" "$(PRJ)" && echo ACC || { grep -Eq "^(forms 1|kind gem)" "$(PRJ)" && echo PRG || echo TOS; })
-ifneq ($(PC),)
+ifeq ($(origin PC),default)
+PC :=                                            # make knows one of its own, the Pascal compiler
+endif
+ifneq ($(strip $(PC)),)
 project: tools pctools $(LIB_ALL)
 	@test -f "$(PRJ)" || { echo 'usage: make project PRJ=dir/NAME.PRJ PC=386'; exit 1; }
 	bin/spform "-L$(LIBDIR)" $(PARTS) -cpu=$(PC) "$(PRJ)"
@@ -148,9 +162,10 @@ project: tools pctools $(LIB_ALL)
 else
 project: tools $(LIB_ALL)
 	@test -f "$(PRJ)" || { echo 'usage: make project PRJ=dir/NAME.PRJ [DEBUG=1]'; exit 1; }
-	bin/spform "-L$(LIBDIR)" $(PARTS) $(if $(DEBUG),-g) "$(PRJ)"
+	bin/spform "-L$(LIBDIR)" $(PARTS) $(if $(DEBUG),-g) $(if $(NATIVE),-native) "$(PRJ)"
 	bin/spcc "@$(PRJDIR)BUILD.RSP"
 	bin/spasm -quiet -align -Ftos $(if $(DEBUG),"-dbg=$(PRJDIR)BUILD.DBG") -o "$(PRJOUT)" "$(PRJDIR)BUILD.S"
+	$(if $(NATIVE),sh scripts/native.sh "$(NATIVE)/ncc.sh" "$(LIBDIR)" "$(PRJDIR)" "$(PRJOUT)" "$(PRJOUT)")
 	@ls -l "$(PRJOUT)"
 endif
 
@@ -162,6 +177,10 @@ test: tools $(LIB_PRE) build/emu68
 	python3 -W ignore tests/run_tests.py bin/spasm
 	for c in 68000 68030 68030fpu 68040; do echo "spcc for the $$c:"; SPCC_TARGET=$$c python3 -W ignore tests/run_cc_tests.py bin/spcc bin/spasm build/emu68 && SPCC_TARGET=$$c python3 -W ignore tests/run_bas_tests.py bin/spcc bin/spasm build/emu68 || exit 1; done
 	python3 -W ignore tests/run_gui_tests.py bin/spasm bin/spcc bin/spform build/emu68
+
+# the library as the computer's own compiler makes it, 64 bits, with sanitizers and a small stand-in for SpriNTtoMac's library
+testnative: tools
+	python3 -W ignore tests/run_native_tests.py
 
 # the PC's tools. DOZE: the folder of Doze's sources, whose PC runs what the compiler has made (built with its tests/build.sh)
 DOZE ?= ../Doze

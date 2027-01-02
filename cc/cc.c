@@ -6,7 +6,7 @@
 #include <string.h>
 #include <ctype.h>
 
-bool O_debug, O_showc; int O_forms; static bool quiet; static int nwarn;
+bool O_debug, O_showc, O_w64; int O_forms; static bool quiet; static int nwarn;
 int g_fileno;
 Chunk *chunks, *ch; static Chunk **tail = &chunks;
 
@@ -150,7 +150,7 @@ static void compile(const char *name, bool lib) {
     inc_only_library = lib;
     g_fileno++; if (!lib && g_fileno < 200) srcs[g_fileno] = name; strl = NULL; nstr = 0; pp_reset(); pp_define("__SPCC__=1");
 #ifdef SPCC86
-    pp_define("__SPCC86__=1"); pp_define("__MSDOS__=1"); pp_define("__LITTLE_ENDIAN__=1"); if (g_sprint) { pp_define("__SPRINT__=1"); pp_define("__MINT__=1"); } pp_define(g_bits == 16 ? "__I86__=1" : "__i386__=1"); if (g_x87) pp_define("__HAVE_FPU__=1");
+    pp_define("__SPCC86__=1"); pp_define("__MSDOS__=1"); pp_define("__LITTLE_ENDIAN__=1"); if (g_sprint) { pp_define("__SPRINT__=1"); pp_define("__MINT__=1"); } pp_define(g_bits == 16 ? "__I86__=1" : g_bits == 64 ? "__X64__=1" : "__i386__=1"); if (g_x87) pp_define("__HAVE_FPU__=1");
 #else
     pp_define("__atarist__=1"); pp_define("__m68k__=1"); if (g_cpu) pp_define("__mc68020__=1"); if (g_cpu == 30) pp_define("__mc68030__=1"); if (g_cpu == 40) pp_define("__mc68040__=1"); if (g_fpu) pp_define("__HAVE_FPU__=1"); if (g_fpu && g_cpu != 40) pp_define("__HAVE_68881__=1");
 #endif
@@ -161,7 +161,7 @@ static void compile(const char *name, bool lib) {
 /* The library's C modules ready compiled: NAME.lib next to NAME.c, made by spcc -mklib. Its first line has the size of
  * the source, so that one that is out of date is not used. Then for each chunk: \1 section root label, text. */
 #ifdef SPCC86
-#define LIBEXT (g_bits == 16 ? ".l16" : g_x87 ? ".l87" : ".l32")
+#define LIBEXT (g_bits == 16 ? ".l16" : g_bits == 64 ? ".l64" : g_x87 ? ".l87" : ".l32")
 #else
 #define LIBEXT ".lib"
 #endif
@@ -238,6 +238,7 @@ int main(int argc, char **argv) {
         else if (!strncmp(a, "-L", 2) && a[2]) { if (lib) lib2 = a + 2; else lib = a + 2; }
         else if (!strcmp(a, "-m16")) g_bits = 16;
         else if (!strcmp(a, "-m32")) g_bits = 32;
+        else if (!strcmp(a, "-m64")) { g_bits = 64; g_sprint = true; }          /* long mode, with pointers of 4 bytes; only SpriNTtoDOS has it */
         else if (!strcmp(a, "-m387")) g_x87 = 1;
 #else
         else if (!strncmp(a, "-L", 2)) lib = a[2] ? a + 2 : i + 1 < argc ? argv[++i] : NULL;
@@ -253,6 +254,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "-mklib")) mk = true;
         else if (!strcmp(a, "-name") && i + 1 < argc) prog = argv[++i];     /* what the settings' file is called */
         else if (!strcmp(a, "-acc")) acc = true;        /* a desk accessory; it runs as a program too */
+        else if (!strcmp(a, "-w64")) O_w64 = true;            /* says where a program would go wrong if its pointers had 64 bits */
         else if (!strcmp(a, "-quiet")) quiet = true;
         else if (!strcmp(a, "-nostart")) startup = false;
 #ifdef SPCC86
@@ -262,10 +264,10 @@ int main(int argc, char **argv) {
     }
 #ifdef SPCC86
     if (!quiet) puts("spcc86 1.0 (c) 2026-2027 Francis C Bullen");
-    if (!nin) { puts("usage: spcc86 [-m16 | -m32] [-m387] [-o out.s] [-Idir] [-Dname[=value]] [-Llibdir] [-Lshared libdir] [-nostart] [-msprint] file.c ... file.s ...\nC and BASIC files are compiled; .s files are included in the result. spasm86 makes the program from it."); return 1; }
+    if (!nin) { puts("usage: spcc86 [-m16 | -m32 | -m64] [-m387] [-o out.s] [-Idir] [-Dname[=value]] [-Llibdir] [-Lshared libdir] [-w64] [-nostart] [-msprint] file.c ... file.s ...\nC and BASIC files are compiled; .s files are included in the result. spasm86 makes the program from it."); return 1; }
 #else
     if (!quiet) puts("spcc 1.0 (c) 2026 Francis C Bullen");
-    if (!nin) { puts("usage: spcc [-o out.s] [-Idir] [-Dname[=value]] [-Llibdir] [-m68030] [-m68882] [-m68040] [-g] [-nostart] file.c ... file.s ...\nC files are compiled; .s files are included in the result, so that C and assembly can use each other's _names."); return 1; }
+    if (!nin) { puts("usage: spcc [-o out.s] [-Idir] [-Dname[=value]] [-Llibdir] [-m68030] [-m68882] [-m68040] [-g] [-w64] [-nostart] file.c ... file.s ...\nC files are compiled; .s files are included in the result, so that C and assembly can use each other's _names."); return 1; }
 #endif
     inc_library();
     if (lib) add_inc(lib);
@@ -286,7 +288,7 @@ int main(int argc, char **argv) {
     if (lib) {
         char p[300]; size_t n; snprintf(p, sizeof p,
 #ifdef SPCC86
-            g_bits == 16 ? "%s/index16.txt" : g_sprint ? "%s/indexspr.txt" : "%s/index32.txt",
+            g_bits == 16 ? "%s/index16.txt" : g_bits == 64 ? "%s/indexspr64.txt" : g_sprint ? "%s/indexspr.txt" : "%s/index32.txt",
 #else
             "%s/index.txt",
 #endif
@@ -313,7 +315,7 @@ int main(int argc, char **argv) {
     }
     FILE *f = o ? fopen(o, "wb") : stdout; if (!f) { fprintf(stderr, "fatal error: can't write <%s>\n", o); return 1; }
 #ifdef SPCC86
-    fprintf(f, "; made by spcc86\n\tcpu\t%d\n%s", g_bits == 16 ? 86 : 386, g_bits == 16 ? "" : "__32\tequ\t1\n"); if (g_x87) fprintf(f, "__FPU\tequ\t1\n");
+    fprintf(f, "; made by spcc86\n\tcpu\t%d\n%s", g_bits == 16 ? 86 : 386, g_bits == 16 ? "" : g_bits == 64 ? "__64\tequ\t1\n" : "__32\tequ\t1\n"); if (g_x87) fprintf(f, "__FPU\tequ\t1\n");
 #else
     fprintf(f, "; made by spcc\n"); if (acc) fprintf(f, "ACC\tequ\t1\n"); if (g_cpu) fprintf(f, "\tmc680%d\n__CPU\tequ\t%d\n", g_cpu, g_cpu); if (g_fpu) fprintf(f, "%s__FPU\tequ\t1\n", g_cpu == 40 ? "" : "\tmc68882\n");
 #endif

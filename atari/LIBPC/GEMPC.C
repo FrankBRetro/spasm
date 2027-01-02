@@ -328,7 +328,8 @@ static int aes(short **p)
 {
     short *c = p[0], *in = p[2], *out = p[3];
     char **addr = (char **)p[4];
-    long block[6], a[4], at = _dos_at + FREE, n[2];
+    int32_t block[6], a[4];
+    long at = _dos_at + FREE, n[2];
     int op = c[0], i, back = 0;                 /* back: how many addresses get something */
     static long registered;
     n[0] = n[1] = 0;
@@ -593,8 +594,8 @@ static void blit(short **p)
         c[0] = op;
         c[1] = n1;
         c[3] = n3;
-        *(long *)(c + 7) = FAR(_dos_at + FROM);
-        *(long *)(c + 9) = FAR(_dos_at + TO);
+        *(int32_t *)(c + 7) = FAR(_dos_at + FROM);
+        *(int32_t *)(c + 9) = FAR(_dos_at + TO);
         vdi_call_(p);
         if (ld)
         {
@@ -614,11 +615,11 @@ int gemtrap(void *pb, int which)
     {
         return _obj_aes(p[0][0], p[2], p[3], (void **)p[4]) ? p[3][0] : aes(p);
     }
-    *(long *)block = FAR(_dos_at + CONTROL);
-    *(long *)(block + 2) = FAR(_dos_at + VIN);
-    *(long *)(block + 4) = FAR(_dos_at + VPTS);
-    *(long *)(block + 6) = FAR(_dos_at + VOUT);
-    *(long *)(block + 8) = FAR(_dos_at + VPOUT);
+    *(int32_t *)block = FAR(_dos_at + CONTROL);
+    *(int32_t *)(block + 2) = FAR(_dos_at + VIN);
+    *(int32_t *)(block + 4) = FAR(_dos_at + VPTS);
+    *(int32_t *)(block + 6) = FAR(_dos_at + VOUT);
+    *(int32_t *)(block + 8) = FAR(_dos_at + VPOUT);
     _dos_put(_dos_at, block, 20);
     if (p[0][0] == 12 && p[2][1] == 13)
     {

@@ -106,7 +106,7 @@ typedef struct
     int32_t size;
 } Section;
 static Section sec[SECTIONS];
-static int cur, bits = 32, g_target, cpu = 386;         /* target: 0 as it is, 16, 32 */
+static int cur, bits = 32, g_target, g_wide = 32, cpu = 386;    /* target: 0 as it is, 16, 32; wide: 64 when 32 bits are to be 64 */
 static int32_t org;
 
 static void end_piece(int end)
@@ -578,18 +578,82 @@ typedef struct
 {
     int k, size, r;             /* size in bytes, 0: not said */
     int base, idx, scale;       /* -1: none */
-    int seg, asize;             /* an override, -1: none; 2 or 4: how wide the address is */
-    bool far, near, shrt;
+    int seg, asize;             /* an override, -1: none; 2, 4 or 8: how wide the address is */
+    bool far, near, shrt, two;
     Val v;
+    int32_t hi;                 /* two: a number of 64 bits, written as hi:lo */
 } Opd;
+enum { NEW8 = 16, OLD8 = 32 };  /* in r: spl to dil, which need a REX prefix, and ah to bh, which cannot have one */
 static const char *const r8[] = { "al", "cl", "dl", "bl", "ah", "ch", "dh", "bh" }, *const r16[] = { "ax", "cx", "dx", "bx", "sp", "bp", "si", "di" },
     *const r32[] = { "eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi" }, *const rs[] = { "es", "cs", "ss", "ds", "fs", "gs" };
-static int reg_of(int *size)                    /* the register here, taken; -1: none. size 1, 2, 4, 10 a segment, 20 cr0 and so on */
+static int reg64(int *size)                     /* those that are there with 64 bits only */
+{
+    static const char *const nw[] = { "spl", "bpl", "sil", "dil" };
+    char b[7];
+    int n = 0, i;
+    char *q;
+    for (q = p; isname((unsigned char)*q) && n < 6; q++)
+    {
+        b[n++] = (char)tolower((unsigned char)*q);
+    }
+    b[n] = 0;
+    if (n < 2 || isname((unsigned char)*q))
+    {
+        return -1;
+    }
+    if (*b == 'r' && !isdigit((unsigned char)b[1]))
+    {
+        for (i = 0; i < 8; i++)
+        {
+            if (!strcmp(b + 1, r16[i]))
+            {
+                p = q;
+                *size = 8;
+                return i;
+            }
+        }
+        return -1;
+    }
+    if ((*b == 'r' && isdigit((unsigned char)b[1])) || (n > 3 && !strncmp(b, "xmm", 3)))
+    {
+        char *e;
+        i = (int)strtol(b + (*b == 'r' ? 1 : 3), &e, 10);
+        if (i > 15 || (*b == 'r' && i < 8) || (*e && (e[1] || *b == 'x' || !strchr("bwd", *e))))
+        {
+            return -1;
+        }
+        p = q;
+        *size = *b == 'x' ? 16 : !*e ? 8 : *e == 'd' ? 4 : *e == 'w' ? 2 : 1;
+        return i;
+    }
+    for (i = 0; i < 4; i++)
+    {
+        if (!strcmp(b, nw[i]))
+        {
+            p = q;
+            *size = 1;
+            return NEW8 | (4 + i);
+        }
+    }
+    return -1;
+}
+static int reg_of(int *size)                    /* the register here, taken; -1: none. size 1, 2, 4, 8, 16 xmm, 10 a segment, 20 cr0 and so on */
 {
     char b[6];
     int n = 0, i;
     char *q;
     blank();
+    if (bits == 64 && (i = reg64(size)) >= 0)
+    {
+        return i;
+    }
+    if (bits == 32 && (p[0] | 32) == 'x' && (p[1] | 32) == 'm' && (p[2] | 32) == 'm' && p[3] >= '0' && p[3] < '8' && !isname((unsigned char)p[4]))
+    {
+        i = p[3] - '0';
+        p += 4;
+        *size = 16;
+        return i;
+    }
     for (q = p; isname((unsigned char)*q) && n < 5; q++)
     {
         b[n++] = (char)tolower((unsigned char)*q);
@@ -601,7 +665,7 @@ static int reg_of(int *size)                    /* the register here, taken; -1:
     }
     if (n == 3)
     {
-        if (b[0] == 'c' && b[1] == 'r' && b[2] >= '0' && b[2] < '5')
+        if (b[0] == 'c' && b[1] == 'r' && b[2] >= '0' && (b[2] < '5' || b[2] == '8'))
         {
             p = q;
             *size = 20;
@@ -628,7 +692,7 @@ static int reg_of(int *size)                    /* the register here, taken; -1:
         {
             p = q;
             *size = b[1] == 'l' || b[1] == 'h' ? 1 : 2;
-            return i;
+            return bits == 64 && b[1] == 'h' ? i | OLD8 : i;
         }
     }
     for (i = 0; i < 6; i++)
@@ -662,7 +726,7 @@ static void memory(Opd *o)                      /* after the [ */
         if (r >= 0)
         {
             int f = 1;
-            if (minus || size == 1 || size == 20 || (o->asize && o->asize != size))
+            if (minus || size == 1 || size >= 16 || (o->asize && o->asize != size))
             {
                 err("this register cannot be in an address", NULL);
             }
@@ -721,7 +785,7 @@ static void memory(Opd *o)                      /* after the [ */
     }
     if (!o->asize)
     {
-        o->asize = bits / 8;
+        o->asize = bits == 64 && !o->v.a && o->v.v < 0 ? 4 : bits / 8;  /* above 2 GB: a wide address would be continued with ones */
     }
     if (o->idx == 4 && o->scale == 1)           /* ESP is never an index */
     {
@@ -810,36 +874,90 @@ static void operand(Opd *o)
     }
     o->k = O_IMM;
     o->v = expr(0);
+    if (bits == 64 && o->v.known && take(':'))
+    {
+        o->two = true;
+        o->hi = o->v.v;
+        o->v = expr(0);
+    }
 }
 
 /* ---- instructions ---- */
-static void prefixes(int size, const Opd *m)
+/* 64 bits: the REX prefix has the fourth bit of each register, and says that a calculation has 64 bits. Its place is right before the
+ * code, and what has to be in it is known at the end of the instruction only: there it is put in */
+static int rex, high8;
+static int32_t rex_at;
+static int rip_fix;                             /* the distance of a label from the end of this instruction, or -1 */
+static void low_reg(int op, int r)              /* a code that has the register in its last three bits */
 {
-    if (m && m->k == O_MEM)
+    rex |= r >> 3 & 1 | (r & NEW8 ? 0x40 : 0);
+    high8 |= r & OLD8;
+    byte(op | (r & 7));
+}
+static void finish(void)
+{
+    Section *s = &sec[cur];
+    int i;
+    if (rex)
     {
-        static const unsigned char sp[] = { 0x26, 0x2e, 0x36, 0x3e, 0x64, 0x65 };
-        if (m->seg >= 0)
+        if (high8)
         {
-            byte(sp[m->seg]);
+            err("ah, bh, ch and dh are not possible together with the registers of 64 bits", NULL);
         }
-        if (m->asize != bits / 8)
+        byte(0);
+        memmove(s->b + rex_at + 1, s->b + rex_at, (size_t)(s->n - 1 - rex_at));
+        s->b[rex_at] = (unsigned char)(0x40 | rex);
+        for (i = s->nfix - 1; i >= 0 && s->fix[i].pos >= rex_at; i--)
         {
-            byte(0x67);
+            s->fix[i].pos++;
         }
     }
-    if ((size == 2 && bits == 32) || (size == 4 && bits == 16))
+    if (rip_fix >= 0)
+    {
+        s->fix[rip_fix].add -= s->n - s->fix[rip_fix].pos;
+    }
+}
+static int must;                                /* a prefix that belongs to the code of an SSE instruction */
+static void prefixes(int size, const Opd *m)
+{
+    static const unsigned char sp[] = { 0x26, 0x2e, 0x36, 0x3e, 0x64, 0x65 };
+    if (m && m->k != O_MEM)
+    {
+        m = NULL;
+    }
+    if (m && m->seg >= 0)
+    {
+        byte(sp[m->seg]);
+    }
+    if ((size == 2 && bits >= 32) || (size == 4 && bits == 16))
     {
         byte(0x66);
     }
+    if (m && m->asize != bits / 8)
+    {
+        byte(0x67);
+    }
+    if (must)
+    {
+        byte(must);
+        must = 0;
+    }
+    if (size == 8 && bits == 64)
+    {
+        rex |= 8;
+    }
+    rex_at = sec[cur].n;
 }
 static void modrm(int reg, const Opd *m)
 {
     Val v = m->v;
     bool small;
-    reg <<= 3;
+    rex |= (reg & 8) >> 1 | (reg & NEW8 ? 0x40 : 0);
+    high8 |= reg & OLD8;
+    reg = (reg & 7) << 3;
     if (m->k == O_REG || m->k == O_ST || m->k == O_SREG)
     {
-        byte(0xc0 | reg | m->r);
+        low_reg(0xc0 | reg, m->r);
         return;
     }
     if (m->k != O_MEM)
@@ -899,7 +1017,21 @@ static void modrm(int reg, const Opd *m)
     }
     if (m->base < 0 && m->idx < 0)
     {
-        byte(reg | 5);
+        if (bits != 64)
+        {
+            byte(reg | 5);
+            fix(v, F_32);
+            return;
+        }
+        if (v.a && !v.b && !v.seg)              /* how far it is from here */
+        {
+            byte(reg | 5);
+            fix(v, F_REL32);
+            rip_fix = sec[cur].nfix - 1;
+            return;
+        }
+        byte(reg | 4);
+        byte(0x25);
         fix(v, F_32);
         return;
     }
@@ -910,17 +1042,18 @@ static void modrm(int reg, const Opd *m)
             b = i;
             s = 1;
         }
-        mod = b < 0 ? 0 : !v.a && !v.v && b != 5 ? 0 : small ? 1 : 2;
-        if (i >= 0 || b == 4 || b < 0)
+        mod = b < 0 ? 0 : !v.a && !v.v && (b & 7) != 5 ? 0 : small ? 1 : 2;
+        rex |= (i >= 0 ? i >> 2 & 2 : 0) | (b >= 0 ? b >> 3 & 1 : 0);
+        if (i >= 0 || (b & 7) == 4 || b < 0)
         {
             int l = s == 8 ? 3 : s == 4 ? 2 : s == 2 ? 1 : 0;
             if (i == 4 || (i >= 0 && s != 1 && !l))
             {
                 err("this cannot be an index", NULL);
             }
-            sib = l << 6 | (i < 0 ? 4 : i) << 3 | (b < 0 ? 5 : b);
+            sib = l << 6 | (i < 0 ? 4 : i & 7) << 3 | (b < 0 ? 5 : b & 7);
         }
-        byte(mod << 6 | reg | (sib >= 0 ? 4 : b));
+        byte(mod << 6 | reg | (sib >= 0 ? 4 : b & 7));
         if (sib >= 0)
         {
             byte(sib);
@@ -1002,7 +1135,163 @@ static const Plain plain[] = {
     { "cbw", 0x98, 2 }, { "cwde", 0x98, 4 }, { "cwd", 0x99, 2 }, { "cdq", 0x99, 4 }, { "pushf", 0x9c, 0 }, { "popf", 0x9d, 0 }, { "pushfd", 0x9c, 4 }, { "popfd", 0x9d, 4 }, { "pusha", 0x60, 0 }, { "popa", 0x61, 0 }, { "pushad", 0x60, 4 }, { "popad", 0x61, 4 },
     { "iret", 0xcf, 0 }, { "iretd", 0xcf, 4 }, { "nop", 0x90, 0 }, { "hlt", 0xf4, 0 }, { "clts", 0x0f06, 0 }, { "cli", 0xfa, 0 }, { "sti", 0xfb, 0 }, { "cld", 0xfc, 0 }, { "std", 0xfd, 0 }, { "clc", 0xf8, 0 }, { "stc", 0xf9, 0 }, { "cmc", 0xf5, 0 },
     { "sahf", 0x9e, 0 }, { "lahf", 0x9f, 0 }, { "xlatb", 0xd7, 0 }, { "leave", 0xc9, 0 }, { "int3", 0xcc, 0 }, { "into", 0xce, 0 }, { "wait", 0x9b, 0 }, { "fwait", 0x9b, 0 }, { "aaa", 0x37, 0 }, { "aas", 0x3f, 0 }, { "daa", 0x27, 0 }, { "das", 0x2f, 0 },
-    { "rep", 0xf3, 0 }, { "repe", 0xf3, 0 }, { "repz", 0xf3, 0 }, { "repne", 0xf2, 0 }, { "repnz", 0xf2, 0 }, { "lock", 0xf0, 0 } };
+    { "rep", 0xf3, 0 }, { "repe", 0xf3, 0 }, { "repz", 0xf3, 0 }, { "repne", 0xf2, 0 }, { "repnz", 0xf2, 0 }, { "lock", 0xf0, 0 },
+    { "movsq", 0xa5, 8 }, { "cmpsq", 0xa7, 8 }, { "stosq", 0xab, 8 }, { "lodsq", 0xad, 8 }, { "scasq", 0xaf, 8 }, { "cdqe", 0x98, 8 }, { "cqo", 0x99, 8 }, { "iretq", 0xcf, 8 }, { "pushfq", 0x9c, 0 }, { "popfq", 0x9d, 0 },
+    { "syscall", 0x0f05, 0 }, { "sysretq", 0x0f07, 8 }, { "cpuid", 0x0fa2, 0 }, { "rdtsc", 0x0f31, 0 }, { "rdmsr", 0x0f32, 0 }, { "wrmsr", 0x0f30, 0 }, { "ud2", 0x0f0b, 0 }, { "wbinvd", 0x0f09, 0 } };
+/* ---- SSE and SSE2: what calculates with 64 bits, and with four numbers at once. With 32 bits, too, where a program has to ask the processor and the system ---- */
+static bool sse(const char *n, Opd *o, int k)
+{
+    typedef struct { const char *n; unsigned char pre, op, kind; } Sse;
+    static const Sse t[] = { { "addsd", 0xf2, 0x58, 0 }, { "mulsd", 0xf2, 0x59, 0 }, { "subsd", 0xf2, 0x5c, 0 }, { "divsd", 0xf2, 0x5e, 0 }, { "sqrtsd", 0xf2, 0x51, 0 }, { "minsd", 0xf2, 0x5d, 0 }, { "maxsd", 0xf2, 0x5f, 0 },
+        { "addss", 0xf3, 0x58, 0 }, { "mulss", 0xf3, 0x59, 0 }, { "subss", 0xf3, 0x5c, 0 }, { "divss", 0xf3, 0x5e, 0 }, { "sqrtss", 0xf3, 0x51, 0 }, { "cvtss2sd", 0xf3, 0x5a, 0 }, { "cvtsd2ss", 0xf2, 0x5a, 0 },
+        { "ucomisd", 0x66, 0x2e, 0 }, { "comisd", 0x66, 0x2f, 0 }, { "ucomiss", 0, 0x2e, 0 }, { "comiss", 0, 0x2f, 0 }, { "xorps", 0, 0x57, 0 }, { "xorpd", 0x66, 0x57, 0 }, { "andpd", 0x66, 0x54, 0 }, { "andnpd", 0x66, 0x55, 0 }, { "orpd", 0x66, 0x56, 0 }, { "pxor", 0x66, 0xef, 0 },
+        { "addps", 0, 0x58, 0 }, { "mulps", 0, 0x59, 0 }, { "subps", 0, 0x5c, 0 }, { "divps", 0, 0x5e, 0 }, { "sqrtps", 0, 0x51, 0 }, { "minps", 0, 0x5d, 0 }, { "maxps", 0, 0x5f, 0 }, { "minss", 0xf3, 0x5d, 0 }, { "maxss", 0xf3, 0x5f, 0 },
+        { "addpd", 0x66, 0x58, 0 }, { "mulpd", 0x66, 0x59, 0 }, { "subpd", 0x66, 0x5c, 0 }, { "divpd", 0x66, 0x5e, 0 }, { "sqrtpd", 0x66, 0x51, 0 }, { "minpd", 0x66, 0x5d, 0 }, { "maxpd", 0x66, 0x5f, 0 },
+        { "andps", 0, 0x54, 0 }, { "andnps", 0, 0x55, 0 }, { "orps", 0, 0x56, 0 }, { "unpcklps", 0, 0x14, 0 }, { "unpckhps", 0, 0x15, 0 }, { "unpcklpd", 0x66, 0x14, 0 }, { "unpckhpd", 0x66, 0x15, 0 }, { "movhlps", 0, 0x12, 0 }, { "movlhps", 0, 0x16, 0 },
+        { "cvtdq2ps", 0, 0x5b, 0 }, { "cvtps2dq", 0x66, 0x5b, 0 }, { "cvttps2dq", 0xf3, 0x5b, 0 }, { "cvtps2pd", 0, 0x5a, 0 }, { "cvtpd2ps", 0x66, 0x5a, 0 }, { "cvtdq2pd", 0xf3, 0xe6, 0 }, { "movmskps", 0, 0x50, 0 }, { "pmovmskb", 0x66, 0xd7, 0 },
+        { "punpcklwd", 0x66, 0x61, 0 }, { "punpckldq", 0x66, 0x62, 0 }, { "punpcklqdq", 0x66, 0x6c, 0 }, { "punpckhwd", 0x66, 0x69, 0 }, { "punpckhdq", 0x66, 0x6a, 0 }, { "punpckhqdq", 0x66, 0x6d, 0 }, { "packsswb", 0x66, 0x63, 0 }, { "packssdw", 0x66, 0x6b, 0 },
+        { "pcmpgtb", 0x66, 0x64, 0 }, { "pcmpgtw", 0x66, 0x65, 0 }, { "pcmpgtd", 0x66, 0x66, 0 }, { "pcmpeqb", 0x66, 0x74, 0 }, { "pcmpeqw", 0x66, 0x75, 0 }, { "pcmpeqd", 0x66, 0x76, 0 }, { "pandn", 0x66, 0xdf, 0 }, { "paddb", 0x66, 0xfc, 0 }, { "psubb", 0x66, 0xf8, 0 },
+        { "psubw", 0x66, 0xf9, 0 }, { "psubd", 0x66, 0xfa, 0 }, { "paddq", 0x66, 0xd4, 0 }, { "psubq", 0x66, 0xfb, 0 }, { "paddsw", 0x66, 0xed, 0 }, { "psubsw", 0x66, 0xe9, 0 }, { "pmaxsw", 0x66, 0xee, 0 }, { "pminsw", 0x66, 0xea, 0 }, { "pmaxub", 0x66, 0xde, 0 }, { "pminub", 0x66, 0xda, 0 },
+        { "pmaddwd", 0x66, 0xf5, 0 }, { "pmulhw", 0x66, 0xe5, 0 }, { "pmuludq", 0x66, 0xf4, 0 }, { "psadbw", 0x66, 0xf6, 0 },
+        { "psrlw", 0x66, 0xd1, 0x12 }, { "psrld", 0x66, 0xd2, 0x22 }, { "psrlq", 0x66, 0xd3, 0x32 }, { "psraw", 0x66, 0xe1, 0x14 }, { "psrad", 0x66, 0xe2, 0x24 }, { "psllw", 0x66, 0xf1, 0x16 }, { "pslld", 0x66, 0xf2, 0x26 }, { "psllq", 0x66, 0xf3, 0x36 }, { "psrldq", 0x66, 0, 0x33 }, { "pslldq", 0x66, 0, 0x37 },
+        { "punpcklbw", 0x66, 0x60, 0 }, { "punpckhbw", 0x66, 0x68, 0 }, { "packuswb", 0x66, 0x67, 0 }, { "paddw", 0x66, 0xfd, 0 }, { "pmullw", 0x66, 0xd5, 0 }, { "paddd", 0x66, 0xfe, 0 }, { "pand", 0x66, 0xdb, 0 }, { "por", 0x66, 0xeb, 0 },
+        { "cvtsi2sd", 0xf2, 0x2a, 1 }, { "cvtsi2ss", 0xf3, 0x2a, 1 }, { "cvttsd2si", 0xf2, 0x2c, 2 }, { "cvttss2si", 0xf3, 0x2c, 2 }, { "cvtsd2si", 0xf2, 0x2d, 2 },
+        { "movsd", 0xf2, 0x10, 3 }, { "movss", 0xf3, 0x10, 3 }, { "movups", 0, 0x10, 3 }, { "movaps", 0, 0x28, 3 }, { "movupd", 0x66, 0x10, 3 }, { "movapd", 0x66, 0x28, 3 }, { "movlps", 0, 0x12, 3 }, { "movhps", 0, 0x16, 3 }, { "movlpd", 0x66, 0x12, 3 }, { "movhpd", 0x66, 0x16, 3 }, { "movdqa", 0x66, 0x6f, 4 }, { "movdqu", 0xf3, 0x6f, 4 }, { "movntdq", 0x66, 0xe7, 5 }, { "movnti", 0, 0xc3, 5 } };
+    static const Sse three[] = { { "shufps", 0, 0xc6, 0 }, { "shufpd", 0x66, 0xc6, 0 }, { "cmpps", 0, 0xc2, 0 }, { "cmppd", 0x66, 0xc2, 0 }, { "cmpss", 0xf3, 0xc2, 0 }, { "cmpsd", 0xf2, 0xc2, 0 }, { "pshufd", 0x66, 0x70, 0 }, { "pshuflw", 0xf2, 0x70, 0 }, { "pshufhw", 0xf3, 0x70, 0 },
+        { "pinsrw", 0x66, 0xc4, 0 }, { "pextrw", 0x66, 0xc5, 0 } };
+    size_t i;
+    if (bits == 16)
+    {
+        return false;
+    }
+    if (k == 3 && o[2].k == O_IMM)
+    {
+        for (i = 0; i < sizeof three / sizeof *three; i++)
+        {
+            if (!strcmp(n, three[i].n))
+            {
+                must = three[i].pre;
+                prefixes(0, &o[1]);
+                byte(0x0f);
+                byte(three[i].op);
+                modrm(o[0].r, &o[1]);
+                byte((int)o[2].v.v);
+                return true;
+            }
+        }
+        return false;
+    }
+    if (!k)                                     /* some more without operands */
+    {
+        static const Plain b3[] = { { "mfence", (short)0xaef0, 0 }, { "lfence", (short)0xaee8, 0 }, { "sfence", (short)0xaef8, 0 }, { "swapgs", 0x01f8, 0 } };
+        for (i = 0; i < 4; i++)
+        {
+            if (!strcmp(n, b3[i].n))
+            {
+                byte(0x0f);
+                byte((unsigned short)b3[i].op >> 8);
+                byte(b3[i].op);
+                return true;
+            }
+        }
+        if (!strcmp(n, "pause"))
+        {
+            byte(0xf3);
+            byte(0x90);
+            return true;
+        }
+        return false;
+    }
+    if (k == 1 && (!strcmp(n, "fxsave") || !strcmp(n, "fxrstor") || !strcmp(n, "ldmxcsr") || !strcmp(n, "stmxcsr")))
+    {
+        prefixes(0, o);
+        byte(0x0f);
+        byte(0xae);
+        modrm(n[1] == 'd' ? 2 : n[1] == 't' ? 3 : n[2] == 'r', o);
+        return true;
+    }
+    if (k == 1 && !strcmp(n, "bswap"))
+    {
+        prefixes(o[0].size, NULL);
+        byte(0x0f);
+        low_reg(0xc8, o[0].r);
+        return true;
+    }
+    if (k != 2)
+    {
+        return false;
+    }
+    if (!strncmp(n, "cmov", 4) && cond(n + 4) >= 0)
+    {
+        prefixes(o[0].size, &o[1]);
+        byte(0x0f);
+        byte(0x40 | cond(n + 4));
+        modrm(o[0].r, &o[1]);
+        return true;
+    }
+    if ((!strcmp(n, "cmpxchg") || !strcmp(n, "xadd")) && o[1].k == O_REG)
+    {
+        prefixes(o[1].size, o);
+        byte(0x0f);
+        byte((*n == 'c' ? 0xb0 : 0xc0) | (o[1].size > 1));
+        modrm(o[1].r, o);
+        return true;
+    }
+    if (!strcmp(n, "movq") || !strcmp(n, "movd"))       /* between the two kinds of registers, or memory */
+    {
+        int x = o[0].k == O_REG && o[0].size == 16 ? 0 : 1, y = !x;
+        bool q = n[3] == 'q';
+        if (q && (o[y].k == O_MEM || o[y].size == 16))
+        {
+            must = x ? 0x66 : 0xf3;
+            prefixes(0, &o[y]);
+            byte(0x0f);
+            byte(x ? 0xd6 : 0x7e);
+        }
+        else
+        {
+            must = 0x66;
+            prefixes(q ? 8 : 0, &o[y]);
+            byte(0x0f);
+            byte(x ? 0x7e : 0x6e);
+        }
+        modrm(o[x].r, &o[y]);
+        return true;
+    }
+    for (i = 0; i < sizeof t / sizeof *t; i++)
+    {
+        if (!strcmp(n, t[i].n))
+        {
+            int from = 1, op = t[i].op;
+            if (t[i].kind >= 0x10 && o[1].k == O_IMM)           /* by a number: another instruction */
+            {
+                must = 0x66;
+                prefixes(0, &o[0]);
+                byte(0x0f);
+                byte(0x70 | t[i].kind >> 4);
+                modrm(t[i].kind & 7, &o[0]);
+                byte((int)o[1].v.v);
+                return true;
+            }
+            if (!op)
+            {
+                return false;
+            }
+            if (t[i].kind >= 3 && t[i].kind < 0x10 && (o[0].k == O_MEM || t[i].kind == 5))          /* to memory */
+            {
+                from = 0;
+                op += t[i].kind == 3 ? 1 : t[i].kind == 4 ? 0x10 : 0;
+            }
+            must = t[i].pre;
+            prefixes(((t[i].kind == 1 || t[i].kind == 2) && o[t[i].kind - 1 ? 0 : 1].size == 8) || (op == 0xc3 && o[1].size == 8) ? 8 : 0, &o[from]);
+            byte(0x0f);
+            byte(op);
+            modrm(o[!from].r, &o[from]);
+            return true;
+        }
+    }
+    return false;
+}
 static const Plain fplain[] = { { "fchs", 0xd9e0, 0 }, { "fabs", 0xd9e1, 0 }, { "ftst", 0xd9e4, 0 }, { "fxam", 0xd9e5, 0 }, { "fld1", 0xd9e8, 0 }, { "fldl2t", 0xd9e9, 0 }, { "fldl2e", 0xd9ea, 0 }, { "fldpi", 0xd9eb, 0 }, { "fldlg2", 0xd9ec, 0 }, { "fldln2", 0xd9ed, 0 },
     { "fldz", 0xd9ee, 0 }, { "f2xm1", 0xd9f0, 0 }, { "fyl2x", 0xd9f1, 0 }, { "fptan", 0xd9f2, 0 }, { "fpatan", 0xd9f3, 0 }, { "fprem1", 0xd9f5, 0 }, { "fprem", 0xd9f8, 0 }, { "fsqrt", 0xd9fa, 0 }, { "fsincos", 0xd9fb, 0 }, { "frndint", 0xd9fc, 0 }, { "fscale", 0xd9fd, 0 },
     { "fsin", 0xd9fe, 0 }, { "fcos", 0xd9ff, 0 }, { "fcompp", 0xded9, 0 }, { "fucompp", 0xdae9, 0 }, { "fninit", 0xdbe3, 0 }, { "fnclex", 0xdbe2, 0 } };
@@ -1142,7 +1431,26 @@ static bool fpu(const char *n, Opd *o, int k)
     }
     return false;
 }
+static bool behind(void)                        /* are there operands? */
+{
+    blank();
+    return *p && *p != ';';
+}
+static void instruct(const char *n);
 static void instruction(const char *n)
+{
+    rex = high8 = 0;
+    rex_at = sec[cur].n;
+    rip_fix = -1;
+    instruct(n);
+    if (bits == 64)
+    {
+        finish();
+        rex = 0;
+        rip_fix = -1;
+    }
+}
+static void instruct(const char *n)
 {
     static const char *const alu[] = { "add", "or", "adc", "sbb", "and", "sub", "xor", "cmp" }, *const un[] = { "test", "", "not", "neg", "mul", "imul", "div", "idiv" }, *const sh[] = { "rol", "ror", "rcl", "rcr", "shl", "shr", "sal", "sar" };
     Opd o[3];
@@ -1150,9 +1458,13 @@ static void instruction(const char *n)
     size_t j;
     for (j = 0; j < sizeof plain / sizeof *plain; j++)
     {
-        if (!strcmp(n, plain[j].n))
+        if (!strcmp(n, plain[j].n) && ((plain[j].op | 2) != 0xa7 || plain[j].size != 4 || !behind()))         /* movsd and cmpsd are two instructions each */
         {
             prefixes(plain[j].size, NULL);
+            if (bits == 64 && strchr("\x60\x61\x27\x2f\x37\x3f\xce", plain[j].op & 255) && plain[j].op < 256)
+            {
+                err("there is no such instruction with 64 bits:", n);
+            }
             if (plain[j].op > 255)
             {
                 byte(plain[j].op >> 8);
@@ -1187,7 +1499,7 @@ static void instruction(const char *n)
             k++;
         } while (k < 3 && take(','));
     }
-    if (*n == 'f' && fpu(n, o, k))
+    if ((*n == 'f' && fpu(n, o, k)) || sse(n, o, k))
     {
         return;
     }
@@ -1238,7 +1550,7 @@ static void instruction(const char *n)
             z = size_of(o, 1);
             prefixes(z, &o[0]);
             c = i == 6 ? 4 : i;
-            if (o[1].k == O_REG && o[1].size == 1 && o[1].r == 1)
+            if (o[1].k == O_REG && o[1].size == 1 && (o[1].r & 15) == 1)
             {
                 byte(0xd2 | (z > 1));
                 modrm(c, &o[0]);
@@ -1271,7 +1583,7 @@ static void instruction(const char *n)
         {
             byte(0x0f);
             byte(o[0].k == O_CR ? 0x22 : 0x20);
-            byte(0xc0 | (o[0].k == O_CR ? o[0].r << 3 | o[1].r : o[1].r << 3 | o[0].r));
+            modrm(o[o[0].k != O_CR].r, &o[o[0].k == O_CR]);
             return;
         }
         if (o[0].k == O_SREG || o[1].k == O_SREG)
@@ -1285,10 +1597,22 @@ static void instruction(const char *n)
         z = size_of(o, 2);
         if (o[1].k == O_IMM)
         {
-            prefixes(z, &o[0]);
-            if (o[0].k == O_REG)
+            if (z == 8 && o[1].two && o[0].k == O_REG)
             {
-                byte((z == 1 ? 0xb0 : 0xb8) | o[0].r);
+                prefixes(8, &o[0]);
+                low_reg(0xb8, o[0].r);
+                imm(o[1].v, 4);
+                dword(o[1].hi);
+                return;
+            }
+            if (z == 8 && o[0].k == O_REG && (o[1].v.a || o[1].v.v >= 0))       /* the upper half becomes zero anyway */
+            {
+                z = 4;
+            }
+            prefixes(z, &o[0]);
+            if (o[0].k == O_REG && z != 8)
+            {
+                low_reg(z == 1 ? 0xb0 : 0xb8, o[0].r);
             }
             else
             {
@@ -1300,7 +1624,7 @@ static void instruction(const char *n)
         else if (o[1].k == O_REG)
         {
             prefixes(z, &o[0]);
-            if (!o[1].r && o[0].k == O_MEM && o[0].base < 0 && o[0].idx < 0)
+            if (bits != 64 && !o[1].r && o[0].k == O_MEM && o[0].base < 0 && o[0].idx < 0)
             {
                 byte(0xa2 | (z > 1));
                 fix(o[0].v, o[0].asize == 2 ? F_16 : F_32);
@@ -1312,7 +1636,7 @@ static void instruction(const char *n)
         else if (o[0].k == O_REG)
         {
             prefixes(z, &o[1]);
-            if (!o[0].r && o[1].k == O_MEM && o[1].base < 0 && o[1].idx < 0)
+            if (bits != 64 && !o[0].r && o[1].k == O_MEM && o[1].base < 0 && o[1].idx < 0)
             {
                 byte(0xa0 | (z > 1));
                 fix(o[1].v, o[1].asize == 2 ? F_16 : F_32);
@@ -1392,7 +1716,7 @@ static void instruction(const char *n)
         c = *n == 'd';
         z = size_of(o, 1);
         prefixes(z, o);
-        if (o[0].k == O_REG && z > 1)
+        if (o[0].k == O_REG && z > 1 && bits != 64)
         {
             byte(0x40 | c << 3 | o[0].r);
             return;
@@ -1416,7 +1740,7 @@ static void instruction(const char *n)
         }
         if (o[0].k == O_IMM)
         {
-            z = o[0].size ? o[0].size : bits / 8;
+            z = bits == 64 ? 4 : o[0].size ? o[0].size : bits / 8;
             if (cpu < 186)
             {
                 err("the 8086 cannot push a number", NULL);
@@ -1428,10 +1752,14 @@ static void instruction(const char *n)
             return;
         }
         z = o[0].size ? o[0].size : bits / 8;
-        prefixes(z, o);
+        if (bits == 64 && z == 4)
+        {
+            err("the stack takes 8 bytes with 64 bits", NULL);
+        }
+        prefixes(z == 8 ? 0 : z, o);
         if (o[0].k == O_REG)
         {
-            byte((c ? 0x58 : 0x50) | o[0].r);
+            low_reg(c ? 0x58 : 0x50, o[0].r);
             return;
         }
         byte(c ? 0x8f : 0xff);
@@ -1462,11 +1790,22 @@ static void instruction(const char *n)
         modrm(o[0].r, &o[1]);
         return;
     }
-    if ((!strcmp(n, "movzx") || !strcmp(n, "movsx")) && k == 2)
+    if ((!strcmp(n, "movzx") || !strcmp(n, "movsx") || (bits == 64 && !strcmp(n, "movsxd"))) && k == 2)
     {
         if (!o[1].size)
         {
             err("byte or word is needed here", NULL);
+        }
+        if (o[1].size == 4)                     /* movsxd */
+        {
+            prefixes(o[0].size, &o[1]);
+            if (bits != 64 || n[3] != 's')
+            {
+                err("mov does that:", n);
+            }
+            byte(0x63);
+            modrm(o[0].r, &o[1]);
+            return;
         }
         prefixes(o[0].size, &o[1]);
         byte(0x0f);
@@ -1479,9 +1818,9 @@ static void instruction(const char *n)
         z = size_of(o, 2);
         i = o[0].k != O_REG;
         prefixes(z, &o[!i]);
-        if (z > 1 && o[0].k == O_REG && o[1].k == O_REG && (!o[0].r || !o[1].r))
+        if (z > 1 && o[0].k == O_REG && o[1].k == O_REG && (!o[0].r || !o[1].r) && (bits != 64 || o[0].r || o[1].r))
         {
-            byte(0x90 | o[0].r | o[1].r);
+            low_reg(0x90, o[0].r | o[1].r);
             return;
         }
         byte(0x86 | (z > 1));
@@ -1493,7 +1832,7 @@ static void instruction(const char *n)
         jump(E_JCC, c, o);
         return;
     }
-    if (!strcmp(n, "jcxz") || !strcmp(n, "jecxz") || !strcmp(n, "loop") || !strcmp(n, "loope") || !strcmp(n, "loopne"))
+    if (!strcmp(n, "jcxz") || !strcmp(n, "jecxz") || (bits == 64 && !strcmp(n, "jrcxz")) || !strcmp(n, "loop") || !strcmp(n, "loope") || !strcmp(n, "loopne"))
     {
         if (*n == 'j' && (n[1] == 'e') != (bits == 32))
         {
@@ -1516,7 +1855,7 @@ static void instruction(const char *n)
             fix(o[0].v, F_FAR);
             return;
         }
-        if (o[0].size && o[0].size != bits / 8 && !o[0].far)
+        if (o[0].size && o[0].size != bits / 8 && !o[0].far && bits != 64)
         {
             prefixes(o[0].size, o);
         }
@@ -1863,7 +2202,7 @@ static bool directive(const char *d)
             i -= NEAR - DATA;
         }
         cur = i;
-        bits = i == STUB ? 16 : g_target == 16 ? 16 : g_target ? 32 : bits;
+        bits = i == STUB ? 16 : g_target == 16 ? 16 : g_target ? g_wide : bits;
         return true;
     }
     if (!strcmp(d, "piece"))                    /* with 16 bits: a new segment may begin here */
@@ -2131,7 +2470,7 @@ static int32_t place_of(const Sym *y)
 }
 static int end_len(const Piece *q)              /* how many bytes its end takes */
 {
-    int near = q->bits == 32 ? 5 : 3;
+    int near = q->bits != 16 ? 5 : 3;
     switch (q->end)
     {
     case E_SHORT:
@@ -2141,7 +2480,7 @@ static int end_len(const Piece *q)              /* how many bytes its end takes 
     case E_CALL:
         return near;
     case E_JCC:
-        return !q->big ? 2 : q->bits == 32 ? 6 : 5;
+        return !q->big ? 2 : q->bits != 16 ? 6 : 5;
     case E_ROOM:
         return q->n;
     case E_ALIGN:
@@ -2321,6 +2660,14 @@ static void fill_in(int k)                      /* the numbers that depend on pl
                 note_abs(here);
             }
             break;
+        case F_REL32:
+            if (f->a->kind != 2)
+            {
+                fprintf(stderr, "error in line %d of \"%s\": <%s> is a number, and has to be known before this\n", f->line, f->file, f->a->name);
+                errors++;
+            }
+            store(b, v - here, 4);
+            break;
         case F_SEG:
             if (f->a->kind == 2)
             {
@@ -2381,7 +2728,7 @@ static void put_section(int k)
         }
         {
             int32_t d = q->to->kind == 2 ? place_of(q->to) + q->add - at : 0;
-            int w = q->bits == 32 ? 4 : 2;
+            int w = q->bits != 16 ? 4 : 2;
             switch (q->end)
             {
             case E_SHORT:
@@ -2587,8 +2934,8 @@ static void write_sprint(void)
     put32(bss_at - data_at);
     put32(bss->v);
     put32(0);
-    put32(0);
-    put32((int32_t)prg_flags);
+    put32((int32_t)stack_size);                 /* reserved on the Atari: SpriNTtoDOS gives the program no more than that */
+    put32((int32_t)(prg_flags | (g_wide == 64 ? 0x800000 : 0)));      /* PRG_X64 in SpriNTtoDOS */
     put16(0);
     memset(jump, 0x90, sizeof jump);
     jump[0] = 0xe9;
@@ -2804,6 +3151,11 @@ int main(int argc, char **argv)
         {
             g_target = 33;
         }
+        else if (!strcmp(a, "-m64"))            /* long mode, with addresses of 32 bits */
+        {
+            g_wide = 64;
+            constant("__X64", 1);
+        }
         else if (!strncmp(a, "-flags=", 7))     /* and the flags in its header */
         {
             prg_flags = strtol(a + 7, NULL, 0);
@@ -2843,10 +3195,10 @@ int main(int argc, char **argv)
     }
     if (!in)
     {
-        puts("usage: spasm86 [-Fdos32 | -Fdos16 | -Fsprint | -Fbin] [-o program] [-Idir] [-Dname[=number]] [-stack=bytes] [-map=file] [-org=address] file.s");
+        puts("usage: spasm86 [-Fdos32 | -Fdos16 | -Fsprint | -Fbin] [-m64] [-o program] [-Idir] [-Dname[=number]] [-stack=bytes] [-map=file] [-org=address] file.s");
         return 1;
     }
-    bits = g_target == 16 ? 16 : 32;
+    bits = g_target == 16 ? 16 : g_wide;
     if (!stack_size)
     {
         stack_size = g_target == 16 ? 16384 : 65536;

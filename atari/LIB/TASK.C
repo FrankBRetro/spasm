@@ -47,10 +47,16 @@ static char *words(char *o, const char *s)
     return o;
 }
 
+#ifdef __SPRINT64__                             /* SpriNT gives the new program what the stub for the 68030 has; here is only what is added to it */
+#define ENVIRONMENT NULL
+#else
+#define ENVIRONMENT (*(const char **)(_basepage + 0x2c))
+#endif
+
 /* our environment, and what is new in it */
 static char *surroundings(const char *program, const char *args, const char *more, int argv)
 {
-    const char *e = *(const char **)(_basepage + 0x2c), *p;
+    const char *e = ENVIRONMENT, *p;
     long n = 0;
     char *b, *q;
     for (p = e; p && *p; p += strlen(p) + 1)
@@ -189,6 +195,7 @@ void task_stop(TASK *t)
     }
 }
 
+#ifndef __SPRINT64__                            /* the computer's C library has it */
 char *getenv(const char *name)
 {
     char *p = *(char **)(_basepage + 0x2c);
@@ -206,3 +213,4 @@ char *getenv(const char *name)
     }
     return NULL;
 }
+#endif

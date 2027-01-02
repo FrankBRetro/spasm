@@ -621,10 +621,10 @@ static void stmt(Node *n) {
     case N_BLOCK: stmt(n->a); stmt(n->b); return;
     case N_EXPR: line(n); gen(n->a, false); return;
     case N_IF: {
-        line(n); l = new_label(); if (n->a->k != N_NUM) jump(n->a, l, false); else if (!n->a->v) out("\tbra\t.l%d\n", l);
+        line(n); l = new_label(); if (n->a->k != N_NUM) jump(n->a, l, false); else if (!(n->a->v || (n->a->t->k == TY_LL && n->a->hi))) out("\tbra\t.l%d\n", l);
         stmt(n->b); if (n->c) { int e = new_label(); out("\tbra\t.l%d\n.l%d:\n", e, l); stmt(n->c); out(".l%d:\n", e); } else out(".l%d:\n", l); return; }
     case N_LOOP: {                              /* the test at the bottom: one branch a turn */
-        l = new_label(); int t = new_label(); bool always = !n->a || (n->a->k == N_NUM && n->a->v);
+        l = new_label(); int t = new_label(); bool always = !n->a || (n->a->k == N_NUM && (n->a->v || (n->a->t->k == TY_LL && n->a->hi)));
         if (!always) out("\tbra\t.l%d\n", t);
         out(".l%d:\n", l); stmt(n->b); out(".l%d:\n", (int)n->v); if (n->c) stmt(n->c);
         if (always) out("\tbra\t.l%d\n", l); else { out(".l%d:\n", t); line(n); jump(n->a, l, true); }

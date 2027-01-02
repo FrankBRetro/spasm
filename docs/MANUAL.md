@@ -737,7 +737,7 @@ if (app_alert(1, "[2][Delete it?][Yes|No]") == 1) ...
 
 char path[130] = "C:\\";
 if (file_pick(path, "Open", "*.TXT")) ...               /* waits for the choice */
-if (folder_pick(path, "Add a folder")) ...              /* a folder: the one that is shown, or picked. Ends with a \\ */
+if (folder_pick(path, "Add a folder")) ...              /* a folder: the one that is shown, or picked. Ends with a \ */
 file_ask("C:\\", "Open", "*.TXT", opened);              /* goes on; calls opened(path), NULL for Cancel */
 ```
 
@@ -1499,6 +1499,10 @@ for it in SpIDE yet, and no GEM; text programs are made with the tools:
 `-stack=bytes` is the stack, 64 KB without it, and `-flags=number` what is in the program's header. In C, `__SPRINT__` is defined
 besides `__MSDOS__`. `-org=address` is for kernels: a program with `-Fdos32` or `-Fbin` is made for that address, and `__image_bss`,
 `__image_size` and `__image_all` say where its parts are.
+
+### Native programs for SpriNTtoMac
+
+The target *Native, on SpriNTtoMac* makes the program for the 68000 and, in the same file, one for the computer's own processor. See [NATIVE.md](NATIVE.md).
 
 ## 12. Known limits
 

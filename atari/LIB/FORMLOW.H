@@ -3,6 +3,7 @@
 #ifndef FORMLOW_H
 #define FORMLOW_H
 #include <form.h>
+#include <stdint.h>
 extern int app_vdi, app_cw, app_ch, app_colours;             /* the VDI handle, the system font's character size, the number of colours */
 extern int app_tw, app_th;                      /* the size of a letter in app_vdi's own font, which has a fixed width */
 extern int app_3d;
@@ -56,7 +57,7 @@ extern int (*doc_hook)(int what, FORM *f, void *p);          /* the generator fi
 enum { O_DRAW, O_TEXT, O_FREE, O_VALUE, O_CLICK, O_KEY, O_MAKE, O_GET, O_DROP, O_SCROLL, O_PART };        /* part: which part of it is at r.x, r.y of the screen, or has the keys? p is a struct PARTOF, 1: there is one */      /* text: p is the new one; make: before the program starts; get: the text, as the result; scroll: p is WM_ARROWED or WM_VSLID and its number, as shorts */
 struct PARTOF { int keys; int n; GRECT r; const char *hint; int len; };        /* keys: ask for the one that has the keys, not for the one below the mouse */
 typedef long (*OBJECT_HOOK)(CONTROL *c, int what, void *p); extern OBJECT_HOOK object_hook[];
-struct IMAGE; typedef const void *PICTURE_[4]; extern int (*svg_hook)(const long *svg, int x, int y, int w, int h, int how); void _image_put(struct IMAGE *im, int x, int y);      /* on the screen */
+struct IMAGE; typedef const void *PICTURE_[4]; extern int (*svg_hook)(const int32_t *svg, int x, int y, int w, int h, int how); void _image_put(struct IMAGE *im, int x, int y);      /* on the screen */
 long _image_object(CONTROL *c, int what, void *p); long _icon_object(CONTROL *c, int what, void *p); long _table_object(CONTROL *c, int what, void *p); long _files_object(CONTROL *c, int what, void *p);
 /* the background: desk.c */
 enum { DESK_SHOW, DESK_CLOSE, DESK_CHANGED, DESK_CLICK, DESK_RECT, DESK_LOOK, DESK_RUN };

@@ -47,10 +47,10 @@ def trash(full):
     else: d.rectangle((4,6,27,9),fill=8,outline=1); d.rectangle((13,3,18,6),outline=1)
     return im
 pics['trash']=trash(0); pics['trash_full']=trash(1)
-o='/* Pictures that every program can use: "*disk", "*folder"... in the designer, &pic_disk in code. As .IMG files, each after its\n * length; in colour, and for two colours. Made by tools/pictures.py. Copyright (c) 2026 Francis C Bullen. MIT licence. */\n#include <icon.h>\n'
+o='/* Pictures that every program can use: "*disk", "*folder"... in the designer, &pic_disk in code. As .IMG files, each after its\n * length; in colour, and for two colours. Made by tools/pictures.py. Copyright (c) 2026 Francis C Bullen. MIT licence. */\n#include <stdint.h>\n#include <icon.h>\n'
 for n,im in pics.items():
     for s,b in (('c',pack(im,4)),('m',pack(mono(im),1))):
         w=struct.pack('>L',len(b))+b+b'\0'*((-len(b))%4); v=struct.unpack('>%dL'%(len(w)//4),w)
-        o+='static const unsigned long %s_%s[] = { %s };\n'%(n,s,','.join('%#x'%x if x>9 else str(x) for x in v))
+        o+='static const uint32_t %s_%s[] = { %s };\n'%(n,s,','.join('%#x'%x if x>9 else str(x) for x in v))
     o+='PICTURE pic_%s = { %s_c, %s_m, 0 };\n'%(n,n,n)
 print(o,end='')

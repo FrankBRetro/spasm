@@ -53,7 +53,7 @@ void cfree_all(void);
 enum { TY_VOID, TY_CHAR, TY_SHORT, TY_INT, TY_LL, TY_PTR, TY_ARRAY, TY_FUNC, TY_STRUCT, TY_FLOAT, TY_DOUBLE };
 typedef struct Member { const char *name; struct Type *t; int off; struct Member *next; int bits, shift; struct Type *unit; } Member;    /* bits: a bit field, in a whole number of the type unit */
 typedef struct Param { const char *name; struct Type *t; struct Param *next; } Param;
-typedef struct Type { int k; int32_t size; int align; bool uns; struct Type *base; Member *mem; bool isunion, open, isbool; Param *par; bool vararg, old; const char *tag; } Type;
+typedef struct Type { int k; int32_t size; int align; bool uns; struct Type *base; Member *mem; bool isunion, open, isbool, holdsptr /* intptr_t, uintptr_t */; Param *par; bool vararg, old; const char *tag; } Type;
 
 static inline bool isfl(Type *t) { return t->k == TY_FLOAT || t->k == TY_DOUBLE; }
 static inline bool is8(Type *t) { return t->k == TY_LL || t->k == TY_DOUBLE; }
@@ -86,7 +86,7 @@ typedef struct Node {
 } Node;
 
 /* ---- the parser gives these to the code generator ---- */
-extern bool O_debug, O_showc; extern int O_forms;       /* O_forms 2: the BASIC file is the only one */
+extern bool O_debug, O_showc, O_w64; extern int O_forms;       /* O_forms 2: the BASIC file is the only one */
 void gen_func(Sym *f, Node *body, Sym *locals, int32_t frame, Node *at, Node *end);
 int new_label(void);
 int str_label(const char *s, int n);

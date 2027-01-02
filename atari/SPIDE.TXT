@@ -19,6 +19,11 @@ Programs for PC GEM
   SPCC86.TTP, SPASM86.TTP and the folder LIBPC are for that. They belong
   into SpIDE's folder. Everything else is in the manual, chapter 11.
 
+Native programs, for SpriNTtoMac only
+  Project, Settings, Runs on: Native. Build makes the program for every
+  Atari, and one for the Mac's own processor in the same file. It needs
+  NATIVE.TTP, NATIVE.SH and NATIVE.CFG beside SpIDE: see NATIVE.md.
+
 The form designer
   Toolbox      choose an object, then click or draw in the form
   Drag         moves an object; its lower right corner sizes it

@@ -3,7 +3,7 @@
 #define GEN86_H
 #include "../cc/cc.h"
 #define OPL 220                                 /* the longest operand */
-extern int g_bits, g_x87;                       /* 16 or 32; 1: a 387 calculates */
+extern int g_bits, g_x87;                       /* 16, 32 or 64; 1: a 387 calculates */
 extern Sym *g_fn; extern int g_ret;             /* the function, and the label at its end */
 /* an address: registers, a label, a number, and at most one part that has to be worked out first */
 typedef struct
@@ -31,4 +31,5 @@ bool gen_effects(Node *n);                      /* does it change anything, or c
 int log2of(int32_t v);
 bool isst(Type *t);
 void gen_func16(Sym *f, Node *body, Sym *locals, int32_t frame, Node *at, Node *end);
+void gen_func64(Sym *f, Node *body, Sym *locals, int32_t frame, Node *at, Node *end);
 #endif

@@ -10,7 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 typedef struct { void *data; short wb, hl, x, y, color; } BITBLK_;
-typedef struct { long code, parm; } USERBLK_;
+typedef struct { intptr_t code; intptr_t parm; } USERBLK_;
 #define CAPTION 20
 typedef struct ICON { char *caption, *note, shown[CAPTION + 1];         /* shown: a long one is cut */
     const PICTURE *pic, *sel; IMAGE *own, *own_sel; } ICON;
@@ -96,7 +96,7 @@ static IMAGE *fitted(const IMAGE *s, int w, int h, int stretch) {
     free(from); return d;
 }
 int desk_picture(FORM *f, const char *path, int how) {
-    IMAGE *im = NULL, *d; GRECT r; long *pal = NULL; if (*path) {
+    IMAGE *im = NULL, *d; GRECT r; int32_t *pal = NULL; if (*path) {
         im = image_load(path); if (!im) return 0; wind_rect(0, WF_WORKXYWH, &r); 
         if ((how & 3) == DESK_CENTRED) d = im; else { int all = (how & 3) == DESK_STRETCHED, h = all ? r.h : im->h; while (!all && h < 64) h += im->h; d = fitted(im, r.w, h, all); image_free(im); if (!d) return 0; }
         im = d;
@@ -121,7 +121,7 @@ static int build(FORM *f) {
         else { obj(o, G_BOX, 0, 0x1170, x < 0 ? 0 : x, y < 0 ? 0 : y, x < 0 ? d.w : wall->w, y < 0 ? d.h : wall->h); add(0, o); o++; }
         do { for (k = 0; k < wall->n; k++) { BITBLK_ *q = &blk[b++]; q->data = wall->bits[k]; q->wb = wall->words * 2; q->hl = wall->h; if (y + q->hl > d.h && !mid) q->hl = d.h - y; q->color = wall->pen[k]; obj(o, G_IMAGE, 0, (long)q, x, y, wall->words * 16, q->hl); add(0, o); o++; } y += wall->h; } while (wall_how == DESK_TILED && y < d.h);
     }
-    if (f->draw) { user.code = (long)_desk_glue; user.parm = 0; obj(o, G_USERDEF, 0, (long)&user, 0, 0, d.w, d.h); add(0, o); o++; }
+    if (f->draw) { user.code = (intptr_t)_desk_glue; user.parm = 0; obj(o, G_USERDEF, 0, (long)&user, 0, 0, d.w, d.h); add(0, o); o++; }
     EACH_(f, c) {
         IMAGE *im; c->ob = 0; if (c->flags & CF_HIDDEN || c->page) continue;
         if (c->type == CT_LABEL) { place(c, &r); obj(o, G_STRING, 0, (long)c->text, r.x - d.x, r.y - d.y, r.w, r.h); add(0, o); who[o] = c; c->ob = o++; }

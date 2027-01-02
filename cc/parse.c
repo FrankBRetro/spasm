@@ -41,6 +41,11 @@ static const char *header_of(const char *n, bool *real) {
 }
 static const char *twin(const char *n) { for (Scope *s = scope; s; s = s->up) for (Sym *y = s->syms; y; y = y->next) { const char *a = n, *b = y->name; while (*a && tolower((unsigned char)*a) == tolower((unsigned char)*b)) a++, b++; if (!*a && !*b) return y->name; } return NULL; }
 static Sym *addsym(const char *n, int k, Type *t) { Sym *s = cmalloc(sizeof *s); memset(s, 0, sizeof *s); s->name = n; s->k = k; s->t = t; s->next = scope->syms; scope->syms = s; return s; }
+/* a pointer may go into these two, and into no other number: see -w64 */
+static void add_typedef(const char *n, Type *t) {
+    if (!strcmp(n, "intptr_t") || !strcmp(n, "uintptr_t")) { Type *c = cmalloc(sizeof *c); *c = *t; c->holdsptr = true; t = c; }
+    addsym(n, S_TYPEDEF, t);
+}
 static void enter(void) { Scope *s = cmalloc(sizeof *s); memset(s, 0, sizeof *s); s->up = scope; scope = s; }
 static void leave(void) { scope = scope->up; }
 
@@ -156,8 +161,8 @@ static Node *binary(int k, Node *a, Node *b) {
     }
     if (a->k == N_NUM && (k == N_ADD || k == N_MUL || k == N_AND || k == N_OR || k == N_XOR || k == N_EQ || k == N_NE)) { Node *x = a; a = b; b = x; }
     if (b->k == N_NUM) {
-        if (!b->v && (k == N_ADD || k == N_SUB || k == N_OR || k == N_XOR || k == N_SHL || k == N_SHR)) return a;
-        if (b->v == 1 && (k == N_MUL || k == N_DIV)) return a;
+        if (!b->v && (k == N_ADD || k == N_SUB || k == N_OR || k == N_XOR || k == N_SHL || k == N_SHR)) return castto(a, t);
+        if (b->v == 1 && (k == N_MUL || k == N_DIV)) return castto(a, t);
         if (k == N_SUB && !cmp) { k = N_ADD; b = num(-b->v, &t_int); }
     }
     Node *n = node(k, cmp ? &t_int : t, a, b); n->op = t->uns;  /* op: compare or divide unsigned */
@@ -309,6 +314,8 @@ static Node *cast(void) {
             Type *t = type_name(); expect(')'); Node *n = decay(cast());
             if (t->k == TY_STRUCT && n->t == t) return n;
             if (t->k != TY_VOID && (!isscalar(t) || !isscalar(n->t))) die("illegal cast");
+            if (O_w64 && !inc_only_library && n->t->k == TY_PTR && (t->k == TY_CHAR || t->k == TY_SHORT || t->k == TY_INT) && !t->holdsptr && !t->isbool)
+                cwarn("a pointer is stored in a long or int. In a native program it has 64 bits: use intptr_t");
             return castto(n, t);
         }
         /* a bracketed expression: carry on as postfix would */
@@ -654,7 +661,7 @@ static Node *local_decl(void) {
     do {
         const char *n = NULL; Type *t = declarator(b, &n); if (!n) die("name expected"); skip_asm();
         for (Sym *y = scope->syms; y; y = y->next) if (y->name == n) die("%s is already declared here", n);
-        if (sc == K_TYPEDEF) { addsym(n, S_TYPEDEF, t); continue; }
+        if (sc == K_TYPEDEF) { add_typedef(n, t); continue; }
         if (t->k == TY_FUNC || sc == K_EXTERN) { Sym *s = addsym(n, t->k == TY_FUNC ? S_FUNC : S_GLOBAL, t); s->lab = mklab("_%s", n, 0); continue; }
         if (sc == K_STATIC) { Sym *s = addsym(n, S_GLOBAL, t); s->lab = mklab("_%s_L%d", n, ++nstatic * 100 + g_fileno); s->isstatic = true; Chunk *sv = ch; data_def(s, false); ch = sv; continue; }
         if (t->k == TY_VOID || (t->open && t->k != TY_ARRAY)) die("%s has no size", n);
@@ -759,7 +766,7 @@ void compile_file(const char *name, bool lib) {
         for (;;) {
             const char *n = NULL; Type *t = declarator(b, &n); if (!n) die("name expected before '%s'", tk.k == T_EOF ? "end of file" : tk.s);
             Sym *s = NULL; for (Sym *y = g.syms; y; y = y->next) if (y->name == n) { s = y; break; }
-            if (sc == K_TYPEDEF) { if (s && s->k != S_TYPEDEF) die("%s is already declared", n); addsym(n, S_TYPEDEF, t); }
+            if (sc == K_TYPEDEF) { if (s && s->k != S_TYPEDEF) die("%s is already declared", n); add_typedef(n, t); }
             else {
                 int k = t->k == TY_FUNC ? S_FUNC : S_GLOBAL;
                 if (s && s->k != k) die("%s is already declared as something else", n);

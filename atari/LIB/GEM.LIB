@@ -1,4 +1,4 @@
-spcc1 13979
+spcc1 15373
 00_aes_info
 _aes_info:
 	link	a6,#0
@@ -33,6 +33,7 @@ _vdipb_s949:
 	dc.l	__ptsin_s949+0
 	dc.l	__intout_s949+0
 	dc.l	__ptsout_s949+0
+	dcb.b	8,0
 00_aes_s949
 _aes_s949:
 	link	a6,#0
@@ -978,8 +979,11 @@ _wind_str:
 	link	a6,#0
 	clr.l	-(sp)
 	clr.l	-(sp)
-	move.l	16(a6),-(sp)
 	move.l	16(a6),d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	move.l	16(a6),d0
+	clr.w	d0
 	swap	d0
 	ext.l	d0
 	move.l	d0,-(sp)
@@ -1505,6 +1509,14 @@ _v_fillarea:
 	movem.l	(sp)+,d3-d4/a2
 	unlk	a6
 	rts
+00_fdbs_s949
+_fdbs_s949:
+	link	a6,#0
+	move.l	8(a6),_control_s949+14
+	move.l	12(a6),_control_s949+18
+.l123:
+	unlk	a6
+	rts
 20_screen_L1049
 	even
 _screen_L1049:	ds.b	20
@@ -1530,23 +1542,15 @@ _vro_scroll:
 	ext.l	d0
 	add.l	20(a6),d0
 	move.w	d0,__ptsin_s949+14
-	move.l	#_screen_L1049,d0
-	move.l	d0,_control_s949+18
-	move.l	d0,_control_s949+14
+	move.l	#_screen_L1049,-(sp)
+	move.l	#_screen_L1049,-(sp)
+	jsr	_fdbs_s949
 	move.l	8(a6),-(sp)
 	pea	1.w
 	pea	4.w
 	clr.l	-(sp)
 	pea	109.w
 	jsr	_vdi_s949
-.l123:
-	unlk	a6
-	rts
-00_fdbs_s949
-_fdbs_s949:
-	link	a6,#0
-	move.l	8(a6),_control_s949+14
-	move.l	12(a6),_control_s949+18
 .l124:
 	unlk	a6
 	rts
