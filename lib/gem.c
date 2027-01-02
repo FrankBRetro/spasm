@@ -1,21 +1,16 @@
 #include <gem.h>
 #include <string.h>
-#include <addr.h>
-#ifdef __SPRINT64__
-#include <stdlib.h>
-#include <tos.h>
-#endif
 int gemtrap(void *pb, int which);
 static short _global[15], _intin[132], _intout[132], _ptsin[260], _ptsout[24];     /* nobody else needs to see them. The AES has arrays of its own, since it may call us back to draw */
 static short _aesin[132], _aesout[34], acontrol[5];
 int aes_info(int n) { return _global[n]; }
 void (*_gem_busy)(short *message);              /* what form.c does with messages while a program is with full.c */
 short *_aes_array(void) { return _global; }
-static short control[12]; static intptr_t addrin[4], addrout[2];        /* in a native program whole pointers: who takes them to the AES turns them into the machine's addresses, and copies what is not in its memory */
-static void *aespb[6] = { acontrol, _global, _aesin, _aesout, addrin, addrout }, *vdipb[7] = { control, _intin, _ptsin, _intout, _ptsout };     /* the last two: native programs' MFDBs, for calls 109, 110 and 121 */
+static short control[12]; static long addrin[4], addrout[2];
+static void *aespb[6] = { acontrol, _global, _aesin, _aesout, addrin, addrout }, *vdipb[5] = { control, _intin, _ptsin, _intout, _ptsout };
 #define I _aesin
 #define O _aesout
-#define A(n, p) (addrin[n] = (intptr_t)(p))
+#define A(n, p) (addrin[n] = (long)(p))
 static int aes(int op, int ni, int no, int na) { acontrol[0] = op; acontrol[1] = ni; acontrol[2] = no; acontrol[3] = na; acontrol[4] = 0; gemtrap(aespb, 200); return O[0]; }
 static void out4(short *a, short *b, short *c, short *d) { if (a) *a = O[1]; if (b) *b = O[2]; if (c) *c = O[3]; if (d) *d = O[4]; }
 static void rin(int n, const GRECT *r) { I[n] = r->x; I[n+1] = r->y; I[n+2] = r->w; I[n+3] = r->h; }
@@ -68,50 +63,12 @@ int wind_delete(int w) { I[0] = w; return aes(103, 1, 1, 0); }
 int wind_get(int w, int f, short *a, short *b, short *c, short *d) { I[0] = w; I[1] = f; aes(104, 2, 5, 0); out4(a, b, c, d); return O[0]; }
 int wind_rect(int w, int f, GRECT *r) { return wind_get(w, f, &r->x, &r->y, &r->w, &r->h); }
 int wind_set(int w, int f, int a, int b, int c, int d) { I[0] = w; I[1] = f; I[2] = a; I[3] = b; I[4] = c; I[5] = d; return aes(105, 6, 1, 0); }
-#ifdef __SPRINT64__                             /* the AES reads it later, too: so it gets a copy in the machine's memory, which lives as long as we do */
-int wind_str(int w, int f, const char *s)
-{
-    static struct TITLE { struct TITLE *next; int w, f; long room; char *text; } *all;
-    struct TITLE *t;
-    long n = (long)strlen(s) + 1;
-    char *b;
-    for (t = all; t && (t->w != w || t->f != f); t = t->next)
-    {
-    }
-    if (!t)
-    {
-        t = calloc(1, sizeof *t);
-        if (!t)
-        {
-            return 0;
-        }
-        t->w = w;
-        t->f = f;
-        t->next = all;
-        all = t;
-    }
-    b = t->room >= n ? t->text : Malloc(n + 40);
-    if (!b)
-    {
-        return 0;
-    }
-    memcpy(b, s, n);
-    f = wind_set(w, f, ADDR_HIGH(b), ADDR_LOW(b), 0, 0);
-    if (b != t->text)
-    {
-        if (t->text)
-        {
-            Mfree(t->text);
-        }
-        t->text = b;
-        t->room = n + 40;
-    }
-    return f;
-}
+#ifdef __LP64__                                 /* SpriNTtoMac's native/spide/gem64.c takes the address */
+int wind_str(int w, int f, const char *s) { I[0] = w; I[1] = f; I[2] = I[3] = I[4] = I[5] = 0; A(0, s); return aes(105, 6, 1, 1); }
 #elif defined(__LITTLE_ENDIAN__)                /* a long has its low half first */
-int wind_str(int w, int f, const char *s) { return wind_set(w, f, ADDR_LOW(s), ADDR_HIGH(s), 0, 0); }
+int wind_str(int w, int f, const char *s) { return wind_set(w, f, (long)s, (long)s >> 16, 0, 0); }
 #else
-int wind_str(int w, int f, const char *s) { return wind_set(w, f, ADDR_HIGH(s), ADDR_LOW(s), 0, 0); }
+int wind_str(int w, int f, const char *s) { return wind_set(w, f, (long)s >> 16, (long)s, 0, 0); }
 #endif
 int wind_find(int x, int y) { I[0] = x; I[1] = y; return aes(106, 2, 1, 0); }
 int wind_update(int w) { I[0] = w; return aes(107, 1, 1, 0); }
@@ -138,12 +95,13 @@ void v_gtext(int h, int x, int y, const char *s) { v_gtextn(h, x, y, s, 128); }
 void vr_recfl(int h, const GRECT *r) { if (r->w <= 0 || r->h <= 0) return; rpts(r); vdi(114, 0, 2, 0, h); }
 void v_pline(int h, int n, const short *p) { int i; for (i = 0; i < 2 * n; i++) _ptsin[i] = p[i]; vdi(6, 0, n, 0, h); }
 void v_fillarea(int h, int n, const short *p) { int i; for (i = 0; i < 2 * n; i++) _ptsin[i] = p[i]; vdi(9, 0, n, 0, h); }
-/* moves a part of the screen */
-#ifdef __SPRINT64__
-static void fdbs(const MFDB *a, const MFDB *b) { vdipb[5] = (void *)a; vdipb[6] = (void *)b; }
+#ifdef __LP64__
+extern const MFDB *_gem_fdb[2];                 /* an address does not fit into two words */
+static void fdbs(const MFDB *a, const MFDB *b) { _gem_fdb[0] = a; _gem_fdb[1] = b; }
 #else
-static void fdbs(const MFDB *a, const MFDB *b) { *(int32_t *)(control + 7) = (int32_t)(intptr_t)a; *(int32_t *)(control + 9) = (int32_t)(intptr_t)b; }
+static void fdbs(const MFDB *a, const MFDB *b) { *(long *)(control + 7) = (long)a; *(long *)(control + 9) = (long)b; }
 #endif
+/* moves a part of the screen */
 void vro_scroll(int h, const GRECT *r, int dx, int dy) { static MFDB screen; I[0] = 3; rpts(r); _ptsin[4] = _ptsin[0] + dx; _ptsin[5] = _ptsin[1] + dy; _ptsin[6] = _ptsin[2] + dx; _ptsin[7] = _ptsin[3] + dy; fdbs(&screen, &screen); vdi(109, 0, 4, 1, h); }
 void vro_cpyfm(int h, int m, const short *p, const MFDB *a, const MFDB *b) { int i; for (i = 0; i < 8; i++) _ptsin[i] = p[i]; I[0] = m; fdbs(a, b); vdi(109, 0, 4, 1, h); }
 void vrt_cpyfm(int h, int m, const short *p, const MFDB *a, const MFDB *b, const short *c) { int i; for (i = 0; i < 8; i++) _ptsin[i] = p[i]; I[0] = m; I[1] = c[0]; I[2] = c[1]; fdbs(a, b); vdi(121, 0, 4, 3, h); }

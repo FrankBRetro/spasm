@@ -2,11 +2,6 @@
 #include <gem.h>
 #include <shapes.h>
 #include <stdarg.h>
-#include <addr.h>
-#ifdef __SPRINT64__
-#include <string.h>
-#include <tos.h>
-#endif
 
 int gemtrap(void *pb, int which);
 
@@ -147,26 +142,12 @@ void shp_shadow(SHAPES *s, int x, int y, int w, int h, int r, int blur)
 
 void shp_svg(SHAPES *s, int x, int y, int w, int h, const char *text, long len)
 {
-    uint32_t a;
-#ifdef __SPRINT64__
-    static char *copy[4];                       /* it has to be in the machine's memory until it has been drawn */
-    static int turn;
-    char *b = Malloc(len + 1);
-    if (!b)
-    {
-        s->full = 1;
-        return;
-    }
-    memcpy(b, text, len);
-    turn = (turn + 1) & 3;
-    if (copy[turn])
-    {
-        Mfree(copy[turn]);
-    }
-    copy[turn] = b;
-    text = b;
+#ifdef __LP64__
+    unsigned int _gem_copy(const void *p, long n);              /* in the system's memory: SpriNTtoMac's native/spide/gem64.c */
+    long a = _gem_copy(text, len);
+#else
+    long a = (long)text;
 #endif
-    a = ADDR_OF(text);
     put(s, 9, SVG, x, y, w, h, (int)(a >> 16 & 0xffff), (int)(a & 0xffff), (int)(len >> 16), (int)(len & 0xffff));
 }
 

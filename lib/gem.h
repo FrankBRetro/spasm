@@ -2,9 +2,9 @@
 #ifndef GEM_H
 #define GEM_H
 #include <stddef.h>
-#include <stdint.h>
+#include <big.h>
 typedef struct { short x, y, w, h; } GRECT;
-typedef struct { short ob_next, ob_head, ob_tail; unsigned short ob_type, ob_flags, ob_state; intptr_t ob_spec; short ob_x, ob_y, ob_width, ob_height; } OBJECT;
+typedef struct { short ob_next, ob_head, ob_tail; unsigned short ob_type, ob_flags, ob_state; long ob_spec; short ob_x, ob_y, ob_width, ob_height; } OBJECT;
 typedef struct { void *fd_addr; short fd_w, fd_h, fd_wdwidth, fd_stand, fd_nplanes, fd_r1, fd_r2, fd_r3; } MFDB;
 typedef struct { char *te_ptext, *te_ptmplt, *te_pvalid; short te_font, te_fontid, te_just, te_color, te_fontsize, te_thickness, te_txtlen, te_tmplen; } TEDINFO;
 enum { G_BOX = 20, G_TEXT, G_BOXTEXT, G_IMAGE, G_USERDEF, G_IBOX, G_BUTTON, G_BOXCHAR, G_STRING, G_FTEXT, G_FBOXTEXT, G_ICON, G_TITLE };

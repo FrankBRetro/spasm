@@ -18,3 +18,5 @@ lib/*.lib
 EXPORTS.H
 atari-mac/
 pc/
+# made by make native-tool, for one computer
+atari/NATIVE.*

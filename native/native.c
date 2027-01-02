@@ -4,8 +4,8 @@
  * SpIDE. Copyright (c) 2027 Francis C Bullen. MIT licence.
  *
  * It is a native program itself (make native-tool NATIVE=../SpriNTtoMac/native), so it only runs where SpriNTtoMac allows those.
- * NATIVE @FILE: four lines, SpIDE's folder, the project's folder, the program, the project. First it writes FORMS.C and NATIVE.TXT. In SpIDE's folder are NATIVE.SH, LIB and NATIVE.CFG,
- * whose first line says where SpriNTtoMac's ncc.sh is, with the computer's own name for it.
+ * NATIVE @FILE: four lines, SpIDE's folder, the project's folder, the program for the 68000, the project. In SpIDE's folder are NATIVE.SH and
+ * NATIVE.CFG, with two lines: where SpriNTtoMac's folder native is, and where spasm's folder is, both with the computer's own names.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,9 +14,8 @@
 #include <limits.h>
 #include <sys/wait.h>
 #include "sprint64.h"
-#include "../ide/proj.h"
 
-static char spide[300], project[300], program[300], description[300], ncc[PATH_MAX];
+static char spide[300], project[300], program[300], description[300], native[PATH_MAX], spasm[PATH_MAX];
 
 static int line(FILE *f, char *b, int n)
 {
@@ -116,11 +115,9 @@ static void tell(char *l, const char *here)
 
 int main(int argc, char **argv)
 {
-    char script[PATH_MAX], lib[PATH_MAX], own[PATH_MAX], out[PATH_MAX], b[400], *cmd;
+    char script[PATH_MAX], own[PATH_MAX], prj[PATH_MAX], out[PATH_MAX], b[400], *cmd;
     static char l[4000];
     FILE *f = argc == 2 && argv[1][0] == '@' ? fopen(argv[1] + 1, "r") : NULL;
-    static Proj p;
-    const char *e;
     int r;
     if (!f || !line(f, spide, sizeof spide) || !line(f, project, sizeof project) || !line(f, program, sizeof program) || !line(f, description, sizeof description))
     {
@@ -128,29 +125,18 @@ int main(int argc, char **argv)
         return 1;
     }
     fclose(f);
-    prj_native = 1;
-    snprintf(b, sizeof b, "%sLIB", spide);
-    e = prj_load(&p, description);
-    e = e ? e : prj_generate(&p, project, b, 0);
-    if (e)
-    {
-        printf("error: %s\n", e);
-        return 1;
-    }
     snprintf(b, sizeof b, "%sNATIVE.CFG", spide);
     f = fopen(b, "r");
-    if (!f || !line(f, ncc, sizeof ncc))
+    if (!f || !line(f, native, sizeof native) || !line(f, spasm, sizeof spasm))
     {
-        printf("error: %s is missing. Its first line says where SpriNTtoMac's native/ncc.sh is, for example /Users/me/SpriNTtoMac/native/ncc.sh\n", b);
+        printf("error: %s is missing, or has not both of its lines. \"make native-tool\" in spasm's folder makes it\n", b);
         return 1;
     }
     fclose(f);
     snprintf(b, sizeof b, "%sNATIVE.SH", spide);
     r = nv_path(b, script, sizeof script) != NULL;
-    snprintf(b, sizeof b, "%sLIB", spide);
-    r = r && nv_path(b, lib, sizeof lib) != NULL;
     snprintf(b, sizeof b, "%s.", project);
-    r = r && nv_path(b, own, sizeof own) != NULL && nv_path(program, out, sizeof out) != NULL;
+    r = r && nv_path(b, own, sizeof own) != NULL && nv_path(program, out, sizeof out) != NULL && nv_path(description, prj, sizeof prj) != NULL;
     if (!r)
     {
         puts("error: the project is not in a folder of this computer");
@@ -161,7 +147,7 @@ int main(int argc, char **argv)
     {
         own[r - 2] = 0;
     }
-    if (asprintf(&cmd, "sh %s %s %s %s %s %s 2>&1", quoted(script), quoted(ncc), quoted(lib), quoted(own), quoted(out), quoted(out)) < 0)
+    if (asprintf(&cmd, "sh %s %s %s %s %s 2>&1", quoted(script), quoted(native), quoted(spasm), quoted(prj), quoted(out)) < 0)
     {
         return 1;
     }

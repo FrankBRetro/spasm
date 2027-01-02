@@ -5,7 +5,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <stdint.h>
 
 /* ---- in memory ---- */
 
@@ -273,7 +272,7 @@ int sound_save(const SOUND *s, const char *path)
     return ok;
 }
 
-#if !defined(__i386__) && !defined(__SPRINT64__)
+#if !defined(__i386__) && !defined(__LP64__)
 /* ---- playing ---- a ring of two halves goes round and round; sound_at fills the half that is not heard */
 
 long _xbios_call(const short *words, int n);
@@ -289,7 +288,7 @@ static int heard, wide;                         /* halves that have been heard; 
 static long cookie_;
 static long look(void)
 {
-    const int32_t *p = COOKIE_JAR;
+    const long *p = COOKIE_JAR;
     cookie_ = 0;
     while (p && *p)
     {
@@ -551,8 +550,10 @@ long sound_at(void)
     return from_ + f >= to_ ? to_ - 1 : from_ + f;
 }
 
+#elif defined(__LP64__)                         /* programs in the Mac's own code: SpriNTtoMac's native/spide/tos64.c has them */
+
 #elif !defined(__SPRINT__)
-int sound_can(void)                             /* PC GEM: nobody there plays. Native programs: not yet */
+int sound_can(void)                             /* PC GEM: nobody there plays */
 {
     return 0;
 }
@@ -580,11 +581,11 @@ void sound_stop(void)
 
 typedef struct                                  /* spraudio.h there */
 {
-    int32_t rate, frames;
+    long rate, frames;
     short *out, *in;
-    int32_t in_channels, r[3];
-    volatile uint32_t written, played, missed, recorded, lost;
-    volatile int32_t out_late, in_late, in_state, more[4];
+    long in_channels, r[3];
+    volatile unsigned long written, played, missed, recorded, lost;
+    volatile long out_late, in_late, in_state, more[4];
 } SHARE;
 enum { RING = 16384, VERSION = 0x4130, SHARE_IT = 0x4131 };
 
@@ -611,12 +612,12 @@ int sound_can(void)
 static void fill(void)
 {
     short *ring = (short *)(share + 1);
-    uint32_t w = share->written, p = share->played;
-    if ((int32_t)(w - p) < 0)                      /* we were too late */
+    unsigned long w = share->written, p = share->played;
+    if ((long)(w - p) < 0)                      /* we were too late */
     {
         w = p + 256;
     }
-    for (; (int32_t)(w - p) < RING - 64; w++)
+    for (; (long)(w - p) < RING - 64; w++)
     {
         short *o = ring + (w & (RING - 1)) * 2;
         if (pos >= to_ && again_)

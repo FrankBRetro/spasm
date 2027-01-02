@@ -1,5 +1,4 @@
 /* see share.h. Copyright (c) 2026 Francis C Bullen. MIT licence. */
-#include <addr.h>
 #include <formlow.h>
 #include <share.h>
 #include <drag.h>
@@ -203,7 +202,7 @@ static void receive(short *m)
             break;
         }
         head[len] = 0;
-        size = GET_L(*(int32_t *)(head + 4));
+        size = (long)(head[4] & 255) << 24 | (long)(head[5] & 255) << 16 | (head[6] & 255) << 8 | (head[7] & 255);
         head[4] = 0;
         for (p = like; *p && memcmp(p, head, 4); p += 4)
         {
@@ -323,7 +322,10 @@ static int send(int win, int x, int y, int keys, const char *text)
         memset(b, 0, 24);
         b[1] = 16;                              /* the head: its length, the kind, how much, a name, a file name */
         memcpy(b + 2, "ARGS", 4);
-        SET_L(*(int32_t *)(b + 6), q - (b + 24));
+        for (i = 0; i < 4; i++)
+        {
+            b[6 + i] = (q - (b + 24)) >> (24 - 8 * i);
+        }
         strcpy(b + 10, "Files");
         if (Fwrite(h, 18, b) == 18 && pipe_wait(h, 1) && Fread(h, 1, &c) == 1 && !c)
         {
@@ -346,7 +348,14 @@ static int message(short *m)
     }
     if (m[0] == VA_START)
     {
+#ifdef __LP64__
+        {
+            void *nv_ptr(unsigned int a);
+            p = nv_ptr((unsigned int)(unsigned short)m[3] << 16 | (unsigned short)m[4]);
+        }
+#else
         p = *(const char **)(m + 3);
+#endif
         if (p && opener)
         {
             while (next_word(&p, b))
@@ -417,7 +426,7 @@ int share_open(const char *program, const char *file)
         if (!given)
         {
             given = (char *)Mxalloc(8 * 160, 0x20);
-            if ((intptr_t)given <= 0)
+            if ((long)given <= 0)
             {
                 given = malloc(8 * 160);
             }
@@ -429,9 +438,12 @@ int share_open(const char *program, const char *file)
             memset(m, 0, sizeof m);
             m[0] = VA_START;
             m[1] = aes_info(2);
-#ifdef __SPRINT64__
-            m[3] = ADDR_HIGH(g);
-            m[4] = ADDR_LOW(g);
+#ifdef __LP64__
+            {
+                unsigned int nv_addr(const void *p);            /* where it is for the others */
+                m[3] = nv_addr(g) >> 16;
+                m[4] = nv_addr(g);
+            }
 #else
             *(char **)(m + 3) = g;
 #endif

@@ -185,7 +185,15 @@ static void tell_parts(FORM *f)
     }
     if (told == f ? n != many || memcmp(list, part_of, n * sizeof *list) : n || f->parts_told)
     {
+#ifdef __LP64__
+        {
+            short in[6] = { f->win, WF_GLASSES, 0, 0, n, 0 };
+            void *at = list;
+            aes_call(105, in, 6, &at, 1, NULL, 1);
+        }
+#else
         wind_set(f->win, WF_GLASSES, (short)((long)list >> 16), (short)(long)list, n, 0);
+#endif
         memcpy(part_of, list, n * sizeof *list);
         many = n;
         told = f;

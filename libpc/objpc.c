@@ -1,5 +1,6 @@
 /* Objects for PC GEM: drawing, finding and editing them, as the AES of an Atari does it, with the VDI.
  * So their trees and the routines that draw parts of them can be anywhere. Copyright (c) 2027 Francis C Bullen. MIT licence, see LICENSE. */
+#include <stdint.h>
 #include <gem.h>
 #include <string.h>
 #include <stdlib.h>

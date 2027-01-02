@@ -88,7 +88,7 @@ that, and `libpc` has what the library needs there. SpIDE itself runs on PC GEM,
 
 ## Native programs
 
-A project can have a 64-bit version for the computer's own processor in the same file, which SpriNTtoMac runs beside its 68030 programs. SpriNTtoMac's `native/ncc.sh` and the
+A project can have a 64-bit version for the computer's own processor in the same file, which SpriNTtoMac runs beside its 68030 programs. SpriNTtoMac's `native/spide/build.sh` and the
 computer's own compiler make it; see [docs/NATIVE.md](docs/NATIVE.md).
 
 ## What has been tested, and where

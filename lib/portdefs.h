@@ -85,6 +85,16 @@ enum { MU_KEYBOARD = 1 };
 #define AP_DRAGDROP 63
 #define FUNCTION_NOT_USED 0
 
+#ifdef __LP64__                                 /* a program in the Mac's own code has the Mac's C library */
+#include <fcntl.h>
+#include <signal.h>
+#include <time.h>
+#include <unistd.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#define SHMGETBLK 0x4d00
+#define SHMSETBLK 0x4d01
+#else
 /* files: the time is in seconds since 1970, as in MiNT */
 #ifndef _TIME_T
 #define _TIME_T
@@ -112,6 +122,7 @@ typedef int mode_t;
 enum { SIGHUP = 1, SIGINT = 2, SIGQUIT = 3, SIGKILL = 9, SIGPIPE = 13, SIGALRM = 14, SIGTERM = 15, SIGSTOP = 17, SIGTSTP = 18, SIGCONT = 19, SIGCHLD = 20, SIGUSR1 = 29, SIGUSR2 = 30 };
 #define SIG_DFL ((void (*)(long))0)
 #define SIG_IGN ((void (*)(long))1)
+#endif
 
 #define C_FOUND 0
 #define C_NOTFOUND (-1)
@@ -131,7 +142,9 @@ long gemdos_call(int number, const char *kinds, ...);          /* kinds: a lette
 #define Fcntl(h, arg, cmd) gemdos_call(260, "wlw", h, (long)(arg), cmd)
 #define Fpipe(p) gemdos_call(256, "l", (long)(p))
 #define Fselect(ms, r, w, x) gemdos_call(285, "wlll", ms, (long)(r), (long)(w), (long)(x))
+#ifndef __LP64__
 #define Syield() gemdos_call(255, "")
+#endif
 #define Pnice(n) gemdos_call(266, "w", n)
 #define Pusrval(n) gemdos_call(280, "l", (long)(n))
 #define Pdomain(n) gemdos_call(281, "w", n)

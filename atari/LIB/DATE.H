@@ -6,7 +6,7 @@
 #ifndef DATE_H
 #define DATE_H
 #include <form.h>
-#define DATE_NONE (-2147483647L - 1)
+#define DATE_NONE ((long)0x80000000)
 long date_today(void); long time_now(void);     /* the seconds since midnight */
 long date_make(int year, int month, int day);   /* months from 1. Month 13 is January of the next year, day 0 the last one of the month before */
 void date_split(long day, int *year, int *month, int *mday);

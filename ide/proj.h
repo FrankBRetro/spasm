@@ -52,7 +52,6 @@ int form_parts(const Form *f);          /* PT_..., also if they are the usual on
 int menu_add(Proj *p, const char *text, const char *opens);     /* an entry that opens a form, before Quit; 0: no room or no menu */
 int is_name(const char *s);                             /* fit for a C and assembler name? */
 int has_ext(const char *file, const char *ext);
-extern int prj_native;                                   /* 1: a native version as well, whatever the target. Then prj_generate writes FORMS.C and NATIVE.TXT, the list of its C files, too */
 /* FORMS.S and FORMS.H, and the file of arguments for spcc, all in the project's folder */
 const char *prj_generate(const Proj *p, const char *dir, const char *lib, int debug);
 /* appends an empty routine for an event to a source file, if it is not there */

@@ -1,4 +1,4 @@
-spcc1 3944
+spcc1 5168
 00_wait_for_s735
 _wait_for_s735:
 	link	a6,#-6
@@ -78,17 +78,17 @@ _wait_for_s735:
 	rts
 00_who_s735
 _who_s735:
-	link	a6,#-20
-	movem.l	d3,-(sp)
+	link	a6,#-34
+	movem.l	d3-d4,-(sp)
 	move.l	#S735_1,-(sp)
 	jsr	_appl_find
-	move.l	d0,d3
-	tst.l	d3
+	move.l	d0,d4
+	tst.l	d4
 	add.l	#4,sp
-	bge	.l14
+	bge	.l16
 	move.l	#-1,d0
-	bra	.l13
-.l14:
+	bra	.l15
+.l16:
 	pea	16.w
 	clr.l	-(sp)
 	pea	-16(a6)
@@ -99,27 +99,67 @@ _who_s735:
 	move.w	d0,-14(a6)
 	pea	10.w
 	move.l	8(a6),-(sp)
-	pea	-10(a6)
+	pea	-26(a6)
 	jsr	_strncpy
+	move.l	#0,d3
+	add.l	#28,sp
+	bra	.l18
+.l17:
+	move.l	d3,d0
+	lsl.l	#1,d0
+	add.l	#1,d0
+	lea	-26(a6),a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	and.l	#255,d0
+	move.l	d0,-(sp)
+	move.l	d3,d0
+	lsl.l	#1,d0
+	lea	-26(a6),a0
+	add.l	d0,a0
+	move.b	(a0),d0
+	ext.w	d0
+	ext.l	d0
+	lsl.l	#8,d0
+	move.l	(sp)+,d1
+	or.l	d1,d0
+	ext.l	d0
+	move.l	d0,-(sp)
+	move.l	d3,d0
+	add.l	#3,d0
+	lsl.l	#1,d0
+	lea	-16(a6),a0
+	add.l	d0,a0
+	move.l	(sp)+,d0
+	move.w	d0,(a0)
+.l14:
+	add.l	#1,d3
+.l18:
+	moveq	#5,d0
+	cmp.l	d0,d3
+	blt	.l17
+.l13:
 	pea	-16(a6)
 	pea	16.w
-	move.l	d3,-(sp)
+	move.l	d4,-(sp)
 	jsr	_appl_write
 	pea	20.w
 	pea	-16(a6)
 	pea	21085.w
 	jsr	_wait_for_s735
 	tst.l	d0
-	add.l	#52,sp
-	beq	.l15
+	add.l	#24,sp
+	beq	.l19
 	move.w	-10(a6),d0
 	ext.l	d0
-	bra	.l16
-.l15:
+	bra	.l20
+.l19:
 	move.l	#-1,d0
-.l16:
-.l13:
-	movem.l	(sp)+,d3
+.l20:
+.l15:
+	movem.l	(sp)+,d3-d4
 	unlk	a6
 	rts
 10S735_1
@@ -142,7 +182,7 @@ _ask_s735:
 	moveq	#-32,d0
 	cmp.l	d0,a2
 	add.l	#12,sp
-	bne	.l18
+	bne	.l22
 	move.l	d3,d0
 	moveq	#30,d1
 	add.l	d1,d0
@@ -150,12 +190,12 @@ _ask_s735:
 	jsr	_Malloc
 	move.l	d0,a2
 	add.l	#4,sp
-.l18:
+.l22:
 	move.l	a2,d0
-	bgt	.l19
+	bgt	.l23
 	move.l	#-1,d0
-	bra	.l17
-.l19:
+	bra	.l21
+.l23:
 	pea	30.w
 	clr.l	-(sp)
 	move.l	a2,-(sp)
@@ -175,9 +215,7 @@ _ask_s735:
 	pea	-28(a6)
 	jsr	_memset
 	move.w	#21086,-28(a6)
-	pea	2.w
-	jsr	_aes_info
-	move.w	d0,-26(a6)
+	move.w	8(a2),-26(a6)
 	move.l	a2,d0
 	clr.w	d0
 	swap	d0
@@ -188,24 +226,24 @@ _ask_s735:
 	move.l	8(a6),-(sp)
 	jsr	_appl_write
 	tst.l	d0
-	add.l	#52,sp
-	beq	.l21
+	add.l	#48,sp
+	beq	.l25
 	pea	100.w
 	pea	-28(a6)
 	pea	21087.w
 	jsr	_wait_for_s735
 	tst.l	d0
 	add.l	#12,sp
-	bne	.l20
-.l21:
+	bne	.l24
+.l25:
 	move.l	#-1,d0
-	bra	.l17
-.l20:
+	bra	.l21
+.l24:
 	move.l	12(a2),-8(a6)
 	tst.l	16(a2)
-	beq	.l22
+	beq	.l26
 	move.l	a3,d0
-	beq	.l23
+	beq	.l27
 	move.l	20(a2),d0
 	add.l	#1,d0
 	move.l	d0,-(sp)
@@ -213,7 +251,7 @@ _ask_s735:
 	move.l	d0,(a3)
 	tst.l	d0
 	add.l	#4,sp
-	beq	.l23
+	beq	.l27
 	move.l	20(a2),-(sp)
 	move.l	16(a2),-(sp)
 	move.l	(a3),-(sp)
@@ -223,15 +261,13 @@ _ask_s735:
 	add.l	d0,a0
 	move.b	#0,(a0)
 	add.l	#12,sp
-.l23:
+.l27:
 	pea	16.w
 	clr.l	-(sp)
 	pea	-28(a6)
 	jsr	_memset
 	move.w	#21088,-28(a6)
-	pea	2.w
-	jsr	_aes_info
-	move.w	d0,-26(a6)
+	move.w	8(a2),-26(a6)
 	move.l	16(a2),d0
 	clr.w	d0
 	swap	d0
@@ -241,13 +277,13 @@ _ask_s735:
 	pea	16.w
 	move.l	8(a6),-(sp)
 	jsr	_appl_write
-	add.l	#28,sp
-.l22:
+	add.l	#24,sp
+.l26:
 	move.l	a2,-(sp)
 	jsr	_Mfree
 	move.l	-8(a6),d0
 	add.l	#4,sp
-.l17:
+.l21:
 	movem.l	(sp)+,d3/a2-a3
 	unlk	a6
 	rts
@@ -259,27 +295,27 @@ _strex_ask:
 	move.l	8(a6),a2
 	move.l	#-1,d5
 	move.l	a3,d0
-	beq	.l29
+	beq	.l33
 	moveq	#0,d0
 	move.l	d0,(a3)
-.l29:
+.l33:
 	tst.l	_asking_s735
-	bne	.l31
+	bne	.l35
 	pea	1.w
 	jsr	_aes_info
 	moveq	#1,d1
 	cmp.l	d1,d0
 	add.l	#4,sp
-	beq	.l31
+	beq	.l35
 	move.l	#S735_1,-(sp)
 	jsr	_appl_find
 	tst.l	d0
 	add.l	#4,sp
-	bge	.l30
-.l31:
+	bge	.l34
+.l35:
 	move.l	#-1,d0
-	bra	.l28
-.l30:
+	bra	.l32
+.l34:
 	moveq	#1,d0
 	move.l	d0,_asking_s735
 	pea	9.w
@@ -292,38 +328,38 @@ _strex_ask:
 	jsr	_strchr
 	tst.l	d0
 	add.l	#20,sp
-	bne	.l32
+	bne	.l36
 	move.l	#S735_2,-(sp)
 	pea	-12(a6)
 	jsr	_strcat
 	add.l	#8,sp
-.l32:
+.l36:
 	pea	-12(a6)
 	jsr	_who_s735
 	move.l	d0,d3
 	tst.l	d3
 	add.l	#4,sp
-	bge	.l33
+	bge	.l37
 	pea	46.w
 	move.l	a2,-(sp)
 	jsr	_strchr
 	tst.l	d0
 	add.l	#8,sp
-	bne	.l33
+	bne	.l37
 	move.l	a2,-(sp)
 	jsr	_share_running
 	tst.l	d0
 	add.l	#4,sp
-	bge	.l33
+	bge	.l37
 	move.l	#S735_3,-(sp)
 	move.l	a2,-(sp)
 	jsr	_share_open
 	tst.l	d0
 	add.l	#8,sp
-	beq	.l33
+	beq	.l37
 	move.l	#0,d4
-	bra	.l35
-.l34:
+	bra	.l39
+.l38:
 	pea	5.w
 	pea	-40(a6)
 	pea	-1.w
@@ -332,29 +368,29 @@ _strex_ask:
 	jsr	_who_s735
 	move.l	d0,d3
 	add.l	#16,sp
-.l25:
+.l29:
 	add.l	#1,d4
-.l35:
+.l39:
 	moveq	#30,d0
 	cmp.l	d0,d4
-	bge	.l36
+	bge	.l40
 	tst.l	d3
-	blt	.l34
-.l36:
-.l24:
-.l33:
+	blt	.l38
+.l40:
+.l28:
+.l37:
 	tst.l	d3
-	blt	.l37
+	blt	.l41
 	move.l	a3,-(sp)
 	move.l	12(a6),-(sp)
 	move.l	d3,-(sp)
 	jsr	_ask_s735
 	move.l	d0,d5
 	add.l	#12,sp
-.l37:
+.l41:
 	clr.l	_asking_s735
-	bra	.l39
-.l38:
+	bra	.l43
+.l42:
 	sub.l	#1,_nkept_s735
 	move.l	_nkept_s735,d0
 	lsl.l	#4,d0
@@ -368,13 +404,13 @@ _strex_ask:
 	move.l	d0,-(sp)
 	jsr	_appl_write
 	add.l	#12,sp
-.l27:
-.l39:
+.l31:
+.l43:
 	tst.l	_nkept_s735
-	bne	.l38
-.l26:
+	bne	.l42
+.l30:
 	move.l	d5,d0
-.l28:
+.l32:
 	movem.l	(sp)+,d3-d5/a2-a3
 	unlk	a6
 	rts

@@ -1,4 +1,4 @@
-spcc1 3986
+spcc1 3682
 20_control_L444
 	even
 _control_L444:	ds.b	24
@@ -378,8 +378,8 @@ _shp_svg:
 	and.l	#65535,d0
 	move.l	d0,-(sp)
 	move.l	d3,d0
-	clr.w	d0
 	swap	d0
+	ext.l	d0
 	and.l	#65535,d0
 	move.l	d0,-(sp)
 	move.l	24(a6),-(sp)

@@ -9,7 +9,7 @@
 #define EINVFN_ (-32)
 #define MAXPATH 126                             /* a whole path, with its name */
 #define toupper_(c) toupper((c) & 255)
-typedef struct { unsigned short mode; short index[2], dev, res, links, uid, gid; int32_t size, blksize, blocks; unsigned short mtime, mdate, atime, adate, ctime, cdate; short attr, more[7]; } XATTR_;
+typedef struct { unsigned short mode; short index[2], dev, res, links, uid, gid; long size, blksize, blocks; unsigned short mtime, mdate, atime, adate, ctime, cdate; short attr, more[7]; } XATTR_;
 static struct { FILEINFO *v; int n, cap; char *names; long len, room; int full; } L;        /* while a folder is read */
 
 const char *file_name(const char *p) { const char *q = p; for (; *p; p++) if ((*p == '\\' || *p == ':') && p[1]) q = p + 1; return q; }
@@ -38,7 +38,7 @@ int folder_read(const char *path, FILEINFO **list) {
         }
         Dclosedir(h);
     }
-    if (L.n) { FILEINFO *q = realloc(L.v, L.n * sizeof(FILEINFO) + L.len); if (!q) { free(L.v); free(L.names); return -1; } memcpy(q + L.n, L.names, L.len); for (i = 0; i < L.n; i++) q[i].name = (const char *)(q + L.n) + (intptr_t)q[i].name; if (L.n > 1) qsort(q, L.n, sizeof(FILEINFO), by_name); *list = q; }        /* one block: one free() */
+    if (L.n) { FILEINFO *q = realloc(L.v, L.n * sizeof(FILEINFO) + L.len); if (!q) { free(L.v); free(L.names); return -1; } memcpy(q + L.n, L.names, L.len); for (i = 0; i < L.n; i++) q[i].name = (const char *)(q + L.n) + (long)q[i].name; if (L.n > 1) qsort(q, L.n, sizeof(FILEINFO), by_name); *list = q; }        /* one block: one free() */
     else free(L.v); free(L.names); return L.n;
 }
 /* 0: not there, 1: a file, 2: a folder */
