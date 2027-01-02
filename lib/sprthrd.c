@@ -48,7 +48,8 @@ void thr_lock(thr_mutex *m)
         return;
 #ifdef __SPRINT__
     thr_spin(&m->v);
-    if (m->v == 0 && thr_swap(&m->v, 1) == 0)
+    /* 2: the 1 above may have taken the place of a 2, and then somebody sleeps of whom nobody knows any more */
+    if (m->v == 0 && thr_swap(&m->v, 2) == 0)
         return;
 #endif
     /* perhaps others wait, too: whoever unlocks it has to call the kernel */

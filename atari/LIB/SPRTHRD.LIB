@@ -1,4 +1,4 @@
-spcc1 2949
+spcc1 3062
 00_thr_there
 _thr_there:
 	jsr	_spr_thread_self
