@@ -4,7 +4,7 @@
 #include <shapes.h>
 
 /* svg: its length, then the text. how: 1 pressed, with a shade over it; 2 greyed. 0: not on this screen, the .IMG does it */
-int _svg_put(const long *svg, int x, int y, int w, int h, int how)
+int _svg_put(const NUM32 *svg, int x, int y, int w, int h, int how)
 {
     static SHAPES s;
     shp_begin(&s, x, y);

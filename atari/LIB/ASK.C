@@ -51,7 +51,8 @@ static int wait_for(int type, short *m, int tenths)
 static int who(const char *port)
 {
     short m[8];
-    int rexxd = appl_find("REXXD   ");
+    char b[10];
+    int i, rexxd = appl_find("REXXD   ");
     if (rexxd < 0)
     {
         return -1;
@@ -59,11 +60,63 @@ static int who(const char *port)
     memset(m, 0, sizeof m);
     m[0] = LOOKUP;
     m[1] = aes_info(2);
-    strncpy((char *)&m[3], port, 10);
+    strncpy(b, port, 10);
+    for (i = 0; i < 5; i++)
+    {
+        m[3 + i] = b[2 * i] << 8 | (b[2 * i + 1] & 255);
+    }
     appl_write(rexxd, 16, m);
     return wait_for(PORT, m, 20) ? m[3] : -1;
 }
 
+#ifdef __LP64__                                 /* a program in the Mac's own code: the message lies in the system's memory as an Atari has it */
+#include <sprint64.h>
+static int ask(int to, const char *command, char **result)
+{
+    long n = strlen(command), rc, k;
+    char *q = Mxalloc(30 + n, 0x23), *r;
+    short m[8];
+    if (!q)
+    {
+        return -1;
+    }
+    memset(q, 0, 30 + n);
+    nv_set_long(q, 0x5258534D);
+    nv_set_word(q + 4, 1);
+    nv_set_word(q + 6, 1);
+    nv_set_word(q + 8, aes_info(2));
+    nv_set_long(q + 24, n);
+    strcpy(q + 28, command);
+    memset(m, 0, sizeof m);
+    m[0] = COMMAND;
+    m[1] = aes_info(2);
+    m[3] = nv_addr(q) >> 16;
+    m[4] = nv_addr(q);
+    if (!appl_write(to, 16, m) || !wait_for(REPLY, m, 100))
+    {
+        return -1;
+    }
+    rc = nv_long(q + 12);
+    r = nv_ptr(nv_long(q + 16));
+    k = nv_long(q + 20);
+    if (r)
+    {
+        if (result && (*result = malloc(k + 1)) != NULL)
+        {
+            memcpy(*result, r, k);
+            (*result)[k] = 0;
+        }
+        memset(m, 0, sizeof m);
+        m[0] = FREE;
+        m[1] = aes_info(2);
+        m[3] = nv_addr(r) >> 16;
+        m[4] = nv_addr(r);
+        appl_write(to, 16, m);
+    }
+    Mfree(q);
+    return (int)rc;
+}
+#else
 static int ask(int to, const char *command, char **result)
 {
     long n = strlen(command), rc;
@@ -111,6 +164,7 @@ static int ask(int to, const char *command, char **result)
     Mfree(q);
     return (int)rc;
 }
+#endif
 
 int strex_ask(const char *program, const char *command, char **result)
 {

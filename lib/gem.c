@@ -63,7 +63,9 @@ int wind_delete(int w) { I[0] = w; return aes(103, 1, 1, 0); }
 int wind_get(int w, int f, short *a, short *b, short *c, short *d) { I[0] = w; I[1] = f; aes(104, 2, 5, 0); out4(a, b, c, d); return O[0]; }
 int wind_rect(int w, int f, GRECT *r) { return wind_get(w, f, &r->x, &r->y, &r->w, &r->h); }
 int wind_set(int w, int f, int a, int b, int c, int d) { I[0] = w; I[1] = f; I[2] = a; I[3] = b; I[4] = c; I[5] = d; return aes(105, 6, 1, 0); }
-#ifdef __LITTLE_ENDIAN__                        /* a long has its low half first */
+#ifdef __LP64__                                 /* SpriNTtoMac's native/spide/gem64.c takes the address */
+int wind_str(int w, int f, const char *s) { I[0] = w; I[1] = f; I[2] = I[3] = I[4] = I[5] = 0; A(0, s); return aes(105, 6, 1, 1); }
+#elif defined(__LITTLE_ENDIAN__)                /* a long has its low half first */
 int wind_str(int w, int f, const char *s) { return wind_set(w, f, (long)s, (long)s >> 16, 0, 0); }
 #else
 int wind_str(int w, int f, const char *s) { return wind_set(w, f, (long)s >> 16, (long)s, 0, 0); }
@@ -93,9 +95,14 @@ void v_gtext(int h, int x, int y, const char *s) { v_gtextn(h, x, y, s, 128); }
 void vr_recfl(int h, const GRECT *r) { if (r->w <= 0 || r->h <= 0) return; rpts(r); vdi(114, 0, 2, 0, h); }
 void v_pline(int h, int n, const short *p) { int i; for (i = 0; i < 2 * n; i++) _ptsin[i] = p[i]; vdi(6, 0, n, 0, h); }
 void v_fillarea(int h, int n, const short *p) { int i; for (i = 0; i < 2 * n; i++) _ptsin[i] = p[i]; vdi(9, 0, n, 0, h); }
-/* moves a part of the screen */
-void vro_scroll(int h, const GRECT *r, int dx, int dy) { static short screen[10]; I[0] = 3; rpts(r); _ptsin[4] = _ptsin[0] + dx; _ptsin[5] = _ptsin[1] + dy; _ptsin[6] = _ptsin[2] + dx; _ptsin[7] = _ptsin[3] + dy; *(long *)(control + 7) = *(long *)(control + 9) = (long)screen; vdi(109, 0, 4, 1, h); }
+#ifdef __LP64__
+extern const MFDB *_gem_fdb[2];                 /* an address does not fit into two words */
+static void fdbs(const MFDB *a, const MFDB *b) { _gem_fdb[0] = a; _gem_fdb[1] = b; }
+#else
 static void fdbs(const MFDB *a, const MFDB *b) { *(long *)(control + 7) = (long)a; *(long *)(control + 9) = (long)b; }
+#endif
+/* moves a part of the screen */
+void vro_scroll(int h, const GRECT *r, int dx, int dy) { static MFDB screen; I[0] = 3; rpts(r); _ptsin[4] = _ptsin[0] + dx; _ptsin[5] = _ptsin[1] + dy; _ptsin[6] = _ptsin[2] + dx; _ptsin[7] = _ptsin[3] + dy; fdbs(&screen, &screen); vdi(109, 0, 4, 1, h); }
 void vro_cpyfm(int h, int m, const short *p, const MFDB *a, const MFDB *b) { int i; for (i = 0; i < 8; i++) _ptsin[i] = p[i]; I[0] = m; fdbs(a, b); vdi(109, 0, 4, 1, h); }
 void vrt_cpyfm(int h, int m, const short *p, const MFDB *a, const MFDB *b, const short *c) { int i; for (i = 0; i < 8; i++) _ptsin[i] = p[i]; I[0] = m; I[1] = c[0]; I[2] = c[1]; fdbs(a, b); vdi(121, 0, 4, 3, h); }
 void vr_trnfm(int h, const MFDB *a, const MFDB *b) { fdbs(a, b); vdi(110, 0, 0, 0, h); }

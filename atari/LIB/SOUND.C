@@ -272,7 +272,7 @@ int sound_save(const SOUND *s, const char *path)
     return ok;
 }
 
-#ifndef __i386__
+#if !defined(__i386__) && !defined(__LP64__)
 /* ---- playing ---- a ring of two halves goes round and round; sound_at fills the half that is not heard */
 
 long _xbios_call(const short *words, int n);
@@ -549,6 +549,8 @@ long sound_at(void)
     }
     return from_ + f >= to_ ? to_ - 1 : from_ + f;
 }
+
+#elif defined(__LP64__)                         /* programs in the Mac's own code: SpriNTtoMac's native/spide/tos64.c has them */
 
 #elif !defined(__SPRINT__)
 int sound_can(void)                             /* PC GEM: nobody there plays */

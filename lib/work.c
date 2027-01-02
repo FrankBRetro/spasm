@@ -49,7 +49,12 @@ static void say(WORK *w, int what)
     m[3] = (short)((long)w >> 16);
     m[4] = (short)(long)w;
     m[5] = (short)what;
+#ifdef __LP64__
+    m[6] = (short)((long)w >> 32);
+    m[7] = (short)((long)w >> 48);
+#else
     m[6] = m[7] = 0;
+#endif
     thr_message(me, m);
 }
 
@@ -120,7 +125,11 @@ static int message(short *m)
     WORK *w, *who;
     if (m[0] == MESSAGE && m[1] == me)
     {
+#ifdef __LP64__
+        who = (WORK *)((long)m[7] << 48 | (long)(unsigned short)m[6] << 32 | (long)(unsigned short)m[3] << 16 | (unsigned short)m[4]);
+#else
         who = (WORK *)((long)m[3] << 16 | (unsigned short)m[4]);
+#endif
         for (w = all; w && w != who; w = w->next)
         {
             ;

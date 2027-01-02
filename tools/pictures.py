@@ -51,6 +51,6 @@ o='/* Pictures that every program can use: "*disk", "*folder"... in the designer
 for n,im in pics.items():
     for s,b in (('c',pack(im,4)),('m',pack(mono(im),1))):
         w=struct.pack('>L',len(b))+b+b'\0'*((-len(b))%4); v=struct.unpack('>%dL'%(len(w)//4),w)
-        o+='static const unsigned long %s_%s[] = { %s };\n'%(n,s,','.join('%#x'%x if x>9 else str(x) for x in v))
+        o+='static const NUM32 %s_%s[] = { %s };\n'%(n,s,','.join('%#x'%x if x>9 else str(x) for x in v))
     o+='PICTURE pic_%s = { %s_c, %s_m, 0 };\n'%(n,n,n)
 print(o,end='')

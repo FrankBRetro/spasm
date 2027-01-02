@@ -202,7 +202,7 @@ static void receive(short *m)
             break;
         }
         head[len] = 0;
-        size = *(long *)(head + 4);
+        size = (long)(head[4] & 255) << 24 | (long)(head[5] & 255) << 16 | (head[6] & 255) << 8 | (head[7] & 255);
         head[4] = 0;
         for (p = like; *p && memcmp(p, head, 4); p += 4)
         {
@@ -320,9 +320,12 @@ static int send(int win, int x, int y, int keys, const char *text)
         }
         *q++ = 0;
         memset(b, 0, 24);
-        *(short *)b = 16;                       /* the head: its length, the kind, how much, a name, a file name */
+        b[1] = 16;                              /* the head: its length, the kind, how much, a name, a file name */
         memcpy(b + 2, "ARGS", 4);
-        *(long *)(b + 6) = q - (b + 24);
+        for (i = 0; i < 4; i++)
+        {
+            b[6 + i] = (q - (b + 24)) >> (24 - 8 * i);
+        }
         strcpy(b + 10, "Files");
         if (Fwrite(h, 18, b) == 18 && pipe_wait(h, 1) && Fread(h, 1, &c) == 1 && !c)
         {
@@ -345,7 +348,14 @@ static int message(short *m)
     }
     if (m[0] == VA_START)
     {
+#ifdef __LP64__
+        {
+            void *nv_ptr(unsigned int a);
+            p = nv_ptr((unsigned int)(unsigned short)m[3] << 16 | (unsigned short)m[4]);
+        }
+#else
         p = *(const char **)(m + 3);
+#endif
         if (p && opener)
         {
             while (next_word(&p, b))
@@ -428,7 +438,15 @@ int share_open(const char *program, const char *file)
             memset(m, 0, sizeof m);
             m[0] = VA_START;
             m[1] = aes_info(2);
+#ifdef __LP64__
+            {
+                unsigned int nv_addr(const void *p);            /* where it is for the others */
+                m[3] = nv_addr(g) >> 16;
+                m[4] = nv_addr(g);
+            }
+#else
             *(char **)(m + 3) = g;
+#endif
             return appl_write(id, 16, m) != 0;
         }
     }

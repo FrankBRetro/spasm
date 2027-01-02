@@ -142,7 +142,12 @@ void shp_shadow(SHAPES *s, int x, int y, int w, int h, int r, int blur)
 
 void shp_svg(SHAPES *s, int x, int y, int w, int h, const char *text, long len)
 {
+#ifdef __LP64__
+    unsigned int _gem_copy(const void *p, long n);              /* in the system's memory: SpriNTtoMac's native/spide/gem64.c */
+    long a = _gem_copy(text, len);
+#else
     long a = (long)text;
+#endif
     put(s, 9, SVG, x, y, w, h, (int)(a >> 16 & 0xffff), (int)(a & 0xffff), (int)(len >> 16), (int)(len & 0xffff));
 }
 

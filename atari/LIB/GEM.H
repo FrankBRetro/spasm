@@ -2,6 +2,7 @@
 #ifndef GEM_H
 #define GEM_H
 #include <stddef.h>
+#include <big.h>
 typedef struct { short x, y, w, h; } GRECT;
 typedef struct { short ob_next, ob_head, ob_tail; unsigned short ob_type, ob_flags, ob_state; long ob_spec; short ob_x, ob_y, ob_width, ob_height; } OBJECT;
 typedef struct { void *fd_addr; short fd_w, fd_h, fd_wdwidth, fd_stand, fd_nplanes, fd_r1, fd_r2, fd_r3; } MFDB;

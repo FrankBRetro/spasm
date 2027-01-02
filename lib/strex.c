@@ -9,16 +9,68 @@
 #include <stdio.h>
 enum { HELLO = 0x5258, REGISTER, REGISTERED, UNREGISTER, LOOKUP, PORT, COMMAND, REPLY, FREE };
 typedef struct { long magic; short version, flags, client, pad; long rc; char *result; long reslen, cmdlen; char cmd[2]; } Msg;
+#ifdef __LP64__
+#define ADDRESS(p) nv_addr(p)
+#else
+#define ADDRESS(p) ((unsigned long)(p))
+#endif
 static char base[10], name[12], why[100]; static STREX_HANDLER own; static Msg *now, *held; static char *answer; static char *given[16]; static void (*todo)(char *arg); static char *todo_arg;
 
+#ifdef __LP64__                                 /* a program in the Mac's own code: the message is in the system's memory, in its order of bytes */
+#include <sprint64.h>
+void nv_writable(const void *p, size_t n, int yes);
+static Msg *fetch(unsigned int at)
+{
+    char *p = nv_ptr(at);
+    Msg *m;
+    long n;
+    if (!p || nv_long(p) != 0x5258534D)
+    {
+        return NULL;
+    }
+    n = nv_long(p + 24);
+    m = n < 0 || n > 1000000 ? NULL : calloc(1, sizeof *m + n + sizeof(unsigned int));
+    if (!m)
+    {
+        return NULL;
+    }
+    m->magic = 0x5258534D;
+    m->version = nv_word(p + 4);
+    m->flags = nv_word(p + 6);
+    m->client = nv_word(p + 8);
+    m->cmdlen = n;
+    memcpy(m->cmd, p + 28, n);
+    m->reslen = at;                             /* until reply() */
+    return m;
+}
+static long give_back(Msg *m, long at)
+{
+    char *p = nv_ptr(at);
+    nv_writable(p, 28, 1);
+    nv_set_long(p + 12, m->rc);
+    nv_set_long(p + 16, nv_addr(m->result));
+    nv_set_long(p + 20, m->result ? m->reslen : 0);
+    nv_writable(p, 28, 0);
+    return at;
+}
+#endif
 static int rexxd(void) { return appl_find("REXXD   "); }
-static void post(int to, int type, const void *p, const char *s) { short m[8]; memset(m, 0, sizeof m); m[0] = type; m[1] = aes_info(2); if (p) { m[3] = (unsigned long)p >> 16; m[4] = (unsigned long)p & 0xffff; } else strncpy((char *)&m[3], s, 10); appl_write(to, 16, m); }
+static void post(int to, int type, const void *p, const char *s) { short m[8]; memset(m, 0, sizeof m); m[0] = type; m[1] = aes_info(2); if (p) { m[3] = (unsigned long)p >> 16; m[4] = (unsigned long)p & 0xffff; } else { int i; char b[10]; strncpy(b, s, 10); for (i = 0; i < 5; i++) m[3 + i] = b[2 * i] << 8 | (b[2 * i + 1] & 255); } appl_write(to, 16, m); }
 static void enrol(void) { int r = rexxd(); name[0] = 0; if (r >= 0) post(r, REGISTER, NULL, base); }
 static char *global(const char *s) { long n = strlen(s) + 1; char *p = Mxalloc(n, 0x23); if ((long)p == -32) p = Malloc(n); if ((long)p <= 0) return NULL; return strcpy(p, s); }
 static void reply(Msg *m, long rc, const char *s) {
-    int i; m->rc = rc; m->result = NULL; m->reslen = 0;
+    int i;
+#ifdef __LP64__
+    long at = m->reslen;
+#endif
+    m->rc = rc; m->result = NULL; m->reslen = 0;
     if (!rc && s && m->flags & 1) { for (i = 0; i < 16 && given[i]; i++) ; if (i < 16 && (given[i] = global(s)) != NULL) { m->result = given[i]; m->reslen = strlen(s); } }
+#ifdef __LP64__
+    post(m->client, REPLY, (void *)give_back(m, at), NULL);
+    free(m);
+#else
     post(m->client, REPLY, m, NULL);
+#endif
 }
 const char *strex_name(void) { return name; }
 void strex_result(const char *s) { free(answer); answer = strdup(s); }
@@ -104,13 +156,18 @@ static void command(Msg *m) {
     if (todo) { void (*f)(char *) = todo; char *t = todo_arg; todo = NULL; todo_arg = NULL; f(t ? t : ""); free(t); }
 }
 static int (*before)(short *m); static void (*after)(void);             /* the program's own hooks */
+static int other(const short *w) { char b[10]; int i; for (i = 0; i < 4; i++) { b[2 * i] = w[i] >> 8; b[2 * i + 1] = w[i]; } return strncmp(b, base, 8); }     /* is it for another port? */
 static int message(short *m) {
     char *p = (char *)((unsigned long)(unsigned short)m[3] << 16 | (unsigned short)m[4]); int i;
     switch (m[0]) {
     case HELLO: enrol(); return 1;
-    case REGISTERED: if (m[3] > 0 && m[3] < 100 && !strncmp((char *)&m[4], base, 8)) sprintf(name, "%s.%d", base, m[3]); return 1;
+    case REGISTERED: if (m[3] > 0 && m[3] < 100 && !other(&m[4])) sprintf(name, "%s.%d", base, m[3]); return 1;
+#ifdef __LP64__
+    case COMMAND: { Msg *q = fetch((unsigned int)(unsigned long)p); if (q) command(q); } return 1;
+#else
     case COMMAND: command((Msg *)p); return 1;
-    case FREE: for (i = 0; i < 16; i++) if (given[i] == p) { Mfree(p); given[i] = NULL; break; } return 1;
+#endif
+    case FREE: for (i = 0; i < 16; i++) if (ADDRESS(given[i]) == (unsigned long)p) { Mfree(given[i]); given[i] = NULL; break; } return 1;
     case REPLY: case PORT: return 1;
     }
     return before ? before(m) : 0;
