@@ -10,7 +10,9 @@
 #include <form.h>
 void theme_choose(FORM *f, CONTROL *c);         /* for the menu: a window to choose from */
 int  theme_set(const char *name, int look);     /* "Atari", "Dune"...; look 0: the system's, 1 bevelled, 2 flat, 3 round, -1: as it is. 0: there is no such theme */
+#ifndef __LP64__                                /* (a program may have its own) */
 const char *theme_name(void);
+#endif
 /* the pens to draw with, for routines of your own: with every theme and on every screen */
 extern short app_face, app_light, app_dark, app_ink, app_desk;       /* behind things; the edges; letters on the face; behind documents */
 #endif

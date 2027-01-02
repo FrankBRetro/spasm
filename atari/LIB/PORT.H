@@ -25,7 +25,10 @@ typedef struct { short (*ub_code)(PARMBLK *); long ub_parm; } USERBLK;
 #define __CDECL
 #define cdecl
 
-enum { SOLID = 1, LDASHED, DOTTED, DASHDOT, DASHED, DASHDOTDOT, USERLINE };
+#if !defined(__LP64__) || !defined(DRAW_H)
+enum { SOLID = 1 };
+#endif
+enum { LDASHED = 2, DOTTED, DASHDOT, DASHED, DASHDOTDOT, USERLINE };
 
 /* AES */
 #define appl_write port_appl_write
@@ -181,6 +184,16 @@ int gemtrap(void *pb, int which);
 void port_vr_trnfm(int h, MFDB *a, MFDB *b);
 void vq_mouse(int h, short *b, short *x, short *y);
 
+#ifdef __LP64__                                 /* a program in the Mac's own code has the Mac's C library; SpriNTtoMac turns the names of files round */
+#include <dirent.h>
+#include <strings.h>
+#include <sys/time.h>
+#include <utime.h>
+#undef R_OK                                     /* names of their own in some programs */
+#undef W_OK
+#undef X_OK
+#define nice(n) Prenice(Pgetpid(), n)
+#else
 /* MiNTLib */
 #define strcasecmp stricmp
 #define strncasecmp strnicmp
@@ -224,4 +237,5 @@ int port_ftruncate(int h, long size);
 #define __inline inline
 #define __extension__
 #define gmtime localtime
+#endif
 #endif

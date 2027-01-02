@@ -62,6 +62,16 @@ static void spread(IMAGE *im, const unsigned char *l, int bytes, int planes, con
 /* a colour that no dot has would only cost time whenever the picture is drawn */
 static void without_empty(IMAGE *im) { int k, n = 0; long i, all = (long)im->words * im->h; for (k = 0; k < im->n; k++) { for (i = 0; i < all && !im->bits[k][i]; i++) ; if (i == all) free(im->bits[k]); else { im->bits[n] = im->bits[k]; im->pen[n++] = im->pen[k]; } } for (k = n; k < im->n; k++) im->bits[k] = NULL; im->n = n; }
 
+/* the bits are in bytes, from left to right: a mask for a whole word has to be turned round on a processor that has its low byte first */
+static int _low_first(void)
+{
+#ifdef __LITTLE_ENDIAN__
+    return 1;
+#else
+    return 0;
+#endif
+}
+
 IMAGE *image_make(const void *file, long size) {
     const unsigned char *p = file, *end = p + size; int head, planes, pat, w, h, bytes, n, i, k, x, y, two = app_colours <= 2 && !_image_fixed; unsigned char *b, *l; IMAGE *im; static short pal[256][3]; short to[256]; long all;
     if (size < 18 || (head = word(p + 2)) < 8 || head * 2 >= size) return NULL; planes = word(p + 4); pat = word(p + 6); w = word(p + 12); h = word(p + 14);
@@ -85,7 +95,7 @@ IMAGE *image_make(const void *file, long size) {
     }
     if (planes < 8 && !two) spread(im, b, bytes, planes, to);
     if (planes == 8) { char at[256]; for (i = 0; i < 256; i++) for (k = 0; k < im->n; k++) if (im->pen[k] == (two ? 1 : to[i])) at[i] = k; l = b; for (y = 0; y < h; y++, l += (long)bytes * 8) for (x = 0; x < w; x++) { i = value(l, bytes, 8, x); if (to[i] && (!two || dots[y&3][x&3] < to[i])) ((unsigned char *)im->bits[at[i]])[2L * im->words * y + (x >> 3)] |= 128 >> (x & 7); } }
-    free(b); if (w & 15) { int last = -1 << (16 - (w & 15)); for (k = 0; k < im->n; k++) for (y = 0; y < h; y++) im->bits[k][(long)im->words * y + im->words - 1] &= last; } without_empty(im); return im;
+    free(b); if (w & 15) { int last = -1 << (16 - (w & 15)) & 0xffff; if (_low_first()) last = last >> 8 | (last & 255) << 8; for (k = 0; k < im->n; k++) for (y = 0; y < h; y++) im->bits[k][(long)im->words * y + im->words - 1] &= last; } without_empty(im); return im;
 }
 IMAGE *image_load(const char *path) {
     long f = Fopen(path, 0), n; char *b; IMAGE *im = NULL; if (f < 0) return NULL; n = Fseek(0, f, 2); Fseek(0, f, 0); b = n > 0 ? malloc(n) : NULL; if (b) { if (Fread(f, n, b) == n) im = image_make(b, n); free(b); } Fclose(f); return im;

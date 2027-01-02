@@ -7,7 +7,9 @@
 #ifndef DRAW_H
 #define DRAW_H
 enum { WHITE, BLACK, RED, GREEN, BLUE, CYAN, YELLOW, MAGENTA, LIGHT_GREY, DARK_GREY, DARK_RED, DARK_GREEN, DARK_BLUE, DARK_CYAN, DARK_YELLOW, DARK_MAGENTA };
+#if !defined(__LP64__) || !defined(PORT_H)
 enum { SOLID = 0 };                             /* draw_pattern: or 1 (light) to 8 (dark) */
+#endif
 enum { PLAIN = 0, BOLD = 1, LIGHT = 2, ITALIC = 4, UNDERLINED = 8 };                /* draw_style: may be added */
 enum { SYSTEM_FONT, FIXED_FONT };               /* the system's may be proportional; in the other all letters are as wide */
 

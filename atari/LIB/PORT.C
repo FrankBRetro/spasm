@@ -221,6 +221,9 @@ void port_v_opnwk(short *in, short *handle, short *out)
     opened(1, 11, in, handle, out);
 }
 
+#ifdef __LP64__
+extern const MFDB *_gem_fdb[2];
+#endif
 /* the bitmap goes into the control array, as with raster copies: the VDI writes its address there */
 void port_v_opnbm(short *in, MFDB *bitmap, short *handle, short *out)
 {
@@ -231,7 +234,11 @@ void port_v_opnbm(short *in, MFDB *bitmap, short *handle, short *out)
     control[3] = 20;
     control[5] = 1;
     control[6] = *handle;
+#ifdef __LP64__
+    _gem_fdb[0] = bitmap;
+#else
     *(void **)(control + 7) = bitmap;
+#endif
     pb[0] = control;
     pb[1] = in;
     pb[2] = pts;
@@ -559,8 +566,18 @@ void port_vst_error(int h, int mode, short *where)
 {
     short in[3];
     in[0] = mode;
+#ifdef __LP64__                                 /* the system writes there: it gets a place of its own */
+    {
+        static short *there;
+        there = there ? there : Mxalloc(2, 0x23);
+        in[1] = (long)SYSTEM_ADDRESS(there) >> 16;
+        in[2] = (long)SYSTEM_ADDRESS(there);
+        *where = 0;
+    }
+#else
     in[1] = (long)where >> 16;
     in[2] = (long)where;
+#endif
     C_(h, 245, 0, NULL, 0, in, 3);
 }
 
@@ -589,6 +606,11 @@ void vqt_advance32(int h, int c, long *x, long *y)
     short in = c, p[8];
     memset(p, 0, sizeof p);
     vdi_call(h, 247, 0, NULL, 0, &in, 1, p, 4, NULL, 0);
+#ifdef __LP64__                                 /* the words have been turned round, and the high one is first */
+    *x = (long)p[4] * 65536 + (unsigned short)p[5];
+    *y = (long)p[6] * 65536 + (unsigned short)p[7];
+    return;
+#endif
     memcpy(x, p + 4, 4);                        /* in the machine's own order */
     memcpy(y, p + 6, 4);
 }
@@ -668,6 +690,7 @@ void port_vr_trnfm(int h, MFDB *a, MFDB *b)
     vr_trnfm(h, a, b);
 }
 
+#ifndef __LP64__                                /* native programs: SpriNTtoMac has them */
 /* ---- GEMDOS and the BIOS ---- */
 long gemdos_call(int number, const char *kinds, ...)
 {
@@ -742,3 +765,4 @@ long Getcookie(long id, long *value)
     }
     return C_FOUND;
 }
+#endif

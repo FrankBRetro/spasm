@@ -84,6 +84,9 @@ static const char *name_at(int n, char *b)
     return b;
 }
 
+#ifdef __LP64__
+#define theme_name _sp_theme_name
+#endif
 const char *theme_name(void)
 {
     static char b[20];
